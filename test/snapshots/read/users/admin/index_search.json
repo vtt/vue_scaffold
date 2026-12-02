@@ -455,7 +455,7 @@
         "total": 2,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
-      "preferences": null,
+      "preferences": {},
       "searching": {
         "text": "a",
         "columns": {}

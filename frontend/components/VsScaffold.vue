@@ -200,7 +200,7 @@
         <thead ref="header" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
           <tr class="vs-table-header">
             <th v-if="scaffold.config.actions.mark.enabled" @contextmenu.prevent.stop="mark_contextmenu($event)" @dblclick.prevent.stop="" @click="mark_toggle" class="vs-mark"><input :indeterminate.prop="markall_indeterminate_state" :checked="markall_checked_state" @click="mark_all" type="checkbox"></th>
-            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '']" v-for="(col,col_index) in visible_columns" @todocontextmenu.prevent.stop="search_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index">
+            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '']" v-for="(col,col_index) in visible_columns" @contextmenu.prevent.stop="column_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index">
               <div class="has-icons-right">
                 <label>{{ scaffold.config.columns[col].label }}</label>
                 <span class="icon is-small is-right">
@@ -662,7 +662,12 @@
           if (this.scaffold.nesting && this.scaffold.config.columns[col].association && this.scaffold.nesting.parent == this.scaffold.config.columns[col].association.model && !this.scaffold.config.columns[col].show_nested_column) continue;
           list_columns.push(col);
         }
-        return list_columns;
+        // less the columns the person hid (one always stays)
+        const shown = list_columns.filter((col) => !this.hidden_columns.includes(col));
+        return shown.length > 0 ? shown : list_columns;
+      },
+      hidden_columns: function() {
+        return (this.scaffold.preferences && this.scaffold.preferences.hidden_columns) || [];
       },
       // phones: columns whose values are long in any row take the card's full
       // width on every card, so the cards stay uniform
@@ -1110,17 +1115,40 @@
           }
         }).catch((error) => {});
       },
-      search_contextmenu: function(col, e) {
-        return; // TODO
+      // The column header's context menu: hide this column, show or hide
+      // any list column, or show them all again. Kept in the person's
+      // preferences for this model (Handler::Preferences).
+      column_contextmenu: function(col, e) {
         this.$util.clear_selection();
-        this.scaffold.config.columns[col]._highlight_ = true;
-        let items = [];
-        items.push({header: 'Column options', background: '#666'});
-        items.push({label: 'Add filter', icon: 'fa-search-plus'});
-        items.push({divider: true });
-        items.push({label: 'Three'});
-        this.contextmenu.show(e.clientX, e.clientY, items, col, () => { this.scaffold.config.columns[col]._highlight_ = false });
-        this.$util.clear_selection();
+        const t = (key, fallback) => this.$i18n.translate('scaffold', key, fallback);
+        const columns = this.scaffold.config.columns;
+        const shown = this.visible_columns;
+        const hidden = this.hidden_columns;
+        const items = [ { header: t('columns.label', 'Columns'), background: '#666' } ];
+        items.push({ label: t('columns.hide', 'Hide this column'), icon: 'fa-eye-slash', disabled: shown.length <= 1, perform: () => this.save_hidden_columns(hidden.concat([ col ])) });
+        if (hidden.length > 0) items.push({ label: t('columns.show_all', 'Show all columns'), icon: 'fa-undo', perform: () => this.save_hidden_columns([]) });
+        items.push({ divider: true });
+        for (const c of this.scaffold.config.list.columns) {
+          if (!columns[c]) continue;
+          const visible = shown.includes(c);
+          if (!visible && !hidden.includes(c)) continue; // left out of this list (the nesting parent's column)
+          const toggle = visible ? hidden.concat([ c ]) : hidden.filter((h) => h != c);
+          items.push({ label: columns[c].label, icon: visible ? 'fa-check-square' : 'fa-square', disabled: visible && shown.length <= 1, perform: () => this.save_hidden_columns(toggle) });
+        }
+        columns[col]._highlight_ = true;
+        this.contextmenu.show(e.clientX, e.clientY, items, col, () => { columns[col]._highlight_ = false });
+      },
+      save_hidden_columns: function(hidden) {
+        const before = this.scaffold.preferences;
+        this.scaffold.preferences = Object.assign({}, before, { hidden_columns: hidden }); // at once; the server keeps it
+        this.$http({
+          method: 'PUT',
+          url: this.scaffold.config.route_path.replace(/\/recycle_list$/, '') + '/preferences',
+          headers: { 'vs-id': this.vsid },
+          data: { hidden_columns: hidden }
+        }).then((response) => {
+          if (response.data && response.data._preferences_) this.scaffold.preferences = response.data._preferences_;
+        }).catch((error) => { this.scaffold.preferences = before; });
       },
       search_operators: function(col) {
         var operators = [];

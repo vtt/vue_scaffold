@@ -517,6 +517,15 @@ list and show views; `:commenting` appends a `notes` (Comments) column (see
 Permissible models get a `permissions` column in the list (hide it with
 `list: { permissions: false }`).
 
+**Each user can hide list columns for themselves.** Right-clicking a column
+header opens a Columns menu: hide that column, tick any list column on or
+off, or show them all again. One column always stays. The choice is kept per
+model in the user's preferences (`data.preferences.<Model>.hidden_columns`;
+a visitor's in the session), without an audit entry, and is sent with every
+list of that model as `preferences`. It's saved by
+`PUT /<model path>/preferences` over the socket. An admin simulating a user
+keeps their own layout.
+
 ### Built-in actions
 
 `create`, `list`, `update`, `delete` and `show` are always there. Turn one off
@@ -1885,7 +1894,8 @@ icons and everything else stay as admins edited them. Menus created by hand
 are never touched. A menu whose parent doesn't exist yet goes to the top
 level and moves under its parent at a later boot.
 
-Other attributes: `i18n` (translated label), `display`, `history`, `public`
+Other attributes: `i18n` (translated label), `display` (0, the default:
+open the screen; 2: open the link in a new browser tab), `history`, `public`
 (visible without login), `role`, `link_confirm`, `link_method`, `enabled`.
 
 The boot sync is skipped in rake tasks and tests; seeds should call

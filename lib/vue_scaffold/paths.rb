@@ -16,7 +16,7 @@
 module VueScaffold::Paths
   # actions every scaffold has; which need a record and which must not
   MEMBER_ACTIONS = %w[show edit update destroy recycle_show recycle_recover recycle_expunge].freeze
-  COLLECTION_ACTIONS = %w[index new create recycle_list recycle_expunge_all].freeze
+  COLLECTION_ACTIONS = %w[index new create preferences recycle_list recycle_expunge_all].freeze
   RECYCLING_ACTIONS = %w[recycle_list recycle_show recycle_recover recycle_expunge recycle_expunge_all].freeze
 
   Target = Struct.new(:model, :action, :id, :locale, keyword_init: true)
@@ -53,6 +53,7 @@ module VueScaffold::Paths
                  when 2 then [ (rest[1] == 'edit' && verb == 'GET' ? 'edit' : rest[1]), rest[0] ]
                  end
     return unless action && actions(model).include?(action)
+    return if action == 'preferences' && verb != 'PUT'
     return if id.nil? && member_action?(model, action)
     return if id && COLLECTION_ACTIONS.include?(action)
     Target.new(model: model, action: action, id: id, locale: locale)
@@ -64,11 +65,12 @@ module VueScaffold::Paths
     target.present? && !target.model.vs_http_only?(target.action, target.id)
   end
 
-  # Actions the model's scaffold has: CRUD, the recycle bin with :auditing,
+  # Actions the model's scaffold has: CRUD, preferences (the person's hidden
+  # columns, see Handler::Preferences), the recycle bin with :auditing,
   # and the model's own (ScaffoldActions#action_<name>).
   def actions(model)
     VueScaffold.request_cache('scaffold_actions', model.name) do
-      list = %w[index show new create edit update destroy] + model.vs_builtin_http_actions + model.vs_http_actions
+      list = %w[index show new create edit update destroy preferences] + model.vs_builtin_http_actions + model.vs_http_actions
       list += RECYCLING_ACTIONS if model.vs_features.include?(:auditing)
       list + VueScaffold::Handler.model_modules(model, :ScaffoldActions)
                                  .flat_map { |m| m.instance_methods(false) + m.private_instance_methods(false) }

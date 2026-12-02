@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 374",
+  "status_text": "Displaying translations 1-2 of 377",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.children"
+            "value": "scaffold.columns.hide"
           },
           "value": {
             "style": null,
-            "value": "Details"
+            "value": "Hide this column"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.children",
+          "_label_": "en : scaffold.columns.hide",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.updated_at"
+            "value": "scaffold.columns.label"
           },
           "value": {
             "style": null,
-            "value": "Timestamp"
+            "value": "Columns"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.updated_at",
+          "_label_": "en : scaffold.columns.label",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,10 +343,10 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 374,
+        "total": 377,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
-      "preferences": null,
+      "preferences": {},
       "searching": {
         "columns": {},
         "text": ""

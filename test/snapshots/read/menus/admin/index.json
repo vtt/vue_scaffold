@@ -42,7 +42,6 @@
             "options": {
               "select": {
                 "0": "Internal",
-                "1": "Popup",
                 "2": "External"
               }
             },
@@ -582,7 +581,7 @@
         "total": 3,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
-      "preferences": null,
+      "preferences": {},
       "searching": {
         "columns": {},
         "text": ""

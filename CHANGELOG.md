@@ -34,6 +34,8 @@ The first release.
   audited associations, can be recovered, and any earlier version of a record
   can be restored, with a preview and a lock check. Columns declared in
   `secrets:` are never written to the trail.
+- **Hiding list columns.** Each user can hide list columns from the column
+  header's context menu, kept in their preferences per model.
 - **Comments** on any record.
 - **Export and import** of records with their associations, optionally
   encrypted.

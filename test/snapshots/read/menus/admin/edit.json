@@ -249,7 +249,6 @@
           "options": {
             "select": {
               "0": "Internal",
-              "1": "Popup",
               "2": "External"
             },
             "description": null,

@@ -1,5 +1,6 @@
 require 'vue_scaffold/handler/recycling'
 require 'vue_scaffold/handler/serialization'
+require 'vue_scaffold/handler/preferences'
 
 module VueScaffold
   # Transport-independent scaffold request handling: list/search/sort/paging,
@@ -17,6 +18,7 @@ module VueScaffold
     include Rails.application.routes.url_helpers
     include Recycling
     include Serialization
+    include Preferences
 
     Result = Struct.new(:status, :json, keyword_init: true)
 
@@ -305,7 +307,7 @@ module VueScaffold
             items: items,
             nesting: @nesting,
             pagination: @pagination,
-            preferences: @user ? @user.data['preferences'].try(:[], @model.name) : session['preferences'].try(:[], @model.name),
+            preferences: scaffold_preferences,
             searching: @searching,
             sorting: @sorting
           }

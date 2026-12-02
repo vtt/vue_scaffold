@@ -85,7 +85,7 @@ module VueScaffold::Models::Menu
     end
   end
 
-  DISPLAYS = { 0 => :'menu.display.internal', 1 => :'menu.display.popup', 2 => :'menu.display.external' }
+  DISPLAYS = { 0 => :'menu.display.internal', 2 => :'menu.display.external' } # 1 was a popup, never built
 
   # What the link opens, as [model, collection action or nil], or nil for a
   # literal URL. A link names

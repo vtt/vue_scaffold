@@ -73,6 +73,7 @@
         }).catch((error) => {});
       },
       click: function(item, e) {
+        if (item.disabled) return;
         if (item.upload || item.upload_multiple) {
           this.$http.indicator = e;
           this.$refs[item.name + '_file'][0].click();
@@ -115,6 +116,10 @@
 <style>
 .vs-contextmenu input[type=file] {
   display: none;
+}
+.vs-contextmenu a[disabled] {
+  cursor: default;
+  opacity: 0.5;
 }
 .vs-contextmenu {
   box-shadow: 5px 5px 3px -2px #888 !important;

@@ -1265,7 +1265,7 @@
         "total": 56,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
-      "preferences": null,
+      "preferences": {},
       "searching": {
         "columns": {},
         "text": ""

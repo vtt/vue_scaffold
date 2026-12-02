@@ -162,8 +162,6 @@
               this.view = 'scaffold';
             }
           }).catch((error) => {});
-        } else if (data.display == 1) {
-          // render as popup dialog
         } else if (data.display == 2) window.open(data.url, '_blank');
       }
     }

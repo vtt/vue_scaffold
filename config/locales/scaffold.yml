@@ -12,6 +12,10 @@ en:
       label: Batch
       nullify: Nullify
       update: Update
+    columns:
+      hide: Hide this column
+      label: Columns
+      show_all: Show all columns
     buttons:
       cancel: Cancel
       close: Close
