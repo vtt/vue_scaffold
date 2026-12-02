@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 385",
+  "status_text": "Displaying translations 1-25 of 384",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,630 +242,6 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.buttons.menu"
-          },
-          "value": {
-            "style": null,
-            "value": "Menu"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.buttons.menu",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:2>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.default_note"
-          },
-          "value": {
-            "style": null,
-            "value": "default"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.default_note",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:3>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.default"
-          },
-          "value": {
-            "style": null,
-            "value": "Default sorting"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.default",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:4>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.label"
-          },
-          "value": {
-            "style": null,
-            "value": "Sort"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.label",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:5>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.menu"
-          },
-          "value": {
-            "style": null,
-            "value": "Sort..."
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.menu",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:6>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.move_down"
-          },
-          "value": {
-            "style": null,
-            "value": "Move down"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.move_down",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:7>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.move_up"
-          },
-          "value": {
-            "style": null,
-            "value": "Move up"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.move_up",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:8>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.columns.menu"
-          },
-          "value": {
-            "style": null,
-            "value": "Columns..."
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.columns.menu",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:9>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.columns.hide"
-          },
-          "value": {
-            "style": null,
-            "value": "Hide this column"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.columns.hide",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:10>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.columns.label"
-          },
-          "value": {
-            "style": null,
-            "value": "Columns"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.columns.label",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:11>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.columns.show_all"
-          },
-          "value": {
-            "style": null,
-            "value": "Show all columns"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.columns.show_all",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:12>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.texts.notes"
-          },
-          "value": {
-            "style": null,
-            "value": "Notes"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.texts.notes",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:13>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
             "value": "activerecord.attributes.audit.children"
           },
           "value": {
@@ -911,7 +287,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:14>",
+          "id": "<uuid:2>",
           "language": {
             "style": null,
             "value": "en"
@@ -963,7 +339,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:15>",
+          "id": "<uuid:3>",
           "language": {
             "style": null,
             "value": "en"
@@ -1015,7 +391,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:16>",
+          "id": "<uuid:4>",
           "language": {
             "style": null,
             "value": "en"
@@ -1067,7 +443,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:17>",
+          "id": "<uuid:5>",
           "language": {
             "style": null,
             "value": "en"
@@ -1119,7 +495,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:18>",
+          "id": "<uuid:6>",
           "language": {
             "style": null,
             "value": "en"
@@ -1171,7 +547,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:19>",
+          "id": "<uuid:7>",
           "language": {
             "style": null,
             "value": "en"
@@ -1223,7 +599,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:20>",
+          "id": "<uuid:8>",
           "language": {
             "style": null,
             "value": "en"
@@ -1275,7 +651,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:21>",
+          "id": "<uuid:9>",
           "language": {
             "style": null,
             "value": "en"
@@ -1327,7 +703,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:22>",
+          "id": "<uuid:10>",
           "language": {
             "style": null,
             "value": "en"
@@ -1379,7 +755,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:11>",
           "language": {
             "style": null,
             "value": "en"
@@ -1431,7 +807,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:24>",
+          "id": "<uuid:12>",
           "language": {
             "style": null,
             "value": "en"
@@ -1483,7 +859,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:13>",
           "language": {
             "style": null,
             "value": "en"
@@ -1533,13 +909,637 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
+        },
+        {
+          "id": "<uuid:14>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.actions.expunge_all"
+          },
+          "value": {
+            "style": null,
+            "value": "Expunge all"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.actions.expunge_all",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.actions.recover"
+          },
+          "value": {
+            "style": null,
+            "value": "Recover"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.actions.recover",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:16>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.actions.recyclebin"
+          },
+          "value": {
+            "style": null,
+            "value": "Recycle Bin"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.actions.recyclebin",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:17>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.actions.restore"
+          },
+          "value": {
+            "style": null,
+            "value": "Restore"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.actions.restore",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:18>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.created"
+          },
+          "value": {
+            "style": null,
+            "value": "created"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.created",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:19>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.deleted"
+          },
+          "value": {
+            "style": null,
+            "value": "deleted"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.deleted",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:20>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.details"
+          },
+          "value": {
+            "style": null,
+            "value": "Details"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.details",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:21>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.expunged"
+          },
+          "value": {
+            "style": null,
+            "value": "expunged"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.expunged",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:22>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.recovered"
+          },
+          "value": {
+            "style": null,
+            "value": "recovered"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.recovered",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:23>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.restored"
+          },
+          "value": {
+            "style": null,
+            "value": "restored"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.restored",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:24>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.security"
+          },
+          "value": {
+            "style": null,
+            "value": "security"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.security",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:25>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "audit.events.updated"
+          },
+          "value": {
+            "style": null,
+            "value": "updated"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : audit.events.updated",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 385,
+        "total": 384,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

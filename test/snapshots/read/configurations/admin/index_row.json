@@ -14,7 +14,7 @@
       },
       "description": {
         "style": null,
-        "value": "Nested lists and forms open in pop-out windows on desktop screens (true), or inside their row (false). Open pages follow a change at once."
+        "value": "Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once."
       },
       "value": {
         "style": null,
