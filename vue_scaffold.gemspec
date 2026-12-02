@@ -7,7 +7,15 @@ Gem::Specification.new do |spec|
   spec.description = 'Declare scaffold configuration on your models; VueScaffold serves list/search/forms/CRUD/batch/recycle-bin ' \
                      'actions with per-action authorization (self/descendants permissions), audit history and comments.'
   spec.authors     = [ 'Tin Vo' ]
-  spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md']
+  spec.license     = 'MIT'
+  spec.homepage    = 'https://github.com/vtt/vue_scaffold'
+  spec.metadata    = {
+    'source_code_uri' => "#{spec.homepage}/tree/main",
+    'documentation_uri' => "#{spec.homepage}#readme",
+    'bug_tracker_uri' => "#{spec.homepage}/issues",
+    'rubygems_mfa_required' => 'true' # publishing needs a one-time code
+  }
+  spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md', 'MIT-LICENSE']
   spec.required_ruby_version = '>= 3.3' # SecureRandom.uuid_v7 (audit ids)
 
   spec.add_dependency 'rails', '>= 8.1'

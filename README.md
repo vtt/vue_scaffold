@@ -57,6 +57,7 @@ write for a standard screen.
 27. [Rake tasks](#rake-tasks)
 28. [Testing your app](#testing-your-app)
 29. [Troubleshooting](#troubleshooting)
+30. [License](#license)
 
 ---
 
@@ -2992,3 +2993,9 @@ the app.
 | Single sign-on says it failed | the server can't reach the issuer URL, the redirect URI registered with the provider differs from the one used, or the scope asks for something the provider doesn't offer; details in `config.logger` (debug) |
 | Single sign-on says no account uses this login | no user has the email in the claim used: check `sso_email_claim`, or allow `sso_signup` |
 | Labels show as `:activerecord.attributes...` | the key is missing in every locale: add it to a locale file or translate it on the Translations screen |
+
+---
+
+## License
+
+vue_scaffold is released under the [MIT License](MIT-LICENSE).
