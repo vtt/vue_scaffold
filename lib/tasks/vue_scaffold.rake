@@ -34,6 +34,15 @@ namespace :vue_scaffold do
 end
 
 namespace :vue_scaffold do
+  namespace :sessions do
+    desc 'Delete expired sessions (not written for longer than session_expiry; immutable users\' stay)'
+    task cleanup: :environment do
+      puts "Deleted #{::Session.delete_expired!} expired sessions"
+    end
+  end
+end
+
+namespace :vue_scaffold do
   namespace :audits do
     desc 'Create the audit trail partitions for this month and the months ahead, and list them'
     task partitions: :environment do

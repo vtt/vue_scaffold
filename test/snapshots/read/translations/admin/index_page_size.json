@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 366",
+  "status_text": "Displaying translations 1-2 of 373",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.texts.restore_no"
+            "value": "menu.clear_cache"
           },
           "value": {
             "style": null,
-            "value": "No"
+            "value": "Clear Cache"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.texts.restore_no",
+          "_label_": "en : menu.clear_cache",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.texts.restore_yes"
+            "value": "menu.display.external"
           },
           "value": {
             "style": null,
-            "value": "Yes"
+            "value": "External"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.texts.restore_yes",
+          "_label_": "en : menu.display.external",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 366,
+        "total": 373,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

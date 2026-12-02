@@ -124,13 +124,13 @@
         {
           "column": "display",
           "label": "Display",
-          "value": ":menu.display.internal",
+          "value": "Internal",
           "ui": "string",
           "options": {
             "select": {
-              "0": ":menu.display.internal",
-              "1": ":menu.display.popup",
-              "2": ":menu.display.external"
+              "0": "Internal",
+              "1": "Popup",
+              "2": "External"
             },
             "readonly": true
           }

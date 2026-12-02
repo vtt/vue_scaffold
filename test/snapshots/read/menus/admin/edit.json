@@ -248,9 +248,9 @@
           "ui": "select",
           "options": {
             "select": {
-              "0": ":menu.display.internal",
-              "1": ":menu.display.popup",
-              "2": ":menu.display.external"
+              "0": "Internal",
+              "1": "Popup",
+              "2": "External"
             },
             "description": null,
             "required": true,

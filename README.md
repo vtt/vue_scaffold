@@ -1942,6 +1942,10 @@ the widgets stack.
 - **Sessions:** each login is a `Session` record, listed on the Sessions
   screen. Logging out, deleting a session or disabling a user closes that
   user's open WebSockets immediately. Idle sessions time out.
+  `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
+  than `session_expiry` (immutable users' stay). Run it daily: Skiplock
+  schedules it by its `CRON`; with another scheduler, enqueue it daily or
+  run `bin/rails vue_scaffold:sessions:cleanup`.
 - **API tokens:** a user's API token is reset from the Users screen (Security
   menu).
 - **Emails:** login, password reset and password change notices are sent
@@ -2557,6 +2561,8 @@ records:
 | `bin/rails generate vue_scaffold:install` | sets an app up (see [Installation](#installation)) |
 | `bin/rails vue_scaffold:admin` | creates the first admin, the default language and the declared menus |
 | `bin/rails vue_scaffold:delegation:check` | lists child group permissions that exceed their parent group |
+| `bin/rails vue_scaffold:sessions:cleanup` | deletes expired sessions (what `VueScaffold::SessionsCleanupJob` does daily) |
+| `bin/rails vue_scaffold:audits:partitions` | creates the audit trail's partitions for this month and the next ones, and lists them |
 
 ---
 

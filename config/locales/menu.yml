@@ -1,0 +1,12 @@
+# Texts of the gem's own menus (i18n: in their vs_config menu declarations)
+# and of the Menus screen's display options.
+en:
+  menu:
+    clear_cache: Clear Cache
+    display:
+      external: External
+      internal: Internal
+      popup: Popup
+    download: Download
+    i18n: Internationalization
+    system: System

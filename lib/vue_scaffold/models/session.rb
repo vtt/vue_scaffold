@@ -24,6 +24,18 @@ module VueScaffold::Models::Session
       Thread.current[:current_session]
     end
 
+    # Deletes sessions not written for longer than session_expiry (the
+    # maximum session age): visitors' and signed-in users' alike, except
+    # those of immutable users, which never expire. A session in use is
+    # written at least every activity interval, so it is never this old.
+    # Returns the number deleted. (VueScaffold::SessionsCleanupJob, daily.)
+    def delete_expired!(now = Time.now)
+      immutable = ::User.unscoped.where(immutable: true).pluck(:id).map(&:to_s)
+      expired = self.unscoped.where(updated_at: ...(now - VueScaffold::Security.expiry))
+      expired = expired.where("data ->> 'user_id' IS NULL OR data ->> 'user_id' NOT IN (?)", immutable) if immutable.any?
+      expired.delete_all
+    end
+
     # The session store saves the hashed private id ("2::...") in session_id;
     # rows written before secure session ids hold the public id.
     def current_session_ids
