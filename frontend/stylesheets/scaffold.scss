@@ -149,6 +149,121 @@ a { color: var(--vs-theme-link); }
   --vs-theme-on-hover: #FFE1E5;
   --vs-theme-phone-menu: #FAF0EE;
 }
+/* Dark: dark surfaces as well as dark chrome. Besides the theme colors it
+   sets neutral ones (--vs-dark-*) that the overrides below put on Bulma's
+   elements and the gem's surfaces, which are light everywhere else. */
+[data-vs-theme="dark"] {
+  --vs-dark-page: #14171C;
+  --vs-dark-surface: #1C2027;      /* windows, panels, dialogs, menus */
+  --vs-dark-raised: #242A32;       /* buttons, table rows */
+  --vs-dark-input: #12151A;
+  --vs-dark-text: #DDE2E8;
+  --vs-dark-muted: #9AA3AD;
+  --vs-dark-border: #39414B;
+  --vs-theme-dark: #1A1F26;
+  --vs-theme: #262D36;
+  --vs-theme-accent: #5B9BD5;
+  --vs-theme-muted: #3E4955;
+  --vs-theme-light: #2A313A;
+  --vs-theme-light-hover: #343C46;
+  --vs-theme-border: #39414B;
+  --vs-theme-page: #14171C;
+  --vs-theme-page-end: #14171C;
+  --vs-theme-link: #7FB3E6;
+  --vs-theme-row: #20262D;
+  --vs-theme-row-marked: #34404F;
+  --vs-theme-nested-odd: #1D2721;  /* dark green */
+  --vs-theme-nested-odd-marked: #2D3F33;
+  --vs-theme-nested-even: #26251C; /* dark olive */
+  --vs-theme-nested-even-marked: #3E3C2C;
+  --vs-theme-panel-odd: #1F2B24;
+  --vs-theme-panel-even: #2A2920;
+  --vs-theme-menu-top: #1A1F26;
+  --vs-theme-menu-bottom: #262D36;
+  --vs-theme-menu-border: #10141A;
+  --vs-theme-menu-hover: #33404E;
+  --vs-theme-on: #E8ECF0;
+  --vs-theme-on-shadow: none;
+  --vs-theme-on-hover: #9CC7F0;
+  --vs-theme-phone-menu: #1C2027;
+  color-scheme: dark;              /* native scrollbars, date pickers, checkboxes */
+}
+[data-vs-theme="dark"] body,
+[data-vs-theme="dark"] .title, [data-vs-theme="dark"] .subtitle, [data-vs-theme="dark"] .label,
+[data-vs-theme="dark"] label, [data-vs-theme="dark"] strong, [data-vs-theme="dark"] .content,
+[data-vs-theme="dark"] .content h1, [data-vs-theme="dark"] .content h2, [data-vs-theme="dark"] .content h3,
+[data-vs-theme="dark"] .modal-card-title, [data-vs-theme="dark"] .table, [data-vs-theme="dark"] .table th,
+[data-vs-theme="dark"] .table td, [data-vs-theme="dark"] .card, [data-vs-theme="dark"] .box,
+[data-vs-theme="dark"] .dropdown-item, [data-vs-theme="dark"] .menu-list a {
+  color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .modal-card-head, [data-vs-theme="dark"] .modal-card-foot,
+[data-vs-theme="dark"] .modal-card-body, [data-vs-theme="dark"] .card, [data-vs-theme="dark"] .box,
+[data-vs-theme="dark"] .dropdown-content, [data-vs-theme="dark"] .vs-contextmenu, [data-vs-theme="dark"] .menu,
+[data-vs-theme="dark"] .vs-window, [data-vs-theme="dark"] .vs-window-body .vs-panel-view .vs-buttons,
+[data-vs-theme="dark"] .vs-status-history, [data-vs-theme="dark"] .table {
+  background-color: var(--vs-dark-surface);
+  border-color: var(--vs-dark-border);
+}
+[data-vs-theme="dark"] .vs-window { border-color: #000; }
+[data-vs-theme="dark"] .vs-status, [data-vs-theme="dark"] .vs-taskbar, [data-vs-theme="dark"] .vs-empty td {
+  background-color: var(--vs-dark-raised);
+  border-color: var(--vs-dark-border);
+  color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .vs-status > a { border-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .input, [data-vs-theme="dark"] .textarea, [data-vs-theme="dark"] .select select {
+  background-color: var(--vs-dark-input);
+  border-color: var(--vs-dark-border);
+  color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .input::placeholder, [data-vs-theme="dark"] .textarea::placeholder { color: var(--vs-dark-muted); }
+[data-vs-theme="dark"] .input[readonly], [data-vs-theme="dark"] .input[disabled], [data-vs-theme="dark"] .select select:disabled {
+  background-color: var(--vs-dark-surface) !important;
+  border-color: var(--vs-dark-border) !important;
+  color: var(--vs-dark-muted) !important;
+}
+[data-vs-theme="dark"] .button:not(.is-link):not(.is-info):not(.is-primary):not(.is-success):not(.is-danger):not(.is-warning) {
+  background-color: var(--vs-dark-raised);
+  border-color: var(--vs-dark-border);
+  color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .vs-table-container > table > tbody > tr { background-color: var(--vs-dark-surface); }
+[data-vs-theme="dark"] .vs-table-container > table > tbody > tr > td { border-color: var(--vs-dark-border); color: var(--vs-dark-text); }
+[data-vs-theme="dark"] .vs-table-container > table > tbody > tr.vs-marked { background-color: #2E3540; }
+[data-vs-theme="dark"] .tabs a { color: var(--vs-dark-muted); border-bottom-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .tabs ul { border-bottom-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .message-body, [data-vs-theme="dark"] .notification { background-color: var(--vs-dark-raised); color: var(--vs-dark-text); }
+[data-vs-theme="dark"] hr { background-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-background { opacity: 0.03; }  /* the background image, faint on dark */
+[data-vs-theme="dark"] .vs-actions-button, [data-vs-theme="dark"] .vs-actions-button > i { color: var(--vs-dark-muted); }
+/* help: the topic list, and its background image faint on dark */
+[data-vs-theme="dark"] .vs-help-container > aside { background-color: var(--vs-dark-surface); }
+[data-vs-theme="dark"] .vs-help-search { border-bottom-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-help-search input { background-color: var(--vs-dark-input); }
+[data-vs-theme="dark"] .vs-help-aside li > a { color: var(--vs-dark-text); border-bottom-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-help .active > a { background-color: var(--vs-dark-raised); }
+[data-vs-theme="dark"] .vs-help-home::after { opacity: 0.06; }
+/* the rich text editor */
+[data-vs-theme="dark"] .vs-editor, [data-vs-theme="dark"] .vs-editor-dropdown, [data-vs-theme="dark"] .vs-editor-chars {
+  background: var(--vs-dark-input); border-color: var(--vs-dark-border); color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .vs-editor-toolbar { background: var(--vs-dark-raised); border-bottom-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-editor-color, [data-vs-theme="dark"] .vs-editor-dropdown a { color: var(--vs-dark-text); }
+[data-vs-theme="dark"] .vs-editor-color:hover, [data-vs-theme="dark"] .vs-editor-dropdown a:hover { background: #2E3540; }
+[data-vs-theme="dark"] .vs-editor-toolbar button.is-active { background: #34404F; }
+[data-vs-theme="dark"] .vs-editor-sep { background: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-editor-content .tiptap pre { background: var(--vs-dark-raised); }
+[data-vs-theme="dark"] .vs-editor-source { background: var(--vs-dark-input); color: var(--vs-dark-text); }
+/* the dashboard */
+[data-vs-theme="dark"] pre, [data-vs-theme="dark"] .vs-dashboard-text { color: var(--vs-dark-text); }
+[data-vs-theme="dark"] .vs-dashboard-values td:first-child { color: var(--vs-dark-muted); }
+[data-vs-theme="dark"] .vs-dashboard-widget { border-color: var(--vs-dark-border); }
+[data-vs-theme="dark"] .vs-dashboard-table th { border-bottom-color: var(--vs-dark-border); color: var(--vs-dark-muted); }
+/* the status bar's messages: green and red that read on dark */
+[data-vs-theme="dark"] .vs-status-message span[style*="green"] { color: #6FCF7F !important; }
+[data-vs-theme="dark"] .vs-status-message span[style*="red"] { color: #F08A8A !important; }
+[data-vs-theme="dark"] div:hover::-webkit-scrollbar-thumb { background-color: #4A525C; }
 .button.is-link, .button.is-link:hover, .button.is-link:focus, .button.is-link.is-hovered,
 .button.is-info, .button.is-info:hover, .button.is-info:focus, .button.is-info.is-hovered {
   background-color: var(--vs-theme-accent);
@@ -158,7 +273,7 @@ a { color: var(--vs-theme-link); }
 .button.is-link:hover, .button.is-info:hover { filter: brightness(0.92); }
 
 html, body {
-  background: linear-gradient(to bottom, var(--vs-theme-page) 0%, #ffffff 100%);
+  background: linear-gradient(to bottom, var(--vs-theme-page) 0%, var(--vs-theme-page-end, #ffffff) 100%);
   height: 100%;
   font-size: 14px;
   margin: 0;

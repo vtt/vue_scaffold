@@ -77,7 +77,7 @@ module VueScaffold
       @allowed_origins = []
       @sync_menus = true
       @permissions = []
-      @themes = %w[blue gold graphite forest burgundy]
+      @themes = %w[blue gold graphite forest burgundy dark]
     end
 
     def logger

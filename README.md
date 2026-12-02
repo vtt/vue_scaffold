@@ -2431,9 +2431,15 @@ a shared ActionCable adapter (Redis or Solid Cable).
 
 ## Color themes
 
-The screens come in five color themes: **blue** (the default), **gold**,
-**graphite** (charcoal, neutral), **forest** (deep green) and **burgundy**
-(wine). Drop any from `config.themes` to stop offering it.
+The screens come in six color themes: **blue** (the default), **gold**,
+**graphite** (charcoal, neutral), **forest** (deep green), **burgundy**
+(wine) and **dark**. Drop any from `config.themes` to stop offering it.
+
+**Dark** goes further than the others: besides the theme colors it turns the
+page, lists, panels, forms, dialogs, menus, the help, the editor and the
+dashboard dark (`--vs-dark-*` colors and overrides in the gem's stylesheet).
+An app's own components with light colors written in need their own
+`[data-vs-theme="dark"]` rules.
 The theme colors the navbar, pop-out windows, menu headers, the status bar's
 minimized windows, links and focus outlines, the link and info buttons, the
 striping of lists (nested lists alternate two more colors by depth) and the

@@ -6,8 +6,8 @@ class ThemesTest < ScaffoldTestCase
   setup { @themes = VueScaffold.config.themes }
   teardown { VueScaffold.config.themes = @themes }
 
-  test 'the gem comes with five themes' do
-    assert_equal %w[blue gold graphite forest burgundy], VueScaffold.config.themes
+  test 'the gem comes with six themes' do
+    assert_equal %w[blue gold graphite forest burgundy dark], VueScaffold.config.themes
     css = File.read(File.expand_path('../../frontend/stylesheets/scaffold.scss', __dir__))
     (VueScaffold.config.themes - %w[blue]).each { |name| assert_includes css, %([data-vs-theme="#{name}"]), name } # blue: the defaults
   end
