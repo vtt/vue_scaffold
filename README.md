@@ -324,7 +324,8 @@ project root; the install generator does this for a checkout):
 ```
 
 Branding: set a background image in your stylesheet with
-`:root { --vs-background-image: url('../images/logo.png'); }`.
+`:root { --vs-background-image: url('../images/logo.png'); }`. Each color
+theme can have its own (see [Background image per theme](#background-image-per-theme)).
 
 Give the layout's `<html>` the color theme, so the page has the right colors
 before the client starts (see [Color themes](#color-themes)):
@@ -2497,6 +2498,30 @@ config.themes = %w[blue gold graphite forest burgundy teal]   # offered in the u
 
 Name a theme's menu entry with the translation `scaffold.themes.<name>`
 (otherwise its name is used).
+
+### Background image per theme
+
+The background image (behind every screen, and on the help's home page) is
+the CSS variable `--vs-background-image`, set in your own stylesheet. The
+gem ships no image: without the variable there is none.
+
+Set it on `:root` for every theme, and override it for the themes that need
+another image, or none:
+
+```scss
+// app/frontend/stylesheets/application.scss (imported by your entry point)
+:root                      { --vs-background-image: url('../images/logo.png'); }      /* fallback: every theme */
+[data-vs-theme="dark"]     { --vs-background-image: url('../images/logo-dark.png'); } /* an image made for dark */
+[data-vs-theme="graphite"] { --vs-background-image: none; }                           /* no image */
+```
+
+- A theme without a rule of its own shows the `:root` image.
+- Switching themes swaps the image at once (no reload).
+- Paths are relative to the stylesheet: Vite bundles each image with a
+  fingerprinted name, so browsers cache it and see a new one after a deploy.
+- The image is drawn faintly: at 20% opacity behind the screens (3% in
+  dark), 40% on the help's home page (6% in dark). An image made for a dark
+  background usually reads better in dark than the light one.
 
 ---
 
