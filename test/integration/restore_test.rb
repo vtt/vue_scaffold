@@ -112,12 +112,26 @@ class RestoreTest < ScaffoldTestCase
   end
 
   test 'offered on a record\'s own audit rows, not on the Audits screen' do
-    sign_in(data.member)
     task = data[:task]
+    task.update!(priority: 2)
+    sign_in(data.member)
     nested = scaffold(:get, '/en/audits', { _nesting_: { parent: 'Task', parent_id: task.id, association: 'audits' } })
-    assert_equal [ true ], items(nested).map { |row| row.dig('_actions_', 'restore') }.uniq
+    offered = items(nested).to_h { |row| [ Audit.unscoped.find(row['id']).event, row.dig('_actions_', 'restore') ] }
+    assert_equal({ 'created' => true, 'updated' => false }, offered) # the update is the record as it is now
     top = scaffold(:get, '/en/audits')
     assert_not items(top).any? { |row| row.dig('_actions_', 'restore') }
+  end
+
+  test 'left out of the menu where it does not apply: security events, the current version' do
+    assert_equal true, Audit.vs_normalized_config.dig('actions', 'restore', 'hidden') # the menu skips it when disabled
+    sign_in(data.admin)
+    login = Audit.unscoped.where(item_type: 'User', item_id: data.admin.id, event: 'security').first
+    assert login, 'signing in records a security event'
+    menu = { constraints: [] } # as the list's row flags ask
+    assert_not Audit.restore_authorized_for?(data.admin, login, menu)
+    assert_not Audit.restore_authorized_for?(data.admin, entries(project).where(event: 'updated').last, menu) # same as now
+    assert Audit.restore_authorized_for?(data.admin, entry(project, 'updated', budget: 20), menu)
+    assert_match(/already as in this version/, restore(entries(project).where(event: 'updated').last).status_text) # called anyway: said so
   end
 
   # --- the preview the confirm dialog shows ---

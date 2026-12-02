@@ -179,7 +179,19 @@ module VueScaffold::Models::Audit
     # Restoring a version: from a record's own audit list (nested), on an
     # entry that holds a whole row of a record that still exists (deleted
     # records come back through the recycle bin), with update on the record.
+    # Restoring is allowed (restore_permitted?). In a list's menu (row flags,
+    # which pass constraints) it is also left out when it would change
+    # nothing: a version like the record as it is now. Called directly, the
+    # action answers that it is already as in this version.
     def restore_authorized_for?(user, record = nil, options = {})
+      return false unless restore_permitted?(user, record, options)
+      return true unless record && options.key?(:constraints)
+      restore_values(user, record).any?
+    end
+
+    # Restoring is allowed: from a record's own audit list, on an entry that
+    # holds a whole row of a record that still exists, with update on it.
+    def restore_permitted?(user, record = nil, options = {})
       return false if record && !RESTORABLE_EVENTS.include?(record.event)
       return false if options.key?(:nesting) && (options[:nesting].nil? || options[:nesting]['association'] != 'audits')
       return true unless record
@@ -187,6 +199,32 @@ module VueScaffold::Models::Audit
       return false unless item && record.data.is_a?(Hash) && record.data['attributes'].is_a?(Hash)
       # the item's own rules (options belong to the audit list: constraints are audit ids)
       item.respond_to?(:authorized_for?) ? item.authorized_for?(user, 'update') : true
+    end
+
+    # { column => value } a restore of the entry would put back: the entry's
+    # values that differ from the record now, in the columns restorable for
+    # this user.
+    def restore_values(user, record, item = record.item)
+      snapshot = record.data.is_a?(Hash) ? record.data['attributes'] : nil
+      return {} unless item && snapshot.is_a?(Hash)
+      model = item.class
+      snapshot.slice(*restorable_columns(user, model)).reject { |column, value| item[column] == model.type_for_attribute(column).cast(value) }
+    end
+
+    # What a restore may put back: the columns of the model's update form
+    # (belongs_to as their foreign keys) that this user may change and that
+    # still exist; never secrets, ids, timestamps or the lock version.
+    def restorable_columns(user, model)
+      config = model.vs_normalized_config
+      columns = (config.dig('update', 'columns') || []).map do |col|
+        assoc = model.reflections[col.to_s]
+        assoc && assoc.macro == :belongs_to ? assoc.foreign_key.to_s : col.to_s
+      end
+      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
+      columns.uniq.select do |column|
+        model.columns_hash.key?(column) && !skip.include?(column) &&
+          !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(user, 'update', column))
+      end
     end
 
     def vs_config
@@ -197,7 +235,9 @@ module VueScaffold::Models::Audit
         ],
         actions: {
           create: false, update: false, mark: false, delete: false,
-          restore: { icon: 'fa-history', confirm: true, preview: true, label: :'audit.actions.restore', order: 1, type: 'member' }, # preview: the confirm dialog shows what changes
+          # preview: the confirm dialog shows what changes; hidden: left out of
+          # the menu where it doesn't apply (security events, the current version)
+          restore: { icon: 'fa-history', confirm: true, preview: true, hidden: true, label: :'audit.actions.restore', order: 1, type: 'member' },
         },
         list: {
           columns: [ :updated_at, :location, :operator, :event, :data, :children ]
@@ -354,10 +394,10 @@ module VueScaffold::Models::Audit
       item = audit&.item
       snapshot = audit&.data.is_a?(Hash) ? audit.data['attributes'] : nil
       return halt(:not_found) unless item && snapshot.is_a?(Hash) && VueScaffold::Models::Audit::RESTORABLE_EVENTS.include?(audit.event)
-      return unauthorized unless Audit.restore_authorized_for?(@user, audit)
+      return unauthorized unless Audit.restore_permitted?(@user, audit) # (same as the record now: answered below)
       model = item.class
       preview = params['_preview_'].present? && params['_preview_'].to_s != 'false'
-      values = snapshot.slice(*vs_restorable_columns(model, item)).reject { |column, value| item[column] == model.type_for_attribute(column).cast(value) }
+      values = Audit.restore_values(@user, audit, item)
       label = "#{model.model_name.human.downcase} '#{item.to_label}'"
       if values.empty?
         @status = I18n.t('audit.texts.restore_unchanged', label: label)
@@ -434,22 +474,6 @@ module VueScaffold::Models::Audit
       html << "<p class=\"has-text-danger\">#{h.(I18n.t('audit.texts.restore_problems', default: 'It cannot be saved as it is:'))} #{problems.map { |m| h.(m) }.join('; ')}</p>" if problems.any?
       html << "<p>#{h.(I18n.t('audit.texts.restore_undo', default: 'The change is recorded and can be undone by restoring the version before it.'))}</p>"
       html
-    end
-
-    # What a restore may put back: the columns of the model's update form
-    # (belongs_to as their foreign keys) that this user may change and that
-    # still exist; never secrets, ids, timestamps or the lock version.
-    def vs_restorable_columns(model, item)
-      config = model.vs_normalized_config
-      columns = (config.dig('update', 'columns') || []).map do |col|
-        assoc = model.reflections[col.to_s]
-        assoc && assoc.macro == :belongs_to ? assoc.foreign_key.to_s : col.to_s
-      end
-      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
-      columns.uniq.select do |column|
-        model.columns_hash.key?(column) && !skip.include?(column) &&
-          !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(@user, 'update', column))
-      end
     end
   end
 end
