@@ -2467,6 +2467,8 @@ first paint the right colors; the install generator writes it.
   --vs-theme-nested-odd-marked: #DDD6BC;
   --vs-theme-nested-even: #ECEAF5; /* the second level */
   --vs-theme-nested-even-marked: #CDC8E3;
+  --vs-theme-panel-odd: #E6E0C9;   /* nested views and panels, by depth */
+  --vs-theme-panel-even: #DCD8EE;
 }
 ```
 

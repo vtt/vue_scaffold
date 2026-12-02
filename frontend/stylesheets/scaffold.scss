@@ -25,6 +25,8 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-nested-odd-marked: #bddcb5;
   --vs-theme-nested-even: #fafae0;  /* the second level */
   --vs-theme-nested-even-marked: #e5e5b7;
+  --vs-theme-panel-odd: #daffcd;    /* nested views and panels, by depth (fuller than the stripes) */
+  --vs-theme-panel-even: #ffffbb;
 }
 [data-vs-theme="gold"] {
   --vs-theme-dark: #8C6A10;
@@ -42,6 +44,8 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-nested-odd-marked: #CBD9B0;
   --vs-theme-nested-even: #E8ECF5;  /* slate: the second nested level */
   --vs-theme-nested-even-marked: #C3CCE3;
+  --vs-theme-panel-odd: #DCE6C6;    /* sage */
+  --vs-theme-panel-even: #D6DDEE;   /* slate */
 }
 a { color: var(--vs-theme-link); }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vs-theme-link); } /* dropdown chevrons */

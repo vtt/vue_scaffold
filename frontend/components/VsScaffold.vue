@@ -1310,10 +1310,10 @@
   overflow-x: unset;
 }
 .vs-view .vs-even {
-  background-color: #ffffbb;
+  background-color: var(--vs-theme-panel-even);
 }
 .vs-view .vs-odd {
-  background-color: #daffcd;
+  background-color: var(--vs-theme-panel-odd);
 }
 .vs-nesting > div {
   position: relative;
