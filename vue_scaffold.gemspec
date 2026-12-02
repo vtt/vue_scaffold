@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md']
   spec.required_ruby_version = '>= 3.3' # SecureRandom.uuid_v7 (audit ids)
 
-  spec.add_dependency 'rails', '>= 8.0'
+  spec.add_dependency 'rails', '>= 8.1'
   spec.add_dependency 'activerecord-import'
   spec.add_dependency 'activerecord-session_store' # sessions in admin.sessions (the socket reads them)
   spec.add_dependency 'bcrypt', '~> 3.1'   # has_secure_password

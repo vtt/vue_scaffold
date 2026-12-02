@@ -95,7 +95,7 @@ write for a standard screen.
 
 ## Requirements
 
-- Ruby 3.3+ (for `SecureRandom.uuid_v7`), Rails 8.0+
+- Ruby 3.3+ (for `SecureRandom.uuid_v7`), Rails 8.1+
 - PostgreSQL. The gem's tables live in the schema `admin`. Primary keys are
   time-ordered UUIDv7, which keep indexes compact as tables grow: `uuidv7()`
   on PostgreSQL 18+, and before 18 the gem's SQL function `admin.vs_uuidv7()`
