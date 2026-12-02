@@ -1,0 +1,58 @@
+{
+  "status": 200,
+  "status_text": "Updated task 'Launch 2'",
+  "body": {
+    "_id_": "<uuid:1>",
+    "item": {
+      "id": "<uuid:1>",
+      "project": {
+        "style": null,
+        "value": "Apollo",
+        "id": "<uuid:2>",
+        "link": true
+      },
+      "name": {
+        "style": null,
+        "value": "Launch 2"
+      },
+      "done": {
+        "style": null,
+        "value": false
+      },
+      "priority": {
+        "style": null,
+        "value": 1
+      },
+      "due_at": {
+        "style": null,
+        "value": null
+      },
+      "labels": {
+        "style": null,
+        "value": [
+          "urgent"
+        ]
+      },
+      "audits": {
+        "style": null,
+        "value": 2,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": "member"
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": false
+      },
+      "_lock_version_": 1,
+      "_label_": "Launch 2"
+    }
+  }
+}

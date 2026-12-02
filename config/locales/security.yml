@@ -1,0 +1,113 @@
+---
+en:
+  activerecord:
+    attributes:
+      permission:
+        permissible_descendants: Descendants
+        permissible_self: Self
+  security:
+    actions:
+      add_user: Add user
+      join_group: Request to join group
+      login: Sign in
+      logout: Logout
+      reset_api_token: Reset API token
+      simulate: Simulate user
+      switch: Switch to
+    errors:
+      exceeds_parent_group: Exceeds what the parent group '%{group}' holds
+    labels:
+      email: Email address
+      enable_one_time_password: Enable one-time-password
+      login: Login
+      new_password: New password
+      new_password_confirmation: New password confirmation
+      new_user: "- New User -"
+      one_time_password: One time password
+      password: Password
+      password_confirmation: Password confirmation
+      password_new: New password
+      recovery_email: Recovery email address
+      reset_password_token: Reset password token
+    mailers:
+      notice_agent: Agent
+      notice_ip: IP address
+      notice_login: Login Notice from New Location
+      notice_login_footer: This notice will not be sent if you are using two-factor authentication
+      notice_login_subject: Notification of connection to your login '%{login}'
+      notice_password_reset: Password Reset Token
+      notice_password_reset_subject: Password reset token for login '%{login}'
+      notice_password_update: New Password Updated
+      notice_password_update_subject: Notification of new password updated for login '%{login}'
+      notice_referer: Referer
+      notice_time: Time
+    roles:
+      admin: Admin
+      manager: Manager
+      member: Member
+      supervisor: Supervisor
+    status:
+      added_user: Added user '%{user_label}' to group '%{group_label}'
+      api_token: Reset new API token for user '%{login}'
+    texts:
+      role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
+      api_token_title: New API Token (cannot be shown again)
+      group_join_title: Request to join group
+      group_join_text: You will be notified by email once your request has been processed.
+      immutable: Disable changes (eg. for 'oldstudent' user)
+      login_disabled: Account disabled!
+      login_failed: Invalid login or password
+      login_failed_otp: Invalid one time password
+      login_locked: Too many failed attempts.<br>Account locked for 5 minutes!
+      optional: Optional
+      password_matching: Password confirmation does not match
+      password_old: Cannot use old password
+      password_too_short: Password too short (minimum %{minimum} characters)
+      required: Required
+      reset_api_token_warning: This will create and return a new API token. The old one will no longer working.
+      reset_password: Reset your password
+      reset_password_disabled: Password reset is temporarily disabled. Please try again later.
+      reset_password_failed: Invalid login or email address
+      reset_password_help: Reset password token has been sent to the given email address. (don't forget to check the SPAM folder)
+      reset_password_token_expired: Reset password token expired. Please try again.
+      reset_password_token_failed: Invalid reset password token
+      session_ended: Session has ended. Please login again
+      session_expiring_title: Session expiring soon
+      session_expiring_text: Your session will expire in %{timeout} seconds due to inactivity
+      session_expired: Session has expired. Please login again
+      session_extend: Extend session
+      sso_connect: Connect with single sign-on
+      sso_failed: Single sign-on failed. Please try again.
+      sso_noconsent: Unable to connect without consent!
+      sso_unknown: No account uses this login.
+      update_password: Update new password
+      update_password_help: New password has been updated.
+  selects:
+    membership:
+      :status:
+        :normal: Normal
+        :pending: Pending
+        :rejected: Rejected
+vi:
+  security:
+    actions:
+      logout: Đăng xuất
+    labels:
+      email: Địa chỉ email
+      login: Đăng nhập
+      one_time_password: Mật khẩu OTP
+      password: Mật khẩu
+      password_confirmation: Xác nhận mật khẩu
+      password_new: Mật khẩu mới
+      recovery_email: Khôi phục địa chỉ email
+    texts:
+      login_disabled: Đăng nhập không cho phép
+      login_failed: Đăng nhập hoặc mật khẩu không đúng
+      login_failed_otp: Mật khẩu OTP không đúng
+      login_locked: Đăng nhập đã bị khóa
+      password_matching: Xác nhận mật khẩu không khớp
+      password_too_short: Mật khẩu quá ngắn (ít nhất %{minimum} ký tự)
+      reset_password: Đặt lại mật khẩu
+      session_expiring_title: Phiên chạy sắp hết hạn
+      session_expiring_text: Phiên chạy sắp hết hạn trong vòng %{timeout} giây nếu không hoạt động
+      session_expired: Phiên chạy đã hết hạn. Vui lòng đăng nhập lại

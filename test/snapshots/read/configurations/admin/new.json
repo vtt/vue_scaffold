@@ -1,0 +1,97 @@
+{
+  "status": 200,
+  "status_text": "Ready form to create configuration",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Configuration",
+      "path": "/en/configurations/new",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/configurations",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "category",
+          "label": "Category",
+          "value": "string",
+          "ui": "select",
+          "options": {
+            "select": {
+              "boolean": "Boolean",
+              "integer": "Integer",
+              "float": "Float",
+              "string": "String",
+              "json": "JSON"
+            },
+            "dependencies": [
+              "value"
+            ],
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "value",
+          "label": "Value",
+          "value": null,
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "label": "New (Configuration)",
+      "groups": []
+    }
+  }
+}

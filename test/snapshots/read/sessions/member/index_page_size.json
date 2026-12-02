@@ -1,0 +1,197 @@
+{
+  "status": 200,
+  "status_text": "Displaying session 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "create": {
+            "enabled": false,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/sessions/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "update": {
+            "enabled": false,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/sessions/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "mark": {
+            "enabled": false,
+            "type": ""
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/sessions/:id",
+            "icon": "fa-sign-out-alt",
+            "icon_batch": "fa-trash-alt",
+            "label": "Logout",
+            "order": 200
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/sessions",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/sessions/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          }
+        },
+        "list": {
+          "columns": [
+            "ip_address",
+            "login",
+            "url",
+            "client",
+            "updated_at"
+          ]
+        },
+        "columns": {
+          "ip_address": {
+            "css_class": "vs-center",
+            "label": "Ip address",
+            "options": {},
+            "ui": "string",
+            "sortable": true
+          },
+          "login": {
+            "label": "Login",
+            "options": {},
+            "ui": "string",
+            "sortable": true
+          },
+          "url": {
+            "label": "Url",
+            "options": {},
+            "ui": "string",
+            "sortable": true
+          },
+          "client": {
+            "label": "Client",
+            "options": {},
+            "ui": "string",
+            "sortable": true
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          }
+        },
+        "search": {
+          "text": [
+            "ip_address",
+            "login",
+            "client",
+            "url"
+          ],
+          "optional_columns": [],
+          "columns": [
+            "ip_address",
+            "login",
+            "url",
+            "client",
+            "updated_at"
+          ]
+        },
+        "model": "Session",
+        "route_key": "sessions",
+        "route_path": "/en/sessions",
+        "label": "Sessions"
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "ip_address": {
+            "style": null,
+            "value": ""
+          },
+          "login": {
+            "style": null,
+            "value": "member"
+          },
+          "url": {
+            "style": null,
+            "value": "http://www.example.com/en/sessions"
+          },
+          "client": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": false,
+            "delete": true,
+            "show": true
+          },
+          "_label_": "member",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 2,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "login",
+          "updated_at"
+        ],
+        "login": "sort-down",
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

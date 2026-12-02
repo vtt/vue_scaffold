@@ -1,0 +1,50 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "item": {
+      "id": "<uuid:1>",
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "location": {
+        "style": null,
+        "value": ""
+      },
+      "operator": {
+        "style": null,
+        "value": "System"
+      },
+      "event": {
+        "style": null,
+        "value": "created",
+        "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+      },
+      "data": {
+        "style": null,
+        "value": "Project",
+        "tooltip": {
+          "url": "/en/audits/<uuid:1>/details"
+        }
+      },
+      "children": {
+        "style": null,
+        "value": ""
+      },
+      "_actions_": {
+        "update": false,
+        "delete": false,
+        "show": true
+      },
+      "_label_": "created/Project/<uuid:2>",
+      "_lock_version_": null,
+      "_highlight_": false,
+      "_scaffold_": null,
+      "_panel_": null,
+      "_deleted_": false,
+      "_modified_": false
+    },
+    "_id_": "<uuid:1>"
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of help",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "parent",
+          "label": "Parent",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "name",
+          "label": "Name",
+          "value": "home",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "title",
+          "label": "Title",
+          "value": "Help",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "icon",
+          "label": "Icon",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "children",
+          "label": "Children",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "order",
+          "label": "Order",
+          "value": 0,
+          "ui": "integer",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "role",
+          "label": "Role",
+          "value": "Member",
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "readonly": true
+          }
+        },
+        {
+          "column": "public",
+          "label": "Public",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 1,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Help)"
+    }
+  }
+}

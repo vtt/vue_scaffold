@@ -1,0 +1,104 @@
+{
+  "status": 200,
+  "status_text": "Ready form to create group",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Group",
+      "path": "/en/groups/new",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/groups",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "batched": null,
+          "column": "parent",
+          "label": "Parent",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "parent_id",
+            "select": [
+              [
+                "<uuid:1>",
+                "Translation: English"
+              ],
+              [
+                "<uuid:2>",
+                "Projects: Administrators"
+              ],
+              [
+                "<uuid:3>",
+                "Projects: Apollo"
+              ],
+              [
+                "<uuid:4>",
+                "Projects: Gemini"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "label": "New (Group)",
+      "groups": []
+    }
+  }
+}

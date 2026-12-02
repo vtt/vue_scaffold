@@ -1,0 +1,42 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit session 'admin'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Session",
+      "path": "/en/sessions/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/sessions/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Session)",
+      "components": [
+        {
+          "batched": null,
+          "column": "session_id",
+          "label": null,
+          "value": "<session_id>",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": []
+    }
+  }
+}

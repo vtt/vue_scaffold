@@ -1,0 +1,152 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of permission",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "group",
+          "label": "Group",
+          "value": "Projects: Apollo",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "name",
+          "label": "Name",
+          "value": "create",
+          "ui": "string",
+          "options": {
+            "dependencies": [
+              "permissible_self"
+            ],
+            "select": {
+              "create": "create",
+              "read": "read",
+              "update": "update",
+              "delete": "delete",
+              "recycle": "recycle",
+              "expunge": "expunge",
+              "recover": "recover",
+              "serialize": "serialize",
+              "deserialize": "deserialize",
+              "comment": "comment"
+            },
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "item_type",
+          "label": "Item type",
+          "value": "Project",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "item",
+          "label": "Item",
+          "value": "Apollo",
+          "ui": "string",
+          "options": {
+            "dependencies": [
+              "permissible_self"
+            ],
+            "readonly": true
+          }
+        },
+        {
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "permissible_self",
+          "label": "Self",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "permissible_descendants",
+          "label": "Descendants",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 1,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Permission)"
+    }
+  }
+}

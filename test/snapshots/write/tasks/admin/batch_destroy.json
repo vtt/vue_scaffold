@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "status_text": "Batch (2): Deleted tasks",
+  "body": {
+    "_refresh_": true,
+    "_unmark_": true
+  }
+}

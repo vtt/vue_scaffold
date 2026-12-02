@@ -1,0 +1,79 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit translation 'en : activerecord.attributes.audit.children'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Translation",
+      "path": "/en/translations/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/translations/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Translation)",
+      "components": [
+        {
+          "batched": null,
+          "column": "language",
+          "label": "Language",
+          "value": "en",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "code",
+            "select": [
+              [
+                "en",
+                "en : English"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "key",
+          "label": "Key",
+          "value": "activerecord.attributes.audit.children",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "value",
+          "label": "Value",
+          "value": "Details",
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

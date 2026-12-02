@@ -1,0 +1,394 @@
+{
+  "status": 200,
+  "status_text": "Displaying configurations 1-2 of 10",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "name",
+            "category",
+            "description",
+            "value",
+            "permissions",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "name": {
+            "css_class": "vs-tight",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "category": {
+            "css_class": "vs-tight",
+            "search_ui": "select",
+            "options": {
+              "select": {
+                "boolean": "Boolean",
+                "integer": "Integer",
+                "float": "Float",
+                "string": "String",
+                "json": "JSON"
+              },
+              "dependencies": [
+                "value"
+              ],
+              "placeholder": ""
+            },
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Category",
+            "ui": "select"
+          },
+          "value": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "text",
+            "label": "Value",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "text"
+          },
+          "description": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Description",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "model": "Configuration",
+        "route_key": "configurations",
+        "route_path": "/en/configurations",
+        "label": "Configurations",
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "name",
+            "category",
+            "description",
+            "value",
+            "updated_at"
+          ],
+          "text": [
+            "name",
+            "category",
+            "description",
+            "value"
+          ]
+        },
+        "recycle": {
+          "empty": true
+        },
+        "actions": {
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/configurations/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/configurations",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/configurations/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/configurations/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/configurations/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/configurations/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/configurations/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/configurations/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/configurations/deserialize_overwrite"
+          }
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "name": {
+            "style": null,
+            "value": "site_email"
+          },
+          "category": {
+            "style": null,
+            "value": "string"
+          },
+          "description": {
+            "style": null,
+            "value": "Sender address of the emails this site sends (empty: webmaster@ the site_host)."
+          },
+          "value": {
+            "style": null,
+            "value": "webmaster@profile.local"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "site_email",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "name": {
+            "style": null,
+            "value": "site_host"
+          },
+          "category": {
+            "style": null,
+            "value": "string"
+          },
+          "description": {
+            "style": null,
+            "value": "Host name used in links in emails (empty: this server's name)."
+          },
+          "value": {
+            "style": null,
+            "value": "profile.local"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "site_host",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 2,
+        "total": 10,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

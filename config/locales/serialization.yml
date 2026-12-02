@@ -1,0 +1,20 @@
+---
+en:
+  serialization:
+    counts: "%{created} added, %{updated} updated, %{skipped} kept as they were"
+    encryption_mismatch: Unable to decrypt. Check the serialization_encryption_key setting under Configurations (it must be the one the file was exported with)
+    export: Export
+    export_all: Export all
+    failure: Import failed
+    import_new: Import (keep existing records)
+    import_overwrite: Import (overwrite existing records)
+    json_invalid: Not an export file of this application
+    model_mismatch: This file holds records of another kind than %{model}
+    nothing_changed: The import stopped at this problem; nothing was imported, the database is unchanged.
+    reference_missing: "%{model} %{column}: %{target} (%{key}) is not in this database"
+    success: Import finished
+    unauthorized: not allowed (permission deserialize)
+    unknown_association: "%{name} is not known here"
+    version_mismatch: Export format version %{version} is not supported
+vi:
+  serialization:

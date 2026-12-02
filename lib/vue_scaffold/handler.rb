@@ -1,0 +1,900 @@
+require 'vue_scaffold/handler/recycling'
+require 'vue_scaffold/handler/serialization'
+
+module VueScaffold
+  # Transport-independent scaffold request handling: list/search/sort/paging,
+  # show, forms, create/update/destroy (single and batch) and the recycle bin.
+  #
+  # An adapter (the HTTP controller concern now, the ActionCable channel later)
+  # builds an engine per request from a context and calls #prepare then
+  # #perform; the engine returns a Result instead of rendering.
+  #
+  # Per-model behavior comes from the model (see VueScaffold::Model): configuration,
+  # `<action>_authorized_for?`, and the ScaffoldColumns / ScaffoldActions
+  # modules, which are mixed into the engine so their methods share its state
+  # (@user, @record, @config, @count_maps, @records, ...).
+  class Handler
+    include Rails.application.routes.url_helpers
+    include Recycling
+    include Serialization
+
+    Result = Struct.new(:status, :json, keyword_init: true)
+
+    attr_reader :model, :action, :params, :session, :path, :verb, :user, :current_user,
+                :config, :record, :json, :status, :result,
+                :nesting, :nesting_parent_id, :nesting_parent_model, :nesting_parent_record,
+                :nesting_parent_association, :nesting_parent_inverse_association,
+                :nesting_parent_inverse_association_column
+
+    # params:  ActionController::Parameters for the call
+    # session: hash-like per-session store (page size, preferences, simulated user)
+    # path:    request path the client uses to refresh forms
+    # verb:    'GET', 'POST', 'PUT', 'DELETE' (custom actions may serve a form and its submit)
+    def initialize(model:, action:, params:, session:, path:, verb:, user:, current_user:)
+      @model = model
+      @action = action.to_s
+      @params = params
+      @session = session
+      @path = path
+      @verb = verb.to_s.upcase
+      @user = user
+      @current_user = current_user
+      @json = {}
+      @status = nil
+      @result = nil
+      extend VueScaffold::Columns
+      use_model_columns(@model)
+      model_modules(@model, :ScaffoldActions).each { |m| extend m }
+    end
+
+    # Makes a model's column values available, e.g. when an action renders
+    # another model's record (audit details).
+    def use_model_columns(model)
+      model_modules(model, :ScaffoldColumns).each { |m| extend m }
+    end
+
+    # ScaffoldColumns / ScaffoldActions defined by the model class or by its
+    # included concerns (e.g. VueScaffold::Models::User), most generic first so
+    # the class's own definitions win.
+    def self.model_modules(model, name)
+      model.ancestors.take_while { |a| a != ActiveRecord::Base }
+           .select { |a| a.const_defined?(name, false) }
+           .map { |a| a.const_get(name, false) }
+           .reverse
+    end
+
+    def model_modules(model, name) = self.class.model_modules(model, name)
+
+    def default_url_options = { locale: I18n.locale }
+
+    # Request action name, for column code written against controller helpers.
+    def action_name = @action
+
+    # Loads the record, parses nesting and authorizes the action. Returns a
+    # Result when the call must stop here, nil otherwise.
+    def prepare
+      @config = @model.vs_normalized_config.deep_dup
+      if params[:id] && params[:id].to_s != '0' && !@action.include?('recycle_')
+        @record = @model.find_by(id: params[:id])
+        return halt(:not_found) unless @record
+      end
+      decode_batch_marks
+      vs_action = VueScaffold::Model.vs_action(@action)
+      @json['_execjs_'] = @config[vs_action]['execjs'] if @config[vs_action].try(:key?, 'execjs')
+      # checking for nesting parameters
+      @nesting = JSON.parse(params['_nesting_']) rescue nil
+      if @nesting.is_a?(Hash)
+        @nesting_parent_id = @nesting['parent_id']
+        @nesting_parent_model = @nesting['parent'].safe_constantize
+        return halt(:bad_request) unless @nesting_parent_model
+        @nesting_parent_record = @nesting_parent_model.find_by(id: @nesting_parent_id)
+        return halt(:bad_request) unless @nesting_parent_record
+        @nesting_parent_association = @nesting_parent_model.reflections[@nesting['association']]
+        return halt(:bad_request) unless @nesting_parent_association
+        @nesting_parent_inverse_association = @nesting_parent_association.inverse_of
+        @nesting_parent_inverse_association_column = @nesting_parent_inverse_association.name.to_s if @nesting_parent_inverse_association
+      end
+      if @model.respond_to?("#{vs_action}_authorized_for?", true)
+        # NOTE: @nested_parent_record is never set (long-standing typo for
+        # @nesting_parent_record), so create is authorized at model level here;
+        # the model's authorization checks the parent when the record is saved.
+        return unauthorized unless @model.send("#{vs_action}_authorized_for?", @user, vs_action == 'create' ? @nested_parent_record : @record, { nesting: @nesting, nesting_parent: @nesting_parent_record })
+      end
+      nil
+    end
+
+    # Runs a scaffold action (index, show, new, create, edit, update, destroy,
+    # recycle_*) or a model custom action (ScaffoldActions#action_<name>).
+    def perform(name)
+      method = "action_#{name}"
+      raise ArgumentError, "unknown scaffold action #{name} for #{@model.name}" unless respond_to?(method, true)
+      send(method)
+      @result || respond(@json, :ok)
+    end
+
+    # Marked rows (`_batch_`) arrive as objects in a body, but as JSON strings
+    # in a query (GET), like _nesting_; actions always see objects.
+    def decode_batch_marks
+      marks = params['_batch_']
+      return unless marks.is_a?(Array) && marks.any?(String)
+      params['_batch_'] = marks.map { |m| m.is_a?(String) ? (JSON.parse(m) rescue m) : m }
+    end
+
+    def respond(json, status = :ok)
+      @result = Result.new(status: status, json: json)
+    end
+
+    def halt(status)
+      @result = Result.new(status: status, json: nil)
+    end
+
+    # Refused: 403 when signed in but not allowed (the client shows a message),
+    # 401 when nobody is signed in (the client opens the login dialog).
+    def unauthorized
+      respond(@json, refusal_status)
+    end
+
+    def refusal_status
+      @user ? :forbidden : :unauthorized
+    end
+
+    # list
+    def action_index
+      @query ||= @model.vs_list_scope(nesting: @nesting, params: params) if @model.respond_to?(:vs_list_scope)
+      @query ||= @model.unscoped
+      filter_list_config
+      if @model.respond_to?(:authorized_query)
+        @query = @query.merge(@model.authorized_query(@user))
+        return halt(refusal_status) if VueScaffold.denied_query?(@query)
+      end
+      if @record
+        @query = @query.where(id: @record.id)
+      else
+        @query = @query.merge(@nesting_parent_record.send(@nesting_parent_association.name).unscope(:order)) if @nesting_parent_association
+        # includes associations from config
+        @query = @query.includes(@config['includes']) if @config.key?('includes')
+        # includes all non-polymorphic belongs_to associations for eager loading
+        @query = @query.includes(@model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if @config['list']['columns'].include?(assoc.name.to_s) && assoc.options[:class_name] != @model.name && !assoc.options.key?(:polymorphic) }.compact)
+        # checking for search parameters
+        @searching = JSON.parse(params['_searching_']) rescue {}
+        @searching = {} unless @searching.is_a?(Hash)
+        @searching['columns'] = {} unless @searching['columns'].is_a?(Hash)
+        @searching['text'] = '' unless @searching['text'].is_a?(String)
+        # search conditions go into a subquery of record ids, so joins (to
+        # has-many associations too) never repeat a record in the list
+        searched = @model.unscoped
+        searching = false
+        if @searching['columns'].count > 0
+          # process advanced search options
+          @searching['columns'].each do |k,v|
+            next unless v.is_a?(Hash)
+            next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
+            next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k) || @config['columns'][k]['search_sql'].blank?
+            searched = search_joins(searched, k)
+            searched = search_condition(searched, search_sql_for(k), v, @config['columns'][k]['search_ui'].to_s)
+            searching = true
+          end
+        end
+        if @searching['text'].length > 0
+          # process text search (outer joins: a record whose association is
+          # empty still matches on its other columns)
+          search_text_sql = []
+          @config['search']['text'].each do |col|
+            next unless @config['columns'].key?(col) && @config['columns'][col]['search_sql'].present?
+            searched = search_joins(searched, col)
+            search_text_sql << search_sql_for(col)
+          end
+          pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@searching['text'])}%"
+          if search_text_sql.count > 0
+            searched = searched.where("concat(#{search_text_sql.join(",'#{@config['search']['delimiter'] || ' '}',")}) ILIKE ?", pattern)
+            searching = true
+          end
+        end
+        if searching
+          key = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(@model.primary_key)}"
+          @query = @query.where("#{key} IN (#{searched.select(Arel.sql(key)).to_sql})")
+        end
+        # query should be constrained by search and authorization from here
+        # get count before applying sorting
+        VueScaffold.debug "sql = #{@query.to_sql}"
+        @count = @query.distinct.count
+        # checking for user sort parameters
+        @sorting = JSON.parse(params['_sorting_']) rescue {}
+        @sorting = {} unless @sorting.is_a?(Hash)
+        user_sorting = []
+        if @sorting['_order_'].is_a?(Array)
+          @sorting['_order_'].each do |col|
+            next unless @config['columns'].key?(col) && @config['columns'][col]['sortable']
+            direction = @sorting[col] == 'sort-down' ? 'asc' : 'desc'
+            if @config['columns'].key?(col) && @config['columns'][col].key?('sort_sql')
+              user_sorting << Arel.sql("#{@config['columns'][col]['sort_sql']} #{direction}")
+            elsif @model.columns_hash.key?(col)  # database column sorting
+              user_sorting << { col => direction }
+            elsif @config['columns'][col].key?('association') && @config['columns'][col]['association']['multiple'] # has_many association sorting
+              @query = @query.left_joins(col.to_sym).group(:id)
+              user_sorting << Arel.sql("COUNT(#{@model.reflections[col].table_name}.id) #{direction}")
+            end
+          end
+          @query = @query.reorder(user_sorting + sort_tie_breakers) if user_sorting.count > 0
+        end
+        # check for default sort parameters
+        if user_sorting.count == 0 && @config['sorting'].is_a?(Hash) && @config['sorting'].count > 0
+          config_sorting = []
+          @sorting['_order_'] ||= []
+          @config['sorting'].each do |k,v|
+            next if !@config['columns'].key?(k) || !@config['columns'][k]['sortable']
+            if @config['columns'].key?(k) && @config['columns'][k].key?('sort_sql')
+              config_sorting << Arel.sql("(#{@config['columns'][k]['sort_sql']}) #{v}")
+            elsif @model.columns_hash.key?(k)  # database column sorting
+              config_sorting << { k => v }
+            elsif @config['columns'][k].key?('association') && @config['columns'][k]['association']['multiple'] # has_many association sorting
+              @query = @query.left_joins(k.to_sym).group(:id)
+              config_sorting << Arel.sql("COUNT(#{@model.reflections[k].table_name}.id) #{v}")
+            end
+            if v.to_s.downcase == 'asc'
+              @sorting[k] = 'sort-down'
+            elsif v.to_s.downcase == 'desc'
+              @sorting[k] = 'sort-up'
+            end
+            @sorting['_order_'] << k
+          end
+          @sorting['_default_'] = true
+          @query = @query.reorder(config_sorting + sort_tie_breakers) if config_sorting.length > 0
+        end
+        # pagination
+        @pagination = JSON.parse(params['_pagination_']).slice('page', 'size') rescue {}
+        @pagination = {} unless @pagination.is_a?(Hash)
+        pagination_size = @pagination['size'].to_s.to_i
+        session['page_size'] = pagination_size if pagination_size > 0 && pagination_size <= 100
+        pagination_size = (@user.try(:data).try(:[], 'preferences').try(:[], 'page_size') || session['page_size']  || 25).to_i if pagination_size <= 0 || pagination_size > 100
+        pagination_page = @pagination['page'].to_s.to_i
+        pagination_page = @count if pagination_page < 0
+        if pagination_page * pagination_size >= @count
+          page = @count / pagination_size
+          page = page + 1 unless @count % pagination_size == 0
+          pagination_page = page
+        end
+        pagination_page = 1 if pagination_page == 0
+        pagination_start = ((pagination_page - 1) * pagination_size) + 1
+        pagination_start = @count if pagination_start > @count
+        pagination_stop = ((pagination_page - 1) * pagination_size ) + pagination_size
+        pagination_stop = @count if pagination_stop > @count
+        @pagination['page'] = pagination_page
+        @pagination['size'] = pagination_size
+        @pagination['total'] = @count
+        @pagination['text'] = I18n.t('scaffold.view.pagination')
+        @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
+      end
+      @records = @query.to_a
+      @query_ids = @records.map(&:id)
+      items = []
+      @records.each do |record|
+        item = get_list_column_values(record)
+        # check authorization for member actions
+        actions = {}
+        batchable = false
+        @list_config['actions'].each do |k,v|
+          next if !v || k == 'mark' || (v['member'] != true && v['type'] != 'member')
+          if @model.respond_to?("#{k}_authorized_for?", true)
+            actions[k] = v['enabled'] == false ? false : @model.send("#{k}_authorized_for?", @user, record, { constraints: @query_ids, nesting: @nesting })
+          else
+            actions[k] = true
+          end
+          batchable = true if actions[k] && v['batch']
+        end
+        item['_actions_'] = actions
+        item['_label_'] = record.to_label
+        item['_lock_version_'] = record.try(:lock_version)
+        item['_highlight_'] = false
+        item['_mark_'] = false if batchable
+        item['_scaffold_'] = nil
+        item['_panel_'] = nil
+        item['_deleted_'] = false
+        item['_modified_'] = false
+        items << item
+      end
+      if params.key?('id')  # update row
+        @json.merge!({ item: items.first, '_id_': @record.id })
+      elsif params.key?('_select_') # ajax select
+        @json['items'] = items
+      else
+        @status = I18n.t('scaffold.status.listing', label: VueScaffold.human_model_name(@model, count: @count).downcase, start: pagination_start, stop: pagination_stop, total: @count)
+        @json.merge!({
+          '_scaffold_': {
+            config: @list_config,
+            items: items,
+            nesting: @nesting,
+            pagination: @pagination,
+            preferences: @user ? @user.data['preferences'].try(:[], @model.name) : session['preferences'].try(:[], @model.name),
+            searching: @searching,
+            sorting: @sorting
+          }
+        })
+      end
+      respond(@json, :ok)
+    end
+
+    def action_show
+      return halt(:not_found) unless @record
+      return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
+      @status = I18n.t('scaffold.status.showing', label: @model.model_name.human.downcase)
+      @json['_panel_'] = { 'nesting': !!params['_id_'], id: params['_id_'] || @record.id, components: get_show_components, groups: @config['show']['groups'], label: "#{I18n.t('scaffold.actions.show')} (#{@model.model_name.human})" }
+      respond(@json, :ok)
+    end
+
+    def action_new
+      return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'create')
+      record = @model.new
+      create_button = { label: I18n.t('scaffold.buttons.create'), method: 'POST', url: @model.vs_collection_path, primary: true }
+      if @nesting_parent_inverse_association_column
+        # the parent, and the nesting (authorization may depend on the parent row)
+        create_button['params'] = { @nesting_parent_inverse_association.foreign_key => @nesting_parent_id, '_nesting_' => params['_nesting_'] }
+        if @nesting_parent_inverse_association.foreign_type
+          create_button['params'][@nesting_parent_inverse_association.foreign_type] = @nesting_parent_model.name
+          record[@nesting_parent_inverse_association.foreign_type] = @nesting_parent_model.name
+          record[@nesting_parent_inverse_association.foreign_key] = @nesting_parent_id
+        end
+      end
+      cancel_button = { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
+      buttons = [ create_button, cancel_button ]
+      opt = {}
+      if params['_refresh_']
+        hash = JSON.parse(params['_refresh_']) rescue {}
+        hash.each do |k,v|
+          next unless record.respond_to?("#{k}=")
+          record.send("#{k}=", v['value']) if v.key?('value')
+          opt[:offset] = v['offset'] if v.key?('offset')
+          opt[:search] = v['search'] if v.key?('search')
+        end
+      end
+      @status = I18n.t('scaffold.status.creating', label: @model.model_name.human.downcase)
+      @json['_panel_'] = { id: nil, model: @model.name, path: @path, buttons: buttons, components: get_form_components(record, 'create', opt), label: "#{I18n.t('scaffold.actions.create')} (#{@model.model_name.human})", groups: @config['create']['groups'] }
+      respond(@json, :ok)
+    end
+
+    def action_create
+      return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'create')
+      valid_columns = []
+      @config['create']['columns'].each do |col|
+        assoc = @model.reflections[col]
+        if assoc && assoc.macro == :belongs_to
+          valid_columns << assoc.foreign_key
+          valid_columns << assoc.foreign_type if assoc.foreign_type
+        else
+          valid_columns << col
+        end
+      end
+      authorized_params = []
+      params.keys.each do |k|
+        next unless valid_columns.include?(k)
+        next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'create', k)
+        authorized_params << k
+      end
+      authorized_params = params.permit(authorized_params)
+      record = @model.new(authorized_params)
+      return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
+      return unauthorized if unreadable_parent?(record)
+      if record.save
+        @status = I18n.t('scaffold.status.created', label: "#{@model.model_name.human.downcase} '#{record.to_label}'")
+        @json['_refresh_'] = true
+        respond(@json, :created)
+      else
+        @json['errors'] = record.errors
+        respond(@json, :not_acceptable)
+      end
+    end
+
+    def action_edit
+      if @record
+        return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
+        buttons = [
+          { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
+          { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
+        ]
+        if params['_refresh_']
+          hash = JSON.parse(params['_refresh_']) rescue {}
+          hash.each do |k,v|
+            next unless @record.respond_to?("#{k}=")
+            @record.send("#{k}=", v['value']) if v.key?('value')
+          end
+        end
+        components = get_form_components(@record, 'update')
+        @status = I18n.t('scaffold.status.editting', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
+        @json['_panel_'] = { id: @record.id, model: @model.name, path: @path, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human})", components: components, groups: @config['update']['groups'] }
+        @json['_panel_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
+      elsif params['_batch_']
+        buttons = [
+          { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: 0), primary: true },
+          { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
+        ]
+        if params['_refresh_']
+          hash = JSON.parse(params['_refresh_']) rescue {}
+          hash.each do |k,v|
+            next unless @model.columns_hash.key?(k)
+            instance_variable_set("@#{k}", v['value']) if v.key?('value')
+          end
+        end
+        @status = "#{I18n.t('scaffold.batch.label')}: #{I18n.t('scaffold.status.editting', label: @model.model_name.human.downcase)}"
+        @json['_panel_'] = { id: nil, model: @model.name, path: @path, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true), groups: @config['update']['groups'], batch: true }
+      end
+      respond(@json, :ok)
+    end
+
+    def action_update
+      authorized_params = []
+      valid_columns = []
+      if @record
+        # pre-change authorization check
+        return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
+        @config['update']['columns'].each do |col|
+          assoc = @model.reflections[col]
+          if assoc && assoc.macro == :belongs_to
+            valid_columns << assoc.foreign_key.to_s
+          else
+            valid_columns << col
+          end
+        end
+        authorized_params << 'lock_version'
+        params.keys.each do |k|
+          next unless valid_columns.include?(k)
+          next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
+          authorized_params << k
+        end
+        update_data = params.permit(authorized_params)
+        begin
+          @record.assign_attributes(update_data)
+          # post-change authorization check
+          return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
+          return unauthorized if unreadable_parent?(@record)
+          if @record.save
+            @status = I18n.t('scaffold.status.updated', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
+            updated_attributes = get_list_column_values(@record)
+            updated_attributes['_lock_version_'] = @record.lock_version if @record.respond_to?('lock_version')
+            updated_attributes['_label_'] = @record.to_label
+            @json['_id_'] = @record.id
+            @json['item'] = updated_attributes
+            respond(@json, :ok)
+          else
+            @json['errors'] = @record.errors
+            respond(@json, :not_acceptable)
+          end
+        rescue ActiveRecord::StaleObjectError
+          @record.reload
+          @json['conflicts'] = @record.attributes.slice(*update_data.keys)
+          respond(@json, :conflict)
+        end
+      elsif params['_batch_'].is_a?(Array) # batch update
+        @config['batch']['columns'].each do |col|
+          assoc = @model.reflections[col]
+          if assoc && assoc.macro == :belongs_to
+            valid_columns << assoc.foreign_key
+          else
+            valid_columns << col
+          end
+        end
+        params.keys.each do |k|
+          next unless valid_columns.include?(k)
+          next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
+          authorized_params << k
+        end
+        batch_update_data = params.permit(authorized_params)
+        errors = []
+        count = 0
+        params['_batch_'].each do |hash|
+          record = @model.find_by(id: hash['id'])
+          record.try(:assign_attributes, batch_update_data)
+          if record.nil?
+            errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.not_found'))
+          elsif record.try(:lock_version) != hash['lock_version']
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
+          elsif (record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
+          elsif record.save
+            count = count + 1
+          else
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.update'))
+          end
+        end
+        @status = "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('scaffold.status.updated', label: VueScaffold.human_model_name(@model, count: count).downcase)}"
+        @json['_refresh_'] = true
+        @json['_unmark_'] = true
+        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_update'), text: errors.join('<br>') } if errors.count > 0
+        respond(@json, :ok)
+      else
+        halt(:not_found)
+      end
+    end
+
+    def action_destroy
+      if @record
+        return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'delete')
+        if @record.try(:lock_version) != params['lock_version']
+          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: "#{I18n.t('scaffold.errors.stale_record')}: #{@record.to_label}" }
+        elsif @record.destroy
+          @json['_refresh_'] = true
+          @status = I18n.t('scaffold.status.deleted', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
+        else
+          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: [ @record.to_label, @record.errors.full_messages.to_sentence.presence ].compact.join(': ') }
+        end
+        respond(@json, :ok)
+      elsif params['_batch_'].is_a?(Array) # batch destroy
+        errors = []
+        count = 0
+        params['_batch_'].each do |hash|
+          record = @model.find_by(id: hash['id'])
+          if record.nil?
+            errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.not_found'))
+          elsif record.try(:lock_version) != hash['lock_version']
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
+          elsif record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'delete')
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
+          elsif record.destroy
+            count = count + 1
+          else
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence.presence || I18n.t('scaffold.errors.delete'))
+          end
+        end
+        @status = "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('scaffold.status.deleted', label: VueScaffold.human_model_name(@model, count: count).downcase)}"
+        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_delete'), text: errors.join('<br>') } if errors.count > 0
+        @json['_refresh_'] = true
+        @json['_unmark_'] = true
+        respond(@json, :ok)
+      else
+        halt(:not_found)
+      end
+    end
+
+    def filter_list_config
+      @list_config = @config.deep_dup
+      ['batch', 'create', 'update', 'show', 'sorting'].each { |k| @list_config.delete(k) }
+      # the parent's column, left out of a nested list (also when it has no rows yet)
+      inverse = @nesting_parent_inverse_association_column
+      @list_config['columns'][inverse]['association']['model'] ||= @nesting_parent_model.name if inverse && @list_config.dig('columns', inverse, 'association')
+      @list_config['columns'].each do |col, data|
+        if @list_config['list']['columns'].include?(col) || @list_config['search']['columns'].include?(col) || @list_config['search']['optional_columns'].include?(col)
+          data.delete('type')
+          data.delete('form_ui')
+          data.delete('unique')
+          data.delete('match')
+          data.delete('search_sql')
+          data.delete('sort_sql')
+        else
+          @list_config['columns'].delete(col)
+        end
+        @list_config['search'].delete('joins')
+        @list_config['search'].delete('delimiter')
+      end
+      if @list_config.key?('recycle') && @model.respond_to?(:recycle_list_authorized_for?)
+        if @model.recycle_list_authorized_for?(@user)
+          audit_query = Audit.unscoped.where(event: 'deleted', item_type: @model.name, parent_id: nil)
+          audit_query = audit_query.where("data->'attributes'->>'#{@nesting_parent_association.foreign_key}' = ?", @nesting_parent_id) if @nesting_parent_association
+          @list_config['recycle']['empty'] = (audit_query.count == 0)
+        else
+          @list_config.delete('recycle')
+        end
+      end
+      if @model.respond_to?(:authorized_column_for?)
+        # remove unauthorized columns
+        @config['list']['columns'].each do |col|
+          unless @model.authorized_column_for?(@user, 'read', col)
+            @list_config['list']['columns'].delete(col)
+          end
+        end
+      end
+      markable = false
+      # remove unauthorized actions
+      @config['actions'].each do |action, v|
+        next if action == 'mark' || !@model.respond_to?("#{action}_authorized_for?", true)
+        if @model.send("#{action}_authorized_for?", @user, nil, { nesting: @nesting, nesting_parent: @nesting_parent_record })
+          markable = true if v['enabled'] && v['batch']
+        else
+          @list_config['actions'].delete(action)
+        end
+      end
+      @list_config['actions']['mark']['enabled'] = markable if @list_config['actions']['mark']['enabled']
+      @list_config
+    end
+
+    def get_list_column_values(record)
+      @list_config ||= filter_list_config
+      # get count maps
+      @count_maps ||= begin
+        map = {}
+        @model.reflect_on_all_associations(:has_many).each do |assoc|
+          next if !@list_config['list']['columns'].include?(assoc.name.to_s)
+          map[assoc.name.to_s] = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name).merge(assoc.klass.authorized_query(@user)).group(:id).count(:id)
+        end
+        map
+      end
+      item = { id: record.id }
+      @list_config['list']['columns'].each do |col|
+        if col == @nesting_parent_inverse_association_column
+          @list_config['columns'][col]['association']['model'] ||= @nesting_parent_model.name
+          next
+        end
+        if respond_to?("#{@model.model_name.singular}_#{col}_column")  # model column value
+          item[col] = send("#{@model.model_name.singular}_#{col}_column", record, @config['columns'][col])
+        elsif respond_to?("#{col}_column")  # shared column value
+          item[col] = send("#{col}_column", record, @config['columns'][col])
+        elsif @config['columns'][col].key?('association')
+          if @config['columns'][col]['association']['multiple']
+            value = @count_maps[col][record.id] || 0
+            link = @config['columns'][col]['association']['model'].safe_constantize.try(:authorized_for?, @user, value > 0 ? 'read' : 'create')
+            item[col] = { 'style' => nil, 'value' => value, 'link' => link }
+          else
+            assoc_record = record.send(col)
+            if assoc_record
+              if @config['columns'][col]['association']['polymorphic']
+                item['_routes_'] ||= {}
+                item['_routes_'][col] = assoc_record.class.vs_collection_path
+              end
+            end
+            # its name only to whoever may read it (asked once for the page's records)
+            readable = association_readable?(assoc_record, association_page_ids(col))
+            item[col] = { 'style' => nil, 'value' => (assoc_record.to_label if readable), id: (assoc_record.id if readable), link: (true if readable && assoc_record.respond_to?(:authorized_for?)) }
+          end
+        else
+          item[col] = { 'style' => nil, 'value' => record.send(col) }
+        end
+      end
+      item
+    end
+
+    def get_show_components
+      components = []
+      @config['show']['columns'].each do |col|
+        ui = @config['columns'][col]['ui']
+        next if ui.nil? || col == @nesting_parent_inverse_association_column
+        next if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
+        next if col == 'permissions' && !@user.try(:admin?) && !['Group', 'User'].include?(@model.name)
+        options = @config['columns'][col]['options'] || {}
+        options['readonly'] = true
+        if respond_to?("#{@model.model_name.singular}_#{col}_show_column")  # model column show value
+          ui = 'string'
+          value = send("#{@model.model_name.singular}_#{col}_show_column", @record, @config['columns'][col])
+        elsif respond_to?("#{col}_show_column")  # shared column show value
+          ui = 'string'
+          value = send("#{col}_show_column", @record, @config['columns'][col])
+        elsif respond_to?("#{@model.model_name.singular}_#{col}_column")  # model column value
+          ui = 'string'
+          helper_result = send("#{@model.model_name.singular}_#{col}_column", @record, @config['columns'][col])
+          value = (helper_result['value'] || helper_result[:value]) rescue nil
+        elsif respond_to?("#{col}_column")  # shared column value
+          ui = 'string'
+          helper_result = send("#{col}_column", @record, @config['columns'][col])
+          value = (helper_result['value'] || helper_result[:value]) rescue nil
+        elsif @config['columns'][col].key?('association')
+          if @config['columns'][col]['association']['multiple']
+            relation = @record.send(col)
+            klass = relation.try(:klass)
+            # only the records the user may read
+            if klass && !@user.try(:admin?) && !VueScaffold.public_model?(klass)
+              relation = relation.none if VueScaffold.unruled_model?(klass) # admins only
+              relation = relation.where(klass.primary_key => klass.authorized_query(@user, 'read').unscope(:order).select(klass.primary_key)) if klass.respond_to?(:authorized_query)
+            end
+            value = relation.try(:count)
+          else
+            associated = @record.send(col)
+            value = (associated.to_label if association_readable?(associated))
+          end
+        elsif ui.to_s == 'select'
+          ui = 'string'
+          value = options.key?('select') ? options['select'][@record[col].to_s] : @record.send(col)
+        else
+          value = @record.send(col)
+        end
+        components << { 'column' => col, 'label' => @config['columns'][col]['label'], 'value' => value, 'ui' => ui, 'options' => options }
+      end
+      components
+    end
+
+    def get_form_components(record, action, opt = {})
+      components = []
+      columns = @config[action]['columns'] rescue []
+      columns = (@config['batch']['columns'] rescue []) if opt[:batch]
+      columns.each do |col|
+        next if @model.columns_hash.key?(col) && @model.respond_to?(:authorized_column_for?) && (!@model.authorized_column_for?(@user, action, col) || (record && !record.authorized_column_for?(@user, action, col)))
+        ui = @config['columns'][col]['form_ui']
+        next if ui.nil? || col == @nesting_parent_inverse_association_column
+        options = @config['columns'][col]['options'] || {}
+        options['description'] = @config['columns'][col]['description']
+        options['required'] = @config['columns'][col]['required']
+        options['error'] = nil
+        options['input'] = false
+        if respond_to?("#{@model.model_name.singular}_#{col}_form_column")  # model column form value
+          form_data = send("#{@model.model_name.singular}_#{col}_form_column", record, @config['columns'][col].merge(opt))
+          ui = form_data['ui']
+          value = form_data['value']
+          options.merge!(form_data['options']) if form_data.key?('options')
+        elsif respond_to?("#{col}_form_column")  # shared column form value
+          form_data = send("#{col}_form_column", record, @config['columns'][col].merge(opt))
+          ui = form_data['ui']
+          value = form_data['value']
+          options.merge!(form_data['options']) if form_data.key?('options')
+        elsif @config['columns'][col].key?('association')
+          next if @config['columns'][col]['association']['multiple']
+          assoc = @model.reflections[col]
+          options['column'] = assoc.foreign_key
+          if @config['columns'][col]['association']['polymorphic']
+            assoc_names ||= begin
+              names = []
+              ActiveRecord::Base.descendants.each do |m|
+                next if m.abstract_class || !VueScaffold.named_model?(m) || !(m.table_exists? rescue false) # a model without a table offers nothing
+                m.reflect_on_all_associations(:has_many).each do |m_assoc|
+                  names << m.name if m_assoc.options[:as] && m_assoc.klass == @model
+                end
+              end
+              names
+            end
+            poly_column = @model.reflections[col].foreign_type
+            poly_type = record ? record[poly_column] : instance_variable_get("@#{poly_column}")
+            poly_options = {
+              required: options['required'] || !@model.columns_hash[poly_column].null,
+              error: nil,
+              input: false,
+              column: poly_column,
+              dependencies: [ col ],
+              select: assoc_names.sort.map { |m| [m, m] }
+            }
+            select_model = poly_type.safe_constantize if poly_type
+            components << { 'batched' => opt[:batch] ? '' : nil, 'column' => poly_column, 'label' => @model.human_attribute_name(poly_column) || poly_column.humanize, 'value' => poly_type, 'ui' => 'select', 'options' => poly_options, 'validated' => true }
+            if select_model
+              if select_model.respond_to?(:to_label)
+                options['select'] = select_model.to_label(@user)
+                options['sorted'] = true
+              else
+                select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
+                # includes all non-polymorphic belongs_to associations for eager laoding
+                select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
+                if select_model.columns_hash.key?('updated_at')
+                  select_query = select_query.reorder(:updated_at, :created_at, :id)
+                elsif select_model.columns_hash.key?('created_at')
+                  select_query = select_query.reorder(:created_at, :id)
+                end
+                options['select'] = select_query.map {|r| [r.id, r.to_label]}
+              end
+            else
+              options['select'] = []
+            end
+            options['is_loading'] = false
+            options['required'] = true if options['polymorphic_type_required'] && poly_type
+          else # normal association
+            select_model = assoc.klass
+            if select_model
+              select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
+              # includes all non-polymorphic belongs_to associations for eager laoding
+              select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
+              # without an order of its own, rows would come back in storage order
+              select_query = select_query.reorder(*[ (:created_at if select_model.columns_hash.key?('created_at')), select_model.primary_key.to_sym ].compact) if select_query.order_values.empty?
+              options['select'] = select_query.map {|r| [r[(assoc.options[:primary_key] || :id).to_s], r.to_label]}
+            else
+              options['select'] = {}
+            end
+          end
+          value = record[options['column']] rescue nil
+        else
+          value = record.send(col) rescue nil
+        end
+        if opt[:batch]
+          options['batch'] = true
+          value = @model.columns_hash[col].default rescue nil
+        end
+        components << { 'batched' => opt[:batch] ? '' : nil, 'column' => col, 'label' => @config['columns'][col]['label'], 'value' => value, 'ui' => ui, 'options' => options, 'validated' => true }
+      end
+      components
+    end
+
+    private
+
+    def sort_tie_breakers = @model.vs_sort_tie_breakers
+
+    # joins a search column needs (outer joins, so searching for empty
+    # associations works and other matches are not dropped)
+    # A column's search expression. Through an association to a model with
+    # authorization, the rows of it the user may not read never match, so a
+    # search cannot reveal what they hold.
+    def search_sql_for(col)
+      sql = @config['columns'][col]['search_sql']
+      assoc = @config['columns'][col]['association'] && @model.reflections[col]
+      return sql if assoc.nil? || assoc.polymorphic?
+      klass = assoc.klass
+      return sql if @user.try(:admin?) || VueScaffold.public_model?(klass)
+      return 'NULL' if VueScaffold.unruled_model?(klass) # admins only
+      return sql unless klass.respond_to?(:authorized_query)
+      key = "#{klass.quoted_table_name}.#{klass.connection.quote_column_name(klass.primary_key)}"
+      "(CASE WHEN #{key} IN (#{klass.authorized_query(@user, 'read').unscope(:order).select(Arel.sql(key)).to_sql}) THEN (#{sql}) END)"
+    end
+
+    # Whether the user may see an associated record (its name, a link to it):
+    # public models and models without rules, yes; others by their own rules.
+    # constraints: ids of the records asked about together (one query for them)
+    def association_readable?(record, constraints = nil)
+      return false if record.nil?
+      return true if @user.try(:admin?) || VueScaffold.public_model?(record.class)
+      return false if VueScaffold.unruled_model?(record.class) # admins only
+      return true unless record.respond_to?(:authorized_for?)
+      constraints ? record.authorized_for?(@user, 'read', constraints: constraints) : record.authorized_for?(@user, 'read')
+    end
+
+    # The ids a belongs_to column points to across the page being listed.
+    def association_page_ids(col)
+      return unless @records && (assoc = @model.reflections[col]) && assoc.macro == :belongs_to
+      (@association_page_ids ||= {})[col] ||= @records.map { |r| r[assoc.foreign_key] }.compact.uniq
+    end
+
+    # A public model's record may be put only under associated records the
+    # user may read (no attaching to, or probing, protected records).
+    def unreadable_parent?(record)
+      return false unless VueScaffold.public_model?(record.class)
+      record.class.reflect_on_all_associations(:belongs_to).any? do |assoc|
+        keys = [ assoc.foreign_key.to_s ]
+        keys << assoc.foreign_type.to_s if assoc.polymorphic?
+        changed = record.new_record? ? keys.any? { |k| record[k].present? } : keys.any? { |k| record.will_save_change_to_attribute?(k) }
+        next false unless changed
+        target = (record.send(assoc.name) rescue nil)
+        target.present? && !association_readable?(target)
+      end
+    end
+
+    def search_joins(query, col)
+      if @config['columns'][col]['association']
+        return query if @model.reflections[col].options[:class_name] == @model.name
+        @config['search']['joins'].key?(col) ? query.left_joins(col.to_sym => @config['search']['joins'][col]) : query.left_joins(col.to_sym)
+      elsif @config['columns'][col].key?('joins') && @config['search']['joins'].key?(@config['columns'][col]['joins'].to_s)
+        query.left_joins(@config['columns'][col]['joins'] => @config['search']['joins'][@config['columns'][col]['joins'].to_s])
+      else
+        query
+      end
+    end
+
+    # One advanced search condition. Text operators compare the value as text
+    # (any column type); number and date operators skip values that are not
+    # numbers or dates; "not equals" and "not contains" keep empty values.
+    def search_condition(query, sql, v, ui = nil)
+      value1 = v['value1'].to_s
+      value2 = v['value2'].to_s
+      text = "(#{sql})::text"
+      like = ->(pattern) { pattern.sub('*', ActiveRecord::Base.sanitize_sql_like(value1)) }
+      case v['operator']
+      when 'contains' then query.where("#{text} ILIKE ?", like.('%*%'))
+      when 'not_contains' then query.where("COALESCE(#{text}, '') NOT ILIKE ?", like.('%*%'))
+      when 'begins_with' then query.where("#{text} ILIKE ?", like.('*%'))
+      when 'ends_with' then query.where("#{text} ILIKE ?", like.('%*'))
+      when 'equals' then query.where("#{text} = ?", value1)
+      when 'not_equals' then query.where("#{text} IS DISTINCT FROM ?", value1)
+      when 'is_null' then query.where("#{sql} IS NULL")
+      when 'is_not_null' then query.where("#{sql} IS NOT NULL")
+      when 'between'
+        return query unless search_value?(ui, value1)
+        query = query.where("#{sql} >= ?", search_value(ui, value1))
+        search_value?(ui, value2) ? query.where("#{sql} <= ?", search_value(ui, value2, upper: true)) : query
+      when 'eq', 'gt', 'gte', 'lt', 'lte'
+        return query unless search_value?(ui, value1)
+        if v['operator'] == 'eq' && ui == 'datetime' # minutes: the whole minute
+          return query.where("#{sql} >= ? AND #{sql} <= ?", search_value(ui, value1), search_value(ui, value1, upper: true))
+        end
+        operator = { 'eq' => '=', 'gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=' }[v['operator']]
+        query.where("#{sql} #{operator} ?", search_value(ui, value1, upper: %w[gt lte].include?(v['operator'])))
+      else query
+      end
+    end
+
+    def search_value?(ui, value)
+      return false if value.empty?
+      case ui
+      when 'number', 'duration' then Float(value, exception: false).present?
+      when 'date' then (Date.iso8601(value) rescue nil).present?
+      when 'datetime', 'time' then (Time.zone.parse(value) rescue nil).present?
+      else true
+      end
+    end
+
+    # date-time inputs have minute precision: an upper bound is the end of
+    # its minute
+    def search_value(ui, value, upper: false)
+      return value unless ui == 'datetime'
+      time = Time.zone.parse(value)
+      upper ? time.end_of_minute : time
+    end
+  end
+end

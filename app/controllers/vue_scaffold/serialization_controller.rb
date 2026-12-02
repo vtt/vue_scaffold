@@ -1,0 +1,34 @@
+# Export (download) and import (upload) of Serializable models, over HTTP
+# since they move files. Routed by vue_scaffold_routes for the built-in
+# actions at a model's paths:
+#
+#   GET  /projects/:id/serialize        a row (id 0 with _batch_[]: the marked rows)
+#   GET  /projects/serialize_all        the list (under _nesting_'s parent)
+#   POST /projects/deserialize          import, keeping existing records
+#   POST /projects/deserialize_overwrite  import, overwriting them
+#
+# The command runs through VueScaffold::Handler like a socket command: the
+# session's user, nesting, and the action's permission are checked there.
+class VueScaffold::SerializationController < VueScaffold.config.parent_controller.constantize
+  include VueScaffold::Authentication
+
+  def perform
+    target = VueScaffold::Paths.resolve(request.path, request.request_method)
+    model = target&.model
+    return head(:not_found) unless model.respond_to?(:vs_serializable?) && model.vs_serializable? && VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action)
+    user = current_user.try(:simulated_user) || current_user
+    return head(:unauthorized) unless user
+    params[:id] = target.id if target.id
+    handler = VueScaffold::Handler.new(model: model, action: target.action, params: params, session: session, path: request.path,
+                                       verb: request.request_method, user: user, current_user: current_user)
+    result = handler.prepare || handler.perform(target.action)
+    download = result.json.is_a?(Hash) && result.json['_download_']
+    if download
+      send_data download['data'], filename: download['filename'], type: 'application/json', disposition: 'attachment'
+    elsif result.json
+      render json: result.json, status: result.status
+    else
+      head result.status
+    end
+  end
+end

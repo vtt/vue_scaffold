@@ -1,0 +1,76 @@
+$fa-font-path: '@fortawesome/fontawesome-free/webfonts';
+@import '@fortawesome/fontawesome-free/scss/fontawesome';
+@import '@fortawesome/fontawesome-free/scss/regular';
+@import '@fortawesome/fontawesome-free/scss/solid';
+@import '@fortawesome/fontawesome-free/scss/brands';
+@import './_bulma';
+
+html, body {
+  background: linear-gradient(to bottom, #e1efff 0%, #ffffff 100%);
+  height: 100%;
+  font-size: 14px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  width: 100%;
+}
+@media screen and (min-width: 768px) {
+  html {
+  }
+}
+button[disabled] {
+  pointer-events: none;
+}
+input[disabled] {
+  pointer-events: none;
+}
+input[type=checkbox] {
+  cursor: pointer;
+  vertical-align: middle;
+  position: relative;
+  bottom: 2px;
+}
+ol, ul {
+  padding-inline-start: 25px;
+}
+a[disabled] {
+  pointer-events: none;
+  cursor: default;
+}
+a[disabled] > * {
+  opacity: 0.35;
+}
+.noselection {
+-webkit-touch-callout:none;
+-webkit-user-select:none;
+-khtml-user-select:none;
+-moz-user-select:none;
+-ms-user-select:none;
+user-select:none;
+-webkit-tap-highlight-color:rgba(0,0,0,0);
+}
+.vs-td-updated_by {
+  white-space: nowrap;
+  width: 1%;
+}
+.vs-td-operator {
+  text-align: center !important;
+  width: 1%;
+}
+
+@supports (scrollbar-width: thin) {
+  div {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  div:hover { scrollbar-color: auto }
+}
+
+@media screen and (-webkit-min-device-pixel-ratio:0) {
+  div::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+    background-color: transparent;
+  }
+  div:hover::-webkit-scrollbar-thumb { background-color: #ccc }
+}

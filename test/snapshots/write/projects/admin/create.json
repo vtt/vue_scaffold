@@ -1,0 +1,7 @@
+{
+  "status": 201,
+  "status_text": "Created project 'Mercury'",
+  "body": {
+    "_refresh_": true
+  }
+}

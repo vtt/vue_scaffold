@@ -1,0 +1,139 @@
+# Platform model: include into the host app's Session class
+# (class Session < ApplicationRecord; include VueScaffold::Models::Session; end).
+module VueScaffold::Models::Session
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+
+  included do
+    scaffold :private
+
+    # Deleting a session (Security > Sessions) logs its sockets out too.
+    after_destroy_commit { VueScaffold::Cable.disconnect_sessions(session_id) }
+  end
+
+  class_methods do
+    # login, logout (DELETE /sessions/0), SSO and password reset set the cookie
+    def vs_http_actions = %w[create authorize reset_password]
+    def vs_http_only?(action, id = nil) = super || (action == 'destroy' && id.to_s == '0')
+
+    # default_scope { order(Arel.sql("data ->'login' asc, updated_at desc")) }
+
+    def current
+      Thread.current[:current_session]
+    end
+
+    # The session store saves the hashed private id ("2::...") in session_id;
+    # rows written before secure session ids hold the public id.
+    def current_session_ids
+      id = self.current.try(:id)
+      return [] unless id
+      id.respond_to?(:private_id) ? [ id.private_id, id.public_id ] : [ id.to_s ]
+    end
+
+    def authorized_query(user, permission = 'read', options = {})
+      return self.unscoped.where(session_id: self.current_session_ids) if permission.to_s == 'create'
+      return self.none unless user.is_a?(User)
+      user = user.simulated_user if user.simulated_user
+      return self.none unless user.enabled
+      return self.unscoped if user.admin?
+      case permission.to_s
+      when 'read'
+        # TODO: role managers can read sessions of members
+        self.unscoped.where(session_id: self.current_session_ids)
+      else
+        self.unscoped.where(session_id: self.current_session_ids)
+      end
+    end
+
+    def create_authorized_for?(user, record = nil, options ={})
+      true
+    end
+
+    def reset_password_authorized_for?(user, record = nil, options = {})
+      true
+    end
+
+    def vs_config
+      {
+        menu: [
+          { name: 'security', label: 'Security', icon: 'fa-lock', order: 7000 },
+          { name: 'security.sessions', parent: 'security', i18n: 'activerecord.models.session,2', label: 'Sessions', icon: 'fa-desktop', order: 500 }
+        ],
+        actions: { create: false, update: false, mark: false, delete: { label: :'security.actions.logout', icon: 'fa-sign-out-alt' } },
+        list: {
+          columns: [ :ip_address, :login, :url, :client, :updated_at ]
+        },
+        show: {
+          columns: [ :id, :ip_address, :login, :url, :client, :created_at, :updated_at ]
+        },
+        columns: {
+          ip_address: { css_class: 'vs-center', search_sql: "data ->> 'ip_address'", sort_sql: "data ->> 'ip_address'" },
+          login: { search_sql: "data ->> 'login'", sort_sql: "(data ->> 'login') is null" },
+          url: { search_sql: "data ->> 'url'", sort_sql: "data ->> 'url'" },
+          client: { search_sql: "data ->> 'client'", sort_sql: "data ->> 'client'" }
+        },
+        search: {
+          text: [ :ip_address, :login, :client, :url ]
+        },
+        sorting: { login: :asc, updated_at: :desc }
+      }
+    end
+  end
+
+  def cache_key(timestamp = true, *args)
+    "#{super}/#{Session.current.try(:id)}"
+  end
+
+  def client
+    data['client']
+  end
+
+  def ip_address
+    data['ip_address']
+  end
+
+  def login
+    data['login']
+  end
+
+  def name
+    data['name']
+  end
+
+  def url
+    data['url']
+  end
+
+  def timestamp
+    data['timestamp']
+  end
+
+  def to_label
+    self.login
+  end
+
+  # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
+  module ScaffoldColumns
+    def session_ip_address_column(record, config)
+      ip = VueScaffold.displayable_ip(record.ip_address)
+      return { style: nil, value: '' } unless ip
+      location = VueScaffold.ip_location(ip)
+      { style: nil, value: "#{ip}#{(' (' + location + ')') if location}", html: "#{ip}#{('<br>(' + location + ')') if location}" }
+    end
+  end
+
+  # Custom scaffold actions (run inside VueScaffold::Handler).
+  module ScaffoldActions
+    # The dashboard at the root path: the widgets the user sees
+    # (config.dashboard), or one of them (widget=<id>, to refresh it); or the
+    # status report with ?stat (config.status_report).
+    def action_root
+      return halt(:forbidden) if @current_user.nil? || @current_user.immutable
+      return respond(@json.merge('stats' => VueScaffold.config.status_report&.call(self, :text))) if params.key?('stat')
+      widgets = VueScaffold.config.dashboard&.payload(@user, id: params['widget'].presence) || []
+      respond(@json.merge('_dashboard_' => { 'widgets' => widgets, 'widget' => params['widget'].presence }.compact))
+    end
+  end
+end

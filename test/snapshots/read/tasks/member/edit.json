@@ -1,0 +1,124 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit task 'Launch'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Task",
+      "path": "/en/tasks/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/tasks/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Task)",
+      "components": [
+        {
+          "batched": null,
+          "column": "project",
+          "label": "Project",
+          "value": "<uuid:2>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "project_id",
+            "select": [
+              [
+                "<uuid:2>",
+                "Apollo"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "Launch",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "done",
+          "label": "Done",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "priority",
+          "label": "Priority",
+          "value": 1,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "due_at",
+          "label": "Due at",
+          "value": null,
+          "ui": "datetime",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "labels",
+          "label": "Labels",
+          "value": [
+            "urgent"
+          ],
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "array": true,
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

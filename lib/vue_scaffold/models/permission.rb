@@ -1,0 +1,207 @@
+# Platform model: include into the host app's Permission class
+# (class Permission < ApplicationRecord; include VueScaffold::Models::Permission; end).
+module VueScaffold::Models::Permission
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+  include VueScaffold::Commentable
+  include VueScaffold::Serializable
+
+  included do
+    scaffold :private, :auditing, :commenting
+
+    belongs_to :group, inverse_of: :permissions
+
+    belongs_to :item, polymorphic: true, required: false
+
+    validates :name, uniqueness: { scope: [ :group_id, :item_type, :item_id ] }
+
+    # group admins grant a child group no more than its parent holds (VueScaffold::Delegation)
+    validate :covered_by_parent_group, if: -> { enabled && (new_record? || grant_changing?) && VueScaffold::Delegation.capped_operator? }
+
+    # what this group grants may shrink: disable what its child groups lose cover for
+    before_save :note_covered_below, if: -> { persisted? && grant_changing? }
+    before_destroy :note_covered_below
+    after_save :disable_lost_below, if: -> { @covered_below }
+    after_destroy :disable_lost_below
+
+    after_commit :update_authorization_cache_key
+
+  end
+
+  class_methods do
+    def authorized_query(user, permission = 'read', options = {})
+      return self.none unless user.is_a?(User)
+      return self.none unless user.enabled
+      user = user.simulated_user if user.simulated_user
+      return self.unscoped if user.admin?
+      return self.none if user.immutable
+      case permission.to_s
+      when 'read'
+        self.unscoped.where(group_id: user.group_ids(true))
+      when 'create', 'update', 'delete'
+        # group admins grant permissions to the groups below the ones they administer
+        ids = user.subordinate_group_ids
+        ids.empty? ? self.none : self.unscoped.where(group_id: ids)
+      else
+        self.none
+      end
+    end
+
+    def to_label(user = nil, filter = nil, offset = nil, count = nil)
+      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = query.joins(:group).reorder('groups.name, permissions.name')
+      query = query.where("CONCAT(permissions.name, ' (', groups.name, ')') ILIKE ?", "%#{filter}%") if filter
+      query = query.offset(offset) if offset
+      query = query.limit(count) if count
+      query.pluck(:id, Arel.sql("CONCAT(permissions.name, ' (', groups.name, ')')"))
+    end
+
+    def vs_config
+      {
+        menu: { name: 'security.permissions', parent: 'security', i18n: 'activerecord.models.permission,2', label: 'Permissions', icon: 'fa-key', order: 400 },
+        create: {
+          columns: [ :group, :name, :item, :description, :enabled, :permissible_self, :permissible_descendants ],
+          groups: [
+            {
+              label: 'Permissible',
+              columns: [ :permissible_self, :permissible_descendants ]
+            }
+          ]
+        },
+        list: {
+          columns: [ :group, :name, :item_type, :item, :description, :enabled, :permissible ]
+        },
+        show: {
+          columns: [ :id, :group, :name, :item_type, :item, :description, :enabled, :permissible_self, :permissible_descendants ]
+        },
+        columns: {
+          group: { css_class: 'vs-tight', search_sql: 'groups.name', sort_sql: 'groups.name' },
+          item: {
+            css_class: 'vs-tight',
+            options: { dependencies: [ :permissible_self ] }
+          },
+          item_type: { css_class: 'vs-center' },
+          name: {
+            css_class: 'vs-center',
+            form_ui: :select,
+            options: {
+              dependencies: [ :permissible_self ],
+              select: VueScaffold::Models::Permission.names.to_h { |k| [ k, k ] }
+            }
+          },
+          permissible: { css_class: 'vs-tight', ui: 'checkbox-multiple' }
+        },
+        search: { 
+          columns: [ :group, :item_type, :description, :enabled, :permissible_self, :permissible_descendants ],
+          text: [ 'group', 'item_type', 'name', 'description' ]
+        },
+        sorting: { group: :asc, name: :asc, enabled: :asc }
+      }
+    end
+  end
+
+  NON_PERMISSIBLES = VueScaffold::NON_PERMISSIBLES
+
+  NAMES = ['create', 'read', 'update', 'delete', 'recycle', 'expunge', 'recover', 'serialize', 'deserialize', 'comment'].freeze
+
+  # Permission names offered on the Permissions screen: the built-in ones, the
+  # app's own (VueScaffold.config.permissions), and those its models' custom
+  # actions declare (actions: { archive: { permission: 'archive' } }).
+  # Permissions are plain names: any name works in authorized_for?.
+  def self.names
+    declared = VueScaffold::Paths.registry.values.flat_map do |model|
+      next [] if model.include?(VueScaffold::Models::Permission) # its own config asks for these names
+      (model.vs_config.deep_stringify_keys['actions'] || {}).values.filter_map { |a| a['permission'].to_s.presence if a.is_a?(Hash) }
+    rescue StandardError
+      []
+    end
+    (NAMES + Array(VueScaffold.config.permissions).map(&:to_s) + declared).uniq
+  end
+
+  def authorized_for?(user, permission = 'read', options = {})
+    return false unless user.is_a?(User)
+    return false unless user.enabled
+    user = user.simulated_user if user.simulated_user
+    return true if user.admin?
+    return false if user.immutable
+    case permission.to_s
+    when 'read'
+      true
+    when 'create', 'update', 'delete'
+      # in a group below the managed ones (before and after a change); what it
+      # may grant is capped by the group's parent (validation)
+      groups = user.subordinate_group_ids
+      return false if permission.to_s == 'create' && self.persisted?
+      groups.include?(self.group_id) && (!self.persisted? || groups.include?(self.group_id_in_database))
+    else
+      false
+    end
+  end
+
+  def permissible
+    [
+      { label: Permission.human_attribute_name(:permissible_self), value: self.permissible_self },
+      { label: Permission.human_attribute_name(:permissible_descendants), value: self.permissible_descendants },
+    ]
+  end
+
+  def permissible_self
+    self['permissible_self'] = false if self.name == 'create' && self.item_id
+    self['permissible_self']
+  end
+
+  def to_label
+    "#{self.group.try(:to_label)} / #{self.item_type} ~ #{self.item.try(:to_label)} / #{self.name}"
+  end
+
+  private
+
+  def covered_by_parent_group
+    parent_id = ::Group.unscoped.where(id: group_id).pick(:parent_id)
+    return if VueScaffold::Delegation.covered?(self, parent_id)
+    errors.add(:base, I18n.t('security.errors.exceeds_parent_group', group: ::Group.unscoped.where(id: parent_id).pick(:name)))
+  end
+
+  GRANT_ATTRIBUTES = %w[enabled name item_type item_id permissible_self permissible_descendants group_id].freeze
+
+  def grant_changing? = (changes_to_save.keys & GRANT_ATTRIBUTES).any?
+
+  def note_covered_below
+    groups = ::Group.unscoped.where(parent_id: [ group_id_in_database, group_id ].compact.uniq).pluck(:id, :parent_id)
+    @covered_below = VueScaffold::Delegation.covered_permission_ids(groups)
+  end
+
+  def disable_lost_below
+    ids, @covered_below = @covered_below, nil
+    VueScaffold::Delegation.disable_lost!(ids)
+  end
+
+  def update_authorization_cache_key
+    user_ids = self.group.users.pluck(:id)
+    ::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+    VueScaffold::Live.permissions_changed(user_ids)
+  end
+
+  # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
+  module ScaffoldColumns
+    def permission_group_form_column(record, config)
+      options = config[:options] || {}
+      query = Group.unscoped
+      query = query.where(id: @user.subordinate_group_ids) unless @user.try(:admin)
+      # group admins grant only to the groups below the ones they administer
+      { 'ui' => 'select', 'options' => options.merge({ 'column' => 'group_id', 'select' => query.reorder(:created_at, :id).pluck(:id, :name) }), 'value' => record.try(:group_id) }
+    end
+
+    def permission_permissible_self_form_column(record, config)
+      value = record.try(:permissible_self)
+      options = config[:options] || {}
+      if record.try(:name) == 'create' && record.try(:item_id)
+        options[:disabled] = true
+        value = false
+      end
+      { 'ui' => 'checkbox', 'options' => options, 'value' => value }
+    end
+  end
+end

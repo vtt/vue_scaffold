@@ -1,0 +1,5 @@
+<%# Single sign-on popup: tell the login dialog (same origin only) how it went. %>
+<script>
+  if (window.opener) window.opener.postMessage({ vsSso: <%= raw json_escape(@result.to_s.to_json) %> }, <%= raw json_escape(request.base_url.to_json) %>);
+  else window.location.replace(<%= raw json_escape(main_app.root_path.to_json) %>);
+</script>

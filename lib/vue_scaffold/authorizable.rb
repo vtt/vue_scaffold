@@ -1,0 +1,176 @@
+module VueScaffold::Authorizable
+  extend ActiveSupport::Concern
+  included do
+    has_many(:permissions, as: :item, inverse_of: :item) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
+  end
+
+  ### Class methods ###
+
+  class_methods do
+    # returns ActiveRecord query
+    def authorized_query(user, permission = 'read', opt = {})
+      # sanity check: these non-permissible models must have this function overrided
+      raise "#{self.name}: authorized query override missing" if VueScaffold::NON_PERMISSIBLES.include?(self.name)
+      return self.none unless user.is_a?(User)
+      user = user.simulated_user if user.simulated_user
+      return self.none unless user.enabled
+      return self.unscoped if user.admin?
+      VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission, opt) do
+        options = opt.merge({ user: user, permission: permission.to_s })
+        options[:permissions] = VueScaffold.cache_fetch('permissions', permission.to_s, user.authorization_cache_key) { Permission.unscoped.where(enabled: true, name: permission.to_s, group_id: user.group_ids).to_a }
+        self.get_query(options)
+      end
+    end
+
+    # returns boolean
+    def authorized_for?(user, permission = 'read', options = {})
+      return false unless user.is_a?(User)
+      return false unless user.enabled
+      return true if user.admin?
+      !VueScaffold.denied_query?(self.authorized_query(user, permission))
+    end
+
+    # returns boolean
+    def authorized_column_for?(user, permission = 'read', col)
+      return false unless user.is_a?(User)
+      return false unless user.enabled
+      return true if user.admin?
+      return false if ['permissions'].include?(col.to_s) && self != Group
+      true
+    end
+
+    protected
+
+    # returns ActiveRecord query
+    def get_query(options, descendants = [])
+      return self.none if descendants.include?(self.name) # prevent cyclic relationships
+      return self.authorized_query(options[:user], options[:permission]) if VueScaffold::NON_PERMISSIBLES.include?(self.name)
+      allow_ids = []
+      deny_ids = []
+      options[:permissions].each do |p|
+        next unless self.name == p.item_type
+        if options[:permission] == 'create'
+          permissible = descendants.count > 0 ? p.permissible_descendants : (p.permissible_self && p.item_id.nil?)
+        else
+          permissible = descendants.count > 0 ? p.permissible_descendants : p.permissible_self
+        end
+        if permissible
+          allow_ids << p.item_id
+        else
+          deny_ids << p.item_id
+        end
+      end
+      # deny_all case
+      return self.none if deny_ids.include?(nil)
+      # allow_all case
+      if allow_ids.include?(nil)
+        q = self.unscoped
+        q = q.where.not(id: deny_ids) if deny_ids.count > 0
+        return q
+      end
+      # get initial query
+      query = allow_ids.count > 0 ? self.unscoped.where(id: allow_ids) : self.none
+      if !VueScaffold::NON_PERMISSIBLES.include?(self.name)
+        # get parents'authorized query checking on descendants flag
+        descendants << self.name
+        self.reflect_on_all_associations(:belongs_to).each do |assoc|
+          if assoc.options[:polymorphic]
+            self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
+              model = poly_type.safe_constantize rescue nil
+              next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(model)
+              if model.respond_to?(:authorized_query)
+                assoc_q = model.get_query(options, descendants)
+                query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_type} = ? AND #{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(:id).to_sql})", poly_type)) unless VueScaffold.denied_query?(assoc_q)
+              end
+            end
+          elsif assoc.klass.respond_to?(:authorized_query)
+            next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(assoc.klass)
+            assoc_q = assoc.klass.get_query(options, descendants)
+            query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(assoc.join_primary_key).to_sql})")) unless VueScaffold.denied_query?(assoc_q)
+          end
+        end
+      end
+      query = query.where.not(id: deny_ids) if deny_ids.count > 0
+      query
+    end
+  end
+
+  ### Instance methods ###
+
+  # returns boolean
+  # - use options[:column] for column authorization
+  def authorized_for?(user, permission = 'read', options = {})
+    unless self.persisted?
+      # A new record must also be allowed under the parents it is being created in.
+      return self.class.authorized_for?(user, permission, options) && placement_authorized_for?(user, permission)
+    end
+    return false unless user.is_a?(User)
+    return false unless user.enabled
+    user = user.simulated_user if user.simulated_user
+    return true if user.admin?
+    return false if user.immutable && permission.to_s != 'read' # immutable users can only read (if joined groups with permissions) but cannot do anything else
+    # Moving a record to another parent is creating it under that parent.
+    return false if permission.to_s == 'update' && parent_change_pending? && !placement_authorized_for?(user, 'create')
+    # special case for 'create' permission
+    if permission.to_s == 'create'
+      return true if Permission.unscoped.where(enabled: true, permissible_descendants: true, name: 'create', item_type: self.class.name, item_id: self.id, group_id: user.group_ids).count > 0
+    end
+    q = self.class.authorized_query(user, permission)
+    # provide id contrainsts to avoid N+1 queries overhead
+    if options[:constraints]
+      ids = VueScaffold.request_cache('ids', self.class.name, user.id, permission, 'constraints', options[:constraints]) do
+        q.where(id: options[:constraints]).ids
+      end
+      ids.include?(self.id)
+    else
+      q.exists?(id: self.id)
+    end
+  end
+
+  # returns boolean
+  # Whether `user` may hold this record, with its current parent links, under
+  # `permission`. It answers for a row that may not exist yet, the same way
+  # get_query scopes existing rows: allowed by a model-wide grant on this model
+  # (self flag), or by a parent that its model's scope covers for children
+  # (descendants flag, recursively up the chain). With neither, it is denied,
+  # including records without a parent. Models outside the permission
+  # framework (VueScaffold::NON_PERMISSIBLES) keep their own rules.
+  def placement_authorized_for?(user, permission = 'create')
+    return false unless user.is_a?(User)
+    user = user.simulated_user if user.simulated_user
+    return false unless user.enabled
+    return true if user.admin?
+    klass = self.class
+    return true if VueScaffold::NON_PERMISSIBLES.include?(klass.name)
+    permission = permission.to_s
+    permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
+    model_wide = permissions.select { |p| p.item_type == klass.name && p.item_id.nil? }
+    return false if model_wide.any? { |p| !p.permissible_self } # model-wide deny
+    return true if model_wide.any?(&:permissible_self)           # model-wide grant
+    options = { user: user, permission: permission, permissions: permissions }
+    klass.reflect_on_all_associations(:belongs_to).any? do |assoc|
+      parent_key = self[assoc.foreign_key]
+      next false if parent_key.nil?
+      parent_class = assoc.polymorphic? ? self[assoc.foreign_type].to_s.safe_constantize : assoc.klass
+      next false unless parent_class.respond_to?(:get_query, true)
+      next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
+      scope = parent_class.send(:get_query, options.dup, [ klass.name ])
+      next false if VueScaffold.denied_query?(scope)
+      scope.where((assoc.polymorphic? ? parent_class.primary_key : assoc.join_primary_key) => parent_key).exists?
+    end
+  end
+
+  # returns boolean
+  def parent_change_pending?
+    self.class.reflect_on_all_associations(:belongs_to).any? do |assoc|
+      will_save_change_to_attribute?(assoc.foreign_key) || (assoc.polymorphic? && will_save_change_to_attribute?(assoc.foreign_type))
+    end
+  end
+
+  # returns boolean
+  def authorized_column_for?(user, permission = 'read', col)
+    return false unless user.is_a?(User)
+    return false unless user.enabled
+    true
+  end
+end

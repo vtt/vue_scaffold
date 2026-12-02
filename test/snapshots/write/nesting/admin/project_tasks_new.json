@@ -1,0 +1,104 @@
+{
+  "status": 200,
+  "status_text": "Ready form to create task",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Task",
+      "path": "/en/tasks/new",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/tasks",
+          "primary": true,
+          "params": {
+            "project_id": "<uuid:1>",
+            "_nesting_": "{\"parent\":\"Project\",\"parent_id\":\"<uuid:1>\",\"association\":\"tasks\"}"
+          }
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "done",
+          "label": "Done",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "priority",
+          "label": "Priority",
+          "value": null,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "due_at",
+          "label": "Due at",
+          "value": null,
+          "ui": "datetime",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "labels",
+          "label": "Labels",
+          "value": [],
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "array": true,
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "label": "New (Task)",
+      "groups": []
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# The gem's own tests, run against test/dummy (a small app using the gem):
+#   DB_HOST=... DB_USERNAME=... bin/test            (from the gem's directory)
+ENV['RAILS_ENV'] = 'test'
+require_relative 'support/database'
+require_relative 'dummy/config/environment'
+require 'rails/test_help'
+require 'webmock/minitest'
+
+WebMock.disable_net_connect!(allow_localhost: true)
+
+# The test database is created and migrated (the gem's migration, then the
+# dummy's) by the test runner, in processes of their own (bin/test): a
+# process that boots before the database exists sees stale schema state.
+
+Dir[File.join(__dir__, 'support', '*.rb')].sort.each { |file| require file }
+
+# translations imported once, committed (not rolled back with the first test)
+Language.find_or_create_by!(code: 'en') { |l| l.name = 'English'; l.english_name = 'English' }
+Language.set_available_locales
+VueScaffold::Translations.to_database
+VueScaffold::Translations.from_database
+VueScaffold::Translations::CACHE['init'] = true
+VueScaffold::Models::Configuration.seed!(force: true)
+VueScaffold::Menus.sync! # the declared menus (the host's boot does this; the test database is new)

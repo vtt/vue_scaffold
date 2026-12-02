@@ -1,0 +1,11 @@
+{
+  "status": 406,
+  "status_text": null,
+  "body": {
+    "errors": {
+      "name": [
+        "can't be blank"
+      ]
+    }
+  }
+}

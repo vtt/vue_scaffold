@@ -1,0 +1,117 @@
+---
+en:
+  scaffold:
+    actions:
+      create: New
+      delete: Delete
+      list: Refresh
+      show: Properties
+      update: Edit
+    batch:
+      ignore: Ignore
+      label: Batch
+      nullify: Nullify
+      update: Update
+    buttons:
+      cancel: Cancel
+      close: Close
+      create: Create
+      delete: Delete
+      delete_all: Delete all
+      hide: Hide
+      minimize: Minimize
+      ok: OK
+      popout: Pop out
+      reset: Reset
+      restore: Restore
+      save: Save
+      search: Search
+      show: Show
+      update: Update
+    errors:
+      400_header: Bad request
+      400_body: The request is not valid.
+      403_header: Not allowed
+      403_body: You do not have permission to do that.
+      404_header: Not found
+      404_body: The record does not exist.
+      422_header: Unprocessible request
+      422_body: The request cannot be processed.  Please refresh the page and try again.
+      500_header: Internal error
+      500_body: Oops, something is not working right.
+      502_header: Server maintenance
+      502_body: The server is under-going maintenance at the moment.  Please try again later.
+      batch: Batch Error
+      cascade_delete_denied: Deleting it would also delete %{label}, which you may not delete
+      cascade_recover_denied: It would also bring back %{label}, which you may not recover
+      batch_delete: Batch Delete Error
+      batch_update: Batch Update Error
+      connection_header: Connection error
+      connection_body: The connection to the server cannot be reached at the moment.  Please check your Internet connection or try again later.
+      delete: DELETE ERROR
+      file_upload_title: File upload error
+      file_upload_not_plain_text: Uploaded file is not a valid text file
+      file_upload_not_utf8: Uploaded file must be UTF-8 encoding compatible
+      not_found: NOT FOUND
+      stale_record: STALE RECORD
+      unauthorized: UNAUTHORIZED
+      update: UPDATE ERROR
+    select:
+      empty: No items found
+      placeholder: "- select -"
+      search: Search
+    search:
+      begins_with: Begins with
+      between: Between
+      contains: Contains
+      ends_with: Ends with
+      eq: "="
+      equals: Equals
+      gt: ">"
+      gte: ">="
+      is_null: Is null
+      is_not_null: Is not null
+      lt: "<"
+      lte: "<="
+      not_contains: Not contains
+      not_equals: Not equals
+    status:
+      created: Created %{label}
+      creating: Ready form to create %{label}
+      deleted: Deleted %{label}
+      editting: Ready form to edit %{label}
+      listing: Displaying %{label} %{start}-%{stop} of %{total}
+      showing: Showing properties of %{label}
+      updated: Updated %{label}
+    texts:
+      list_changed: List changed — click to refresh
+      record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.
+      advanced_search: Advanced search
+      blacklist: Blacklist
+      confirmation: Confirmation
+      details: Details
+      failed: Failed
+      "false": "False"
+      further_options: Further options
+      general: General
+      help: Help
+      loading: loading...
+      locale: Locale
+      notes: Comments
+      nothing: Nothing
+      profile: Profile
+      recyclebin: Recycle Bin
+      response_time: Response time
+      security: Security
+      select_all: Select all
+      selected: selected
+      selection: Selection
+      sort_by: Sort by
+      skip_error: "Skipping '%{label}': %{reason}"
+      stale_record: Record value was modified
+      success: Success
+      text_search: Text search
+      timestamp: Timestamp
+      "true": "True"
+    view:
+      pagination: Page %{page} (%{start}-%{stop}/%{total})

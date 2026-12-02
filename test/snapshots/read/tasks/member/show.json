@@ -1,0 +1,118 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of task",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "project",
+          "label": "Project",
+          "value": "Apollo",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "name",
+          "label": "Name",
+          "value": "Launch",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "done",
+          "label": "Done",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "priority",
+          "label": "Priority",
+          "value": 1,
+          "ui": "integer",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "due_at",
+          "label": "Due at",
+          "value": null,
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "labels",
+          "label": "Labels",
+          "value": [
+            "urgent"
+          ],
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "array": true,
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 1,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Task)"
+    }
+  }
+}

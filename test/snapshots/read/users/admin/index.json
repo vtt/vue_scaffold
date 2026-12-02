@@ -1,0 +1,472 @@
+{
+  "status": 200,
+  "status_text": "Displaying users 1-2 of 2",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "api_token": {
+            "icon": "fa-key",
+            "hidden": true,
+            "confirm": true,
+            "confirm_text": "This will create and return a new API token. The old one will no longer working.",
+            "label": "Reset API token",
+            "order": 1000,
+            "type": "member",
+            "enabled": true,
+            "url": "/en/users/:id/api_token"
+          },
+          "simulate": {
+            "icon": "fa-user-ninja",
+            "label": "Simulate user",
+            "order": 9999,
+            "member": true,
+            "type": "security",
+            "enabled": true,
+            "url": "/en/users/:id/simulate"
+          },
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/users/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/users",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/users/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/users/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/users/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/users/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/users/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/users/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/users/deserialize_overwrite"
+          }
+        },
+        "list": {
+          "columns": [
+            "login",
+            "name",
+            "email",
+            "admin",
+            "enabled",
+            "memberships",
+            "permissions",
+            "comments",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "email": {
+            "options": {
+              "email": true,
+              "placeholder": ""
+            },
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Email",
+            "ui": "string"
+          },
+          "login": {
+            "css_class": "vs-tight ",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Login",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "admin": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Admin",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "comments": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "memberships": {
+            "label": "Memberships",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/memberships",
+              "model": "Membership"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "model": "User",
+        "route_key": "users",
+        "route_path": "/en/users",
+        "label": "Users",
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "login",
+            "name",
+            "email",
+            "admin",
+            "enabled",
+            "updated_at"
+          ],
+          "text": [
+            "login",
+            "name",
+            "email"
+          ]
+        },
+        "recycle": {
+          "empty": true
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "login": {
+            "style": null,
+            "value": "admin"
+          },
+          "name": {
+            "style": null,
+            "value": "Admin"
+          },
+          "email": {
+            "style": null,
+            "value": "admin@example.org"
+          },
+          "admin": {
+            "style": null,
+            "value": true
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "memberships": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "comments": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 2,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "api_token": true,
+            "simulate": false,
+            "update": true,
+            "delete": false,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Admin",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "login": {
+            "style": null,
+            "value": "member"
+          },
+          "name": {
+            "style": null,
+            "value": "Member"
+          },
+          "email": {
+            "style": null,
+            "value": "member@example.org"
+          },
+          "admin": {
+            "style": null,
+            "value": false
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "memberships": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 7,
+            "link": true
+          },
+          "comments": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "api_token": true,
+            "simulate": true,
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Member",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 2,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

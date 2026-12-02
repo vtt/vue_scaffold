@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "status_text": "Batch (2): Updated projects",
+  "body": {
+    "_refresh_": true,
+    "_unmark_": true
+  }
+}

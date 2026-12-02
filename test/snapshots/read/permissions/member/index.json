@@ -1,0 +1,784 @@
+{
+  "status": 200,
+  "status_text": "Displaying permissions 1-7 of 7",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "group",
+            "name",
+            "item_type",
+            "item",
+            "description",
+            "enabled",
+            "permissible",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "group": {
+            "css_class": "vs-tight",
+            "label": "Group",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/groups",
+              "model": "Group"
+            },
+            "required": true,
+            "sortable": true,
+            "options": {}
+          },
+          "item": {
+            "css_class": "vs-tight",
+            "options": {
+              "dependencies": [
+                "permissible_self"
+              ]
+            },
+            "label": "Item",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": null,
+              "model": null,
+              "polymorphic": true
+            },
+            "required": false,
+            "sortable": false
+          },
+          "item_type": {
+            "css_class": "vs-center",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Item type",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "name": {
+            "css_class": "vs-center",
+            "options": {
+              "dependencies": [
+                "permissible_self"
+              ],
+              "select": {
+                "create": "create",
+                "read": "read",
+                "update": "update",
+                "delete": "delete",
+                "recycle": "recycle",
+                "expunge": "expunge",
+                "recover": "recover",
+                "serialize": "serialize",
+                "deserialize": "deserialize",
+                "comment": "comment"
+              },
+              "placeholder": ""
+            },
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "select",
+            "label": "Name",
+            "ui": "select"
+          },
+          "permissible": {
+            "css_class": "vs-tight",
+            "ui": "checkbox-multiple",
+            "label": "Permissible",
+            "options": {},
+            "sortable": false
+          },
+          "description": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Description",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "permissible_descendants": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Descendants",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "permissible_self": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Self",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "search": {
+          "columns": [
+            "group",
+            "item_type",
+            "description",
+            "enabled",
+            "permissible_self",
+            "permissible_descendants",
+            "updated_at"
+          ],
+          "text": [
+            "group",
+            "item_type",
+            "name",
+            "description"
+          ],
+          "optional_columns": []
+        },
+        "model": "Permission",
+        "route_key": "permissions",
+        "route_path": "/en/permissions",
+        "label": "Permissions",
+        "actions": {
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/permissions",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/permissions/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": false,
+            "type": ""
+          }
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "create"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / create",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:4>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "delete"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / delete",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "expunge"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / expunge",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:6>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "read"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / read",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "recover"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / recover",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:8>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "recycle"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / recycle",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:9>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "update"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / update",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 7,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "group",
+          "name",
+          "enabled"
+        ],
+        "group": "sort-down",
+        "name": "sort-down",
+        "enabled": "sort-down",
+        "_default_": true
+      }
+    }
+  }
+}

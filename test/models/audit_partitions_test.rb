@@ -1,0 +1,83 @@
+require 'test_helper'
+
+# The audit trail is partitioned by month on id (UUIDv7): ids are made in
+# Ruby, the column default makes UUIDv7 for rows inserted without one, and
+# partitions exist for this month and the months ahead.
+class AuditPartitionsTest < ActiveSupport::TestCase
+  Partitions = VueScaffold::AuditPartitions
+
+  def partition_of(id) = Audit.connection.select_value("SELECT tableoid::regclass::text FROM admin.audits WHERE id = #{Audit.connection.quote(id)}")
+  def this_month = "admin.audits_#{Date.current.strftime('%Y_%m')}"
+  def version(uuid) = uuid[14]
+
+  test 'the table is partitioned on id, with this month, the months ahead and a default' do
+    assert_equal 'id', Partitions.key
+    months = (0..Partitions::MONTHS_AHEAD).map { |n| "audits_#{(Date.current.beginning_of_month >> n).strftime('%Y_%m')}" }
+    assert_empty months - Partitions.partitions
+    assert_includes Partitions.partitions, 'audits_default'
+    assert_empty Partitions.ensure!, 'nothing more to create'
+  end
+
+  test 'audits get UUIDv7 ids, and land in the partition of their month' do
+    generated = Audit.generate(event: 'updated', item_type: 'User', item_id: SecureRandom.uuid)
+    created = Audit.create!(event: 'updated', item_type: 'User', item_id: SecureRandom.uuid, data: {})
+    raw = Audit.connection.select_value("INSERT INTO admin.audits (event, data, created_at, updated_at) VALUES ('updated', '{}', now(), now()) RETURNING id")
+    [ generated.id, created.id, raw ].each do |id|
+      assert_equal '7', version(id), id
+      assert_equal this_month, partition_of(id)
+    end
+    legacy = Audit.create!(id: SecureRandom.uuid, event: 'updated', data: {}) # a UUIDv4 still has a home
+    assert_equal 'admin.audits_default', partition_of(legacy.id)
+  end
+
+  test 'a month starts at the smallest UUIDv7 of its first millisecond' do
+    ms = Time.utc(2026, 12, 1).to_i * 1000
+    assert_equal "'#{format('%012x', ms).insert(8, '-')}-0000-0000-000000000000'", Partitions.bound('id', Date.new(2026, 12, 1), Audit.connection)
+    assert_raises(ArgumentError) { Partitions.bound('created_at', Date.new(2026, 12, 1), Audit.connection) }
+  end
+
+  test 'partitions keep being created ahead as months go by' do
+    travel 2.months do
+      created = Partitions.ensure!
+      assert_equal 2, created.size, created.inspect
+      assert_includes Partitions.partitions, "audits_#{(Date.current.beginning_of_month >> Partitions::MONTHS_AHEAD).strftime('%Y_%m')}"
+    end
+  end
+
+  test 'the deleted records of the recycle bin are found through the partitions' do
+    deleted = Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, object_data: { 'name' => 'gone' })
+    child = Audit.generate(event: 'deleted', item_type: 'Task', item_id: SecureRandom.uuid, parent_id: deleted.id)
+    assert_equal deleted, Audit.unscoped.where(item_type: 'Project', event: 'deleted', parent_id: nil).order(created_at: :desc).first
+    assert_equal [ child.id ], Audit.unscoped.where(parent_id: deleted.id).ids
+    assert_equal deleted, Audit.find(deleted.id)
+  end
+
+  test 'every table makes UUIDv7 ids' do
+    defaults = Audit.connection.select_rows(<<~SQL)
+      SELECT c.table_schema || '.' || c.table_name, c.column_default FROM information_schema.columns c
+      JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+      WHERE c.column_name = 'id' AND c.data_type = 'uuid' AND t.table_type = 'BASE TABLE' AND c.table_schema NOT IN ('pg_catalog', 'information_schema')
+    SQL
+    assert_operator defaults.size, :>, 10
+    assert_equal [], defaults.reject { |_, default| [ 'uuidv7()', 'admin.vs_uuidv7()' ].include?(default) }
+  end
+
+  test 'the UUIDv7 SQL: built in on PostgreSQL 18+, the gem function before' do
+    version = Struct.new(:database_version)
+    assert_equal 'uuidv7()', Partitions.uuidv7_sql(version.new(180001))
+    assert_equal 'admin.vs_uuidv7()', Partitions.uuidv7_sql(version.new(170005))
+  end
+
+  test 'before PostgreSQL 18, the gem makes UUIDv7 in SQL' do
+    connection = Audit.connection
+    Partitions.create_uuidv7_function!(connection, force: true) # (created on its own before 18)
+    now = connection.select_value('SELECT admin.vs_uuidv7()::text')
+    at = connection.select_value("SELECT admin.vs_uuidv7('2026-12-01 00:00:00+00')::text")
+    assert_equal [ '7', '7' ], [ version(now), version(at) ]
+    assert_includes %w[8 9 a b], now[19]                                               # RFC 9562 variant
+    assert_in_delta Time.now.to_f * 1000, now.delete('-')[0, 12].to_i(16), 5_000      # its time is now (ms)
+    assert_equal Time.utc(2026, 12, 1).to_i * 1000, at.delete('-')[0, 12].to_i(16)
+  ensure
+    connection.execute('DROP FUNCTION IF EXISTS admin.vs_uuidv7(timestamptz)')
+  end
+end

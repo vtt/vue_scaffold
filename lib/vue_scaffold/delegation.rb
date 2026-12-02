@@ -1,0 +1,102 @@
+# Delegation down the group tree: group admins grant a child group no more
+# than its parent group holds.
+#
+# - When a non-admin user (a group admin) grants or changes a permission of
+#   a group that has a parent, it must be covered by the parent's enabled
+#   permissions of the same name (Permission validation). Admins, and code
+#   running without a user (console, seeds, jobs), are not restricted.
+# - When a group's permissions shrink (a permission deleted, disabled or
+#   narrowed) or the group moves, permissions of descendant groups that it
+#   covered before and no longer covers are disabled, all the way down
+#   (covered_permission_ids before the change, disable_lost! after). Grants
+#   an admin made beyond the parent were never covered and stay untouched.
+# - Deny entries (neither self nor descendants) grant nothing and are never
+#   capped.
+#
+# "Covered" means the parent's permissions reach the same records the
+# permission would, evaluated with the same rules as Authorizable.get_query:
+#
+#   self on a record          parent's scope of that model includes it
+#   descendants on a record   parent's scope for children of that model
+#                             includes it (descendants flags, up the chain)
+#   model-wide (no record)    parent holds the model-wide grant with that flag
+module VueScaffold::Delegation
+  module_function
+
+  # Whether `permission` (unsaved or saved) fits under the enabled permissions
+  # of group `parent_id`.
+  def covered?(permission, parent_id)
+    return true if parent_id.nil? || deny?(permission)
+    source = ::Permission.unscoped.where(enabled: true, group_id: parent_id, name: permission.name).to_a
+    klass = permission.item_type.to_s.safe_constantize
+    return exact_match?(permission, source) unless permissible_model?(klass)
+    model_wide = source.select { |p| p.item_type == klass.name && p.item_id.nil? }
+    flags = []
+    flags << :self if permission.permissible_self
+    flags << :descendants if permission.permissible_descendants
+    flags.all? do |flag|
+      model_wide_grant = model_wide.any? { |p| flag_of(p, flag) } && model_wide.none? { |p| !flag_of(p, flag) }
+      if permission.item_id.nil?
+        model_wide_grant
+      elsif model_wide_grant
+        # every record of the model, unless the parent denies this one
+        source.none? { |p| p.item_type == klass.name && p.item_id == permission.item_id && !flag_of(p, flag) }
+      else
+        options = { user: nil, permission: permission.name.to_s, permissions: source }
+        scope = flag == :self ? klass.send(:get_query, options) : klass.send(:get_query, options, [ '(delegation)' ])
+        !VueScaffold.denied_query?(scope) && scope.where(klass.primary_key => permission.item_id).exists?
+      end
+    end
+  end
+
+  # Whether the cap applies to the user making the change: a group admin,
+  # not an admin (nor code running without a user).
+  def capped_operator?
+    user = Thread.current[:current_user]
+    user = user.simulated_user || user if user.respond_to?(:simulated_user)
+    user.is_a?(::User) && !user.admin?
+  end
+
+  # ids of the enabled permissions of the given groups that their parent
+  # covers now; groups: [[group id, parent id], ...]
+  def covered_permission_ids(groups)
+    groups.flat_map do |group_id, parent_id|
+      next [] if parent_id.nil?
+      ::Permission.unscoped.where(group_id: group_id, enabled: true).select { |p| !deny?(p) && covered?(p, parent_id) }.map(&:id)
+    end
+  end
+
+  # Disables those of `ids` that lost their cover (and, through the same
+  # callbacks, what they covered below). Runs inside the caller's
+  # transaction; each change is audited and signals live clients.
+  def disable_lost!(ids)
+    return if ids.blank?
+    ::Permission.unscoped.where(id: ids, enabled: true).includes(:group).find_each do |permission|
+      permission.update!(enabled: false) unless covered?(permission, permission.group&.parent_id)
+    end
+  end
+
+  # Enabled permissions that exceed their parent group (granted by an admin,
+  # or before delegation existed): [[group name, permission label], ...].
+  def uncovered
+    ::Permission.unscoped.joins(:group).where(enabled: true).where.not(groups: { parent_id: nil }).includes(:group).filter_map do |permission|
+      [ permission.group.name, permission.to_label ] unless covered?(permission, permission.group.parent_id)
+    end
+  end
+
+  def deny?(permission) = !permission.permissible_self && !permission.permissible_descendants
+
+  def flag_of(permission, flag) = flag == :self ? permission.permissible_self : permission.permissible_descendants
+
+  def permissible_model?(klass)
+    klass.is_a?(Class) && klass.respond_to?(:get_query, true) && !VueScaffold::NON_PERMISSIBLES.include?(klass.name)
+  end
+
+  # Models outside the permission framework: only the same grant passes.
+  def exact_match?(permission, source)
+    source.any? do |p|
+      p.item_type == permission.item_type && p.item_id == permission.item_id &&
+        (!permission.permissible_self || p.permissible_self) && (!permission.permissible_descendants || p.permissible_descendants)
+    end
+  end
+end

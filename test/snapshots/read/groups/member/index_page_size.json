@@ -1,0 +1,240 @@
+{
+  "status": 200,
+  "status_text": "Displaying group 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/groups",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/groups/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": false,
+            "type": ""
+          }
+        },
+        "list": {
+          "columns": [
+            "name",
+            "description",
+            "enabled",
+            "permissions",
+            "memberships",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "name": {
+            "css_class": "vs-tight",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "description": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Description",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "memberships": {
+            "label": "Memberships",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/memberships",
+              "model": "Membership"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "model": "Group",
+        "route_key": "groups",
+        "route_path": "/en/groups",
+        "label": "Groups",
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "name",
+            "description",
+            "enabled",
+            "updated_at"
+          ],
+          "text": [
+            "name",
+            "description"
+          ]
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "name": {
+            "style": "font-weight: 700; ",
+            "value": "Projects: Apollo"
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 7,
+            "link": true
+          },
+          "memberships": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Projects: Apollo",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 2,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "name"
+        ],
+        "name": "sort-down",
+        "_default_": true
+      }
+    }
+  }
+}

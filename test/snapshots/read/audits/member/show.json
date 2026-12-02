@@ -1,0 +1,99 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of audit",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "data",
+          "label": "Data",
+          "value": "Project",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "event",
+          "label": "Event",
+          "value": "created",
+          "ui": "string",
+          "options": {
+            "select": {
+              "created": "created",
+              "deleted": "deleted",
+              "expunged": "expunged",
+              "restored": "restored",
+              "recovered": "recovered",
+              "security": "security",
+              "updated": "updated"
+            },
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "operator",
+          "label": "Operator",
+          "value": "System",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "location",
+          "label": "Location",
+          "value": "",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "message",
+          "label": "Message",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Timestamp",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Audit)"
+    }
+  }
+}

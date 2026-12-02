@@ -1,0 +1,1 @@
+{ "all": { "sourceCodeDir": "app/frontend", "watchAdditionalPaths": [] }, "test": { "autoBuild": false } }

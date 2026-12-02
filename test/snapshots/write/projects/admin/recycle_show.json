@@ -1,0 +1,123 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of project",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:2>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "name",
+          "label": "Name",
+          "value": "Mercury",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "budget",
+          "label": "Budget",
+          "value": 7,
+          "ui": "integer",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "starts_on",
+          "label": "Starts on",
+          "value": "2026-02-01",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "active",
+          "label": "Active",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "tasks",
+          "label": "Tasks",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 3,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": "admin",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "deleted_at",
+          "label": "Deleted at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "label": "Properties (Project)"
+    }
+  }
+}

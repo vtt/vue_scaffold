@@ -1,0 +1,66 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "item": {
+      "id": "<uuid:1>",
+      "group": {
+        "style": null,
+        "value": "Projects: Apollo",
+        "id": "<uuid:2>",
+        "link": true
+      },
+      "user": {
+        "style": null,
+        "value": "Member",
+        "id": "<uuid:3>",
+        "link": true
+      },
+      "role": {
+        "style": null,
+        "value": 0
+      },
+      "status": {
+        "style": null,
+        "value": 0
+      },
+      "enabled": {
+        "style": null,
+        "value": true
+      },
+      "audits": {
+        "style": null,
+        "value": 1,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": null
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "_actions_": {
+        "update": true,
+        "delete": true,
+        "show": true,
+        "serialize": true
+      },
+      "_label_": "Projects: Apollo : member",
+      "_lock_version_": 0,
+      "_highlight_": false,
+      "_mark_": false,
+      "_scaffold_": null,
+      "_panel_": null,
+      "_deleted_": false,
+      "_modified_": false
+    },
+    "_id_": "<uuid:1>"
+  }
+}

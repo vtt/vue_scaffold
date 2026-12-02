@@ -1,0 +1,422 @@
+{
+  "status": 200,
+  "status_text": "Displaying projects 1-2 of 2",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "import": {
+            "label": "Import tasks",
+            "type": "member",
+            "icon": "fa-upload",
+            "upload": true,
+            "enabled": true,
+            "url": "/en/projects/:id/import"
+          },
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/projects/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/projects",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/projects/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/projects/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/projects/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/projects/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/projects/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/projects/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/projects/deserialize_overwrite"
+          }
+        },
+        "list": {
+          "columns": [
+            "name",
+            "budget",
+            "starts_on",
+            "active",
+            "tasks",
+            "permissions",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "tasks": {
+            "label": "Tasks",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/tasks",
+              "model": "Task"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "description": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "text",
+            "label": "Description",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "text"
+          },
+          "budget": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "number",
+            "label": "Budget",
+            "options": {},
+            "ui": "integer"
+          },
+          "starts_on": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Starts on",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          },
+          "active": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Active",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "search": {
+          "columns": [
+            "name",
+            "description",
+            "budget",
+            "starts_on",
+            "active",
+            "updated_at"
+          ],
+          "optional_columns": [
+            "tasks"
+          ],
+          "text": [
+            "name"
+          ]
+        },
+        "model": "Project",
+        "route_key": "projects",
+        "route_path": "/en/projects",
+        "label": "Projects",
+        "recycle": {
+          "empty": true
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "name": {
+            "style": null,
+            "value": "Gemini"
+          },
+          "budget": {
+            "style": null,
+            "value": null
+          },
+          "starts_on": {
+            "style": null,
+            "value": null
+          },
+          "active": {
+            "style": null,
+            "value": true
+          },
+          "tasks": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 7,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "import": true,
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Gemini",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "name": {
+            "style": null,
+            "value": "Apollo"
+          },
+          "budget": {
+            "style": null,
+            "value": null
+          },
+          "starts_on": {
+            "style": null,
+            "value": null
+          },
+          "active": {
+            "style": null,
+            "value": true
+          },
+          "tasks": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 7,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "_actions_": {
+            "import": true,
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Apollo",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 2,
+        "total": 2,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

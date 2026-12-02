@@ -1,0 +1,239 @@
+{
+  "status": 200,
+  "status_text": "Displaying recycle bin (memberships) 0-0 of 0",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "group",
+            "user",
+            "role",
+            "status",
+            "enabled",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes",
+            "deleted_at"
+          ]
+        },
+        "columns": {
+          "role": {
+            "css_class": "vs-center",
+            "description": "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that.",
+            "options": {
+              "select": {
+                "0": "Member",
+                "1": "Manager",
+                "2": "Admin"
+              }
+            },
+            "search_ui": "select",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Role",
+            "ui": "select"
+          },
+          "group": {
+            "label": "Group",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/groups",
+              "model": "Group"
+            },
+            "required": true,
+            "sortable": false,
+            "options": {}
+          },
+          "status": {
+            "css_class": "vs-center",
+            "options": {
+              "select": {
+                "0": "Normal",
+                "1": "Pending",
+                "2": "Rejected"
+              }
+            },
+            "search_ui": "select",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Status",
+            "ui": "select"
+          },
+          "user": {
+            "label": "User",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/users",
+              "model": "User"
+            },
+            "required": true,
+            "sortable": false,
+            "options": {}
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          },
+          "deleted_at": {
+            "css_class": "vs-datetime",
+            "label": "Deleted at",
+            "options": {},
+            "search_ui": "datetime",
+            "sortable": true,
+            "ui": "datetime"
+          }
+        },
+        "search": {
+          "text": [
+            "group",
+            "user"
+          ],
+          "optional_columns": [],
+          "columns": [
+            "role",
+            "status",
+            "enabled",
+            "updated_at",
+            "deleted_at"
+          ]
+        },
+        "model": "Membership",
+        "route_key": "memberships",
+        "route_path": "/en/memberships/recycle_list",
+        "label": "Recycle Bin (Memberships)",
+        "actions": {
+          "list": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/memberships/recycle_list",
+            "order": 200,
+            "icon": "fa-sync",
+            "type": "collection",
+            "label": "Refresh"
+          },
+          "show": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/memberships/:id/recycle_show",
+            "order": 300,
+            "icon": "fa-eye",
+            "type": "member",
+            "label": "Properties"
+          },
+          "expunge": {
+            "batch": true,
+            "enabled": true,
+            "confirm": true,
+            "method": "DELETE",
+            "url": "/en/memberships/:id/recycle_expunge",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "icon_batch": "fa-trash-alt",
+            "type": "member",
+            "label": "Expunge"
+          },
+          "expunge_all": {
+            "enabled": true,
+            "confirm": true,
+            "confirm_text": "Are you sure you want to empty the Recycle Bin?",
+            "method": "DELETE",
+            "url": "/en/memberships/recycle_expunge_all",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "type": "collection",
+            "label": "Expunge all"
+          },
+          "recover": {
+            "batch": true,
+            "enabled": true,
+            "method": "POST",
+            "url": "/en/memberships/:id/recycle_recover",
+            "order": 200,
+            "icon": "fa-trash-restore",
+            "icon_batch": "fa-trash-restore",
+            "type": "member",
+            "label": "Recover"
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        },
+        "contextmenu_label": "Memberships"
+      },
+      "items": [],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 0,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_default_": true,
+        "_order_": [
+          "deleted_at"
+        ],
+        "deleted_at": "sort-up"
+      }
+    },
+    "_execjs_": "this.$emit('close')"
+  }
+}

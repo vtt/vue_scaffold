@@ -1,0 +1,9 @@
+# The gem's test database; DB_HOST / DB_USERNAME / DB_PASSWORD as for the app.
+test:
+  adapter: postgresql
+  encoding: unicode
+  database: <%= ENV.fetch('VUE_SCAFFOLD_TEST_DB', 'vue_scaffold_test') %>
+  host: <%= ENV['DB_HOST'] %>
+  username: <%= ENV['DB_USERNAME'] %>
+  password: <%= ENV['DB_PASSWORD'] %>
+  pool: 10

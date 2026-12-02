@@ -1,0 +1,260 @@
+{
+  "status": 200,
+  "status_text": "Displaying project 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/projects",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/projects/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": false,
+            "type": ""
+          }
+        },
+        "list": {
+          "columns": [
+            "name",
+            "budget",
+            "starts_on",
+            "active",
+            "tasks",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "tasks": {
+            "label": "Tasks",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/tasks",
+              "model": "Task"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "description": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "text",
+            "label": "Description",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "text"
+          },
+          "budget": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "number",
+            "label": "Budget",
+            "options": {},
+            "ui": "integer"
+          },
+          "starts_on": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Starts on",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          },
+          "active": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Active",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "search": {
+          "columns": [
+            "name",
+            "description",
+            "budget",
+            "starts_on",
+            "active",
+            "updated_at"
+          ],
+          "optional_columns": [
+            "tasks"
+          ],
+          "text": [
+            "name"
+          ]
+        },
+        "model": "Project",
+        "route_key": "projects",
+        "route_path": "/en/projects",
+        "label": "Projects"
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "name": {
+            "style": null,
+            "value": "Apollo"
+          },
+          "budget": {
+            "style": null,
+            "value": null
+          },
+          "starts_on": {
+            "style": null,
+            "value": null
+          },
+          "active": {
+            "style": null,
+            "value": true
+          },
+          "tasks": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "Apollo",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "text": "a",
+        "columns": {}
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

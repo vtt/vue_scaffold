@@ -1,0 +1,627 @@
+module VueScaffold
+  # Model side of the scaffold. A model declares itself with
+  #
+  #   scaffold :auditing, :commenting   # optional features
+  #   def self.vs_config = { ... }       # per-model configuration
+  #
+  # and may define per-action authorization (`<action>_authorized_for?`), list
+  # columns (module ScaffoldColumns: `<singular>_<col>_column`, `..._form_column`,
+  # `..._show_column`) and custom actions (module ScaffoldActions: `action_<name>`).
+  # VueScaffold::Handler runs these for a request, independent of the transport.
+  module Model
+    # Scaffold configs by [model name, locale, translation version], frozen
+    # (Model.vs_normalized_config). One per model and locale is kept: storing
+    # a newer version drops the older ones. Cleared with VueScaffold.config.cache.
+    CONFIGS = Concurrent::Map.new
+
+    def self.store_config(key, config)
+      name, locale, = key
+      CONFIGS.each_key { |k| CONFIGS.delete(k) if k[0] == name && k[1] == locale && k != key }
+      CONFIGS[key] = config
+    end
+
+    # model name => its secret columns (vs_config secrets:), read on every audited save
+    SECRETS = Concurrent::Map.new
+
+    def self.clear_configs
+      CONFIGS.clear
+      SECRETS.clear
+    end
+
+    extend ActiveSupport::Concern
+
+    # `scaffold` macro, available on every Active Record model.
+    module Macro
+      def scaffold(*features)
+        include VueScaffold::Model
+        vs_scaffold(*features)
+      end
+    end
+
+    # The built-in actions of a config's `actions`; the others are custom.
+    CRUD_ACTIONS = %w[create list update delete show mark].freeze
+
+    # Export and import of models that include VueScaffold::Serializable
+    # (files: served over HTTP; VueScaffold::SerializationController).
+    SERIALIZATION_ACTIONS = %w[serialize serialize_all deserialize deserialize_overwrite].freeze
+
+    # Maps a controller/route action name to its scaffold action.
+    def self.vs_action(action_name)
+      case action_name.to_s
+      when 'index' then 'list'
+      when 'destroy' then 'delete'
+      when 'new' then 'create'
+      when 'edit' then 'update'
+      else action_name.to_s
+      end
+    end
+
+    # The scaffolded model behind a controller path (e.g. 'email/domains', or
+    # 'vue_scaffold/users' for a gem controller that declares its model).
+    def self.model_for(controller_path, resolve_controller: true)
+      if resolve_controller
+        controller = "#{controller_path.to_s.camelize}Controller".safe_constantize
+        return controller.vs_model if controller.respond_to?(:vs_model)
+      end
+      model = controller_path.to_s.classify.safe_constantize
+      model if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
+    end
+
+    class_methods do
+      def vs_scaffold(*features)
+        features = features.map(&:to_sym)
+        raise ArgumentError, "#{name}: scaffold :public and :private exclude each other" if (features & %i[public private]).size == 2
+        raise ArgumentError, "#{name}: a public model (scaffold :public) must not include VueScaffold::Authorizable" if features.include?(:public) && include?(VueScaffold::Authorizable)
+        @vs_scaffolded = true
+        @vs_features = features
+        # authorization: the gem's permissions by default (VueScaffold::Authorizable);
+        # `scaffold :public` gives every session, signed in or not, full access;
+        # `scaffold :private` leaves it to the model (its own authorized_query /
+        # authorized_for?, or Authorizable included by hand). A model that is not
+        # public and has no rules at all is for site admins only (vs_unruled?).
+        if !@vs_features.include?(:public) && !@vs_features.include?(:private) && !include?(VueScaffold::Authorizable) && !respond_to?(:authorized_query)
+          include VueScaffold::Authorizable
+        end
+        # the audit trail (who created/updated each record: the gem's
+        # __vs_data__ column, added to the table here when missing) and the
+        # recycle bin
+        include VueScaffold::Auditable if @vs_features.include?(:auditing) && !include?(VueScaffold::Auditable)
+        extend VueScaffold::Model::Recyclable if @vs_features.include?(:auditing)
+        # comments on records (the "notes" association)
+        include VueScaffold::Commentable if @vs_features.include?(:commenting) && !include?(VueScaffold::Commentable)
+        # live update signals to clients watching this model
+        after_create_commit { VueScaffold::Live.changed(self, 'created') }
+        after_update_commit { VueScaffold::Live.changed(self, 'updated') }
+        after_destroy_commit { VueScaffold::Live.changed(self, 'deleted') }
+      end
+
+      def vs_scaffolded? = !!@vs_scaffolded
+      def vs_features = @vs_features || []
+      # scaffold :public: every session has full access (VueScaffold.public_model?)
+      def vs_public? = vs_features.include?(:public)
+      # not public and no rules at all (no authorized_for?, no authorized_query,
+      # e.g. scaffold :private with nothing defined): site admins only
+      def vs_unruled? = !vs_public? && !respond_to?(:authorized_for?) && !respond_to?(:authorized_query)
+
+      def vs_config = {}
+
+      # Base query for the list action before authorization; nil means unscoped.
+      def vs_list_scope(nesting:, params:) = nil
+
+      # Whether a change also signals 'related' on the parent records (off for
+      # records that describe their parent, like audit entries, which
+      # accompany a change the parent already signals).
+      def vs_live_parents? = true
+
+      # Path of the model's scaffold (VueScaffold::Paths): "email/domains".
+      def vs_path = model_name.collection
+
+      # Actions served over HTTP only (uploads, downloads, links in emails);
+      # the socket answers them 405 and the client repeats them over HTTP.
+      def vs_http_actions = []
+      def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s)
+
+      # Built-in actions served over HTTP: export and import (files).
+      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : [])
+      def vs_serializable? = include?(VueScaffold::Serializable)
+
+      # URLs of the model's actions, for configs and responses.
+      def vs_collection_path(action = nil, locale: I18n.locale) = VueScaffold::Paths.collection(self, action, locale: locale)
+      def vs_member_path(action = nil, id: ':id', locale: I18n.locale) = VueScaffold::Paths.member(self, id, action, locale: locale)
+
+      # Deleted records (top-level 'deleted' audits) of this model that `user`
+      # may see in the recycle bin under `permission` ('recycle', 'recover',
+      # 'expunge'): admins all; models in the permission framework, those
+      # placed where the user holds the permission (a model-wide grant, or
+      # the parent they belonged to, as for creating records there). Models
+      # with their own rules (VueScaffold::NON_PERMISSIBLES) override this
+      # where the class-level rule is not enough.
+      def recycle_scope(user, audits, permission = 'recycle')
+        return audits if VueScaffold.public_model?(self) # public: everyone's recycle bin
+        user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
+        return audits.none unless user.is_a?(::User) && user.enabled
+        return audits if user.admin?
+        return audits if VueScaffold::NON_PERMISSIBLES.include?(name)
+        # a model with its own authorization (scaffold :private) defines its
+        # own recycle_scope; without one, its deleted records are admins' only
+        return audits.none unless respond_to?(:get_query, true)
+        permission = permission.to_s
+        permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { ::Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
+        model_wide = permissions.select { |p| p.item_type == name && p.item_id.nil? }
+        return audits.none if model_wide.any? { |p| !p.permissible_self }
+        return audits if model_wide.any?(&:permissible_self)
+        options = { user: user, permission: permission, permissions: permissions }
+        attribute = ->(column) { "(audits.data -> 'attributes' ->> #{connection.quote(column.to_s)})" }
+        scope_sql = lambda do |klass|
+          next if const_defined?(:SKIP_AUTHORIZATIONS) && const_get(:SKIP_AUTHORIZATIONS).include?(klass)
+          next unless klass.respond_to?(:get_query, true)
+          scope = klass.send(:get_query, options.dup, [ name ])
+          scope.select(Arel.sql("CAST(#{klass.quoted_table_name}.#{connection.quote_column_name(klass.primary_key)} AS text)")).to_sql unless VueScaffold.denied_query?(scope)
+        end
+        conditions = reflect_on_all_associations(:belongs_to).flat_map do |assoc|
+          if assoc.polymorphic?
+            audits.distinct.pluck(Arel.sql(attribute.(assoc.foreign_type))).compact.filter_map do |type|
+              klass = type.safe_constantize
+              sql = klass && scope_sql.(klass)
+              "(#{attribute.(assoc.foreign_type)} = #{connection.quote(type)} AND #{attribute.(assoc.foreign_key)} IN (#{sql}))" if sql
+            end
+          else
+            sql = scope_sql.(assoc.klass)
+            sql ? [ "#{attribute.(assoc.foreign_key)} IN (#{sql})" ] : []
+          end
+        end
+        conditions.empty? ? audits.none : audits.where(conditions.join(' OR '))
+      end
+
+      # Final sort keys appended to every list ordering, so rows with equal
+      # sort values keep a stable order (and paging never repeats or skips).
+      def vs_sort_tie_breakers
+        breakers = []
+        breakers << { 'created_at' => 'asc' } if columns_hash.key?('created_at')
+        breakers << { primary_key => 'asc' }
+      end
+
+      # A custom action that declares a permission (actions: { archive:
+      # { permission: 'archive' } }) and has no <action>_authorized_for? of its
+      # own is allowed when the user holds that permission: on the record for
+      # a row, or for the model (offered at all). Any permission name works.
+      def vs_action_permission(method_name)
+        action = method_name.to_s[/\A(\w+)_authorized_for\?\z/, 1]
+        return if action.nil? || VueScaffold::Model::CRUD_ACTIONS.include?(action)
+        return if Thread.current[:vs_action_permission] # asked while the config is being built
+        begin
+          Thread.current[:vs_action_permission] = true
+          declared = vs_normalized_config.dig('actions', action)
+        ensure
+          Thread.current[:vs_action_permission] = nil
+        end
+        declared['permission'].to_s.presence if declared.is_a?(Hash)
+      end
+
+      def respond_to_missing?(method_name, include_private = false)
+        (method_name.to_s.end_with?('_authorized_for?') && vs_scaffolded? && vs_action_permission(method_name)) ? true : super
+      end
+
+      def method_missing(method_name, *args, &block)
+        permission = method_name.to_s.end_with?('_authorized_for?') && vs_scaffolded? && vs_action_permission(method_name)
+        return super unless permission
+        user, record, options = args
+        target = record || self
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless target.respond_to?(:authorized_for?)
+        target.authorized_for?(user, permission, options || {})
+      end
+
+      def create_authorized_for?(user, nesting_parent_record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (nesting_parent_record || self).respond_to?(:authorized_for?)
+        (nesting_parent_record || self).authorized_for?(user, 'create', options)
+      end
+
+      def list_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'read', options)
+      end
+
+      def delete_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'delete', options)
+      end
+
+      def show_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'read', options)
+      end
+
+      def update_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'update', options)
+      end
+
+      # Feature merges, applied in the order the controller concerns used to
+      # apply them (Auditing, then Commenting); each keeps the old behavior of
+      # leaving the config as-is if it raises.
+      def vs_config_merge(config)
+        config = (VueScaffold::Model::Recyclable.vs_config_merge(config) rescue config) if vs_features.include?(:auditing)
+        config = (VueScaffold::Model.commenting_config_merge(config) rescue config) if vs_features.include?(:commenting)
+        config
+      end
+
+      # The model's scaffold config, built once per locale and translation
+      # version and kept frozen in this process (VueScaffold::Model::CONFIGS):
+      # read a dozen times or more per request, it is never copied. Callers
+      # that change it work on a copy (deep_dup).
+      def vs_normalized_config
+        version = VueScaffold.config.cache_version.call
+        key = [ self.name, I18n.locale, version ]
+        VueScaffold::Model::CONFIGS[key] || VueScaffold::Model.store_config(key, VueScaffold.deep_freeze(vs_build_normalized_config))
+      end
+
+      # Columns that hold secrets (password digests, tokens, keys), declared
+      # in vs_config as `secrets: [ :password_digest, :tokens ]`: never
+      # written to the audit trail, so never restored or recovered either.
+      def vs_secret_columns
+        VueScaffold::Model::SECRETS.compute_if_absent(name) do
+          config = (vs_config rescue nil) || {}
+          Array(config[:secrets] || config['secrets']).map(&:to_s).freeze
+        end
+      end
+
+      def vs_build_normalized_config
+        begin
+          model = self
+          config = self.vs_config.deep_stringify_keys rescue {}
+          config.delete('menu') # menus are kept in the Menu table (VueScaffold::Menus)
+          config.delete('secrets') # server only (vs_secret_columns)
+          config['model'] ||= model.name
+          config['route_key'] = model.model_name.route_key
+          config['route_path'] = model.vs_collection_path
+          config['label'] ||= VueScaffold.human_model_name(model, count: 2)
+          config['label'] = I18n.t(config['label'].to_s) if config['label'].is_a?(Symbol)
+          # setup attribute columns information
+          unique_columns = ActiveRecord::Base.connection.indexes(model.table_name).map {|index| index.columns if index.unique && index.columns.count == 1 }.compact.flatten
+          config['columns'] ||= {}
+          model.columns_hash.each do |k,v|
+            next if k == VueScaffold::Auditable::COLUMN # the gem's own (who created/updated), never on screen
+            config['columns'][k] ||= {}
+            config['columns'][k]['unique'] = unique_columns.include?(k)
+            config['columns'][k]['type'] = v.type
+            config['columns'][k]['array'] = v.array
+            config['columns'][k]['required'] = !v.null
+            # arrays are searched as their values joined by spaces
+            config['columns'][k]['search_sql'] ||= (v.array ? "array_to_string(#{model.table_name}.#{k}, ' ')" : "#{model.table_name}.#{k}")
+            config['columns'][k]['sortable'] = true unless config['columns'][k].key?('sortable')
+            unless config['columns'][k].key?('form_ui')
+              config['columns'][k]['form_ui'] = case v.type
+              when :float, :decimal
+                :decimal
+              when :integer, :bigint
+                :integer
+              when :date, :datetime, :time, :timestamp
+                :datetime
+              when :boolean
+                :checkbox
+              when :text
+                :text
+              else
+                :string
+              end
+            end
+            config['columns'][k]['search_ui'] = config['columns'][k]['form_ui'] unless config['columns'][k].key?('search_ui')
+            # number inputs search with number operators (between, =, >, ...)
+            config['columns'][k]['search_ui'] = :number if %w[integer decimal].include?(config['columns'][k]['search_ui'].to_s)
+            if config['columns'][k]['search_ui'].nil?
+              config['columns'][k]['search_ui'] = case v.type
+              when :float, :decimal, :integer, :bigint
+                :number
+              when :date
+                :date
+              when :datetime, :timestamp
+                :datetime
+              when :time
+                :time
+              when :boolean
+                :checkbox
+              else
+                :string
+              end
+            end
+          end
+          # setup association columns information
+          model.reflect_on_all_associations.each do |assoc|
+            config['columns'][assoc.name.to_s] ||= {}
+            config['columns'][assoc.name.to_s]['label'] ||= model.human_attribute_name(assoc.name, count: assoc.macro == :has_many ? 2 : 1)
+            config['columns'][assoc.name.to_s]['label'] = I18n.t(config['columns'][assoc.name.to_s]['label'].to_s) if config['columns'][assoc.name.to_s]['label'].is_a?(Symbol)
+            config['columns'][assoc.name.to_s]['ui'] ||= :string
+            config['columns'][assoc.name.to_s]['association'] = {
+              'multiple' => assoc.macro == :has_many,
+              'route_path' => (assoc.klass.vs_scaffolded? ? assoc.klass.vs_collection_path : nil rescue nil),
+              'model' => (assoc.klass.name rescue nil)
+            }
+            config['columns'][assoc.name.to_s]['association']['polymorphic'] = true if assoc.options[:polymorphic]
+            if assoc.macro == :has_many
+              config['columns'][assoc.name.to_s]['css_class'] ||= 'vs-center'
+              config['columns'][assoc.name.to_s]['sortable'] = true unless config['columns'][assoc.name.to_s].key?('sortable')
+            else
+              if assoc.macro == :belongs_to
+                config['columns'][assoc.name.to_s]['form_ui'] ||= :select
+                config['columns'][assoc.name.to_s]['required'] = !assoc.options[:optional]
+              end
+              config['columns'][assoc.name.to_s]['sortable'] = config['columns'][assoc.name.to_s].key?('sort_sql') unless config['columns'][assoc.name.to_s].key?('sortable')
+            end
+            config['columns'][assoc.name.to_s]['options'] ||= {}
+          end
+
+          # create action
+          config['create'] ||= {}
+          unless config['create'].key?('columns')
+            cols = []
+            config['columns'].each do |col, col_params|
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
+              cols << col.to_sym if col_params.key?('form_ui')
+            end
+            config['create']['columns'] = cols
+          end
+          config['create']['groups'] ||= []
+          config['create']['groups'].each do |group|
+            group['label'] = I18n.t(group['label'].to_s) if group['label'].is_a?(Symbol)
+          end
+          # update action
+          config['update'] ||= {}
+          config['update']['columns'] = config['create']['columns'] unless config['update'].key?('columns')
+          config['update']['groups'] = config['create']['groups'] unless config['update'].key?('groups')
+          config['update']['groups'].each do |group|
+            group['label'] = I18n.t(group['label'].to_s) if group['label'].is_a?(Symbol)
+          end
+          config['update']['execjs'] = config['create']['execjs'] if config['create'].key?('execjs') && !config['update'].key?('execjs')
+          # list action
+          config['list'] ||= {}
+          unless config['list'].key?('columns')
+            cols = []
+            config['columns'].each do |col, col_params|
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
+              cols << col.to_sym if col_params.key?('ui')
+            end
+            config['list']['columns'] = cols
+          end
+          config['list']['columns'] << :permissions if !config['list']['columns'].include?(:permissions) && !VueScaffold::NON_PERMISSIBLES.include?(model.name) && model.reflect_on_association(:permissions) && config['list']['permissions'] != false # the gem's permissions (not scaffold :private's own rules)
+          # show action
+          config['show'] ||= {}
+          config['show']['columns'] = ([ :id ] + config['list']['columns']) unless config['show'].key?('columns')
+          config['show']['groups'] ||= []
+          config['show']['groups'].each do |group|
+            group['label'] = I18n.t(group['label'].to_s) if group['label'].is_a?(Symbol)
+          end
+          # search action
+          config['search'] ||= {}
+          config['search']['optional_columns'] ||= []
+          unless config['search']['columns'].is_a?(Array)
+            config['search']['columns'] = []
+            config['list']['columns'].each do |col|
+              config['search']['columns'] << col if config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql')
+            end
+          end
+          unless config['search']['text'].is_a?(Array)
+            config['search']['text'] = []
+            config['list']['columns'].each do |col|
+              config['search']['text'] << col if config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql') && [:string, :text].include?(config['columns'][col.to_s]['type'])
+            end
+          end
+          # merging with configurations from the model's scaffold features
+          config = self.vs_config_merge(config) rescue config
+          config['create']['columns'] = config['create']['columns'].map(&:to_s).uniq
+          config['update']['columns'] = config['update']['columns'].map(&:to_s).uniq
+          config['list']['columns'] = config['list']['columns'].map(&:to_s).uniq
+          config['show']['columns'] = config['show']['columns'].map(&:to_s).uniq
+          # setup virtual columns information & translations of symbols for labels/select options/descriptions
+          ['create', 'update', 'list', 'show'].each do |k|
+            config[k]['columns'].each do |c|
+              config['columns'][c] ||= {}
+            end
+          end
+          config['columns'].each do |col, col_params|
+            col_params['label'] ||= model.human_attribute_name(col) unless col == 'lock_version' || col.ends_with?('_id')
+            col_params['label'] = I18n.t(col_params['label'].to_s) if col_params['label'].is_a?(Symbol)
+            col_params['description'] = I18n.t(col_params['description'].to_s, default: [ "descriptions.#{model.model_name.i18n_key}.#{col_params['description']}".to_sym ]) if col_params['description'].is_a?(Symbol)
+            col_params['options'] ||= {}
+            col_params['ui'] ||= col_params['form_ui']
+            col_params['css_class'] ||= 'vs-center' if col_params['ui'].to_s == 'checkbox'
+            col_params['css_class'] ||= 'vs-datetime' if col_params['ui'].to_s == 'datetime'
+            col_params['options']['placeholder'] ||= I18n.t("#{model.model_name.i18n_key}.#{col}", scope: [ :placeholders ], default: '') if [:string, :text].include?(col_params['type'])
+            if col_params['options'].key?('select')
+              col_params['options']['select'].each do |k,v|
+                col_params['options']['select'][k] = I18n.t(v.to_s, default: [ "selects.#{model.model_name.i18n_key}.#{col}.#{v}".to_sym ] ) if v.is_a?(Symbol)
+              end
+            end
+            col_params['options']['array'] = true if col_params['array']
+            next if model.columns_hash.key?(col) || col_params.key?('association')
+            col_params['type'] = :virtual
+            col_params['sortable'] = col_params.key?('sort_sql') unless col_params.key?('sortable')
+            col_params['form_ui'] ||= :string
+            col_params['ui'] ||= :string
+          end
+          # setup search
+          config['search']['columns'] = config['search']['columns'].map(&:to_s)
+          config['search']['optional_columns'] = config['search']['optional_columns'].map(&:to_s)
+          config['search']['text'] = config['search']['text'].map(&:to_s)
+          config['search']['joins'] ||= {}
+          # setup CRUD actions
+          config['actions'] ||= {}
+          config['actions']['create'] = {
+            'enabled' => config['actions']['create'] != false,
+            'type' => 'collection',
+            'permission' => 'create',
+            'method' => 'GET',
+            'url' => model.vs_collection_path('new'),
+            'icon' => 'fa-plus',
+            'label' => I18n.t('scaffold.actions.create'),
+            'order' => 100
+          }.merge(config['actions']['create'] || {})
+
+          config['actions']['list'] = {
+            'enabled' => config['actions']['list'] != false,
+            'type' => 'collection',
+            'permission' => 'read',
+            'method' => 'GET',
+            'url' => model.vs_collection_path,
+            'icon' => 'fa-sync',
+            'label' => I18n.t('scaffold.actions.list'),
+            'order' => 200
+          }.merge(config['actions']['list'] || {})
+
+          config['actions']['update'] = {
+            'enabled' => config['actions']['update'] != false,
+            'batch' => ((config['batch']['update'] != false) rescue true),
+            'type' => 'member',
+            'permission' => 'update',
+            'method' => 'GET',
+            'batch_form' => true, # on marked rows: open the batch form (other batch actions send the marks)
+            'url' => model.vs_member_path('edit'),
+            'icon' => 'fa-edit',
+            'icon_batch' => 'fa-pen',
+            'label' => I18n.t('scaffold.actions.update'),
+            'order' => 100
+          }.merge(config['actions']['update'] || {})
+
+          config['actions']['delete'] = {
+            'enabled' => config['actions']['delete'] != false,
+            'batch' => ((config['batch']['delete'] != false) rescue true),
+            'confirm' => true,
+            'type' => 'member',
+            'permission' => 'delete',
+            'method' => 'DELETE',
+            'url' => model.vs_member_path,
+            'icon' => 'fa-trash',
+            'icon_batch' => 'fa-trash-alt',
+            'label' => I18n.t('scaffold.actions.delete'),
+            'order' => 200
+          }.merge(config['actions']['delete'] || {})
+
+          config['actions']['show'] = {
+            'enabled' => config['actions']['show'] != false,
+            'type' => 'member',
+            'permission' => 'read',
+            'method' => 'GET',
+            'url' => model.vs_member_path,
+            'icon' => 'fa-eye',
+            'label' => I18n.t('scaffold.actions.show'),
+            'order' => 300
+          }.merge(config['actions']['show'] || {})
+          config['actions']['mark'] = { 'enabled' => config['actions']['mark'] != false }
+
+          # export and import (backup and restore) for Serializable models
+          if model.vs_serializable?
+            {
+              'serialize' => { 'type' => 'member', 'batch' => true, 'download' => true, 'icon' => 'fa-file-export', 'icon_batch' => 'fa-file-export', 'label' => I18n.t('serialization.export'), 'order' => 900 },
+              'serialize_all' => { 'type' => 'collection', 'download' => true, 'icon' => 'fa-file-export', 'label' => I18n.t('serialization.export_all'), 'order' => 900 },
+              'deserialize' => { 'type' => 'collection', 'upload' => true, 'icon' => 'fa-file-import', 'label' => I18n.t('serialization.import_new'), 'order' => 910 },
+              'deserialize_overwrite' => { 'type' => 'collection', 'upload' => true, 'icon' => 'fa-file-import', 'label' => I18n.t('serialization.import_overwrite'), 'order' => 911 }
+            }.each do |name, defaults|
+              if config['actions'][name] == false
+                config['actions'].delete(name)
+              else
+                permission = name.start_with?('deserialize') ? 'deserialize' : 'serialize'
+                config['actions'][name] = defaults.merge('permission' => permission).merge(config['actions'][name] || {})
+              end
+            end
+          end
+
+          # setup batch columns if enabled
+          if config['actions']['update']['batch']
+            config['batch'] ||= {}
+            unless config['batch'].key?('columns')
+              cols = []
+              config['update']['columns'].each do |col|
+                cols << col unless config['columns'][col]['unique'] || config['columns'][col].key?('association')
+              end
+              config['batch']['columns'] = cols
+            end
+            config['batch']['columns'] = config['batch']['columns'].map(&:to_s)
+          end
+          config['actions'].each do |action, action_params|
+            action_params['confirm_text'] = I18n.t(action_params['confirm_text'].to_s) if action_params['confirm_text'].is_a?(Symbol)
+            action_params['label'] = I18n.t(action_params['label'].to_s, default: [ "scaffold.actions.#{action_params['label']}".to_sym ]) if action_params['label'].is_a?(Symbol)
+            action_params['type'] = action_params['type'].to_s
+            action_params['enabled'] = true unless action_params.key?('enabled')
+            next if VueScaffold::Model::CRUD_ACTIONS.include?(action) || action_params['client']
+            # custom actions: served by ScaffoldActions#action_<name> at the model's
+            # member path (member types) or collection path; the verb does not
+            # matter (only panels use it, to tell a form's GET from its submit)
+            member = action_params['member'] == true || action_params['type'] == 'member'
+            action_params['url'] ||= member ? model.vs_member_path(action) : model.vs_collection_path(action)
+          end
+          # setup default sorting by updated_at
+          config['sorting'] = { 'updated_at' => :desc } if !config.key?('sorting') && model.columns_hash.key?('updated_at')
+          config
+        end
+      end
+    end
+
+    # scaffold :commenting: a Notes column (the count of notes; it opens them
+    # nested under the row, where New adds one with the "comment"
+    # permission). Leave it out with list: { notes: false }.
+    def self.commenting_config_merge(config)
+      config['list']['columns'] = config['list']['columns'] - [ :notes, 'notes' ] + [ :notes ] unless config['list']['notes'] == false
+      config['columns']['notes']['css_class'] = 'vs-center'
+      config['columns']['notes']['label'] = I18n.t('scaffold.texts.notes')
+      config['columns']['notes']['search_sql'] = 'comments.text'
+      config
+    end
+
+    # Recycle bin (formerly the Auditing controller concern), for `scaffold :auditing`.
+    module Recyclable
+      def self.vs_config_merge(config)
+        list_audit_columns = [ :audits, :updated_by, :updated_at ]
+        show_audit_columns = [ :audits, :created_at, :updated_at, :updated_by ]
+        config['list']['columns'] = config['list']['columns'] - list_audit_columns + list_audit_columns
+        config['show']['columns'] = config['show']['columns'] - show_audit_columns + show_audit_columns
+        config['create']['columns'] = config['create']['columns'] - list_audit_columns
+        config['update']['columns'] = config['update']['columns'] - list_audit_columns
+        config['columns']['updated_at']['css_class'] = 'vs-datetime'
+        config['columns']['updated_by'] = { 'css_class' => 'vs-center' }
+        config['search']['columns'] = config['search']['columns'] - ['updated_at'] + ['updated_at']
+        config['recycle'] = {}
+        config
+      end
+
+      def recycle_list_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'recycle', options)
+      end
+
+      def recycle_expunge_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'expunge', options)
+      end
+
+      def recycle_expunge_all_authorized_for?(user, record = nil, options = {})
+        recycle_expunge_authorized_for?(user, record, options)
+      end
+
+      def recycle_recover_authorized_for?(user, record = nil, options = {})
+        return true if vs_public?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        return true unless (record || self).respond_to?(:authorized_for?)
+        (record || self).authorized_for?(user, 'recover', options)
+      end
+
+      def recycle_show_authorized_for?(user, record = nil, options = {})
+        recycle_list_authorized_for?(user, record, options)
+      end
+    end
+  end
+end

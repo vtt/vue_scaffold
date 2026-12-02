@@ -1,0 +1,105 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit group 'Projects: Apollo'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Group",
+      "path": "/en/groups/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/groups/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Group)",
+      "components": [
+        {
+          "batched": null,
+          "column": "parent",
+          "label": "Parent",
+          "value": "<uuid:2>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "parent_id",
+            "select": [
+              [
+                "<uuid:3>",
+                "Translation: English"
+              ],
+              [
+                "<uuid:2>",
+                "Projects: Administrators"
+              ],
+              [
+                "<uuid:1>",
+                "Projects: Apollo"
+              ],
+              [
+                "<uuid:4>",
+                "Projects: Gemini"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "Projects: Apollo",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

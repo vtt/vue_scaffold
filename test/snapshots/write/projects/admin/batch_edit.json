@@ -1,0 +1,58 @@
+{
+  "status": 200,
+  "status_text": "Batch: Ready form to edit project",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Project",
+      "path": "/en/projects/0/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/projects/0",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Project) - Batch",
+      "components": [
+        {
+          "batched": "",
+          "column": "active",
+          "label": "Active",
+          "value": "true",
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "batch": true
+          },
+          "validated": true
+        },
+        {
+          "batched": "",
+          "column": "budget",
+          "label": "Budget",
+          "value": null,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "batch": true
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "batch": true
+    }
+  }
+}

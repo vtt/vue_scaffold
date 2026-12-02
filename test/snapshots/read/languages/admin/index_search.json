@@ -1,0 +1,281 @@
+{
+  "status": 200,
+  "status_text": "Displaying languages 0-0 of 0",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "code",
+            "name",
+            "english_name",
+            "enabled",
+            "translations",
+            "permissions",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "code": {
+            "css_class": "vs-center",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Code",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "english_name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "English name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "translations": {
+            "label": "Translations",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/translations",
+              "model": "Translation"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "model": "Language",
+        "route_key": "languages",
+        "route_path": "/en/languages",
+        "label": "Languages",
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "code",
+            "name",
+            "english_name",
+            "enabled",
+            "updated_at"
+          ],
+          "text": [
+            "code",
+            "name",
+            "english_name"
+          ]
+        },
+        "recycle": {
+          "empty": true
+        },
+        "actions": {
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/languages/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/languages",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/languages/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/languages/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/languages/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/languages/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/languages/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/languages/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/languages/deserialize_overwrite"
+          }
+        }
+      },
+      "items": [],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 0,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "text": "a",
+        "columns": {}
+      },
+      "sorting": {
+        "_order_": [
+          "code"
+        ],
+        "code": "sort-down",
+        "_default_": true
+      }
+    }
+  }
+}

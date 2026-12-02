@@ -1,0 +1,211 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of menu",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "parent",
+          "label": "Parent",
+          "value": "Maintenance",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "name",
+          "label": "Name",
+          "value": "maintenance.audits",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "order",
+          "label": "Order",
+          "value": 100,
+          "ui": "integer",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "children",
+          "label": "Children",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "i18n",
+          "label": "I18n",
+          "value": "activerecord.models.audit,2",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "label",
+          "label": "Label",
+          "value": "Audits",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "link",
+          "label": "Link",
+          "value": "Audit",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "link_confirm",
+          "label": "Link confirm",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "link_method",
+          "label": "Link method",
+          "value": "GET",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "icon",
+          "label": "Icon",
+          "value": "fa-feather",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
+          "column": "display",
+          "label": "Display",
+          "value": ":menu.display.internal",
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": ":menu.display.internal",
+              "1": ":menu.display.popup",
+              "2": ":menu.display.external"
+            },
+            "readonly": true
+          }
+        },
+        {
+          "column": "role",
+          "label": "Role",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "readonly": true
+          }
+        },
+        {
+          "column": "history",
+          "label": "History",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "public",
+          "label": "Public",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 1,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Menu)"
+    }
+  }
+}

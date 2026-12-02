@@ -1,0 +1,78 @@
+{
+  "status": 200,
+  "status_text": "Ready form to create translation",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Translation",
+      "path": "/en/translations/new",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/translations",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "batched": null,
+          "column": "language",
+          "label": "Language",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "code",
+            "select": [
+              [
+                "en",
+                "en : English"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "key",
+          "label": "Key",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "value",
+          "label": "Value",
+          "value": null,
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "label": "New (Translation)",
+      "groups": []
+    }
+  }
+}

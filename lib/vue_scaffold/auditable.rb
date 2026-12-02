@@ -1,0 +1,185 @@
+# Records every create, update and delete of the model in admin.audits, and
+# who created and last updated each record. Those two are kept on the record
+# itself, in the gem's own jsonb column __vs_data__ (so lists show them without
+# reading audits). The gem adds the column to the table when it is missing (at
+# boot for every audited model, and when a model loads or calls
+# scaffold :auditing), so the host app needs no particular column.
+module VueScaffold::Auditable
+  extend ActiveSupport::Concern
+
+  COLUMN = '__vs_data__'
+
+  included do
+    cattr_accessor :audit_config
+    has_many :audits, as: :item, inverse_of: :item, primary_key: (VueScaffold::Auditable.column?(self, 'uuid') ? :uuid : :id)
+    around_create :audit_create
+    around_update :audit_update
+    before_destroy :audit_destroy, prepend: true
+    VueScaffold::Auditable.ensure_column(self)
+  end
+
+  # Whether the model's table has the column, without failing when there is no
+  # table (or database) yet: models load at boot, before a first db:migrate.
+  def self.column?(model, name)
+    model.table_exists? && model.columns_hash.key?(name)
+  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid
+    false
+  end
+
+  # Adds __vs_data__ to the model's table if missing (instant: a constant
+  # default needs no rewrite; IF NOT EXISTS: processes booting together).
+  # Quietly skipped without a database or before the table exists.
+  def self.ensure_column(model)
+    return if model.abstract_class? || !model.table_exists?
+    return if model.columns_hash.key?(COLUMN)
+    model.connection.execute("ALTER TABLE #{model.quoted_table_name} ADD COLUMN IF NOT EXISTS #{model.connection.quote_column_name(COLUMN)} jsonb NOT NULL DEFAULT '{}'")
+    model.reset_column_information
+  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => e
+    VueScaffold.debug("#{COLUMN} for #{model.name}: #{e.message}")
+  end
+
+  # At boot: every audited model (app/models loaded first when not eager loaded).
+  def self.ensure_columns!
+    Rails.autoloaders.main.eager_load_dir(Rails.root.join('app/models').to_s) if !Rails.application.config.eager_load && Rails.root.join('app/models').exist?
+    ActiveRecord::Base.descendants.select { |model| model.include?(self) }.each { |model| ensure_column(model) }
+  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished => e
+    VueScaffold.debug("#{COLUMN}: #{e.message}")
+  end
+
+  # Removes secrets (vs_config secrets:) from entries recorded before they
+  # were declared: the row loses the column, the changes keep only that it
+  # changed. Run once after declaring a secret, e.g. from a data migration:
+  #   VueScaffold::Auditable.scrub_secrets!            # every audited model
+  #   VueScaffold::Auditable.scrub_secrets!(User)      # one model
+  # Returns { 'User' => entries changed, ... }.
+  def self.scrub_secrets!(models = nil)
+    models ||= VueScaffold::Paths.registry.values.select { |m| m.include?(VueScaffold::Auditable) }
+    marker = Audit.connection.quote([ SECRET, SECRET ].to_json)
+    Array(models).each_with_object({}) do |model, counts|
+      columns = model.vs_secret_columns
+      next if columns.empty?
+      counts[model.name] = columns.sum do |column|
+        key = Audit.connection.quote(column)
+        Audit.unscoped.where(item_type: model.name)
+             .where("jsonb_exists(data -> 'attributes', #{key}) OR (data -> 'changes' -> #{key}) IS DISTINCT FROM #{marker}::jsonb AND jsonb_exists(data -> 'changes', #{key})")
+             .update_all(<<~SQL.squish)
+               data = CASE WHEN jsonb_exists(data -> 'changes', #{key})
+                 THEN jsonb_set(data #- ARRAY['attributes', #{key}], ARRAY['changes', #{key}], #{marker}::jsonb)
+                 ELSE data #- ARRAY['attributes', #{key}] END
+             SQL
+      end
+    end
+  end
+
+  def created_by
+    vs_audit_value('created_by')
+  end
+
+  def updated_by
+    vs_audit_value('updated_by') || created_by
+  end
+
+  # Shown in place of a secret's values in an entry's changes: the trail
+  # says the secret changed, never what it was or became.
+  SECRET = '[secret]'
+
+  # The row as the audit trail keeps it: without the model's secret columns
+  # (vs_config secrets:).
+  def vs_audit_attributes
+    secrets = vs_audit_secrets
+    secrets.empty? ? attributes : attributes.except(*secrets)
+  end
+
+  def vs_audit_changes
+    secrets = vs_audit_secrets
+    return changes if secrets.empty?
+    changes.to_h { |column, values| [ column, secrets.include?(column) ? [ SECRET, SECRET ] : values ] }
+  end
+
+  private
+
+  def vs_audit_secrets = self.class.respond_to?(:vs_secret_columns) ? self.class.vs_secret_columns : []
+
+  def vs_audit_value(key)
+    self[COLUMN][key] if has_attribute?(COLUMN) && self[COLUMN].is_a?(Hash)
+  end
+
+  def vs_audit_write(key, value)
+    return unless has_attribute?(COLUMN)
+    self[COLUMN] = (self[COLUMN] || {}).merge(key => value)
+  end
+
+  def audit_create
+    vs_audit_write('created_by', Audit.data[:operator] || Audit.data[:user_login]) unless Audit.data[:disabled]
+    yield
+    Audit.generate(event: 'created', item_type: self.class.name, item_id: self.id, object_data: { attributes: vs_audit_attributes }) unless Audit.data[:disabled]
+  end
+
+  def audit_update
+    return unless self.changed?
+    unless Audit.data[:disabled]
+      restoring = Audit.data[:restoring]
+      restored_from = restoring[:audit_id] if restoring && restoring[:item] == [ self.class.name, self.id ]
+      audit = Audit.generate(event: restored_from ? 'restored' : 'updated', item_type: self.class.name, item_id: self.id,
+                             object_data: { attributes: vs_audit_attributes, changes: vs_audit_changes },
+                             meta: restored_from && { 'restored_from' => restored_from })
+      vs_audit_write('updated_by', audit.operator)
+    end
+    yield
+  end
+
+  def audit_destroy
+    unless Audit.data[:disabled]
+      @audit_creates = []
+      @audit_destroys = {}
+      @audit_destroy_records = []
+      audit_destroy_helper(self)
+      if (refused = audit_destroy_refused)
+        errors.add(:base, I18n.t('scaffold.errors.cascade_delete_denied', label: refused.to_label.to_s, default: "Deleting it would also delete %{label}, which you may not delete"))
+        throw :abort
+      end
+      @audit_destroys.each do |k,v|
+        delete_ids = v.delete_if { |id| id == self.id && k == self.class.name }
+        k.constantize.where(id: delete_ids).delete_all if delete_ids.count > 0
+      end
+      Audit.import(@audit_creates, ignore: true, validate: false, timestamps: false)
+    end
+  end
+
+  def audit_destroy_helper(record, parent_id = nil)
+    @audit_destroys[record.class.name] ||= []
+    return if @audit_destroys[record.class.name].include?(record.id)
+    @audit_destroys[record.class.name] << record.id
+    @audit_destroy_records << record unless record.equal?(self)
+    audit = Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
+    @audit_creates << audit
+    record.class.reflect_on_all_associations.each do |assoc|
+      next unless ['ActiveRecord::Reflection::HasOneReflection', 'ActiveRecord::Reflection::HasManyReflection'].include?(assoc.class.name)
+      next unless assoc.klass.respond_to?(:audit_config)
+      # next if assoc.inverse_of.try(:options).try(:[], :optional)
+      relation = record.send(assoc.name)
+      next if relation.nil? || assoc.options.key?(:through) || assoc.scope || assoc.name == :audits
+      if relation.class.name == 'ActiveRecord::Associations::CollectionProxy' # has_many
+        relation.each { |r| audit_destroy_helper(r, audit.id) }
+      else # has_one
+        audit_destroy_helper(relation, audit.id)
+      end
+    end
+  end
+
+  # In a request: the first record deleted along with this one that the user
+  # may not delete (its model's own rules; public models: anyone), or nil.
+  # Deleting a record deletes the audited records below it, so each of them
+  # must be the user's to delete too. Code outside requests is not restricted.
+  def audit_destroy_refused
+    return unless VueScaffold::RequestContext.active?
+    user = Thread.current[:current_user]
+    return if user.respond_to?(:admin?) && (user.simulated_user || user).admin?
+    # one query per model (constraints: the ids of its records here)
+    ids = @audit_destroy_records.group_by(&:class).transform_values { |list| list.map(&:id) }
+    @audit_destroy_records.find do |record|
+      next false if VueScaffold.public_model?(record.class) || !record.respond_to?(:authorized_for?)
+      !record.authorized_for?(user, 'delete', constraints: ids[record.class])
+    end
+  end
+end

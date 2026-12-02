@@ -1,0 +1,52 @@
+{
+  "status": 201,
+  "status_text": "Added user 'Admin' to group 'Projects: Apollo'",
+  "body": {
+    "_id_": "<uuid:1>",
+    "item": {
+      "id": "<uuid:1>",
+      "name": {
+        "style": "font-weight: 700; color: teal",
+        "value": "Projects: Apollo"
+      },
+      "description": {
+        "style": null,
+        "value": null
+      },
+      "enabled": {
+        "style": null,
+        "value": true
+      },
+      "permissions": {
+        "style": null,
+        "value": 7,
+        "link": true
+      },
+      "memberships": {
+        "style": null,
+        "value": 2,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 1,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": null
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "_lock_version_": 0,
+      "_label_": "Projects: Apollo"
+    }
+  }
+}

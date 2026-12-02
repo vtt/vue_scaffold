@@ -1,0 +1,98 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit configuration 'panel_popout'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Configuration",
+      "path": "/en/configurations/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/configurations/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Configuration)",
+      "components": [
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "panel_popout",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": "Nested lists and forms open in pop-out windows on desktop screens (true), or inside their row (false). Open pages follow a change at once.",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "category",
+          "label": "Category",
+          "value": "boolean",
+          "ui": "select",
+          "options": {
+            "select": {
+              "boolean": "Boolean",
+              "integer": "Integer",
+              "float": "Float",
+              "string": "String",
+              "json": "JSON"
+            },
+            "dependencies": [
+              "value"
+            ],
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "value",
+          "label": "Value",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

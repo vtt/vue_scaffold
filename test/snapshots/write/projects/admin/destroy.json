@@ -1,0 +1,7 @@
+{
+  "status": 200,
+  "status_text": "Deleted project 'Mercury'",
+  "body": {
+    "_refresh_": true
+  }
+}

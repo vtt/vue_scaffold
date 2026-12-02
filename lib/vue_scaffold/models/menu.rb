@@ -1,0 +1,144 @@
+# Platform model: include into the host app's Menu class
+# (class Menu < ApplicationRecord; include VueScaffold::Models::Menu; end).
+module VueScaffold::Models::Menu
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+  include VueScaffold::Serializable
+
+  included do
+    scaffold :private, :auditing, :commenting
+
+    belongs_to :parent, class_name: 'Menu', required: false, inverse_of: :children
+
+    has_many :children, class_name: 'Menu', foreign_key: 'parent_id', inverse_of: :parent
+
+    validates :name, presence: true, uniqueness: true
+
+    after_initialize :set_default_order
+
+    default_scope { order("menus.order asc, menus.label") }
+
+  end
+
+  class_methods do
+    def generate(user, menus, parent_id = nil)
+      items = []
+      visible = false
+      children = menus.select {|m| m.parent_id == parent_id}
+      if children.count > 0
+        children.sort {|x,y| x.order <=> y.order}.each do |menu|
+          next unless menu.enabled
+          enabled = menu.accessible?(user)
+          nested = generate(user, menus, menu.id)
+          label = menu.label
+          if menu.i18n.to_s.length > 0
+            i18n_key, count = menu.i18n.split(',')
+            count = count.to_i rescue 0
+            i18n_options = { default: menu.label }
+            i18n_options[:count] = count if count > 0
+            label = I18n.t(i18n_key, i18n_options) rescue menu.label
+          end
+          item = { label: label, enabled: enabled, nohistory: !menu.history, display: menu.display, icon: menu.icon, url: menu.url }
+          item[:items] = nested[0] if nested[1]
+          if enabled || nested[1]
+            items << item
+            visible = true
+          end
+        end
+      end
+      [ items, visible ]
+    end
+
+    # Lists show top-level entries unless nested or refreshing one row.
+    def vs_list_scope(nesting:, params:)
+      unscoped.where(parent_id: nil) if nesting.nil? && !params.key?('id')
+    end
+
+    def vs_config
+      {
+        menu: { name: 'maintenance.system.menus', parent: 'maintenance.system', i18n: 'activerecord.models.menu,2', label: 'Menus', icon: 'fa-map-signs', order: 300 },
+        create: {
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history, :public ]
+        },
+        update: {
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history, :public ]
+        },
+        list: {
+          columns: [ :name, :order, :enabled, :children, :label, :icon, :display, :role, :history, :public ]
+        },
+        show: {
+          columns: [ :id, :parent, :name, :order, :enabled, :children, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :history, :public ]
+        },
+        columns: {
+          children: { show_nested_column: true },
+          display: { css_class: 'vs-center', form_ui: :select, options: { select: Menu::DISPLAYS }, search_ui: :select },
+          icon: { css_class: 'vs-tight' },
+          link: { description: 'A model (Email::Domain), a model action (Configuration#clear_cache) or a URL' },
+          name: { css_class: 'vs-tight' },
+          order: { css_class: 'vs-center' },
+          role: { css_class: 'vs-center', form_ui: :select, options: { select: Membership::ROLES }, search_ui: :select }
+        },
+        sorting: { order: :asc }
+      }
+    end
+  end
+
+  DISPLAYS = { 0 => :'menu.display.internal', 1 => :'menu.display.popup', 2 => :'menu.display.external' }
+
+  # What the link opens, as [model, collection action or nil], or nil for a
+  # literal URL. A link names
+  #   'Email::Domain'               the model's scaffold (its list)
+  #   'Configuration#clear_cache'   a collection action of the model
+  #   '/', '/en/page', 'https://..' a literal URL
+  # Route helper names used before ('email_domains_path',
+  # 'clear_cache_configurations_path') are still understood.
+  def target
+    link = self.link.to_s.strip
+    return if link.empty? || link.start_with?('/') || link.include?('://')
+    if link.end_with?('_path')
+      name = link.delete_suffix('_path')
+      VueScaffold::Paths.registry.each_value do |model|
+        key = model.model_name.route_key
+        return [ model, nil ] if name == key
+        return [ model, name.delete_suffix("_#{key}") ] if name.end_with?("_#{key}")
+      end
+      return
+    end
+    model_name, action = link.split('#', 2)
+    model = model_name.safe_constantize
+    [ model, action.presence ] if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
+  end
+
+  # A model's screen or action: as its authorization allows (list, or the
+  # action's own rule); a literal URL: by role and public flag.
+  def accessible?(user)
+    model, action = target
+    if model
+      action = VueScaffold::Model.vs_action(action || 'index')
+      return model.respond_to?("#{action}_authorized_for?", true) && model.send("#{action}_authorized_for?", user)
+    end
+    return false if !user.try(:admin) && user.try(:role).to_i < self.role.to_i
+    self.public || self.authorized_for?(user)
+  end
+
+  def url
+    model, action = target
+    return self.link unless model
+    model.vs_collection_path(action, locale: (I18n.locale == I18n.default_locale ? nil : I18n.locale))
+  end
+
+  def to_label
+    self.label
+  end
+
+  private
+
+  def set_default_order
+    unless self.persisted?
+      max_order = (self.parent_id ? self.parent.children.maximum(:order) : Menu.where(parent_id: nil).maximum(:order))
+      self.order ||= (max_order ? (max_order/100 + 1) * 100 : 0);
+    end
+  end
+end

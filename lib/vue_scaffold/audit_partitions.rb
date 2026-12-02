@@ -1,0 +1,153 @@
+# The audit trail, partitioned by month, so it can grow to many millions of
+# rows and old months can be dropped at once (DETACH/DROP, no mass DELETE).
+#
+# Partitioned on id, the primary key. Ids are UUIDv7, which begin with their
+# creation time, so a month is a range of ids. Audit ids are made in Ruby
+# (SecureRandom.uuid_v7: Audit.generate, and Audit before create); the
+# column's default makes UUIDv7 too, for rows inserted without one: uuidv7()
+# on PostgreSQL 18+, the gem's admin.vs_uuidv7() before. (A UUIDv4 would land
+# in the default partition.)
+#
+# A partition is created for the current month and MONTHS_AHEAD months after
+# it (ensure!, run by the schema migration, once a day per process on the
+# first request, and by `bin/rails vue_scaffold:audits:partitions`), plus a
+# default partition for anything outside them. Lookups that do not name a
+# time (by id, by record, the recycle bin) read every partition's indexes.
+module VueScaffold::AuditPartitions
+  module_function
+
+  MONTHS_AHEAD = 3
+
+  def connection = ::ActiveRecord::Base.connection
+  def schema = VueScaffold::SCHEMA
+
+  # UUIDv7 in SQL: built in on PostgreSQL 18+, the gem's function before
+  def uuidv7_sql(conn = connection) = conn.database_version >= 180000 ? 'uuidv7()' : "#{schema}.vs_uuidv7()"
+
+  # UUIDv7 for PostgreSQL before 18: Unix time in ms (48 bits), version 7,
+  # random bits (the variant bits come from gen_random_uuid's).
+  def create_uuidv7_function!(conn = connection, force: false)
+    return if conn.database_version >= 180000 && !force
+    conn.execute <<~SQL
+      CREATE OR REPLACE FUNCTION #{schema}.vs_uuidv7(at timestamptz DEFAULT clock_timestamp()) RETURNS uuid AS $$
+        SELECT encode(set_bit(set_bit(set_bit(set_bit(
+          overlay(uuid_send(gen_random_uuid()) PLACING substring(int8send(floor(extract(epoch FROM at) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+          52, 1), 53, 1), 54, 1), 55, 0), 'hex')::uuid
+      $$ LANGUAGE sql VOLATILE
+    SQL
+  end
+
+  # The partition key column of an existing partitioned table ('id'), or nil
+  # when the table is not partitioned.
+  def key(name = 'audits', conn = connection)
+    conn.select_value(<<~SQL)
+      SELECT a.attname FROM pg_partitioned_table p
+      JOIN pg_class c ON c.oid = p.partrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = p.partattrs[0]
+      WHERE n.nspname = #{conn.quote(schema)} AND c.relname = #{conn.quote(name)}
+    SQL
+  end
+
+  # Creates the partitioned table, its indexes, the default partition and the
+  # month partitions from `from` (default: this month) on. `name` exists for
+  # tests; the app's table is 'audits'.
+  def create_table!(conn = connection, name: 'audits', from: nil)
+    table = "#{schema}.#{name}"
+    create_uuidv7_function!(conn)
+    conn.execute <<~SQL
+      CREATE TABLE #{table} (
+        id uuid NOT NULL DEFAULT #{uuidv7_sql(conn)},
+        item_type character varying,
+        item_id uuid,
+        parent_id uuid,
+        api character varying,
+        event character varying NOT NULL,
+        ip_address character varying,
+        location character varying,
+        message character varying,
+        operator character varying,
+        version integer,
+        data jsonb NOT NULL DEFAULT '{}',
+        meta jsonb,
+        created_at timestamp(6) without time zone NOT NULL,
+        updated_at timestamp(6) without time zone NOT NULL,
+        CONSTRAINT #{name}_pkey PRIMARY KEY (id)
+      ) PARTITION BY RANGE (id)
+    SQL
+    create_indexes!(conn, name)
+    ensure!(conn, name: name, from: from)
+  end
+
+  # What audits are looked up by: a record's history and the authorization
+  # (item_type, item_id, in time order); records deleted together (parent_id);
+  # the Audits screen (updated_at; operator, ip_address, location: equals
+  # searches and sorting); time ranges (created_at); the recycle bin and
+  # deleted-record history (deleted and expunged entries only); API audits
+  # (api set); and contains / begins with searches on operator and ip_address
+  # (trigram).
+  def create_indexes!(conn, name)
+    table = "#{schema}.#{name}"
+    conn.execute 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
+    { 'created_at' => 'created_at', 'ip_address' => 'ip_address', 'item_type_and_item_id_and_created_at' => 'item_type, item_id, created_at',
+      'location' => 'location', 'operator' => 'operator', 'parent_id' => 'parent_id', 'updated_at' => 'updated_at' }.each do |suffix, columns|
+      conn.execute "CREATE INDEX index_#{name}_on_#{suffix} ON #{table} (#{columns})"
+    end
+    conn.execute "CREATE INDEX index_#{name}_deleted_on_item_type_and_created_at ON #{table} (item_type, created_at) INCLUDE (item_id, parent_id) WHERE event IN ('deleted', 'expunged')"
+    conn.execute "CREATE INDEX index_#{name}_on_api_and_created_at ON #{table} (api, created_at) WHERE api IS NOT NULL"
+    %w[operator ip_address].each do |column|
+      conn.execute "CREATE INDEX index_#{name}_on_#{column}_trgm ON #{table} USING gin (#{column} gin_trgm_ops)"
+    end
+  end
+
+  # Creates the missing month partitions from `from` (default: this month)
+  # to MONTHS_AHEAD months after this month, and the default partition.
+  # Returns the names created.
+  def ensure!(conn = connection, name: 'audits', from: nil)
+    column = key(name, conn)
+    return [] unless column
+    existing = partitions(name, conn)
+    created = []
+    first = (from || Date.current).to_date.beginning_of_month
+    last = Date.current.beginning_of_month >> MONTHS_AHEAD
+    month = first
+    while month <= last
+      partition = "#{name}_#{month.strftime('%Y_%m')}"
+      unless existing.include?(partition)
+        conn.execute "CREATE TABLE IF NOT EXISTS #{schema}.#{partition} PARTITION OF #{schema}.#{name} FOR VALUES FROM (#{bound(column, month, conn)}) TO (#{bound(column, month >> 1, conn)})"
+        created << partition
+      end
+      month >>= 1
+    end
+    unless existing.include?("#{name}_default")
+      conn.execute "CREATE TABLE IF NOT EXISTS #{schema}.#{name}_default PARTITION OF #{schema}.#{name} DEFAULT"
+      created << "#{name}_default"
+    end
+    created
+  end
+
+  # Once a day per process (from the request path): keeps months ahead. A
+  # failure (another process creating the same partition) is logged only.
+  def ensure_daily!
+    return if @checked_on == Date.current
+    @checked_on = Date.current
+    ensure!
+  rescue ActiveRecord::ActiveRecordError => e
+    VueScaffold.debug("audit partitions: #{e.message}")
+  end
+
+  def partitions(name = 'audits', conn = connection)
+    conn.select_values(<<~SQL)
+      SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+      WHERE i.inhparent = #{conn.quote("#{schema}.#{name}")}::regclass ORDER BY 1
+    SQL
+  end
+
+  # The lower bound of a month: the smallest UUIDv7 of its first millisecond
+  # (48-bit Unix time in ms, then zeros).
+  def bound(column, month, conn)
+    time = Time.utc(month.year, month.month, 1)
+    raise ArgumentError, "audits are partitioned on id, not #{column}" unless column == 'id'
+    hex = (time.to_i * 1000).to_s(16).rjust(12, '0')
+    conn.quote("#{hex[0, 8]}-#{hex[8, 4]}-0000-0000-000000000000")
+  end
+end

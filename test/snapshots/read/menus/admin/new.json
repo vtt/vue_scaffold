@@ -1,0 +1,327 @@
+{
+  "status": 200,
+  "status_text": "Ready form to create menu",
+  "body": {
+    "_panel_": {
+      "id": null,
+      "model": "Menu",
+      "path": "/en/menus/new",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/menus",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "batched": null,
+          "column": "parent",
+          "label": "Parent",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "parent_id",
+            "select": [
+              [
+                "<uuid:1>",
+                "Security"
+              ],
+              [
+                "<uuid:2>",
+                "Work"
+              ],
+              [
+                "<uuid:3>",
+                "Maintenance"
+              ],
+              [
+                "<uuid:4>",
+                "Users"
+              ],
+              [
+                "<uuid:5>",
+                "Tasks"
+              ],
+              [
+                "<uuid:6>",
+                "Sessions"
+              ],
+              [
+                "<uuid:7>",
+                "Projects"
+              ],
+              [
+                "<uuid:8>",
+                "Permissions"
+              ],
+              [
+                "<uuid:9>",
+                "Memberships"
+              ],
+              [
+                "<uuid:10>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:11>",
+                "Groups"
+              ],
+              [
+                "<uuid:12>",
+                "System"
+              ],
+              [
+                "<uuid:13>",
+                "Comments"
+              ],
+              [
+                "<uuid:14>",
+                "Audits"
+              ],
+              [
+                "<uuid:15>",
+                "Translations"
+              ],
+              [
+                "<uuid:16>",
+                "Menus"
+              ],
+              [
+                "<uuid:17>",
+                "Languages"
+              ],
+              [
+                "<uuid:18>",
+                "Helps"
+              ],
+              [
+                "<uuid:19>",
+                "Configurations"
+              ],
+              [
+                "<uuid:20>",
+                "Download YAML file"
+              ],
+              [
+                "<uuid:21>",
+                "Clear Cache"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "order",
+          "label": "Order",
+          "value": 0,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "i18n",
+          "label": "I18n",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "label",
+          "label": "Label",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link",
+          "label": "Link",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": "A model (Email::Domain), a model action (Configuration#clear_cache) or a URL",
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link_confirm",
+          "label": "Link confirm",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link_method",
+          "label": "Link method",
+          "value": "GET",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "icon",
+          "label": "Icon",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "display",
+          "label": "Display",
+          "value": 0,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": ":menu.display.internal",
+              "1": ":menu.display.popup",
+              "2": ":menu.display.external"
+            },
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "role",
+          "label": "Role",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "history",
+          "label": "History",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "public",
+          "label": "Public",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "label": "New (Menu)",
+      "groups": []
+    }
+  }
+}

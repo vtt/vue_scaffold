@@ -1,0 +1,94 @@
+# Per-request platform context for the host's base controller: current user
+# (and the user an admin simulates), locale selection, and the thread data the
+# audit trail and authorization read during a request.
+#
+#   class ApplicationController < ActionController::Base
+#     include VueScaffold::RequestContext
+#   end
+module VueScaffold::RequestContext
+  extend ActiveSupport::Concern
+
+  included do
+    helper_method :current_user
+    prepend_around_action :setup_session_and_thread_data
+    prepend_before_action :set_locale
+  end
+
+  # Thread data read by the audit trail and authorization while one request
+  # or socket command runs (cleared afterwards, even on errors).
+  # Whether a request or socket command is running (its user may be nil: a
+  # visitor). Code outside requests (console, jobs) is not restricted.
+  def self.active? = !!Thread.current[:vs_request]
+
+  def self.with_request_data(ip:, session:, user: nil)
+    Thread.current[:audit_data] = { ip_address: ip.to_s }
+    Thread.current[:current_session] = session
+    Thread.current[:current_user] = user
+    Thread.current[:vs_request] = true
+    # a plain Hash: a cache store would copy each value on every read
+    # (an id list read once per row of a page)
+    Thread.current[:request_cache] = {}
+    yield
+  ensure
+    Thread.current[:audit_data] = {}
+    Thread.current[:current_session] = nil
+    Thread.current[:current_user] = nil
+    Thread.current[:vs_request] = nil
+    Thread.current[:request_cache] = nil
+  end
+
+  def current_user
+    @current_user ||= ::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
+    @current_user.simulated_user = ::User.find_by(id: session[:simulated_user_id]) if @current_user && session[:simulated_user_id]
+    Thread.current[:current_user] = @current_user
+  end
+
+  def default_url_options(options = {})
+    options.merge({ locale: I18n.locale })
+  end
+
+  private
+
+  def setup_session_and_thread_data(&block)
+    session[:ip_address] = request.remote_ip.to_s
+    session[:client] = request.env["HTTP_USER_AGENT"]
+    session[:url] = "#{request.base_url}#{request.path}"
+    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session, &block)
+  end
+
+  def set_locale
+    VueScaffold::Translations.prepare!
+    VueScaffold::Models::Configuration.seed! # the gem's settings, once
+    VueScaffold::AuditPartitions.ensure_daily! # months ahead
+    available_locales = I18n.available_locales.map(&:to_s)
+    default_locale = nil
+    locale = params[:locale].to_s
+    if locale.length == 0
+      default_locale = I18n.default_locale.to_s
+      langs = request.env['HTTP_ACCEPT_LANGUAGE'].to_s.split(',').map do |lang|
+        l, q = lang.split(';q=')
+        [l, (q || '1').to_f]
+      end
+      langs = langs.sort_by(&:last).map(&:first).reverse
+      langs.each do |lang|
+        if available_locales.include?(lang)
+          locale = lang
+          break
+        end
+        lang_fallback = lang.split('-')[0]
+        if available_locales.include?(lang_fallback)
+          locale = lang_fallback
+          break
+        end
+      end
+    end
+    if available_locales.include?(locale)
+      I18n.locale = locale
+      redirect_to(params.to_unsafe_h.merge(locale: locale)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
+    elsif default_locale
+      I18n.locale = default_locale
+    else
+      redirect_to(params.to_unsafe_h.merge(locale: nil))
+    end
+  end
+end

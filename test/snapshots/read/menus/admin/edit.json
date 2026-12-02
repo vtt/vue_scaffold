@@ -1,0 +1,328 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit menu 'Audits'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Menu",
+      "path": "/en/menus/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/menus/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Menu)",
+      "components": [
+        {
+          "batched": null,
+          "column": "parent",
+          "label": "Parent",
+          "value": "<uuid:2>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "parent_id",
+            "select": [
+              [
+                "<uuid:3>",
+                "Security"
+              ],
+              [
+                "<uuid:4>",
+                "Work"
+              ],
+              [
+                "<uuid:2>",
+                "Maintenance"
+              ],
+              [
+                "<uuid:5>",
+                "Users"
+              ],
+              [
+                "<uuid:6>",
+                "Tasks"
+              ],
+              [
+                "<uuid:7>",
+                "Sessions"
+              ],
+              [
+                "<uuid:8>",
+                "Projects"
+              ],
+              [
+                "<uuid:9>",
+                "Permissions"
+              ],
+              [
+                "<uuid:10>",
+                "Memberships"
+              ],
+              [
+                "<uuid:11>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:12>",
+                "Groups"
+              ],
+              [
+                "<uuid:13>",
+                "System"
+              ],
+              [
+                "<uuid:14>",
+                "Comments"
+              ],
+              [
+                "<uuid:1>",
+                "Audits"
+              ],
+              [
+                "<uuid:15>",
+                "Translations"
+              ],
+              [
+                "<uuid:16>",
+                "Menus"
+              ],
+              [
+                "<uuid:17>",
+                "Languages"
+              ],
+              [
+                "<uuid:18>",
+                "Helps"
+              ],
+              [
+                "<uuid:19>",
+                "Configurations"
+              ],
+              [
+                "<uuid:20>",
+                "Download YAML file"
+              ],
+              [
+                "<uuid:21>",
+                "Clear Cache"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "maintenance.audits",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "order",
+          "label": "Order",
+          "value": 100,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "i18n",
+          "label": "I18n",
+          "value": "activerecord.models.audit,2",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "label",
+          "label": "Label",
+          "value": "Audits",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link",
+          "label": "Link",
+          "value": "Audit",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": "A model (Email::Domain), a model action (Configuration#clear_cache) or a URL",
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link_confirm",
+          "label": "Link confirm",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "link_method",
+          "label": "Link method",
+          "value": "GET",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "icon",
+          "label": "Icon",
+          "value": "fa-feather",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "display",
+          "label": "Display",
+          "value": 0,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": ":menu.display.internal",
+              "1": ":menu.display.popup",
+              "2": ":menu.display.external"
+            },
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "role",
+          "label": "Role",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "history",
+          "label": "History",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "public",
+          "label": "Public",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

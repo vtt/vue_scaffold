@@ -1,0 +1,152 @@
+require 'test_helper'
+
+# Notes on records (scaffold :commenting): a Notes count in the list that
+# opens the record's notes nested under its row; adding one needs the
+# "comment" permission on the record.
+class NotesTest < ScaffoldTestCase
+  def project = data[:project]
+  def nesting = { parent: 'Project', parent_id: project.id, association: 'notes' }
+
+  def grant_comment
+    data[:group].permissions.create!(name: 'comment', item: project, permissible_self: true, permissible_descendants: false)
+    bump(data.member)
+  end
+
+  def add_note(text) = scaffold(:post, '/en/comments', { _nesting_: nesting, text: text, commentable_id: project.id, commentable_type: 'Project' })
+
+  def row(path, id) = items(scaffold(:get, path)).find { |i| i['id'] == id }
+
+  def nested_actions(params) = scaffold(:get, '/en/comments', { _nesting_: params }).body.dig('_scaffold_', 'config', 'actions')
+
+  test 'the list counts the notes a user may read' do
+    sign_in(data.member)
+    cell = row('/en/projects', project.id)['notes']
+    assert_equal 1, cell['value'] # the admin's note on the project
+    assert cell['link']           # opens them
+  end
+
+  test 'adding a note needs the comment permission on the record' do
+    sign_in(data.member)
+    assert_not nested_actions(nesting).key?('create') # no New without the permission
+    assert_equal 403, add_note('not allowed').status
+
+    grant_comment
+    assert nested_actions(nesting).key?('create')
+    assert_equal 201, add_note('Review in March').status
+    note = Comment.find_by!(text: 'Review in March')
+    assert_equal [ project, data.member ], [ note.commentable, note.user ] # the author is whoever is signed in
+  end
+
+  test 'the Comments screen itself offers no New: notes are added on their record' do
+    sign_in(data.admin)
+    assert_not scaffold(:get, '/en/comments').body.dig('_scaffold_', 'config', 'actions').key?('create')
+  end
+
+  test 'a record with no notes yet still opens them when the user may add one' do
+    Comment.where(commentable: project).delete_all
+    sign_in(data.member)
+    assert_not row('/en/projects', project.id)['notes']['link']
+    grant_comment
+    assert row('/en/projects', project.id)['notes']['link']
+  end
+
+  test 'authors edit their own notes, always; others need update on the record' do
+    grant_comment
+    sign_in(data.member)
+    add_note('mine')
+    mine = Comment.find_by!(text: 'mine')
+    theirs = data[:comment] # by the admin
+    assert mine.authorized_for?(data.member, 'update')
+    assert_equal true, mine.authorized_for?(data.member, 'delete')
+    # someone else's note: update on the record itself (the team's grant is for descendants only)
+    assert_not theirs.authorized_for?(data.member, 'update')
+    assert theirs.authorized_for?(data.admin, 'update')
+    # authors stay in charge of their own notes
+    data[:group].permissions.where(name: 'comment').destroy_all
+    bump(data.member)
+    assert mine.reload.authorized_for?(data.member.reload, 'update')
+    assert_not mine.authorized_for?(data.member, 'comment') # but no more replies
+  end
+
+  # --- replies: notes on notes, at any depth, from several users ---
+
+  def reader
+    @reader ||= user('reader').tap { |u| Membership.create!(user: u, group: data[:group], enabled: true) } # reads the project, may not comment
+  end
+
+  def reply(to, text)
+    scaffold(:post, '/en/comments', { _nesting_: { parent: 'Comment', parent_id: to.id, association: 'notes' }, text: text, commentable_id: to.id, commentable_type: 'Comment' })
+  end
+
+  test 'replies to a note, and replies to replies, need comment on the record at the top' do
+    note = data[:comment]
+    sign_in(data.member)
+    assert_equal 403, reply(note, 'not yet').status
+    grant_comment
+    assert nested_actions({ parent: 'Comment', parent_id: note.id, association: 'notes' }).key?('create') # New in the note's replies
+    assert_equal 201, reply(note, 'first reply').status
+    first = Comment.find_by!(text: 'first reply')
+    assert_equal 201, reply(first, 'reply to the reply').status
+    deeper = Comment.find_by!(text: 'reply to the reply')
+    assert_equal 201, reply(deeper, 'three levels down').status
+    assert_equal [ first, note ], [ deeper.commentable, first.commentable ]
+    assert_equal project, Comment.find_by!(text: 'three levels down').thread_root
+  end
+
+  test 'a note has replies from several users, each with replies of its own' do
+    grant_comment
+    sign_in(data.member)
+    reply(data[:comment], 'from the member')
+    as(data.admin)
+    reply(data[:comment], 'from the admin')
+    reply(Comment.find_by!(text: 'from the member'), 'admin answers the member')
+    replies = data[:comment].notes.order(:created_at)
+    assert_equal [ 'from the member', 'from the admin' ], replies.map(&:text)
+    assert_equal [ data.member, data.admin ], replies.map(&:user)
+    assert_equal [ 'admin answers the member' ], replies.first.notes.map(&:text)
+  end
+
+  test 'whoever may read the record reads the whole thread, also replies added later' do
+    grant_comment
+    sign_in(data.member)
+    reply(data[:comment], 'early reply')
+    assert_includes Comment.authorized_query(reader).pluck(:text), 'early reply' # someone else's reply
+    reply(Comment.find_by!(text: 'early reply'), 'late reply')
+    assert_includes Comment.authorized_query(reader).pluck(:text), 'late reply'  # no stale cache
+    # reading is not replying: the team's comment grant goes, reading stays
+    data[:group].permissions.where(name: 'comment').destroy_all
+    bump(reader)
+    assert_not Comment.find_by!(text: 'late reply').authorized_for?(reader.reload, 'comment')
+    assert_includes Comment.authorized_query(reader).pluck(:text), 'late reply'
+  end
+
+  test 'the thread stays hidden from those who may not read the record' do
+    outsider = user('outsider')
+    grant_comment
+    sign_in(data.member)
+    reply(data[:comment], 'internal')
+    assert_not_includes Comment.authorized_query(outsider).pluck(:text), 'internal'
+  end
+
+  test 'a note row counts its replies and opens them' do
+    grant_comment
+    sign_in(data.member)
+    reply(data[:comment], 'one')
+    reply(data[:comment], 'two')
+    cell = items(scaffold(:get, '/en/comments', { _nesting_: nesting })).find { |i| i['id'] == data[:comment].id }['notes']
+    assert_equal [ 2, true ], [ cell['value'], cell['link'] ]
+  end
+
+  test 'deleting a note deletes its replies with it' do
+    grant_comment
+    sign_in(data.member)
+    reply(data[:comment], 'child')
+    reply(Comment.find_by!(text: 'child'), 'grandchild')
+    as(data.admin)
+    result = scaffold(:delete, "/en/comments/#{data[:comment].id}", { lock_version: data[:comment].reload.lock_version })
+    assert_equal 200, result.status
+    assert_nil result.body['_message_']
+    assert_empty Comment.where(text: %w[child grandchild])
+    assert_equal 3, Audit.where(event: 'deleted', item_type: 'Comment').count # each recoverable from the recycle bin
+  end
+end

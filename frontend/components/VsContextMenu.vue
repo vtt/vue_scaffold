@@ -1,0 +1,191 @@
+<template>
+  <nav v-if="data.visible" @blur="$emit('close')" ref="contextmenu" :style="{ top: data.y + 'px', left: data.x + 'px'}" class="vs-contextmenu dropdown-content noselection" tabindex="-1">
+    <template v-for="(item,index) in data.items" :key="'item_' + index">
+      <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header">{{ item.header }}</div>
+      <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" class="dropdown-item">
+        <span v-if="item.icon" class="icon is-small">
+          <i :class="item.icon" class="fas"></i>
+        </span>
+        <span>{{ item.label }}</span>
+        <input v-if="item.upload" type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
+        <input v-else-if="item.upload_multiple" multiple type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
+      </a>
+      <hr v-else-if="item.divider" class="vs-contextmenu-hr" />
+    </template>
+  </nav>
+</template>
+<script>
+  export default {
+    emits: ['close'],
+    props: [ 'data', 'vsid' ],
+    mounted: function() {
+      this.$nextTick(() => {
+        let top = 0;
+        let left = 0;
+        if (this.data.y + this.$refs.contextmenu.offsetHeight > document.documentElement.clientHeight) top = this.data.y - this.$refs.contextmenu.offsetHeight;
+        else top = this.data.y;
+        if (this.data.x + this.$refs.contextmenu.offsetWidth > document.documentElement.clientWidth) left = this.data.x - this.$refs.contextmenu.offsetWidth;
+        else left = this.data.x;
+        if (this.$refs.contextmenu.offsetWidth / document.documentElement.clientWidth >= 0.75 || left < 0) left = (document.documentElement.clientWidth / 2) - (this.$refs.contextmenu.offsetWidth / 2);
+        this.data.x = left;
+        this.data.y = top;
+        this.$refs.contextmenu.focus();
+      });
+    },
+    methods: {
+      fileupload: function(item, e) {
+        let form_data = new FormData();
+        if (item.upload_multiple) {
+          for (var i = 0; i < e.target.files.length; i++) form_data.append('files[]', e.target.files[i]);
+        } else form_data.append('files[]', e.target.files[0]);
+        // the action's parameters (the nesting: an import under a parent row lands there)
+        for (const [key, value] of Object.entries(item.action.params || {})) {
+          if (value === null || value === undefined) continue;
+          form_data.append(key, typeof value === 'object' ? JSON.stringify(value) : value);
+        }
+        this.$http({
+          method: item.action.method || 'POST',
+          url: item.action.url.replace(':id', item.action.id || 0),
+          headers: { 'Content-Type': 'multipart/form-data', 'vs-id': this.vsid },
+          data: form_data
+        }).then((result) => {
+          this.$emit('close');
+        }).catch((error) => {}).finally(() => { e.target.value = ''; });
+      },
+      // An action with preview: true is first asked what it would do (the
+      // same request with _preview_, which changes nothing); the confirm
+      // dialog shows its answer, and confirming sends the request with the
+      // version the preview saw (_item_lock_version_).
+      preview_then_confirm: function(item, options, e) {
+        const key = item.action.method.toLowerCase() == 'get' ? 'params' : 'data';
+        const params = Object.assign({}, item.action.params || {});
+        const header = this.$i18n.translate('scaffold', 'texts.confirmation', 'Confirmation') + ': ' + item.label;
+        this.$http.indicator = e;
+        this.$http(Object.assign({}, options, { [key]: Object.assign({}, params, { _preview_: true }) })).then((result) => {
+          const preview = result && result.data && result.data._preview_;
+          if (!preview) return;
+          if (!preview.changes) return this.$dialog.alert(header, preview.text, 'is-info');
+          this.$dialog.confirm(header, preview.text, item.label, this.$i18n.translate('scaffold', 'buttons.cancel', 'Cancel'), 'is-danger').then(([ee, f]) => {
+            this.$http.indicator = ee;
+            const confirmed = Object.assign({}, options, { [key]: Object.assign({}, params, { _item_lock_version_: preview.lock_version }) });
+            this.$http(confirmed).then((result) => { f(result) }).catch((error) => { f() });
+          }).catch((reason) => { if (Array.isArray(reason) && reason[1]) reason[1]() });
+        }).catch((error) => {});
+      },
+      click: function(item, e) {
+        if (item.upload || item.upload_multiple) {
+          this.$http.indicator = e;
+          this.$refs[item.name + '_file'][0].click();
+        } else if (item.perform) {
+          item.perform();
+          this.$emit('close');
+        } else if (item.action) {
+          let options = { method: item.action.method, url: item.action.url.replace(':id', item.action.id || 0), headers: { 'vs-id': this.vsid } };
+          if (item.action.params) options[item.action.method.toLowerCase() == 'get' ? 'params' : 'data'] = item.action.params;
+          if (item.action.preview && item.action.type != 'batch') {
+            this.preview_then_confirm(item, options, e);
+            this.$emit('close');
+          } else if (item.action.confirm) {
+            var header = this.$i18n.translate('scaffold', 'texts.confirmation', 'Confirmation') + ': ' + item.label;
+            var content = item.action.confirm_text || item.action.label;
+            if (item.action.type == 'batch') {
+              var labels = [];
+              for (var i=0; i < item.action.params['_batch_'].length; i++) labels.push(item.action.params['_batch_'][i].label);
+              content = '<ol><li>' + labels.join('</li><li>') + '</li></ol>';
+              header += ' (' + this.$i18n.translate('scaffold', 'batch.label', 'Batch') + ')';
+            }
+            this.$dialog.confirm(header, content, item.label, this.$i18n.translate('scaffold', 'buttons.cancel', 'Cancel'), 'is-danger').then(([ee, f]) => {
+              this.$http.indicator = ee;
+              this.$http(options).then((result) => { f(result) }).catch((error) => {});
+            }).catch(([ee,f]) => { f() });
+            this.$emit('close');
+          } else {
+            this.$http.indicator = e;
+            this.$http(options).then((result) => {
+              this.$emit('close');
+            }).catch((error) => {});
+          }
+        } else {
+          this.$emit('close');
+        }
+      }
+    },
+  }
+</script>
+<style>
+.vs-contextmenu input[type=file] {
+  display: none;
+}
+.vs-contextmenu {
+  box-shadow: 5px 5px 3px -2px #888 !important;
+  cursor: default;
+  min-width: 10em;
+  padding: 0 !important;
+  position: fixed;
+  z-index: 20;
+}
+.vs-contextmenu:focus {
+  outline: none;
+}
+.vs-contextmenu-header {
+  background-color: #5c7088;
+  color: #fff;
+  padding: 0 1em;
+  text-align: center;
+}
+.vs-contextmenu-hr {
+  border-left: 1px solid #888;
+	display: flex;
+	flex-basis: 100%;
+	align-items: center;
+	color: rgba(0, 0, 0, 0.35);
+	margin: 0;
+}
+.vs-contextmenu-hr::before,
+.vs-contextmenu-hr::after {
+	content: "";
+	flex-grow: 1;
+	background: rgba(0, 0, 0, 0.15);
+	height: 1px;
+	font-size: 0;
+	line-height: 0;
+}
+.vs-contextmenu a {
+  border-left: 1px solid #888;
+}
+.vs-contextmenu span + span { margin-left: 0.15rem }
+.vs-contextmenu a.dropdown-item { padding-right: 1rem }
+.vs-contextmenu a:last-child {
+  border-bottom: 1px solid #888;
+  border-radius: 0 0 4px 4px;
+}
+</style>
+<style>
+/* Phones: the menu opens as a bottom sheet over a dimmed page. */
+@media screen and (max-width: 768px) {
+  .vs-contextmenu {
+    top: auto !important;
+    bottom: 0;
+    left: 0 !important;
+    right: 0;
+    width: 100%;
+    max-height: 75vh;
+    overflow-y: auto;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.4) !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+  .vs-contextmenu-header {
+    padding: 0.4rem 1.25rem;
+    text-align: left;
+  }
+  .vs-contextmenu-header:first-child {
+    border-radius: 12px 12px 0 0;
+  }
+  .vs-contextmenu a.dropdown-item {
+    border-left: none;
+    font-size: 1.05rem;
+    padding: 0.75rem 1.25rem;
+  }
+}
+</style>

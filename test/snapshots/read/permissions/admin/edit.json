@@ -1,0 +1,233 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit permission 'Projects: Apollo / Project ~ Apollo / create'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Permission",
+      "path": "/en/permissions/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/permissions/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Permission)",
+      "components": [
+        {
+          "batched": null,
+          "column": "group",
+          "label": "Group",
+          "value": "<uuid:2>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "group_id",
+            "select": [
+              [
+                "<uuid:3>",
+                "Translation: English"
+              ],
+              [
+                "<uuid:4>",
+                "Projects: Administrators"
+              ],
+              [
+                "<uuid:2>",
+                "Projects: Apollo"
+              ],
+              [
+                "<uuid:5>",
+                "Projects: Gemini"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "create",
+          "ui": "select",
+          "options": {
+            "dependencies": [
+              "permissible_self"
+            ],
+            "select": {
+              "create": "create",
+              "read": "read",
+              "update": "update",
+              "delete": "delete",
+              "recycle": "recycle",
+              "expunge": "expunge",
+              "recover": "recover",
+              "serialize": "serialize",
+              "deserialize": "deserialize",
+              "comment": "comment"
+            },
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "item_type",
+          "label": "Item type",
+          "value": "Project",
+          "ui": "select",
+          "options": {
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "item_type",
+            "dependencies": [
+              "item"
+            ],
+            "select": [
+              [
+                "Configuration",
+                "Configuration"
+              ],
+              [
+                "Help",
+                "Help"
+              ],
+              [
+                "Language",
+                "Language"
+              ],
+              [
+                "Menu",
+                "Menu"
+              ],
+              [
+                "Project",
+                "Project"
+              ],
+              [
+                "Task",
+                "Task"
+              ],
+              [
+                "Translation",
+                "Translation"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "item",
+          "label": "Item",
+          "value": "<uuid:6>",
+          "ui": "select",
+          "options": {
+            "dependencies": [
+              "permissible_self"
+            ],
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "item_id",
+            "select": [
+              [
+                "<uuid:6>",
+                "Apollo"
+              ],
+              [
+                "<uuid:7>",
+                "Gemini"
+              ]
+            ],
+            "is_loading": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "permissible_self",
+          "label": "Self",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "disabled": true
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "permissible_descendants",
+          "label": "Descendants",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [
+        {
+          "label": "Permissible",
+          "columns": [
+            "permissible_self",
+            "permissible_descendants"
+          ]
+        }
+      ],
+      "lock_version": 0
+    }
+  }
+}

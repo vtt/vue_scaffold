@@ -1,0 +1,339 @@
+{
+  "status": 200,
+  "status_text": "Displaying membership 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "group",
+            "user",
+            "role",
+            "status",
+            "enabled",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "role": {
+            "css_class": "vs-center",
+            "description": "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that.",
+            "options": {
+              "select": {
+                "0": "Member",
+                "1": "Manager",
+                "2": "Admin"
+              }
+            },
+            "search_ui": "select",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Role",
+            "ui": "select"
+          },
+          "group": {
+            "label": "Group",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/groups",
+              "model": "Group"
+            },
+            "required": true,
+            "sortable": true,
+            "options": {}
+          },
+          "status": {
+            "css_class": "vs-center",
+            "options": {
+              "select": {
+                "0": "Normal",
+                "1": "Pending",
+                "2": "Rejected"
+              }
+            },
+            "search_ui": "select",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Status",
+            "ui": "select"
+          },
+          "user": {
+            "label": "User",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/users",
+              "model": "User"
+            },
+            "required": true,
+            "sortable": true,
+            "options": {}
+          },
+          "enabled": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Enabled",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "search": {
+          "text": [
+            "group",
+            "user"
+          ],
+          "optional_columns": [],
+          "columns": [
+            "group",
+            "user",
+            "role",
+            "status",
+            "enabled",
+            "updated_at"
+          ]
+        },
+        "model": "Membership",
+        "route_key": "memberships",
+        "route_path": "/en/memberships",
+        "label": "Memberships",
+        "recycle": {
+          "empty": true
+        },
+        "actions": {
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/memberships/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/memberships/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/memberships/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/memberships/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/memberships/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/memberships/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/memberships/deserialize_overwrite"
+          }
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "user": {
+            "style": null,
+            "value": "Member",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "role": {
+            "style": null,
+            "value": 0
+          },
+          "status": {
+            "style": null,
+            "value": 0
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo : member",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "text": "a",
+        "columns": {}
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

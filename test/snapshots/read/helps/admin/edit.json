@@ -1,0 +1,156 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit help 'Help'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Help",
+      "path": "/en/helps/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/helps/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Help)",
+      "components": [
+        {
+          "batched": null,
+          "column": "parent",
+          "label": "Parent",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false,
+            "column": "parent_id",
+            "select": [
+              [
+                "<uuid:1>",
+                "Help"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "role",
+          "label": "Role",
+          "value": 0,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "order",
+          "label": "Order",
+          "value": 0,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "home",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "icon",
+          "label": "Icon",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "title",
+          "label": "Title",
+          "value": "Help",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "content",
+          "label": "Content",
+          "value": "<p>Welcome</p>",
+          "ui": "editor",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "public",
+          "label": "Public",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

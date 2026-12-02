@@ -1,0 +1,23 @@
+import { defineConfig } from 'vite'
+import RubyPlugin from 'vite-plugin-ruby'
+import vue from '@vitejs/plugin-vue'
+
+export default defineConfig({
+  plugins: [
+    RubyPlugin(),
+    vue(),
+  ],
+  // the VueScaffold client and this app must share one copy of these
+  resolve: {
+    dedupe: <%= DEDUPE.map { |d| "'#{d}'" }.join(', ').then { |s| "[#{s}]" } %>,
+  },
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // Bulma 0.9 and Font Awesome 5 still use Sass @import and global functions
+        silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'slash-div', 'legacy-js-api'],
+        quietDeps: true,
+      },
+    },
+  },
+})

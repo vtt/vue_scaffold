@@ -1,0 +1,96 @@
+<template>
+  <div v-if="options.vertical" class="field vs-input-integer-vertical">
+    <label class="label">{{ label }}</label>
+    <span v-if="options.readonly">{{ value }}</span>
+    <div v-else :class="{ 'is-grouped': options.batch }" class="field">
+      <div v-if="options.batch" class="control">
+        <div class="select">
+          <select v-model="batched" @change="$emit('batching', batched)">
+            <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
+            <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
+            <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
+          </select>
+        </div>
+      </div>
+      <div :class="options.icon ? 'has-icons-left' : ''" class="control is-expanded">
+        <label v-if="options.readonly">{{ value }}</label>
+        <input v-else @blur="blur" @input="input" @keyup.enter="enter" type="number" :class="css_class" :placeholder="options.placeholder" :value="value" ref="input">
+        <span v-if="options.icon" class="icon is-small is-left">
+          <i :class="options.icon" class="fas"></i>
+        </span>
+      </div>
+    </div>
+  </div>
+  <div v-else class="vs-input-integer field is-horizontal">
+    <div class="field-label is-normal">
+      <label class="label">{{ label }}</label>
+    </div>
+    <div class="field-body">
+      <span v-if="options.readonly">{{ value }}</span>
+      <div v-else :class="{ 'is-grouped': options.batch }" class="field">
+        <div v-if="options.batch" class="control">
+          <div class="select">
+            <select v-model="batched" @change="$emit('batching', batched)">
+              <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
+              <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
+              <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="control is-expanded">
+          <div :class="options.icon ? 'has-icons-left' : ''" class="control">
+            <input @blur="blur" @input="input" @keyup.enter="enter" type="number" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" ref="input">
+            <span v-if="options.icon" class="icon is-small is-left">
+              <i :class="options.icon" class="fas"></i>
+            </span>
+          </div>
+        </div>
+        <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+  export default {
+    emits: ['batching', 'blur', 'enter', 'input', 'validation'],
+    props: [ 'container', 'column', 'label', 'options', 'value' ],
+    data: function () {
+      return {
+        batched: ''
+      }
+    },
+    mounted: function() {
+      if (this.options.autofocus) this.$refs.input.focus();
+    },
+    computed: {
+      css_class: function() {
+        return 'input ' + ((this.validated && !this.options.error) || this.options.disabled ? 'is-success' : 'is-danger');
+      },
+      validated: function() {
+        var validations = [];
+        if (this.options.input) validations.push(false);
+        if (this.options.mininum) validations.push(parseInt(this.value) >= this.options.minimum);
+        if (this.options.maximum) validations.push(parseInt(this.value) <= this.options.maximum);
+        var validated = true;
+        for (var i=0; i < validations.length; i++) if (!validations[i]) validated = false;
+        if (this.options.batch && this.batched != 'update') validated = true;
+        this.$emit('validation', validated);
+        return validated;
+      }
+    },
+    methods: {
+      blur: function(e) {
+        this.$emit('blur', e);
+      },
+      enter: function(e) {
+        this.$emit('enter', e)
+      },
+      focus: function() {
+        this.$refs.input.focus();
+      },
+      input: function(e) {
+        this.$emit('input', e.target.value);
+      }
+    }
+  }
+</script>

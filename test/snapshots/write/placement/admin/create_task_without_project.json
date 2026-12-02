@@ -1,0 +1,7 @@
+{
+  "status": 201,
+  "status_text": "Created task 'Loose B'",
+  "body": {
+    "_refresh_": true
+  }
+}

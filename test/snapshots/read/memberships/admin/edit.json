@@ -1,0 +1,110 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit membership 'Projects: Apollo : member'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Membership",
+      "path": "/en/memberships/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/memberships/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Membership)",
+      "components": [
+        {
+          "batched": null,
+          "column": "group",
+          "label": "Group",
+          "value": "<uuid:2>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "group_id",
+            "dependencies": [
+              "role"
+            ],
+            "select": {
+              "<uuid:3>": "Translation: English",
+              "<uuid:4>": "Projects: Administrators",
+              "<uuid:2>": "Projects: Apollo",
+              "<uuid:5>": "Projects: Gemini"
+            }
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "user",
+          "label": "User",
+          "value": "<uuid:6>",
+          "ui": "select",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false,
+            "column": "user_id",
+            "select": [
+              [
+                "<uuid:7>",
+                "Admin"
+              ],
+              [
+                "<uuid:6>",
+                "Member"
+              ]
+            ]
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "role",
+          "label": "Role",
+          "value": 0,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "description": "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that.",
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

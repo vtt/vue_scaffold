@@ -1,0 +1,253 @@
+<template>
+  <div v-if="visible" class="vs-dashboard">
+    <div v-for="column in columns" :key="column.area" :class="'vs-dashboard-' + column.area">
+      <fieldset v-for="widget in column.widgets" :key="widget.id" class="vs-dashboard-widget" :class="'vs-dashboard-widget-' + widget.type">
+        <legend>{{ widget.title }}</legend>
+        <div class="vs-dashboard-body">
+          <vs-dashboard-widget :widget="widget"></vs-dashboard-widget>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+</template>
+
+<script>
+  // The dashboard at the root path: the widgets the app declares
+  // (VueScaffold config.dashboard) that the user may see, in three areas: left
+  // and right side panels (shown only when they hold a widget) around the
+  // main area. Widgets with a refresh interval re-fetch their data.
+  import { h, resolveComponent } from 'vue'
+  import VsScaffold from './VsScaffold.vue'
+
+  const VsDashboardWidget = {
+    props: [ 'widget' ],
+    render() {
+      const w = this.widget;
+      if (w.error) return h('div', { class: 'vs-dashboard-error' }, w.error);
+      switch (w.type) {
+        case 'values':
+          return h('table', { class: 'vs-dashboard-values' }, Object.entries(w.data || {}).map(([ label, value ]) =>
+            h('tr', { key: label }, [ h('td', label), h('td', value == null ? '-' : String(value)) ])));
+        case 'table':
+          return h('table', { class: 'vs-dashboard-table' }, [
+            h('thead', h('tr', (w.columns || []).map((c) => h('th', { key: c }, c)))),
+            h('tbody', (w.data || []).map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j }, cell == null ? '-' : String(cell))))))
+          ]);
+        case 'text':
+          return h('pre', { class: 'vs-dashboard-text' }, w.data || '');
+        case 'html':
+          return h('div', { class: 'vs-dashboard-html', innerHTML: w.data || '' });
+        case 'frame':
+          return h('iframe', { class: 'vs-dashboard-frame', src: w.url });
+        case 'scaffold':
+          return h(VsScaffold, { notitle: true, nocontrols: !!w.nocontrols, data: { url: w.url } });
+        case 'component': {
+          const component = resolveComponent(w.component);
+          return typeof component === 'string' ? h('div', { class: 'vs-dashboard-error' }, `Component ${w.component} is not registered`) : h(component, { data: w.data, widget: w });
+        }
+        default:
+          return h('div', { class: 'vs-dashboard-error' }, `Unknown widget type ${w.type}`);
+      }
+    }
+  };
+
+  export default {
+    emits: ['loaded'],
+    components: {
+      'vs-dashboard-widget': VsDashboardWidget
+    },
+    props: {
+      visible: {
+        type: Boolean,
+        default: function () { return false }
+      }
+    },
+    data: function () {
+      return {
+        widgets: [],
+        loaded: false,
+        timers: []
+      }
+    },
+    computed: {
+      // left, main, right; the main area is always there, side panels only with widgets
+      columns: function() {
+        return [ 'left', 'main', 'right' ].map((area) => ({ area: area, widgets: this.widgets.filter((w) => (w.area || 'main') == area) }))
+          .filter((column) => column.area == 'main' || column.widgets.length > 0);
+      }
+    },
+    created: function() {
+      this.interceptor = this.$http.interceptors.response.use((response) => {
+        const dashboard = response.data && response.data['_dashboard_'];
+        if (dashboard) {
+          if (dashboard.widget) {
+            // one widget refreshed
+            const fresh = (dashboard.widgets || [])[0];
+            const index = this.widgets.findIndex((w) => w.id == dashboard.widget);
+            if (fresh && index >= 0) this.widgets.splice(index, 1, fresh);
+          } else {
+            this.widgets = dashboard.widgets || [];
+            this.loaded = true;
+            this.schedule();
+            this.$emit('loaded', 'dashboard');
+          }
+        }
+        return response;
+      }, (error) => Promise.reject(error));
+    },
+    beforeUnmount: function() {
+      this.$http.interceptors.response.eject(this.interceptor);
+      this.clear_timers();
+    },
+    watch: {
+      visible: function(visible) {
+        if (visible) this.schedule(); else this.clear_timers();
+      }
+    },
+    methods: {
+      schedule: function() {
+        this.clear_timers();
+        if (!this.visible) return;
+        this.widgets.filter((w) => w.refresh > 0).forEach((w) => {
+          this.timers.push(setInterval(() => this.refresh(w.id), w.refresh * 1000));
+        });
+      },
+      clear_timers: function() {
+        this.timers.forEach((t) => clearInterval(t));
+        this.timers = [];
+      },
+      refresh: function(id) {
+        this.$http.indicator = false;
+        this.$http({ url: '/' + this.$i18n.locale, params: { widget: id } }).catch(() => {});
+      }
+    }
+  }
+</script>
+
+<style>
+.vs-dashboard {
+  /* one 5px gap between widgets and around the edge (margins would double) */
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  font-size: 0.8em;
+}
+.vs-dashboard-left,
+.vs-dashboard-right {
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+.vs-dashboard-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.vs-dashboard-widget {
+  box-sizing: border-box;
+  min-width: 0; /* a fieldset otherwise never shrinks below its content */
+  min-inline-size: 0;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  margin: 0;
+  padding: 0 5px 5px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vs-dashboard-widget > legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.vs-dashboard-main > .vs-dashboard-widget {
+  flex: 1 1 0;
+}
+/* side widgets keep their height; the last one takes the rest and scrolls */
+.vs-dashboard-left > .vs-dashboard-widget,
+.vs-dashboard-right > .vs-dashboard-widget {
+  flex: none;
+}
+.vs-dashboard-left > .vs-dashboard-widget:last-child,
+.vs-dashboard-right > .vs-dashboard-widget:last-child {
+  flex: 1 1 0;
+}
+.vs-dashboard-body {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.vs-dashboard-values,
+.vs-dashboard-table {
+  width: 100%;
+}
+.vs-dashboard-values td,
+.vs-dashboard-table td,
+.vs-dashboard-table th {
+  vertical-align: top;
+  padding: 1px 3px;
+}
+.vs-dashboard-values td:first-child {
+  color: #555;
+  white-space: nowrap;
+  padding-right: 0.5em;
+}
+.vs-dashboard-values td:last-child {
+  word-break: break-word;
+}
+.vs-dashboard-table th {
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+}
+.vs-dashboard-table {
+  font-size: 0.95em;
+}
+.vs-dashboard-text {
+  padding: 0.25rem;
+  margin: 0;
+  white-space: pre-wrap;
+  background-color: transparent;
+  font-size: 0.95em;
+}
+.vs-dashboard-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.vs-dashboard-error {
+  color: #cc0f35;
+  padding: 0.25rem;
+}
+/* phones: the widgets stack, each scrolls on its own */
+@media screen and (max-width: 768px) {
+  .vs-dashboard {
+    flex-direction: column;
+    height: auto;
+  }
+  .vs-dashboard-left,
+  .vs-dashboard-right {
+    width: auto;
+    flex: none;
+  }
+  .vs-dashboard-main > .vs-dashboard-widget,
+  .vs-dashboard-left > .vs-dashboard-widget:last-child,
+  .vs-dashboard-right > .vs-dashboard-widget:last-child {
+    flex: none;
+  }
+  .vs-dashboard-widget-text .vs-dashboard-body,
+  .vs-dashboard-widget-table .vs-dashboard-body {
+    max-height: 60vh;
+  }
+  .vs-dashboard-widget-scaffold .vs-dashboard-body {
+    max-height: none;
+  }
+}
+</style>

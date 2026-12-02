@@ -1,0 +1,95 @@
+---
+en:
+  activerecord:
+    models:
+      audit:
+        one: Audit
+        other: Audits
+      comment:
+        one: Comment
+        other: Comments
+    attributes:
+      audit:
+        children: Details
+        updated_at: Timestamp
+  audit:
+    actions:
+      expunge: Expunge
+      expunge_all: Expunge all
+      recyclebin: Recycle Bin
+      recover: Recover
+      restore: Restore
+    events:
+      created: created
+      deleted: deleted
+      details: Details
+      expunged: expunged
+      recovered: recovered
+      restored: restored
+      security: security
+      updated: updated
+    messages:
+      failed_api: Failed API token
+      failed_one_time_password: Failed one-time-password
+      failed_password: Failed password
+      locked_api: Too many failed API token - temporary locked
+      locked_one_time_password: Too many failed one-time-password - temporary locked
+      locked_password: Too many failed password - temporary locked
+      login_success: Login sucessful
+      login_sso: Login via single sign-on
+      more: ...more
+      new_user_sso: New user via single sign-on
+      reset_failed: Failed reset password attempt
+      reset_locked: Too many failed reset password attempt - temporary locked
+      reset_api_token: Reset API token successful
+      reset_password_attempt: Reset password attempt
+      reset_password_success: Reset password successful
+    texts:
+      confirm_expunge: Are you sure you want to expunge '%{label}'?
+      confirm_expunge_all: Are you sure you want to empty the Recycle Bin?
+      confirm_restore: Are you sure you want to restore '%{label}'?
+      deleted_at: Deleted at
+      deleted_by: Deleted by
+      expunged: Expunged %{label}
+      expunged_all: Expunged %{count} %{label}
+      recover_failed: "Could not recover '%{label}': %{reason}"
+      recover_missing_parent: a record it belongs to no longer exists
+      recovered: Recovered %{label}
+      restored: Restored %{label}
+      restore_failed: Could not restore %{label}
+      restore_field: Field
+      restore_now: Now
+      restore_preview: "Back to the version %{version}:"
+      restore_problems: "It cannot be saved as it is:"
+      restore_then: Restored
+      restore_undo: The change is recorded and can be undone by restoring the version before it.
+      restore_no: "No"
+      restore_yes: "Yes"
+      restore_unchanged: "%{label} is already as in this version"
+      system: System
+vi:
+  activerecord:
+    models:
+      audit: Kiểm tra
+    attributes:
+      audit:
+        children: Chi tiết
+        created_at: Thời gian
+        data: Dữ liệu
+        event: Hoạt động
+        location: Địa chỉ
+        operator: Tài khoản
+  audit:
+    events:
+      created: tạo thành
+      deleted: xóa bỏ
+      destroyed: hủy bỏ
+      removed: loại bỏ
+      restored: phục hồi
+      updated: cập nhật
+    messages:
+      failed_one_time_password": xác nhận mật khẩu không thành công (OTP)
+      failed_password: xác nhận mật khẩu không thành công
+      login_success: đăng nhập thành công
+      locked_one_time_password: quá nhiều xác thực mật khẩu không thành công; tài khoản đã bị khóa (OTP)
+      locked_password: quá nhiều xác thực mật khẩu không thành công; tài khoản đã bị khóa

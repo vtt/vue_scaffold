@@ -1,0 +1,110 @@
+# Database-backed translations for the platform.
+#
+# Locale files are imported into the translations table, translations edited
+# in the database are merged back over them, and every key looked up that is
+# missing is recorded (VueScaffold::TranslationsJob) so it can be translated
+# in the admin UI. A missing key renders as ":full.key", falling back to the
+# default locale first.
+module VueScaffold::Translations
+  # Per-locale memo of known keys (nil = missing) plus :timestamp, the time
+  # translations were last merged from the database (cache version for
+  # translated scaffold configs).
+  CACHE = { timestamp: Time.now.to_i }
+
+  module_function
+
+  # Installs the I18n hooks (done once at boot by the engine).
+  def install!
+    ::I18n::Backend::Simple.include(::I18n::Backend::Flatten)
+    ::I18n::Backend::Simple.prepend(BackendHook)
+    ::I18n.exception_handler = MissingHandler.new
+  end
+
+  def timestamp = CACHE[:timestamp]
+
+  # Called per request: the first time, import locale files and merge the
+  # database over them; afterwards, re-merge when translations changed.
+  def prepare!
+    unless CACHE.key?('init')
+      ::Language.set_available_locales
+      to_database
+      from_database # after to_database, so the cache also knows imported keys
+      CACHE['init'] = true
+    end
+    changed_at = Rails.cache.fetch("i18n/timestamp") { ::Translation.unscoped.maximum(:updated_at).to_i }
+    if changed_at > CACHE[:timestamp]
+      Rails.cache.write('i18n/timestamp', Time.now.to_i)
+      from_database
+    end
+  end
+
+  def check_missing(locale, key, options)
+    scope = options['scope']
+    key = "#{scope.join('.')}.#{key}" if scope
+    CACHE[locale.to_sym] ||= {}
+    return if key.to_s.length == 0 || CACHE[locale.to_sym].key?(key.to_sym)
+    CACHE[locale.to_sym][key.to_sym] = nil
+    VueScaffold::TranslationsJob.perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(options))
+    if options['default'].is_a?(Array)
+      # Work on a copy: options['default'] is the caller's array, and Rails 7.1+
+      # ends it with a sentinel it needs back to humanize missing labels.
+      defaults = options['default'].dup
+      if defaults.first.is_a?(String)
+        CACHE[locale.to_sym][key.to_sym] = defaults.first
+      elsif defaults.count > 0
+        k = defaults.shift
+        check_missing(locale, k, options.merge('default' => defaults)) if k.is_a?(Symbol)
+      end
+    elsif options['default'].is_a?(String)
+      CACHE[locale.to_sym][key.to_sym] = options['default']
+    end
+  end
+
+  def to_database
+    I18n.backend.load_translations if I18n.backend.translations.count == 0
+    I18n.backend.translations.keys.each do |locale|
+      next unless ::Language.exists?(code: locale)
+      data = []
+      I18n.backend.flatten_translations(locale, I18n.backend.translations[locale], nil, nil).each do |key, value|
+        data << { code: locale, key: key, value: value } if value.is_a?(String)
+      end
+      ::Translation.import(data, ignore: true, validate: false) # existing translation keys will ignore on conflict
+    end
+  end
+
+  def from_database
+    ::Language.unscoped.where(enabled: true).pluck(:code).each do |code|
+      CACHE[code.to_sym] = {}
+      ::Translation.unscoped.where(code: code).pluck(:key, :value).each do |key, value|
+        CACHE[code.to_sym][key.to_sym] = value
+        I18n.backend.translations.deep_merge!(key.split('.').unshift(code).map(&:to_sym).reverse.inject(value) { |x, y| { y => x } }) if value
+      end
+    end
+    CACHE[:timestamp] = Time.now.to_i
+  end
+
+  class MissingHandler < ::I18n::ExceptionHandler
+    def call(exception, locale, key, options)
+      if exception.is_a?(::I18n::MissingTranslation)
+        # fall back to the default locale if possible
+        scope = options[:scope] || options['scope']
+        default_value = key
+        default_value = "#{scope.join('.')}.#{default_value}" if scope
+        if locale.to_s != I18n.default_locale.to_s
+          I18n.t(key, **options.symbolize_keys.merge(locale: I18n.default_locale, default: ":#{default_value}"))
+        else
+          ":#{default_value}"
+        end
+      else
+        super
+      end
+    end
+  end
+
+  module BackendHook
+    def translate(locale, key, options = {})
+      VueScaffold::Translations.check_missing(locale, key, options.stringify_keys) unless options[:skip_missing]
+      super
+    end
+  end
+end

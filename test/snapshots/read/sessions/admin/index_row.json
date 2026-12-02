@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "item": {
+      "id": "<uuid:1>",
+      "ip_address": {
+        "style": null,
+        "value": ""
+      },
+      "login": {
+        "style": null,
+        "value": "admin"
+      },
+      "url": {
+        "style": null,
+        "value": "http://www.example.com/en/sessions"
+      },
+      "client": {
+        "style": null,
+        "value": null
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "_actions_": {
+        "update": false,
+        "delete": true,
+        "show": true
+      },
+      "_label_": "admin",
+      "_lock_version_": null,
+      "_highlight_": false,
+      "_mark_": false,
+      "_scaffold_": null,
+      "_panel_": null,
+      "_deleted_": false,
+      "_modified_": false
+    },
+    "_id_": "<uuid:1>"
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "path": "/en/groups/<uuid:1>/add_user",
+      "buttons": [
+        {
+          "label": "Create",
+          "method": "POST",
+          "url": "/en/groups/<uuid:1>/add_user",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "components": [
+        {
+          "label": "Role",
+          "column": "role",
+          "value": null,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "description": "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
+          },
+          "validated": true
+        },
+        {
+          "label": "User",
+          "column": "user",
+          "value": "",
+          "ui": "select",
+          "options": {
+            "column": "user_id",
+            "dependencies": [
+              "login",
+              "name",
+              "email",
+              "password",
+              "password_confirmation",
+              "admin",
+              "enabled",
+              "force_password_change"
+            ],
+            "error": null,
+            "placeholder": "- New User -",
+            "select": {
+              "<uuid:2>": "admin",
+              "<uuid:3>": "member"
+            }
+          },
+          "validated": true
+        },
+        {
+          "label": "Login",
+          "column": "login",
+          "value": "",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Name",
+          "column": "name",
+          "value": "",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Email",
+          "column": "email",
+          "value": "",
+          "ui": "string",
+          "options": {
+            "email": true,
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Password",
+          "column": "password",
+          "value": "",
+          "ui": "password",
+          "options": {
+            "description": null,
+            "required": null,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Password confirmation",
+          "column": "password_confirmation",
+          "value": "",
+          "ui": "password",
+          "options": {
+            "match": "password",
+            "description": null,
+            "required": null,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Admin",
+          "column": "admin",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Enabled",
+          "column": "enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Force password change",
+          "column": "force_password_change",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [
+        {
+          "label": "Profile",
+          "columns": [
+            "user",
+            "login",
+            "name",
+            "email",
+            "enabled"
+          ]
+        },
+        {
+          "label": "Security",
+          "columns": [
+            "role",
+            "password",
+            "password_confirmation",
+            "force_password_change",
+            "admin"
+          ]
+        }
+      ],
+      "label": "Projects: Apollo - New (Membership)"
+    }
+  }
+}

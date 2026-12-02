@@ -1,0 +1,65 @@
+require 'test_helper'
+
+# Menus declared by the models (vs_config menu:) are created when missing and
+# get their parent and link back at boot; what users edit otherwise stays.
+class MenusSyncTest < ActiveSupport::TestCase
+  setup { VueScaffold.config.cache.clear }
+
+  def menu(name) = Menu.unscoped.find_by!(name: name)
+
+  test 'the database already has every declared menu' do
+    assert_equal [], VueScaffold::Menus.sync!
+    assert_equal 'Project', menu('work.projects').link
+    assert_equal menu('work').id, menu('work.projects').parent_id
+    assert_equal 'Translation#download', menu('maintenance.i18n.translations.download').link
+  end
+
+  test 'label, order and icon edits are kept; parent and link are restored' do
+    projects = menu('work.projects')
+    projects.update!(label: 'All projects', order: 5, icon: 'fa-globe', parent_id: menu('security').id, link: 'Group')
+    assert_equal [ 'work.projects' ], VueScaffold::Menus.sync!
+    projects.reload
+    assert_equal [ 'All projects', 5, 'fa-globe' ], [ projects.label, projects.order, projects.icon ]
+    assert_equal menu('work').id, projects.parent_id
+    assert_equal 'Project', projects.link
+  end
+
+  test 'a deleted menu comes back with its children' do
+    menu('work').destroy!
+    assert_not Menu.unscoped.exists?(name: 'work.tasks')
+    created = VueScaffold::Menus.sync!
+    assert_includes created, 'work'
+    assert_includes created, 'work.tasks'
+    assert_equal menu('work').id, menu('work.tasks').parent_id
+    assert_equal [ 'Tasks', 20, 'fa-list-check' ], [ menu('work.tasks').label, menu('work.tasks').order, menu('work.tasks').icon ]
+  end
+
+  test 'a menu whose parent does not exist goes to the top level until it does' do
+    reports = VueScaffold::Menus::Definition.new(model: Project, name: 'reports.projects', parent: 'reports', link: 'Project', attributes: { label: 'Project report' })
+    original = VueScaffold::Menus.method(:definitions)
+    VueScaffold::Menus.define_singleton_method(:definitions) { [ reports ] }
+    begin
+      assert_equal [ 'reports.projects' ], VueScaffold::Menus.sync!
+      assert_nil menu('reports.projects').parent_id
+      assert_equal [], VueScaffold::Menus.sync!                      # still no parent: stays put
+      Menu.create!(name: 'reports', label: 'Reports', link: '/')     # created by hand
+      assert_equal [ 'reports.projects' ], VueScaffold::Menus.sync!  # next boot
+      assert_equal menu('reports').id, menu('reports.projects').parent_id
+    ensure
+      VueScaffold::Menus.define_singleton_method(:definitions, original)
+    end
+  end
+
+  test 'menus created by hand are left alone' do
+    custom = Menu.create!(name: 'custom.reports', label: 'Reports', link: 'https://reports.example.org', parent_id: menu('work').id)
+    own = Menu.create!(name: 'custom.projects', label: 'My projects', link: 'Project', parent_id: nil)
+    assert_equal [], VueScaffold::Menus.sync!
+    assert_equal [ menu('work').id, 'https://reports.example.org' ], [ custom.reload.parent_id, custom.link ]
+    assert_nil own.reload.parent_id
+  end
+
+  test 'menu declarations stay out of the scaffold config sent to clients' do
+    assert Project.vs_config.key?(:menu)
+    assert_not Project.vs_normalized_config.key?('menu')
+  end
+end

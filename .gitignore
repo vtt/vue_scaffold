@@ -1,0 +1,10 @@
+# a gem doesn't commit its lockfile (bin/test resolves against the gemspec)
+/Gemfile.lock
+/node_modules/
+*.gem
+# the test app's logs and temp files
+/test/dummy/log/*
+!/test/dummy/log/.keep
+/test/dummy/tmp/*
+!/test/dummy/tmp/.keep
+/test/dummy/public/vite*

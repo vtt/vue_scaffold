@@ -1,0 +1,178 @@
+require 'test_helper'
+
+# Group admins create child groups under the groups they administer and grant
+# those groups permissions, never more than the parent group holds; when a
+# group loses a permission its descendants lose it too. (Managers manage
+# memberships only: group_roles_test.rb.)
+class DelegationTest < ScaffoldTestCase
+  setup do
+    @team = data[:group]                                  # "Projects: Apollo", child of "Projects: Administrators"
+    @top = @team.parent
+    data[:membership].update!(role: Membership::ADMIN)    # the member is a group admin of it
+    @project = data[:project]
+  end
+
+  def create_group(parent, name)
+    scaffold(:post, '/en/groups', { parent_id: parent&.id, name: name, enabled: true })
+  end
+
+  def grant(group, name, item, own: false, descendants: false, item_type: item.class.name)
+    scaffold(:post, '/en/permissions', { group_id: group.id, name: name, item_type: item_type, item_id: item&.id,
+                                         permissible_self: own, permissible_descendants: descendants, enabled: true })
+  end
+
+  def child(name, parent = @team) = Group.create!(name: name, parent: parent, enabled: true)
+
+  # runs the block as `user` made the change (the cap applies to managers)
+  def acting_as(user, &block) = VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: user, &block)
+
+  test 'managers create child groups, at any depth, only under groups they manage' do
+    sign_in(data.member)
+    assert_equal 201, create_group(@team, 'Team: support').status
+    support = Group.find_by!(name: 'Team: support')
+    assert_equal 201, create_group(support, 'Team: support / tier 2').status # deeper, seen at once (caches rebuilt)
+    assert_equal 403, create_group(@top, 'Elsewhere').status                 # not managed
+    assert_equal 403, create_group(nil, 'Root').status                      # top-level groups: admins only
+  end
+
+  test 'plain members cannot create groups' do
+    data[:membership].update!(role: 0)
+    sign_in(data.member)
+    assert_equal 403, create_group(@team, 'Team: support').status
+  end
+
+  test 'managers edit and delete the groups below theirs, not their own' do
+    support = child('Team: support')
+    sign_in(data.member)
+    assert_equal 200, scaffold(:put, "/en/groups/#{support.id}", { description: 'Support desk', lock_version: support.lock_version }).status
+    assert_equal 403, scaffold(:put, "/en/groups/#{@team.id}", { description: 'Mine', lock_version: @team.lock_version }).status
+    assert_equal 403, scaffold(:put, "/en/groups/#{support.id}", { parent_id: @top.id, lock_version: support.reload.lock_version }).status # out of reach
+    assert_equal 403, scaffold(:delete, "/en/groups/#{@team.id}", { lock_version: @team.lock_version }).status
+    assert_equal 200, scaffold(:delete, "/en/groups/#{support.id}", { lock_version: support.reload.lock_version }).status
+    assert_not Group.exists?(support.id)
+  end
+
+  test 'deleting a group deletes its subtree and its members lose that access at once' do
+    support = child('Team: support')
+    tier2 = child('Team: support / tier 2', support)
+    Permission.create!(group: support, name: 'read', item: @project, permissible_self: true, permissible_descendants: true)
+    Permission.create!(group: tier2, name: 'read', item: @project, permissible_self: true, permissible_descendants: true)
+    agent = User.create!(login: 'agent', name: 'Agent', email: 'agent@example.org', password: GemData::PASSWORD, enabled: true)
+    Membership.create!(user: agent, group: tier2, enabled: true)
+    reset!
+    sign_in(agent)
+    assert_equal 1, scaffold(:get, '/en/projects').body['_scaffold_']['items'].size # caches warm
+    support.destroy!
+    assert_not Group.exists?(tier2.id)
+    assert_equal 403, scaffold(:get, '/en/projects').status
+  end
+
+  test 'a group cannot move under its own descendants' do
+    support = child('Team: support')
+    tier2 = child('Team: support / tier 2', support)
+    assert_not support.update(parent: tier2)
+    assert support.errors.key?(:parent)
+  end
+
+  test 'managers grant child groups only what the parent group holds' do
+    support = child('Team: support')
+    sign_in(data.member)
+    assert_equal 201, grant(support, 'read', @project, own: true, descendants: true).status
+    assert_equal 201, grant(support, 'create', @project, descendants: true).status
+    refused = grant(support, 'update', @project, own: true)                 # the team holds update on its children only
+    assert_equal 406, refused.status
+    assert_match(/Projects: Apollo/, refused.body['errors'].to_s)
+    assert_equal 406, grant(support, 'read', data[:other_project], own: true).status
+    assert_equal 406, grant(support, 'read', nil, own: true, item_type: 'Project').status # model-wide
+    assert_equal 201, grant(support, 'delete', @project).status              # a deny entry grants nothing
+    assert_equal 403, grant(@team, 'read', data[:other_project], own: true).status # their own group: not theirs to change
+    assert_equal 403, grant(@top, 'read', @project, own: true).status
+  end
+
+  test 'members of a child group get what was granted to it' do
+    support = child('Team: support')
+    sign_in(data.member)
+    assert_equal 201, grant(support, 'read', @project, own: true, descendants: true).status
+    agent = User.create!(login: 'agent', name: 'Agent', email: 'agent@example.org', password: GemData::PASSWORD, enabled: true)
+    Membership.create!(user: agent, group: support, enabled: true)
+    reset!
+    sign_in(agent)
+    projects = scaffold(:get, '/en/projects')
+    assert_equal 200, projects.status
+    assert_equal [ @project.id ], projects.body['_scaffold_']['items'].map { |row| row['id'] }
+  end
+
+  test 'a permission removed from a group is disabled in its descendants' do
+    support = child('Team: support')
+    tier2 = child('Team: support / tier 2', support)
+    read = Permission.create!(group: support, name: 'read', item: @project, permissible_self: true, permissible_descendants: true)
+    deep = Permission.create!(group: tier2, name: 'read', item: @project, permissible_self: true, permissible_descendants: false)
+    deny = Permission.create!(group: tier2, name: 'delete', item: @project, permissible_self: false, permissible_descendants: false)
+    Permission.find_by!(group: @team, name: 'read', item: @project).destroy!
+    assert_not read.reload.enabled
+    assert_not deep.reload.enabled
+    assert deny.reload.enabled
+  end
+
+  test 'narrowing a permission disables what no longer fits below it' do
+    support = child('Team: support')
+    read = Permission.create!(group: support, name: 'read', item: @project, permissible_self: true, permissible_descendants: true)
+    Permission.find_by!(group: @team, name: 'read', item: @project).update!(permissible_descendants: false)
+    assert_not read.reload.enabled
+  end
+
+  test 'a group moved under another parent keeps only what fits there' do
+    support = child('Team: support')
+    read = Permission.create!(group: support, name: 'read', item: @project, permissible_self: true, permissible_descendants: true)
+    other_team = Group.find_by!(name: "Projects: #{data[:other_project].name}")
+    support.update!(parent: other_team)
+    assert_not read.reload.enabled
+  end
+
+  test 'a manager re-enables a permission only when the parent covers it again' do
+    support = child('Team: support')
+    read = Permission.create!(group: support, name: 'read', item: data[:other_project], permissible_self: true, enabled: false)
+    acting_as(data.member) { assert_not read.update(enabled: true) }
+    support.update!(parent: Group.find_by!(name: "Projects: #{data[:other_project].name}"))
+    acting_as(data.member) { assert read.update(enabled: true) }
+  end
+
+  test 'admins are not capped, and the cascade leaves their grants alone' do
+    support = child('Team: support')
+    sign_in(data.admin)
+    assert_equal 201, grant(support, 'read', data[:other_project], own: true).status                 # beyond the parent
+    assert_equal 201, grant(support, 'update', nil, own: true, item_type: 'Project').status  # model-wide
+    delegated = Permission.create!(group: support, name: 'read', item: @project, permissible_self: true)
+    beyond = Permission.find_by!(group: support, name: 'read', item: data[:other_project])
+    Permission.find_by!(group: @team, name: 'read', item: @project).destroy!
+    assert_not delegated.reload.enabled        # it lost its cover
+    assert beyond.reload.enabled               # an admin's grant was never covered: untouched
+    acting_as(data.member) { assert beyond.update(description: 'kept') } # unrelated edits stay possible
+  end
+
+  test 'a group tree deleted with memberships and permissions comes back whole from the recycle bin' do
+    support = child('Team: support')
+    tier2 = child('Team: support / tier 2', support)
+    tier3 = child('Team: support / tier 3', tier2)
+    [ support, tier2, tier3 ].each { |g| Permission.create!(group: g, name: 'read', item: @project, permissible_self: true, permissible_descendants: true) }
+    agent = User.create!(login: 'agent', name: 'Agent', email: 'agent@example.org', password: GemData::PASSWORD, enabled: true)
+    [ support, tier3 ].each { |g| Membership.create!(user: agent, group: g, enabled: true) }
+    ids = { groups: [ support, tier2, tier3 ].map(&:id), permissions: Permission.where(group_id: [ support, tier2, tier3 ]).ids,
+            memberships: Membership.where(group_id: [ support, tier3 ]).ids }
+    sign_in(data.admin)
+    assert_equal 200, scaffold(:delete, "/en/groups/#{support.id}", { lock_version: support.lock_version }).status
+    assert_equal 0, Group.where(id: ids[:groups]).count
+    assert_equal 0, Permission.where(id: ids[:permissions]).count
+    assert_equal 0, Membership.where(id: ids[:memberships]).count
+    audit = scaffold(:get, '/en/groups/recycle_list').body.dig('_scaffold_', 'items').find { |row| row.to_s.include?('Team: support') }
+    assert audit, 'deleted group should be in the recycle bin'
+    assert_equal 200, scaffold(:post, "/en/groups/#{audit['id']}/recycle_recover").status
+    assert_equal 3, Group.where(id: ids[:groups]).count
+    assert_equal ids[:permissions].sort, Permission.where(id: ids[:permissions]).ids.sort
+    assert_equal ids[:memberships].sort, Membership.where(id: ids[:memberships]).ids.sort
+    assert_equal tier2.id, Group.find(tier3.id).parent_id
+    reset!
+    sign_in(agent)
+    assert_equal 200, scaffold(:get, '/en/projects').status # access back at once
+  end
+end

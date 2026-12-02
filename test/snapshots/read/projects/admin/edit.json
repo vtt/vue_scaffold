@@ -1,0 +1,100 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit project 'Apollo'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Project",
+      "path": "/en/projects/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/projects/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Project)",
+      "components": [
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "Apollo",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "description",
+          "label": "Description",
+          "value": null,
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "budget",
+          "label": "Budget",
+          "value": null,
+          "ui": "integer",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "starts_on",
+          "label": "Starts on",
+          "value": null,
+          "ui": "datetime",
+          "options": {
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "active",
+          "label": "Active",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

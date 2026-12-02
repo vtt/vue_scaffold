@@ -1,0 +1,59 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "item": {
+      "id": "<uuid:1>",
+      "language": {
+        "style": null,
+        "value": "en"
+      },
+      "key": {
+        "style": null,
+        "value": "activerecord.attributes.audit.children"
+      },
+      "value": {
+        "style": null,
+        "value": "Details"
+      },
+      "permissions": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": null
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "_actions_": {
+        "update": true,
+        "delete": true,
+        "show": true,
+        "serialize": true
+      },
+      "_label_": "en : activerecord.attributes.audit.children",
+      "_lock_version_": 0,
+      "_highlight_": false,
+      "_mark_": false,
+      "_scaffold_": null,
+      "_panel_": null,
+      "_deleted_": false,
+      "_modified_": false
+    },
+    "_id_": "<uuid:1>"
+  }
+}

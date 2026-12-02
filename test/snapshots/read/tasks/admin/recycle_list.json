@@ -1,0 +1,252 @@
+{
+  "status": 200,
+  "status_text": "Displaying recycle bin (tasks) 0-0 of 0",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "list": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/tasks/recycle_list",
+            "order": 200,
+            "icon": "fa-sync",
+            "type": "collection",
+            "label": "Refresh"
+          },
+          "show": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/tasks/:id/recycle_show",
+            "order": 300,
+            "icon": "fa-eye",
+            "type": "member",
+            "label": "Properties"
+          },
+          "expunge": {
+            "batch": true,
+            "enabled": true,
+            "confirm": true,
+            "method": "DELETE",
+            "url": "/en/tasks/:id/recycle_expunge",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "icon_batch": "fa-trash-alt",
+            "type": "member",
+            "label": "Expunge"
+          },
+          "expunge_all": {
+            "enabled": true,
+            "confirm": true,
+            "confirm_text": "Are you sure you want to empty the Recycle Bin?",
+            "method": "DELETE",
+            "url": "/en/tasks/recycle_expunge_all",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "type": "collection",
+            "label": "Expunge all"
+          },
+          "recover": {
+            "batch": true,
+            "enabled": true,
+            "method": "POST",
+            "url": "/en/tasks/:id/recycle_recover",
+            "order": 200,
+            "icon": "fa-trash-restore",
+            "icon_batch": "fa-trash-restore",
+            "type": "member",
+            "label": "Recover"
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        },
+        "list": {
+          "columns": [
+            "project",
+            "name",
+            "done",
+            "priority",
+            "due_at",
+            "labels",
+            "permissions",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes",
+            "deleted_at"
+          ]
+        },
+        "columns": {
+          "project": {
+            "label": "Project",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/projects",
+              "model": "Project"
+            },
+            "required": false,
+            "sortable": false,
+            "options": {}
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "done": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Done",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "priority": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "number",
+            "label": "Priority",
+            "options": {},
+            "ui": "integer"
+          },
+          "due_at": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Due at",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          },
+          "labels": {
+            "array": true,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Labels",
+            "options": {
+              "placeholder": "",
+              "array": true
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          },
+          "deleted_at": {
+            "css_class": "vs-datetime",
+            "label": "Deleted at",
+            "options": {},
+            "search_ui": "datetime",
+            "sortable": true,
+            "ui": "datetime"
+          }
+        },
+        "search": {
+          "columns": [
+            "name",
+            "done",
+            "priority",
+            "due_at",
+            "labels",
+            "updated_at",
+            "deleted_at"
+          ],
+          "text": [
+            "name",
+            "project"
+          ],
+          "optional_columns": []
+        },
+        "model": "Task",
+        "route_key": "tasks",
+        "route_path": "/en/tasks/recycle_list",
+        "label": "Recycle Bin (Tasks)",
+        "contextmenu_label": "Tasks"
+      },
+      "items": [],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 0,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_default_": true,
+        "_order_": [
+          "deleted_at"
+        ],
+        "deleted_at": "sort-up"
+      }
+    },
+    "_execjs_": "this.$emit('close')"
+  }
+}

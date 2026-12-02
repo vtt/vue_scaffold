@@ -1,0 +1,142 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "_dialog_": {
+      "id": "<uuid:1>",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/users/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Admin)",
+      "components": [
+        {
+          "batched": null,
+          "column": "login",
+          "label": "Login",
+          "value": "admin",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "Admin",
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "email",
+          "label": "Email",
+          "value": "admin@example.org",
+          "ui": "string",
+          "options": {
+            "email": true,
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "password",
+          "label": "Password",
+          "value": null,
+          "ui": "password",
+          "options": {
+            "description": null,
+            "required": null,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "password_confirmation",
+          "label": "Password confirmation",
+          "value": null,
+          "ui": "password",
+          "options": {
+            "match": "password",
+            "description": null,
+            "required": null,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "admin",
+          "label": "Admin",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "force_password_change",
+          "label": "Force password change",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "lock_version": 1
+    }
+  }
+}

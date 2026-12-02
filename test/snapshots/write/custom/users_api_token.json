@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "status_text": "Reset new API token for user 'member'",
+  "body": {
+    "_message_": {
+      "css_class": "is-success",
+      "label": "New API Token (cannot be shown again)",
+      "text": "<b><api-token></b>"
+    }
+  }
+}

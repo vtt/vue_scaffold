@@ -1,0 +1,123 @@
+# Platform model: include into the host app's Help class
+# (class Help < ApplicationRecord; include VueScaffold::Models::Help; end).
+module VueScaffold::Models::Help
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+  include VueScaffold::Serializable
+
+  included do
+    scaffold :private, :auditing
+
+    belongs_to :parent, class_name: 'Help', required: false, inverse_of: :children
+
+    has_many :children, class_name: 'Help', foreign_key: 'parent_id', inverse_of: :parent
+
+    validates :name, presence: true, uniqueness: true
+
+  end
+
+  class_methods do
+    def generate(user, helps, parent_id = nil)
+      items = []
+      children = helps.select {|m| m.parent_id == parent_id}
+      if children.count > 0
+        children.sort {|x,y| x.order <=> y.order}.each do |help|
+          next unless help.accessible?(user)
+          item = { title: help.title, icon: help.icon, id: help.id }
+          nested = generate(user, helps, help.id)
+          item[:items] = nested if nested.count > 0
+          items << item
+        end
+      end
+      items
+    end
+
+    # Lists show top-level entries unless nested or refreshing one row.
+    def vs_list_scope(nesting:, params:)
+      unscoped.where(parent_id: nil) if nesting.nil? && !params.key?('id')
+    end
+
+    def vs_config
+      {
+        menu: { name: 'maintenance.system.helps', parent: 'maintenance.system', i18n: 'activerecord.models.help,2', label: 'Helps', icon: 'fa-question-circle', order: 200 },
+        create: {
+          columns: [ :parent, :role, :order, :name, :icon, :title, :content, :public ]
+        },
+        list: {
+          columns: [ :name, :title, :icon, :children, :order, :role, :public ],
+          permissions: false
+        },
+        show: {
+          columns: [ :id, :parent, :name, :title, :icon, :children, :order, :role, :public ]
+        },
+        columns: {
+          role: {
+            css_class: 'vs-center',
+            form_ui: :select,
+            options: {
+              select: Membership::ROLES
+            },
+            search_ui: :select
+          },
+          name: { css_class: 'vs-tight' },
+          order: { css_class: 'vs-center' },
+          content: { css_class: 'vs-wrap', form_ui: :editor },
+          children: { show_nested_column: true }
+        },
+        sorting: { order: :asc }
+      }
+    end
+
+    def fetch_authorized_for?(user, record = nil, options = {})
+      user.try(:enabled) && !user.try(:immutable)
+    end
+  end
+
+  # Shown to users whose highest group role (User#role) is at least the
+  # help's role; site admins see every help.
+  # how a help page is named in lists, selects and messages
+  def to_label = title.presence || name
+
+  def accessible?(user)
+    return true if user.try(:admin?)
+    user.try(:role).to_i >= self.role.to_i
+  end
+
+  def ancestor_ids
+    ids = []
+    if self.parent
+      ids << self.parent_id
+      ids += self.parent.ancestor_ids
+    end
+    ids
+  end
+
+  def titles
+    titles = [ self.title ]
+    titles += self.parent.titles if self.parent
+    titles
+  end
+
+  # Custom scaffold actions (run inside VueScaffold::Handler).
+  module ScaffoldActions
+    def action_fetch
+      @help = {}
+      if params['id'] == '0'
+        helps = Help.unscoped.where.not(name: 'home')
+        helps = helps.where("content ILIKE ?", "%#{params['query'].to_s}%") if params['query'].to_s.length > 0
+        help = Help.find_by(name: 'home')
+        @help[:title] = help&.title.to_s
+        @help[:content] = help&.content.to_s
+        @help[:items] = Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :role))
+        respond(@help, :ok)
+      else
+        help = Help.find_by(id: params['id'])
+        return halt(:not_found) unless help
+        return halt(refusal_status) unless ([ help ] + Help.unscoped.where(id: help.ancestor_ids).to_a).all? { |h| h.accessible?(@user) }
+        respond({ title: help.titles.reverse.join(' &#187; '), content: help.content.to_s, id: help.id, pids: { help.id => true }.merge(help.ancestor_ids.map {|x| [x, false]}.to_h) }, :ok)
+      end
+    end
+  end
+end

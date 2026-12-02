@@ -1,0 +1,362 @@
+# Platform model: include into the host app's User class
+# (class User < ApplicationRecord; include VueScaffold::Models::User; end).
+module VueScaffold::Models::User
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+  include VueScaffold::Commentable
+  include VueScaffold::Serializable
+
+  included do
+    scaffold :private, :auditing, :commenting
+
+    has_secure_password validations: false
+
+    # A disabled user is logged out of every open socket at once.
+    after_update_commit { VueScaffold::Cable.disconnect_user(self) if saved_change_to_enabled? && !enabled }
+
+    attr_accessor :simulated_user
+
+    has_many :my_audits, class_name: 'Audit', inverse_of: :user
+
+    has_many :comments, inverse_of: :user
+
+    has_many :memberships, inverse_of: :user
+
+    has_many :groups, through: :memberships, inverse_of: :users
+
+    has_many :permissions, through: :groups
+
+    validates :login, :email, presence: true, uniqueness: true
+
+    validates :name, presence: true, allow_blank: false
+
+    validates :password, confirmation: true, allow_blank: true
+
+    validates_format_of :email, with: /\A[^@\s]+@([^@\s]+\.)+[^@\s]+\z/
+
+    after_initialize :set_defaults
+
+    before_validation :check_user
+
+    self.audit_config = { ignore_columns: 'data' }
+
+  end
+
+  class_methods do
+    def current
+      Thread.current[:current_user]
+    end
+
+    # Users of the operator's groups whose memberships the operator covers:
+    # a member of a group the operator manages, and every manager membership
+    # of theirs in a group the operator manages, every admin membership in a
+    # group the operator administers. So a manager edits no group admin, and
+    # nobody takes over (by a password reset) rights they do not hold.
+    def editable_members_sql(user)
+      none = [ '00000000-0000-0000-0000-000000000000' ] # matches no group (IN (NULL) would be unknown, not false)
+      managing = user.managing_group_ids(true).presence || none
+      administered = user.administered_group_ids(true).presence || none
+      sanitize_sql_array([ <<~SQL.squish, managing, ::Membership::MANAGER, ::Membership::ADMIN, administered, ::Membership::MANAGER, managing ])
+        EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id AND m.enabled = true AND m.group_id IN (?))
+        AND NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id AND m.role >= ?
+          AND NOT ((m.role >= ? AND m.group_id IN (?)) OR (m.role = ? AND m.group_id IN (?))))
+      SQL
+    end
+
+    def authorized_query(user, permission = 'read', options = {})
+      return self.none unless user.is_a?(User)
+      return self.none unless user.enabled
+      user = user.simulated_user if user.simulated_user
+      return self.unscoped.where.not(id: user.id) if user.admin? && permission.to_s == 'delete'
+      return self.unscoped if user.admin?
+      return self.none if user.immutable
+      case permission.to_s
+      when 'create'
+        # group managers and admins create users (to add them to their groups)
+        user.managing_group_ids.count > 0 ? self.unscoped : self.none
+      when 'recover', 'recycle', 'expunge'
+        # group admins recover/recycle/expunge users
+        user.administered_group_ids.count > 0 ? self.unscoped : self.none
+      when 'read'
+        # cannot read immutable users
+        # group managers and admins can read all users (to add them to their groups)
+        # others can read active users within group scope
+        user.managing_group_ids.count > 0 ? self.unscoped.where(immutable: false) : self.unscoped.where(enabled: true, immutable: false).where("id in (select user_id from admin.memberships where enabled = true and group_id in (?))", user.group_ids(true))
+      when 'update', 'delete'
+        # operator cannot delete self
+        # operator cannot update/delete admin users
+        # operator cannot update/delete immutable users
+        # operator can update self
+        # group admins can update/delete users without group
+        # group managers and admins can update the users of their groups they cover (editable_members_sql)
+        if permission.to_s == 'update' && user.managing_group_ids.count > 0
+          conditions = [ "(#{editable_members_sql(user)})" ]
+          conditions << 'NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id)' if user.administered_group_ids.count > 0
+          self.unscoped.where(admin: false, immutable: false).where(conditions.join(' OR ')).or(self.unscoped.where(id: user.id))
+        elsif user.administered_group_ids.count > 0
+          q = self.unscoped.left_joins(:memberships).where(admin: false, immutable: false).where("memberships.id is null")
+          q = q.where.not(id: user.id) if permission.to_s == 'delete'
+          q.distinct
+        else
+          permission.to_s == 'delete' ? self.none : self.unscoped.where(id: user.id)
+        end
+      else
+        self.none
+      end
+    end
+
+    def authorized_for?(user, permission = 'read', options = {})
+      return false unless user.is_a?(User)
+      return false unless user.enabled
+      user = user.simulated_user if user.simulated_user
+      return true if user.admin?
+      return false if user.immutable
+      !VueScaffold.denied_query?(self.authorized_query(user, permission))
+    end
+
+    def authorized_column_for?(user, permission = 'read', col)
+      return false unless user.is_a?(User)
+      return false unless user.enabled
+      user = user.simulated_user if user.simulated_user
+      return true if user.admin?
+      return false if user.immutable
+      return false if ['admin', 'immutable'].include?(col.to_s)
+      true
+    end
+
+    def to_label(user = nil, filter = nil, offset = nil, count = nil)
+      query = self.authorized_query(user)
+      query = query.reorder(:name)
+      query = query.where('name ILIKE ?', "%#{filter}%") if filter
+      query = query.offset(offset) if offset
+      query = query.limit(count) if count
+      query.pluck(:id, :name)
+    end
+
+    def api_token_authorized_for?(user, record = nil, options = {})
+      return false if !user.try(:admin?) && (record.is_a?(User) && record.id != user.try(:id))
+      true
+    end
+
+    def simulate_authorized_for?(user, record = nil, options = {})
+      return false if record.try(:id) == user.try(:id)
+      return false if record && (!record.enabled || record.admin || record.immutable)
+      user.try(:admin?)
+    end
+
+    def vs_config
+      {
+        secrets: [ :password_digest, :tokens ], # tokens: API, password reset, one-time password
+        menu: { name: 'security.users', parent: 'security', i18n: 'activerecord.models.user,2', label: 'Users', icon: 'fa-users', order: 200 },
+        actions: {
+          'api_token': { icon: 'fa-key', hidden: true, confirm: true, confirm_text: :'security.texts.reset_api_token_warning', label: :'security.actions.reset_api_token', order: 1000, type: 'member' },
+          'simulate': { icon: 'fa-user-ninja', label: :'security.actions.simulate', order: 9999, member: true, type: 'security' }
+        },
+        batch: {
+          columns: [ 'enabled' ]
+        },
+        create: {
+          columns: [ :login, :name, :email, :password, :password_confirmation, :admin, :enabled, :force_password_change ],
+          groups: [
+            { label: :'scaffold.texts.profile', columns: [ :login, :name, :email, :enabled ] },
+            { label: :'scaffold.texts.security', columns: [ :password, :password_confirmation, :force_password_change, :admin ] }
+         ]
+        },
+        list: {
+          columns: [:login, :name, :email, :admin, :enabled, :memberships, :permissions, :comments ]
+        },
+        show: {
+          columns: [:id, :login, :name, :email, :admin, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+        },
+        columns: {
+          email: {
+            options: { email: true }
+          },
+          login: { css_class: 'vs-tight '},
+          password: { form_ui: :password },
+          password_confirmation: {
+            form_ui: :password,
+            options: { match: :password }
+          }
+        }
+      }
+    end
+  end
+
+  def authorized_for?(user, permission = 'read', options = {})
+    return false unless user.is_a?(User)
+    return false unless user.enabled
+    user = user.simulated_user if user.simulated_user
+    # operator cannot delete self
+    return false if permission.to_s == 'delete' && user.id == self.id 
+    return true if user.admin?
+    return false if user.immutable
+    case permission.to_s
+    when 'create', 'recover'
+      # operator cannot create/recover admin user and immutable user
+      return false if self.admin || self.immutable
+      # operator cannot create/recover invalid user
+      return false unless self.valid?
+      # operator cannot create/recover user that is already existed
+      return false if self.persisted?
+      # operator cannot create user unless a group manager or admin
+      return false unless user.managing_group_ids.count > 0
+      # operator cannot recover user unless it used to belong to one of the groups they administer
+      return false if permission.to_s == 'recover' && (self.data['groups'] & user.administered_group_ids(true)).count == 0
+      return true
+    when 'read', 'recycle'
+      # operator cannot read/recycle immutable users
+      return false if self.immutable
+      # group managers and admins can read all other users; group admins recycle them
+      return true if permission.to_s == 'read' && user.managing_group_ids.count > 0
+      return true if permission.to_s == 'recycle' && user.administered_group_ids.count > 0
+    when 'update', 'delete', 'expunge'
+      # operator cannot delete self
+      return false if user.id == self.id && permission.to_s == 'delete'
+      # operator cannot update/delete admin users & immutable users
+      return false if self.admin || self.immutable
+      # operator can update self
+      return true if user.id == self.id
+      # group managers and admins update the users of their groups they cover (editable_members_sql)
+      return false unless permission.to_s == 'update' ? user.managing_group_ids.count > 0 : user.administered_group_ids.count > 0
+      # operator cannot expunge user unless it used to belong to one of the groups they administer
+      return false if permission.to_s == 'expunge' && (self.data['groups'] & user.administered_group_ids(true)).count == 0
+    else
+      return false
+    end
+    # per request: who a manager may edit depends on other users' memberships,
+    # which do not change the operator's cache key
+    ids = VueScaffold.request_cache('ids', self.class.name, user.id, permission.to_s) do
+      self.class.authorized_query(user, permission, options).ids
+    end
+    ids.include?(self.id)
+  end
+
+  def authorized_column_for?(user, permission = 'read', col)
+    return false unless user.is_a?(User)
+    return false unless user.enabled
+    user = user.simulated_user if user.simulated_user
+    return true if user.admin?
+    return false if user.immutable
+    return false if ['admin', 'immutable'].include?(col.to_s)
+    true
+  end
+
+  def authorization_cache_key
+    self.admin ? 'admin' : "#{self.id}/#{self['authorization_cache_key']}"
+  end
+
+  # returns active group ids
+  # - when nested = true, it returns all active groups for the user and their nested groups' ids
+  def group_ids(nested = false)
+    VueScaffold.cache_fetch('group_ids', nested, self.authorization_cache_key) do
+      query = nested ? Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}') UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id)
+      query.pluck(Arel.sql('groups.id')) # the nested query aliases its subquery as groups
+    end
+  end
+
+  # the highest role of the user's active memberships in active groups
+  # (Membership::MEMBER without any): what menus and helps with a role
+  # require
+  def role
+    VueScaffold.cache_fetch('role', self.authorization_cache_key) do
+      ::Membership.unscoped.joins(:group).where(user_id: self.id, enabled: true, 'groups.enabled': true).maximum(:role).to_i
+    end
+  end
+
+  # returns active group ids where the user is a manager or a group admin
+  # (they manage the group's memberships)
+  # - when nested = true, it returns those groups and their nested groups' ids
+  def managing_group_ids(nested = false)
+    role_group_ids(::Membership::MANAGER, nested)
+  end
+
+  # returns active group ids where the user is a group admin (they also
+  # create subgroups, grant their permissions, and manage users)
+  # - when nested = true, it returns those groups and their nested groups' ids
+  def administered_group_ids(nested = false)
+    role_group_ids(::Membership::ADMIN, nested)
+  end
+
+  # active group ids where the user's membership role is at least `role`
+  def role_group_ids(role, nested = false)
+    VueScaffold.cache_fetch('role_group_ids', role, nested, self.authorization_cache_key) do
+      role = Integer(role)
+      query = nested ? Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}' and role >= #{role}) UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id).where('memberships.role >= ?', role)
+      query.pluck(Arel.sql('groups.id')) # the nested query aliases its subquery as groups
+    end
+  end
+
+  # returns ids of the groups below the groups the user administers
+  # (children at any depth): the groups a group admin may edit and grant
+  # permissions to
+  def subordinate_group_ids
+    VueScaffold.cache_fetch('subordinate_group_ids', self.authorization_cache_key) do
+      administered = self.administered_group_ids(true)
+      administered.empty? ? [] : Group.unscoped.where(parent_id: administered).pluck(:id)
+    end
+  end
+
+  def to_label
+    self.name
+  end
+
+  private
+
+  def set_defaults
+    # any default settings
+  end
+
+  def check_user
+    self.login.downcase! if self.login
+    self.email.downcase! if self.email
+    # clear tokens when force_password_change is true
+    self.tokens = {} if will_save_change_to_force_password_change? && force_password_change?
+    @password ||= ''
+    # if session user is not admin then enforce password length of at least Configuration's setting
+    minlength = ::Configuration.int('session_password_minimum_length', 8)
+    return true if User.current.nil? || User.current.try(:admin?) || @password.length == 0 || @password.length >= minlength
+    errors[:password] << I18n.t('security.password_too_short', minimum: minlength)
+    false
+  end
+
+  # Custom scaffold actions (run inside VueScaffold::Handler).
+  module ScaffoldActions
+    def action_api_token
+      return halt(:not_found) unless @record
+      token = SecureRandom.alphanumeric(50)
+      @record.tokens['api'] = token
+      Audit.disable { @record.save }
+      Audit.generate(event: :security, item_type: 'User', item_id: @record.id, message: 'reset_api_token')
+      @status = I18n.t('security.status.api_token', login: @record.login)
+      @json['_message_'] = { css_class: 'is-success', label: I18n.t('security.texts.api_token_title'), text: "<b>#{token}</b>" }
+      respond(@json, :ok)
+    end
+
+    def action_profile
+      return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
+      @record = @user
+      if @record
+        buttons = [
+          { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
+          { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
+        ]
+        @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: get_form_components(@record, 'update') }
+        @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
+        # @status = I18n.t('scaffold.status.editting', label: @model.model_name.singular, detail: @record.to_label)
+      end
+      respond(@json, :ok)
+    end
+
+    def action_simulate
+      if User.find_by(id: params[:id].to_s, enabled: true, admin: false, immutable: false)
+        session[:simulated_user_id] = params[:id].to_s 
+        respond({ '_reload_': true }, :ok)
+      else
+        halt(:not_found)
+      end
+    end
+  end
+end

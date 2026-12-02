@@ -1,0 +1,1282 @@
+{
+  "status": 200,
+  "status_text": "Displaying audits 1-25 of 56",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "create": {
+            "enabled": false,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/audits/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "update": {
+            "enabled": false,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/audits/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "mark": {
+            "enabled": false,
+            "type": ""
+          },
+          "delete": {
+            "enabled": false,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/audits/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/audits",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/audits/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          }
+        },
+        "list": {
+          "columns": [
+            "updated_at",
+            "location",
+            "operator",
+            "event",
+            "data",
+            "children"
+          ]
+        },
+        "columns": {
+          "location": {
+            "css_class": "vs-center",
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Location",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "event": {
+            "css_class": "vs-center",
+            "options": {
+              "select": {
+                "created": "created",
+                "deleted": "deleted",
+                "expunged": "expunged",
+                "restored": "restored",
+                "recovered": "recovered",
+                "security": "security",
+                "updated": "updated"
+              },
+              "placeholder": ""
+            },
+            "search_ui": "select",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Event",
+            "ui": "select"
+          },
+          "children": {
+            "css_class": "",
+            "show_nested_column": true,
+            "label": "Details",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "sortable": true,
+            "options": {}
+          },
+          "data": {
+            "css_class": "vs-center",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Data",
+            "options": {},
+            "ui": "string"
+          },
+          "operator": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Operator",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Timestamp",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          }
+        },
+        "includes": [
+          "children"
+        ],
+        "search": {
+          "text": [
+            "operator",
+            "event",
+            "message",
+            "item_type"
+          ],
+          "optional_columns": [],
+          "columns": [
+            "updated_at",
+            "location",
+            "operator",
+            "event",
+            "data",
+            "children"
+          ]
+        },
+        "model": "Audit",
+        "route_key": "audits",
+        "route_path": "/en/audits",
+        "label": "Audits"
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "admin"
+          },
+          "event": {
+            "style": null,
+            "value": "security",
+            "html": "<span class=\"vs-tooltip-target\" title=\"security\">security</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "User",
+            "tooltip": {
+              "url": "/en/audits/<uuid:1>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": "",
+            "html": "<span class=\"vs-tooltip-target\" title=\"login success\">Login sucessful</span>"
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "security/User/<uuid:2>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:3>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Membership",
+            "tooltip": {
+              "url": "/en/audits/<uuid:3>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Membership/<uuid:4>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "User",
+            "tooltip": {
+              "url": "/en/audits/<uuid:5>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/User/<uuid:6>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:7>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:8>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:9>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:9>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:10>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:11>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:11>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:12>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:13>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:13>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:14>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:15>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:16>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:17>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:17>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:18>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:19>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:19>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:20>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:21>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Group",
+            "tooltip": {
+              "url": "/en/audits/<uuid:21>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Group/<uuid:22>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:23>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:23>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:24>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:25>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:25>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:26>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:27>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:27>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:28>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:29>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:29>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:30>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:31>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:31>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:32>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:33>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:33>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:34>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:35>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:35>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Permission/<uuid:36>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:37>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Group",
+            "tooltip": {
+              "url": "/en/audits/<uuid:37>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Group/<uuid:38>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:39>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Group",
+            "tooltip": {
+              "url": "/en/audits/<uuid:39>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Group/<uuid:40>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:41>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Comment",
+            "tooltip": {
+              "url": "/en/audits/<uuid:41>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Comment/<uuid:42>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:43>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Task",
+            "tooltip": {
+              "url": "/en/audits/<uuid:43>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Task/<uuid:44>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:45>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Task",
+            "tooltip": {
+              "url": "/en/audits/<uuid:45>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Task/<uuid:46>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:47>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Project",
+            "tooltip": {
+              "url": "/en/audits/<uuid:47>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Project/<uuid:48>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:49>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Project",
+            "tooltip": {
+              "url": "/en/audits/<uuid:49>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "created/Project/<uuid:50>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 56,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "text": "a",
+        "columns": {}
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

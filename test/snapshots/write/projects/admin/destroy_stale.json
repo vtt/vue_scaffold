@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "_message_": {
+      "css_class": "is-danger",
+      "label": "DELETE ERROR",
+      "text": "STALE RECORD: Mercury"
+    }
+  }
+}

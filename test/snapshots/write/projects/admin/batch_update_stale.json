@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "status_text": "Batch (0): Updated projects",
+  "body": {
+    "_refresh_": true,
+    "_unmark_": true,
+    "_message_": {
+      "css_class": "is-warning",
+      "label": "Batch Update Error",
+      "text": "Skipping 'Apollo': STALE RECORD"
+    }
+  }
+}

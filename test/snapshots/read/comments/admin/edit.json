@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "status_text": "Ready form to edit comment 'Kick-off notes'",
+  "body": {
+    "_panel_": {
+      "id": "<uuid:1>",
+      "model": "Comment",
+      "path": "/en/comments/<uuid:1>/edit",
+      "buttons": [
+        {
+          "label": "Update",
+          "method": "PUT",
+          "url": "/en/comments/<uuid:1>",
+          "primary": true
+        },
+        {
+          "label": "Cancel",
+          "cancel": true
+        }
+      ],
+      "label": "Edit (Comment)",
+      "components": [
+        {
+          "batched": null,
+          "column": "text",
+          "label": "Text",
+          "value": "Kick-off notes",
+          "ui": "text",
+          "options": {
+            "placeholder": "",
+            "description": null,
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        }
+      ],
+      "groups": [],
+      "lock_version": 0
+    }
+  }
+}

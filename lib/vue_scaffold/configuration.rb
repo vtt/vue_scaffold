@@ -1,0 +1,93 @@
+module VueScaffold
+  # Host-application hooks. Configure in config/initializers/vue_scaffold.rb:
+  #
+  #   VueScaffold.configure do |config|
+  #     config.cache = MyCache          # responds to fetch(*keys) { } and clear
+  #     config.cache_version = -> { MyTranslations.timestamp }
+  #   end
+  class Configuration
+    # Process-local cache for normalized configs and authorization lookups.
+    attr_accessor :cache
+    # Changes whenever cached, translated configuration must be rebuilt.
+    # Defaults to the time translations were last loaded from the database.
+    attr_accessor :cache_version
+    attr_accessor :logger
+    # ->(ip) { 'City, Region (CC)' or nil }: where an IP address is, for the
+    # audit trail, sessions and security emails (README: IP locations).
+    attr_accessor :ip2location
+    # Base classes for the gem's controllers and mailers (names, resolved lazily).
+    attr_accessor :parent_controller, :parent_mailer
+    # Layout for scaffold pages (the HTML shell that boots the Vue client).
+    attr_accessor :layout
+    # Single sign-on provider (VueScaffold::SSO): VueScaffold::SSO::OpenIDConnect
+    # for any OpenID Connect provider, or an object with
+    # authorize_url(request, attempt) and claims(code, request, attempt).
+    attr_accessor :sso
+    # ->(claims, request) { user or nil }: who a single sign-on signs in
+    # (default: the user with the claims' email; see sso_signup).
+    attr_accessor :sso_user
+    # Create a user (with no permissions) for an unknown email at single
+    # sign-on (default false: only existing users may sign in).
+    attr_accessor :sso_signup
+    # The claim holding the email that matches a user at single sign-on
+    # (default 'email'), or several, the first one present used:
+    # %w[office365_email email].
+    attr_accessor :sso_email_claim
+    # The dashboard at the root path (VueScaffold::Dashboard):
+    #   config.dashboard do |d| d.values(...) { |user| ... } ... end
+    attr_writer :dashboard
+
+    def dashboard(&block)
+      if block
+        @dashboard = VueScaffold::Dashboard.new
+        block.call(@dashboard)
+      end
+      @dashboard
+    end
+    # ->(controller, format) { text } for the dashboard's status report (?stat).
+    attr_accessor :status_report
+    # Origins besides the site's own allowed to make state-changing HTTP
+    # requests (VueScaffold::OriginCheck), e.g. ['https://admin.example.com'].
+    attr_accessor :allowed_origins
+    # Create and restore the menus models declare (vs_config menu:) at boot.
+    attr_accessor :sync_menus
+    # Permission names of the app's own besides the built-in ones (and those
+    # its models' actions declare with permission:), offered on the
+    # Permissions screen, e.g. %w[archive publish].
+    attr_accessor :permissions
+
+    def initialize
+      @cache = VueScaffold::MemoryCache.new
+      @cache_version = -> { VueScaffold::Translations.timestamp.to_i }
+      @logger = nil
+      @ip2location = nil
+      @parent_controller = 'ApplicationController'
+      @parent_mailer = 'ActionMailer::Base'
+      @layout = 'application'
+      @sso = nil
+      @sso_user = nil
+      @sso_signup = false
+      @sso_email_claim = 'email'
+      @dashboard = nil
+      @status_report = nil
+      @allowed_origins = []
+      @sync_menus = true
+      @permissions = []
+    end
+
+    def logger
+      @logger || (defined?(Rails) && Rails.logger)
+    end
+  end
+
+  # Default cache: an in-process store with the fetch(*keys) interface the
+  # gem uses.
+  class MemoryCache
+    def initialize
+      @store = ActiveSupport::Cache::MemoryStore.new
+    end
+
+    def fetch(*keys, &block) = @store.fetch(keys, &block)
+    def clear = @store.clear
+  end
+end

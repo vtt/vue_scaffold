@@ -1,0 +1,10 @@
+{
+  "status": 409,
+  "status_text": null,
+  "body": {
+    "conflicts": {
+      "lock_version": 1,
+      "budget": 7
+    }
+  }
+}

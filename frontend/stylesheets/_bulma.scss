@@ -1,0 +1,30 @@
+@import 'bulma/bulma.sass';
+
+.modal-content {
+  display: flex;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+}
+.message-body {
+  flex: 1 1;
+  overflow-y: auto;
+}
+.field-body {
+  align-items: center;
+}
+.input[readonly] {
+  border-color: #ccc;
+}
+select:disabled {
+  background-color: white !important;
+  border: 1px solid #ddd !important;
+  color: black !important;
+  cursor: default !important;
+  padding-right: calc(0.75em - 1px) !important;
+  opacity: 0.5 !important;
+}
+.select.disabled::after {
+  border-color: transparent !important;
+}

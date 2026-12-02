@@ -1,0 +1,277 @@
+require 'test_helper'
+
+# Single sign-on (VueScaffold::SSO) against a fake OpenID Connect provider:
+# discovery, JWKS and the token endpoint are stubbed, ID tokens are signed
+# with a key made here.
+class SsoTest < ScaffoldTestCase
+  ISSUER = 'https://idp.example.test'
+  CLIENT_ID = 'admin-app'
+  KEY = OpenSSL::PKey::RSA.generate(2048)
+  JWK = JWT::JWK.new(KEY, kid: 'key-1')
+
+  setup do
+    @saved = [ VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup ]
+    VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret')
+    VueScaffold.config.sso_user = nil
+    VueScaffold.config.sso_signup = false
+    @discovery = { issuer: ISSUER, authorization_endpoint: "#{ISSUER}/authorize", token_endpoint: "#{ISSUER}/token",
+                   jwks_uri: "#{ISSUER}/jwks", id_token_signing_alg_values_supported: [ 'RS256' ],
+                   token_endpoint_auth_methods_supported: %w[client_secret_basic client_secret_post] }
+    stub_request(:get, "#{ISSUER}/.well-known/openid-configuration").to_return { { status: 200, body: @discovery.to_json } }
+    @jwks = [ JWK ]
+    stub_request(:get, "#{ISSUER}/jwks").to_return { { status: 200, body: JWT::JWK::Set.new(@jwks).export.to_json } }
+    @claims = {}
+    @key = JWK
+    @token_requests = []
+    stub_request(:post, "#{ISSUER}/token").to_return do |request|
+      @token_requests << request
+      { status: 200, body: { access_token: 'at', token_type: 'Bearer', id_token: id_token }.to_json, headers: { 'Content-Type' => 'application/json' } }
+    end
+  end
+
+  teardown do
+    VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup = @saved
+  end
+
+  def user = data.member
+
+  def id_token
+    now = Time.now.to_i
+    payload = { iss: ISSUER, aud: CLIENT_ID, sub: 'subject-1', email: user.email, name: 'Lis Master',
+                nonce: @authorize['nonce'], iat: now, exp: now + 300 }.merge(@claims).compact
+    @key.is_a?(JWT::JWK::RSA) ? JWT.encode(payload, @key.signing_key, 'RS256', kid: @key[:kid]) : @key.call(payload)
+  end
+
+  # The login dialog's popup: /sessions/sso redirects to the provider.
+  def start(params = {})
+    get '/en/sessions/sso', params: params
+    assert_response :redirect
+    uri = URI(response.location)
+    @authorize = Rack::Utils.parse_query(uri.query).merge('_url_' => "#{uri.scheme}://#{uri.host}#{uri.path}")
+  end
+
+  # The provider sends the browser back; the popup page reports the result.
+  def callback(params = {})
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }.merge(params).compact, headers: { 'Accept' => 'text/html' }
+    assert_response :ok
+    response.body[/vsSso: "(\w+)"/, 1]
+  end
+
+  def signed_in? = scaffold(:get, '/en/projects').status == 200
+
+  test 'the login dialog starts at /sessions/sso, which sends the browser to the provider with state, nonce and PKCE' do
+    get '/en/projects'
+    assert_select 'meta[name=?][content=?]', 'vs-session-sso', '/en/sessions/sso'
+    start
+    assert_equal "#{ISSUER}/authorize", @authorize['_url_']
+    assert_equal [ 'code', CLIENT_ID, 'http://www.example.com/sessions/authorize', 'openid email profile', 'S256' ],
+                 @authorize.values_at('response_type', 'client_id', 'redirect_uri', 'scope', 'code_challenge_method')
+    assert @authorize['state'].length >= 40 && @authorize['nonce'].length >= 40
+    assert_nil @authorize['prompt']
+    start(prompt: 'login') # after a failed attempt the dialog asks for a fresh login
+    assert_equal 'login', @authorize['prompt']
+    start(prompt: 'anything')
+    assert_nil @authorize['prompt']
+  end
+
+  test 'without config.sso there is no single sign-on' do
+    VueScaffold.config.sso = nil
+    get '/en/projects'
+    assert_select 'meta[name=?][content=?]', 'vs-session-sso', ''
+    get '/en/sessions/sso'
+    assert_response :not_found
+  end
+
+  test 'a sign-in: the code is exchanged with PKCE, the ID token verified, the user signed in' do
+    start
+    assert_not signed_in?
+    assert_equal 'ok', callback
+    assert signed_in?
+    request = @token_requests.sole
+    form = Rack::Utils.parse_query(request.body)
+    assert_equal [ 'authorization_code', 'the-code', 'http://www.example.com/sessions/authorize' ], form.values_at('grant_type', 'code', 'redirect_uri')
+    assert_equal @authorize['code_challenge'], Base64.urlsafe_encode64(Digest::SHA256.digest(form['code_verifier']), padding: false)
+    assert_equal "Basic #{Base64.strict_encode64("#{CLIENT_ID}:s3cret")}", request.headers['Authorization']
+    assert_equal 'login_sso', Audit.where(item_type: 'User', item_id: user.id, event: 'security').order(:created_at).last.message
+  end
+
+  test 'a callback the session did not start is refused (no login CSRF), and so is a replay' do
+    start
+    assert_equal 'failed', callback(state: 'someone-elses-state')
+    assert_not signed_in?
+    assert_empty @token_requests # the code is never redeemed
+    start
+    assert_equal 'ok', callback
+    reset!                       # another browser, with a link carrying the same code and state
+    assert_equal 'failed', callback
+    assert_not signed_in?
+  end
+
+  test 'a state is good once, and for ten minutes' do
+    start
+    state = @authorize['state']
+    travel 11.minutes
+    assert_equal 'failed', callback(state: state)
+    start
+    assert_equal 'ok', callback
+    delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
+    assert_equal 'failed', callback # used already
+  end
+
+  test 'ID tokens that do not check out are refused' do
+    other_key = JWT::JWK.new(OpenSSL::PKey::RSA.generate(2048), kid: 'key-1')
+    cases = {
+      'another audience' => -> { @claims = { aud: 'someone-else' } },
+      'another issuer' => -> { @claims = { iss: 'https://evil.example' } },
+      'expired' => -> { @claims = { iat: 2.hours.ago.to_i, exp: 1.hour.ago.to_i } },
+      'another nonce' => -> { @claims = { nonce: 'replayed' } },
+      'no nonce' => -> { @claims = { nonce: nil } },
+      'signed with another key' => -> { @key = other_key },
+      'unsigned (alg none)' => -> { @key = ->(payload) { JWT.encode(payload, nil, 'none') } },
+      'HMAC with the client secret' => -> { @key = ->(payload) { JWT.encode(payload, 's3cret', 'HS256') } },
+      'several audiences, issued to another client' => -> { @claims = { aud: [ CLIENT_ID, 'other' ], azp: 'other' } }
+    }
+    cases.each do |name, setup|
+      @claims = {}
+      @key = JWK
+      setup.call
+      start
+      assert_equal 'failed', callback, name
+      assert_not signed_in?, name
+    end
+  end
+
+  test 'a provider that rotates its signing key' do
+    start
+    assert_equal 'ok', callback
+    delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
+    new_key = JWT::JWK.new(OpenSSL::PKey::RSA.generate(2048), kid: 'key-2')
+    @jwks = [ JWK, new_key ]
+    @key = new_key
+    travel 2.minutes
+    start
+    assert_equal 'ok', callback # the unknown key id fetches the keys again
+    assert_requested :get, "#{ISSUER}/jwks", times: 2
+  end
+
+  test 'refused at the provider' do
+    start
+    assert_equal 'noconsent', callback(code: nil, error: 'access_denied')
+    assert_not signed_in?
+  end
+
+  test 'users are matched by email; unknown emails sign in only with sso_signup' do
+    @claims = { email: 'New.Person@Example.org', name: 'New Person' }
+    start
+    assert_equal 'unknown', callback
+    assert_nil User.find_by(email: 'new.person@example.org')
+    VueScaffold.config.sso_signup = true
+    start
+    assert_equal 'ok', callback
+    created = User.find_by!(email: 'new.person@example.org')
+    assert_equal [ 'new.person', 'New Person' ], [ created.login, created.name ]
+    assert_empty created.groups # no permissions until an admin adds them
+    @claims = { email: user.email.upcase }
+    start
+    assert_equal 'ok', callback # case does not matter
+  end
+
+  test 'an email the provider marks unverified is not trusted' do
+    @claims = { email_verified: false }
+    start
+    assert_equal 'unknown', callback
+    assert_not signed_in?
+  end
+
+  test 'config.sso_email_claim: match users by another claim, or the first of several present' do
+    @saved << VueScaffold.config.sso_email_claim
+    # a provider with an email per account kind (email, office365_email, google_email, ...)
+    @claims = { email: 'personal@elsewhere.example', office365_email: user.email.upcase }
+    start
+    assert_equal 'unknown', callback               # "email" by default: nobody has the personal address
+    VueScaffold.config.sso_email_claim = 'office365_email'
+    start
+    assert_equal 'ok', callback
+    delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
+    VueScaffold.config.sso_email_claim = %w[office365_email email]
+    @claims = { office365_email: nil, email: user.email } # no office365_email: the next claim
+    start
+    assert_equal 'ok', callback
+    delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
+    @claims = { office365_email: nil, email: user.email, email_verified: false } # email_verified speaks for "email" only
+    start
+    assert_equal 'unknown', callback
+    @claims = { office365_email: user.email, email_verified: false }
+    start
+    assert_equal 'ok', callback
+  ensure
+    VueScaffold.config.sso_email_claim = @saved.pop
+  end
+
+  test 'a new user takes full_name when the provider has no name claim' do
+    VueScaffold.config.sso_signup = true
+    @claims = { email: 'vis.user@elsewhere.example', name: nil, full_name: 'Vis User' }
+    start
+    assert_equal 'ok', callback
+    assert_equal 'Vis User', User.find_by!(email: 'vis.user@elsewhere.example').name
+  end
+
+  test 'config.sso_user decides who signs in' do
+    seen = nil
+    VueScaffold.config.sso_user = ->(claims, request) { seen = [ claims['sub'], request.host ]; claims['email'].to_s.end_with?('@blocked.example') ? nil : User.find_by(email: claims['email']) }
+    start
+    assert_equal 'ok', callback
+    assert_equal [ 'subject-1', 'www.example.com' ], seen
+    @claims = { email: 'someone@blocked.example' }
+    start
+    assert_equal 'unknown', callback
+  end
+
+  test 'a disabled user is refused' do
+    user.update_columns(enabled: false)
+    start
+    assert_equal 'disabled', callback
+    assert_not signed_in?
+  end
+
+  test 'the popup page only reports to this site, as data' do
+    start
+    callback(state: %q(x';alert(1)//</script>))
+    assert_includes response.body, 'vsSso: "failed"'
+    assert_includes response.body, '"http://www.example.com")'
+    assert_not_includes response.body, 'alert(1)'
+  end
+
+  test 'a provider whose discovery document names another issuer does not start' do
+    @discovery[:issuer] = 'https://evil.example'
+    get '/en/sessions/sso'
+    assert_response :ok
+    assert_includes response.body, 'vsSso: "failed"'
+  end
+
+  # Providers written for the earlier interface: authorize_url(request) and
+  # token(code, request).
+  class LegacyProvider
+    Token = Struct.new(:params)
+    attr_accessor :email
+
+    def authorize_url(_request) = 'https://legacy.example/authorize?client_id=abc&scope=openid'
+    def token(code, _request) = code == 'good' ? Token.new({ 'id_token' => JWT.encode({ email: email, exp: 5.minutes.from_now.to_i }, nil, 'none') }) : nil
+  end
+
+  test 'a provider with the earlier interface still works, with the state checked here' do
+    legacy = LegacyProvider.new
+    legacy.email = user.email
+    VueScaffold.config.sso = legacy
+    start
+    assert_equal 'https://legacy.example/authorize', @authorize['_url_']
+    assert_equal 'abc', @authorize['client_id']
+    assert @authorize['state'].present?
+    assert_equal 'failed', callback(code: 'good', state: 'forged')
+    start
+    assert_equal 'failed', callback(code: 'bad')
+    start
+    assert_equal 'ok', callback(code: 'good')
+    assert signed_in?
+  end
+end

@@ -1,0 +1,93 @@
+# The dashboard at the root path, declared by the host app:
+#
+#   VueScaffold.configure do |config|
+#     config.dashboard do |d|
+#       d.values 'Version', area: :left, admin: true do |user|      # label => value
+#         { 'Branch' => '...', 'Commit' => '...' }
+#       end
+#       d.table 'Database', area: :right, columns: %w[Table Size] do |user|
+#         [ [ 'users', '1 MB' ], ... ]                                 # rows
+#       end
+#       d.text('Mail queue', area: :main, refresh: 60) { |user| `mailq` } # preformatted
+#       d.html('Notice', area: :main) { |user| '<b>...</b>' }           # trusted HTML
+#       d.frame 'Report', url: '/report.html', area: :main               # embedded page
+#       d.scaffold 'Recent activity', model: 'Audit', area: :main        # a model's list
+#       d.component('Weather', 'my-weather', area: :main) { |user| {...} } # the app's Vue component
+#     end
+#   end
+#
+# Options for every widget: area (:left, :main or :right; :side means :left;
+# the side panels appear only when they hold a widget), order, refresh (seconds),
+# admin: true (admins only), if: ->(user) { ... } (who sees it). A block
+# receives the user and returns the widget's data; it runs only for users
+# who see the widget, and a failing block shows an error in its widget only.
+# A scaffold widget is shown to users who may list its model.
+class VueScaffold::Dashboard
+  TYPES = %i[values table text html frame scaffold component].freeze
+  AREAS = %i[left main right].freeze
+
+  Widget = Struct.new(:id, :type, :title, :area, :order, :refresh, :visibility, :data, :options, keyword_init: true)
+
+  attr_reader :widgets
+
+  def initialize
+    @widgets = []
+  end
+
+  def values(title, **options, &block) = add(:values, title, options, block)
+  def table(title, columns:, **options, &block) = add(:table, title, options.merge(columns: columns), block)
+  def text(title, **options, &block) = add(:text, title, options, block)
+  def html(title, **options, &block) = add(:html, title, options, block)
+  def frame(title, url:, **options) = add(:frame, title, options.merge(url: url), nil)
+  def scaffold(title, model:, **options) = add(:scaffold, title, options.merge(model: model.to_s), nil)
+  def component(title, name, **options, &block) = add(:component, title, options.merge(component: name.to_s), block)
+
+  # The widgets `user` sees, with their data (only `id`: that one, to refresh it).
+  def payload(user, id: nil)
+    widgets.select { |w| (id.nil? || w.id == id) && visible?(w, user) }.sort_by { |w| [ AREAS.index(w.area), w.order ] }.map do |w|
+      { id: w.id, type: w.type, title: w.title, area: w.area, refresh: w.refresh }.merge(w.options).merge(content(w, user))
+    end
+  end
+
+  private
+
+  def add(type, title, options, block)
+    options = options.dup
+    admin = options.delete(:admin)
+    condition = options.delete(:if)
+    id = (options.delete(:id) || title.to_s.parameterize(separator: '_')).to_s
+    raise ArgumentError, "dashboard widget #{id} declared twice" if @widgets.any? { |w| w.id == id }
+    area = (options.delete(:area) || :main).to_sym
+    area = :left if area == :side
+    raise ArgumentError, "dashboard widget #{id}: area must be one of #{AREAS.join(', ')}" unless AREAS.include?(area)
+    @widgets << Widget.new(id: id, type: type, title: title.to_s, area: area,
+                           order: options.delete(:order) || @widgets.size, refresh: options.delete(:refresh),
+                           visibility: { admin: admin, if: condition }, data: block, options: options)
+    self
+  end
+
+  def visible?(widget, user)
+    return false if widget.visibility[:admin] && !user.try(:admin?)
+    return false if widget.visibility[:if] && !widget.visibility[:if].call(user)
+    if widget.type == :scaffold
+      model = widget.options[:model].safe_constantize
+      return false unless model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
+      return false if model.respond_to?(:list_authorized_for?) && !model.list_authorized_for?(user)
+    end
+    true
+  end
+
+  def content(widget, user)
+    case widget.type
+    when :scaffold
+      { url: widget.options[:model].constantize.vs_collection_path }
+    when :frame
+      {}
+    else
+      { data: widget.data&.call(user) }
+    end
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { dashboard_widget: widget.id })
+    { error: "#{e.class}: #{e.message}".truncate(300) }
+  end
+end

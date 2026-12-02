@@ -1,0 +1,455 @@
+# Platform model: include into the host app's Audit class
+# (class Audit < ApplicationRecord; include VueScaffold::Models::Audit; end).
+module VueScaffold::Models::Audit
+  extend ActiveSupport::Concern
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+
+  # entries that hold a whole row, so a record can go back to it
+  RESTORABLE_EVENTS = %w[created updated restored].freeze
+
+  included do
+    # UUIDv7: the table is partitioned on id by month (VueScaffold::AuditPartitions)
+    before_create { self.id ||= SecureRandom.uuid_v7 }
+
+    belongs_to :user, inverse_of: :audits, required: false
+
+    belongs_to :item, polymorphic: true, required: false
+
+    belongs_to :parent, class_name: 'Audit', required: false, inverse_of: :children
+
+    has_many :children, class_name: 'Audit', foreign_key: 'parent_id', inverse_of: :parent
+
+    scope :creates, -> { where(event: 'created') }
+
+    scope :deletes, -> { where(event: 'deleted') }
+
+    scope :expunges, -> { where(event: 'expunged') }
+
+    scope :restores, -> { where(event: 'restored') }
+
+    scope :security, -> { where(event: 'security') }
+
+    scope :updates, -> { where(event: 'updated') }
+
+    default_scope { order("audits.created_at DESC") }
+
+    scaffold :private
+  end
+
+  class_methods do
+    # An audit entry accompanies a change its item already signals.
+    def vs_live_parents? = false
+
+    # Users see the audit trail of what they may read:
+    # - audits of existing records the record's model lets them read (its own
+    #   authorized_query, so custom rules and parent chains apply)
+    # - the history of deleted records they could read where those records
+    #   lived (the recycle bin's placement rule, on the deleted record's last
+    #   attributes); models with their own rules and no such placement keep
+    #   deleted records' history to admins
+    #   public models (VueScaffold.public_model?): to everyone,
+    #   signed in or not
+    def authorized_query(user, permission = 'read', options = {})
+      return self.none if permission.to_s != 'read'
+      return open_audits unless user.is_a?(User)
+      user = user.simulated_user if user.simulated_user
+      return open_audits unless user.enabled
+      return self.unscoped if user.admin?
+      VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
+        audited_models.reduce(self.none) do |query, model|
+          readable = model.authorized_query(user, 'read')
+          unless VueScaffold.denied_query?(readable)
+            ids = readable.unscope(:order).select(Arel.sql("#{model.quoted_table_name}.#{model.connection.quote_column_name(model.primary_key)}"))
+            query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{ids.to_sql})"))
+          end
+          if deleted_history_placeable?(model)
+            deleted = model.recycle_scope(user, self.unscoped.where(item_type: model.name, event: %w[deleted expunged]), 'read')
+            query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{deleted.select(:item_id).to_sql})")) unless VueScaffold.denied_query?(deleted)
+          end
+          query
+        end
+      end.unscope(:order).or(open_audits) # (also called through associations, which order)
+    end
+
+    # Model level: a visitor may read when public models are audited; the
+    # query narrows to their entries.
+    def authorized_for?(user, permission = 'read', options = {})
+      return !VueScaffold.denied_query?(authorized_query(user, permission)) if permission.to_s == 'read' && !(user.is_a?(::User) && user.enabled)
+      super
+    end
+
+    # the audit trail of the audited public models
+    def open_audits
+      names = VueScaffold::Paths.registry.values.select { |m| m.include?(VueScaffold::Auditable) && VueScaffold.public_model?(m) }.map(&:name)
+      names.empty? ? self.unscoped.none : self.unscoped.where(item_type: names)
+    end
+
+    # models whose changes are audited (and that have read rules)
+    def audited_models
+      VueScaffold::Paths.registry.values.select { |m| m.include?(VueScaffold::Auditable) && m.respond_to?(:authorized_query) && m != self }
+    end
+
+    # whether a deleted record's place can be judged from its attributes: the
+    # permission framework's models, or models with their own recycle rule
+    def deleted_history_placeable?(model)
+      return false unless model.respond_to?(:recycle_scope)
+      !VueScaffold::NON_PERMISSIBLES.include?(model.name) || model.method(:recycle_scope).owner != VueScaffold::Model::ClassMethods
+    end
+
+    def clear
+      self.data.clear
+    end
+
+    def data
+      Thread.current[:audit_data] ||= {}
+    end
+
+    def disable(&block)
+      nesting_disable = data[:disabled]
+      data[:disabled] = true
+      yield
+    ensure
+      data[:disabled] = false unless nesting_disable
+    end
+
+    def nesting(from_last = true, &block)
+      last = data[:last]
+      data[:nesting] ||= []
+      data[:nesting].push(data[:last]) if from_last
+      yield
+    ensure
+      data[:nesting].pop if from_last
+      data.delete(:nesting) if data[:nesting].count == 0
+      data[:last] = last
+    end
+
+    def generate(event:, item_type:, item_id:, parent_id: nil, object_data: nil, meta: nil, message: nil, operator: nil, api: nil, ip_address: nil, location: nil, timestamp: nil, persisted: true)
+      api ||= self.data[:api]
+      message ||= self.data[:message]
+      operator ||= (self.data[:operator] || self.data[:user_login])
+      ip_address ||= self.data[:ip_address]
+      location ||= VueScaffold.ip_location(ip_address)
+      timestamp ||= Time.now
+      parent_id = self.data[:nesting].last.try(:id) if parent_id.nil? && self.data.key?(:nesting)
+      audit = Audit.new(id: SecureRandom.uuid_v7, event: event.to_s, item_type: item_type, item_id: item_id, ip_address: ip_address, location: location, operator: operator, created_at: timestamp, updated_at: timestamp)
+      audit.parent_id = parent_id if parent_id
+      audit.api = api if api
+      audit.message = message if message
+      audit.data = object_data if object_data
+      audit.meta = meta if meta
+      audit.save! if persisted
+      self.data[:message] = nil
+      self.data[:last] = audit
+    end
+
+    def nested_children_ids(parent_ids, item_type = nil, event = nil)
+      query = Audit.unscoped.reorder(:created_at).where(parent_id: parent_ids)
+      query = query.where(item_type: item_type) if item_type
+      query = query.where(event: event) if event
+      ids = query.pluck(:id)
+      return ids if ids.length == 0
+      ids = ids + nested_children_ids(ids, item_type, event)
+    end
+
+    def set(options)
+      return unless options.is_a?(Hash)
+      if block_given?
+        old_data = data.dup
+        data.merge!(options)
+        yield
+        data.clear
+        data.merge!(old_data)
+      else
+        data.merge!(options)
+      end
+    end
+
+    # Lists show top-level entries unless nested or refreshing one row.
+    def vs_list_scope(nesting:, params:)
+      where(parent_id: nil) if nesting.nil? && !params.key?('id')
+    end
+
+    def details_authorized_for?(user, record = nil, options = {})
+      return true if user.try(:admin?)
+      (record || Audit).authorized_for?(user, 'read', options)
+    end
+
+    # Restoring a version: from a record's own audit list (nested), on an
+    # entry that holds a whole row of a record that still exists (deleted
+    # records come back through the recycle bin), with update on the record.
+    def restore_authorized_for?(user, record = nil, options = {})
+      return false if record && !RESTORABLE_EVENTS.include?(record.event)
+      return false if options.key?(:nesting) && (options[:nesting].nil? || options[:nesting]['association'] != 'audits')
+      return true unless record
+      item = record.item
+      return false unless item && record.data.is_a?(Hash) && record.data['attributes'].is_a?(Hash)
+      # the item's own rules (options belong to the audit list: constraints are audit ids)
+      item.respond_to?(:authorized_for?) ? item.authorized_for?(user, 'update') : true
+    end
+
+    def vs_config
+      {
+        menu: [
+          { name: 'maintenance', label: 'Maintenance', icon: 'fa-tools', order: 8000 },
+          { name: 'maintenance.audits', parent: 'maintenance', i18n: 'activerecord.models.audit,2', label: 'Audits', icon: 'fa-feather', order: 100 }
+        ],
+        actions: {
+          create: false, update: false, mark: false, delete: false,
+          restore: { icon: 'fa-history', confirm: true, preview: true, label: :'audit.actions.restore', order: 1, type: 'member' }, # preview: the confirm dialog shows what changes
+        },
+        list: {
+          columns: [ :updated_at, :location, :operator, :event, :data, :children ]
+        },
+        show: {
+          columns: [ :id, :data, :event, :operator, :location, :message, :created_at, :updated_at ]
+        },
+        columns: {
+          location: { css_class: 'vs-center' },
+          event: {
+            css_class: 'vs-center',
+            form_ui: :select,
+            options: {
+              select: { 'created' => :'audit.events.created', 'deleted' => :'audit.events.deleted', 'expunged' => :'audit.events.expunged', 'restored' => :'audit.events.restored', 'recovered' => :'audit.events.recovered', 'security' => :'audit.events.security', 'updated' => :'audit.events.updated' }
+            },
+            search_ui: :select
+          },
+          children: { css_class: '', search_sql: 'audits.message', show_nested_column: true },
+          data: { css_class: 'vs-center', search_sql: 'audits.item_type', sort_sql: 'audits.item_type' }
+        },
+        includes: [ :children ],
+        search: { text: [ :operator, :event, :message, :item_type ]  },
+        sorting: { updated_at: :desc }
+      }
+    end
+  end
+
+  # an entry about a public model: everyone may read it
+  def authorized_for?(user, permission = 'read', options = {})
+    return true if permission.to_s == 'read' && VueScaffold.public_model?(item_type.to_s.safe_constantize)
+    super
+  end
+
+  def next
+    audit = Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at > ?', self.created_at).reorder(:created_at).first
+    audit == self ? nil : audit
+  end
+
+  def previous
+    audit = Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at < ?', self.created_at).reorder(:created_at).last
+    audit == self ? nil : audit
+  end
+
+  # this is to provide compatibility for both Integer Id and UUID Id models
+  def item
+    klass = self.item_type.safe_constantize
+    if klass
+      (klass.columns_hash['id'].type == :uuid ? klass.find_by(id: self.item_id) : klass.find_by(uuid: self.item_id)) rescue nil
+    end
+  end
+
+  def reify
+    return nil unless self.data.key?('attributes')
+    @item ||= self.item_type.constantize.new(self.data['attributes']) rescue nil
+    @item
+  end
+
+  def to_label
+    "#{self.event}/#{self.item_type}/#{self.item_id}"
+  end
+
+  # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
+  module ScaffoldColumns
+    # Who acted last on the entry: for a deleted record recovered or
+    # expunged, the recycle bin keeps them in meta (operator, location,
+    # ip_address); otherwise the entry's own columns. (meta also holds other
+    # things, e.g. a restore's restored_from.)
+    def audit_actor(record)
+      meta = record.meta
+      return meta.values_at('operator', 'location', 'ip_address') if meta.is_a?(Hash) && (meta.keys & %w[operator location ip_address]).any?
+      [ record.operator, record.location, record.ip_address ]
+    end
+
+    def audit_location_column(record, config)
+      # the resolved place, else the IP address (empty for none, loopback or invalid)
+      _, location, ip = audit_actor(record)
+      { style: nil, value: location.presence || VueScaffold.displayable_ip(ip).to_s }
+    end
+
+    def audit_event_column(record, config)
+      event = I18n.t(record.event, scope: [:audit, :events], default: record.event)
+      { style: nil, value: event, html: %(<span class="vs-tooltip-target" title="#{record.event}">#{event}</span>) }
+    end
+
+    def audit_operator_column(record, config)
+      { style: nil, value: audit_actor(record).first || I18n.t('audit.texts.system') }
+    end
+
+    def audit_children_column(record, config)
+      output = { style: nil, value: '' }
+      if record.children.any?
+        output[:link] = "#{I18n.t('audit.messages.more')} &#8628;"
+      elsif record.message
+        output[:html] = %(<span class="vs-tooltip-target" title="#{record.message.humanize(capitalize: false)}">#{I18n.t(record.message, scope: [:audit, :messages], default: record.message.humanize)}</span>)
+      else
+      end
+      output
+    end
+
+    def audit_data_column(record, config)
+      output = { style: nil, value: record.item_type.safe_constantize.try(:model_name).try(:human) }
+      output[:tooltip] = { url: ::Audit.vs_member_path('details', id: record.id) } if record.item_type.safe_constantize.try(:vs_scaffolded?)
+      output
+    end
+
+    def audit_message_show_column(record, config)
+      "#{I18n.t(record.message, scope: [ :audit, :messages ])} [#{record.message}]" if record.message.to_s.length > 0
+    end
+  end
+
+  # Custom scaffold actions (run inside VueScaffold::Handler).
+  module ScaffoldActions
+    def action_details
+      if @record
+        @record = Audit.find_by(id: @record.data['audit_id']) if @record.data.key?('audit_id')
+        @audit = @record
+        @model = @record.item_type.safe_constantize
+        use_model_columns(@model) if @model
+        return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
+        changes = @record.data['changes']
+        @record = @record.item || @record.reify
+        return halt(:ok) unless @model && @record && @model.try(:vs_scaffolded?)
+        return halt(:ok) if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
+        @config = @model.vs_normalized_config.deep_dup
+        components = get_show_components
+        if changes
+          components.each do |c|
+            c['label'] = "<span style='color:red'>#{c['label']}</span>" if changes.key?(c['column']) || (@model.reflections.key?(c['column']) && changes.key?(@model.reflections[c['column']].foreign_key))
+          end
+        end
+        if ['expunged', 'recovered'].include?(@audit.event)
+          components << { label: "<span style='color:red'>#{I18n.t('audit.texts.deleted_at')}</span>", value: @audit.created_at, ui: :datetime }
+          components << { label: "<span style='color:red'>#{I18n.t('audit.texts.deleted_by')}</span>", value: @audit.operator, ui: :string }
+        end
+        respond({ components: components }, :ok)
+      else
+        halt(:not_found)
+      end
+    end
+
+    # Puts a record back to the version an audit entry holds: an ordinary
+    # edit, saved with validations, the lock version, authorization and live
+    # updates, and recorded as a "restored" entry (so it can be undone).
+    # Only what users edit is restored: the model's update form columns they
+    # may change; never ids, timestamps, the lock version, columns added or
+    # dropped since, or secrets (they are not in the trail).
+    #
+    # With _preview_ it changes nothing and answers what it would do, for the
+    # confirm dialog: _preview_ { changes, text (HTML), lock_version }. The
+    # confirmed restore sends that lock version back (_item_lock_version_):
+    # an edit made in between is a conflict, not overwritten.
+    def action_restore
+      audit = @record
+      item = audit&.item
+      snapshot = audit&.data.is_a?(Hash) ? audit.data['attributes'] : nil
+      return halt(:not_found) unless item && snapshot.is_a?(Hash) && VueScaffold::Models::Audit::RESTORABLE_EVENTS.include?(audit.event)
+      return unauthorized unless Audit.restore_authorized_for?(@user, audit)
+      model = item.class
+      preview = params['_preview_'].present? && params['_preview_'].to_s != 'false'
+      values = snapshot.slice(*vs_restorable_columns(model, item)).reject { |column, value| item[column] == model.type_for_attribute(column).cast(value) }
+      label = "#{model.model_name.human.downcase} '#{item.to_label}'"
+      if values.empty?
+        @status = I18n.t('audit.texts.restore_unchanged', label: label)
+        @json['_preview_'] = { 'changes' => 0, 'text' => ERB::Util.h(@status), 'lock_version' => item.try(:lock_version) } if preview
+        return respond(@json, :ok)
+      end
+      lock_version = item.try(:lock_version)
+      before = values.keys.to_h { |column| [ column, vs_restore_value(model, column, item[column]) ] }
+      item.assign_attributes(values)
+      return unauthorized if item.respond_to?(:authorized_for?) && !item.authorized_for?(@user, 'update') # where it would go
+      return unauthorized if unreadable_parent?(item)
+      rows = values.keys.map { |column| [ vs_restore_label(model, column), before[column], vs_restore_value(model, column, item[column]) ] }
+      if preview
+        problems = item.valid? ? [] : item.errors.full_messages
+        @json['_preview_'] = { 'changes' => rows.size, 'text' => vs_restore_preview_html(audit, rows, problems), 'lock_version' => lock_version }
+        return respond(@json, :ok)
+      end
+      item.lock_version = params['_item_lock_version_'].to_i if params['_item_lock_version_'].present? && item.respond_to?(:lock_version=)
+      saved = false
+      Audit.set(restoring: { item: [ model.name, item.id ], audit_id: audit.id }) { saved = item.save }
+      if saved
+        @status = I18n.t('audit.texts.restored', label: label)
+        @json['_message_'] = { css_class: 'is-success', label: @status, text: rows.map { |name, from, to| "#{ERB::Util.h(name)}: #{vs_restore_html(from)} → #{vs_restore_html(to)}" }.join('<br>') }
+        @json['_refresh_'] = 'parent'
+        respond(@json, :ok)
+      else
+        @json['_message_'] = { css_class: 'is-danger', label: I18n.t('audit.texts.restore_failed', label: label), text: item.errors.full_messages.map { |m| ERB::Util.h(m) }.join('<br>') }
+        respond(@json, :ok)
+      end
+    rescue ActiveRecord::StaleObjectError
+      @json['_message_'] = { css_class: 'is-warning', label: I18n.t('audit.texts.restore_failed', label: label), text: I18n.t('scaffold.texts.record_changed') }
+      respond(@json, :conflict)
+    rescue ActiveRecord::RecordNotUnique
+      @json['_message_'] = { css_class: 'is-danger', label: I18n.t('audit.texts.restore_failed', label: label), text: I18n.t('errors.messages.taken', default: 'has already been taken') }
+      respond(@json, :ok)
+    end
+
+    private
+
+    # A field's name in the preview: a belongs_to key is named by its association.
+    def vs_restore_label(model, column)
+      assoc = model.reflect_on_all_associations(:belongs_to).find { |a| a.foreign_key.to_s == column && !a.polymorphic? }
+      model.human_attribute_name(assoc ? assoc.name : column)
+    end
+
+    # A value as people read it: the label of the record a key points to,
+    # lists joined, nothing shown as "—", long text shortened.
+    def vs_restore_value(model, column, value)
+      assoc = model.reflect_on_all_associations(:belongs_to).find { |a| a.foreign_key.to_s == column && !a.polymorphic? }
+      value = assoc.klass.unscoped.find_by(assoc.klass.primary_key => value)&.to_label || value if assoc && value.present?
+      return I18n.t(value ? 'audit.texts.restore_yes' : 'audit.texts.restore_no') if value == true || value == false
+      return value if value.is_a?(Time) || value.is_a?(ActiveSupport::TimeWithZone) || value.is_a?(DateTime) # shown in the browser's time zone
+      value = value.join(', ') if value.is_a?(Array)
+      value = value.to_json if value.is_a?(Hash)
+      value = I18n.l(value) if value.is_a?(Date)
+      value.nil? || value == '' ? '—' : value.to_s.truncate(120)
+    end
+
+    # HTML for a value: a time as <time datetime>, which the browser shows
+    # in its own time zone (VsDialog), like the lists do.
+    def vs_restore_html(value)
+      return ERB::Util.h(value.to_s) unless value.respond_to?(:iso8601)
+      %(<time datetime="#{value.utc.iso8601}">#{ERB::Util.h(I18n.l(value.utc, format: :short))} UTC</time>)
+    end
+
+    def vs_restore_preview_html(audit, rows, problems)
+      h = ->(text) { ERB::Util.h(text.to_s) }
+      version = "#{h.(I18n.t("audit.events.#{audit.event}", default: audit.event))} #{vs_restore_html(audit.created_at)}#{" (#{h.(audit.operator)})" if audit.operator.present?}"
+      html = +"<p>#{I18n.t('audit.texts.restore_preview', version: version, default: 'Back to the version %{version}:')}</p>"
+      html << '<table class="table is-narrow is-fullwidth vs-restore-preview"><thead><tr>'
+      html << "<th>#{h.(I18n.t('audit.texts.restore_field', default: 'Field'))}</th><th>#{h.(I18n.t('audit.texts.restore_now', default: 'Now'))}</th><th>#{h.(I18n.t('audit.texts.restore_then', default: 'Restored'))}</th></tr></thead><tbody>"
+      rows.each { |name, from, to| html << "<tr><td>#{h.(name)}</td><td>#{vs_restore_html(from)}</td><td><strong>#{vs_restore_html(to)}</strong></td></tr>" }
+      html << '</tbody></table>'
+      html << "<p class=\"has-text-danger\">#{h.(I18n.t('audit.texts.restore_problems', default: 'It cannot be saved as it is:'))} #{problems.map { |m| h.(m) }.join('; ')}</p>" if problems.any?
+      html << "<p>#{h.(I18n.t('audit.texts.restore_undo', default: 'The change is recorded and can be undone by restoring the version before it.'))}</p>"
+      html
+    end
+
+    # What a restore may put back: the columns of the model's update form
+    # (belongs_to as their foreign keys) that this user may change and that
+    # still exist; never secrets, ids, timestamps or the lock version.
+    def vs_restorable_columns(model, item)
+      config = model.vs_normalized_config
+      columns = (config.dig('update', 'columns') || []).map do |col|
+        assoc = model.reflections[col.to_s]
+        assoc && assoc.macro == :belongs_to ? assoc.foreign_key.to_s : col.to_s
+      end
+      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
+      columns.uniq.select do |column|
+        model.columns_hash.key?(column) && !skip.include?(column) &&
+          !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(@user, 'update', column))
+      end
+    end
+  end
+end

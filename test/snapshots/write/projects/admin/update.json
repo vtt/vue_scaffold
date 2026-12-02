@@ -1,0 +1,56 @@
+{
+  "status": 200,
+  "status_text": "Updated project 'Mercury'",
+  "body": {
+    "_id_": "<uuid:1>",
+    "item": {
+      "id": "<uuid:1>",
+      "name": {
+        "style": null,
+        "value": "Mercury"
+      },
+      "budget": {
+        "style": null,
+        "value": 7
+      },
+      "starts_on": {
+        "style": null,
+        "value": "2026-02-01"
+      },
+      "active": {
+        "style": null,
+        "value": true
+      },
+      "tasks": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "permissions": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 2,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": "admin"
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "_lock_version_": 1,
+      "_label_": "Mercury"
+    }
+  }
+}

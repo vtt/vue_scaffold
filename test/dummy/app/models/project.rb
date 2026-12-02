@@ -1,0 +1,33 @@
+# The app's own models: projects and their tasks, with the gem's permissions.
+class Project < ApplicationRecord
+  scaffold :auditing, :commenting
+  include VueScaffold::Serializable
+  has_many :tasks, inverse_of: :project
+  validates :name, presence: true, uniqueness: true
+
+  # importing tasks is a file upload (ProjectsController#import)
+  def self.vs_http_actions = %w[import]
+
+  def self.import_authorized_for?(user, record = nil, options = {})
+    (record || Project).authorized_for?(user, 'update', options)
+  end
+
+  def to_label = name
+
+  def self.vs_config
+    {
+      secrets: [ :api_key ],
+      menu: [
+        { name: 'work', label: 'Work', icon: 'fa-briefcase', order: 100 },
+        { name: 'work.projects', parent: 'work', label: 'Projects', icon: 'fa-folder', order: 10 }
+      ],
+      actions: { import: { label: 'Import tasks', type: :member, icon: 'fa-upload', upload: true } },
+      list: { columns: [ :name, :budget, :starts_on, :active, :tasks ] },
+      show: { columns: [ :id, :name, :description, :budget, :starts_on, :active, :tasks ] },
+      create: { columns: [ :name, :description, :budget, :starts_on, :active ] },
+      batch: { columns: [ :active, :budget ] },
+      columns: { tasks: { search_sql: 'tasks.name' } },
+      search: { columns: [ :name, :description, :budget, :starts_on, :active ], optional_columns: [ :tasks ] }
+    }
+  end
+end

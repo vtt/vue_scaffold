@@ -1,0 +1,79 @@
+{
+  "status": 200,
+  "status_text": null,
+  "body": {
+    "item": {
+      "id": "<uuid:1>",
+      "login": {
+        "style": null,
+        "value": "admin"
+      },
+      "name": {
+        "style": null,
+        "value": "Admin"
+      },
+      "email": {
+        "style": null,
+        "value": "admin@example.org"
+      },
+      "admin": {
+        "style": null,
+        "value": true
+      },
+      "enabled": {
+        "style": null,
+        "value": true
+      },
+      "memberships": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "permissions": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "comments": {
+        "style": null,
+        "value": 1,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 2,
+        "link": true
+      },
+      "updated_by": {
+        "style": null,
+        "value": null
+      },
+      "updated_at": {
+        "style": null,
+        "value": "<time>"
+      },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
+      "_actions_": {
+        "api_token": true,
+        "simulate": false,
+        "update": true,
+        "delete": false,
+        "show": true,
+        "serialize": true
+      },
+      "_label_": "Admin",
+      "_lock_version_": 1,
+      "_highlight_": false,
+      "_mark_": false,
+      "_scaffold_": null,
+      "_panel_": null,
+      "_deleted_": false,
+      "_modified_": false
+    },
+    "_id_": "<uuid:1>"
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "status": 200,
+  "status_text": "Displaying task 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "actions": {
+          "complete": {
+            "batch": true,
+            "label": "Complete",
+            "icon": "fa-check",
+            "permission": "update",
+            "type": "member",
+            "enabled": true,
+            "url": "/en/tasks/:id/complete"
+          },
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/tasks/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/tasks",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/tasks/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/tasks/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/tasks/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        },
+        "list": {
+          "columns": [
+            "project",
+            "name",
+            "done",
+            "priority",
+            "due_at",
+            "labels",
+            "permissions",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "project": {
+            "label": "Project",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/projects",
+              "model": "Project"
+            },
+            "required": false,
+            "sortable": true,
+            "options": {}
+          },
+          "name": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Name",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
+          "done": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Done",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
+          },
+          "priority": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "number",
+            "label": "Priority",
+            "options": {},
+            "ui": "integer"
+          },
+          "due_at": {
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "datetime",
+            "label": "Due at",
+            "options": {},
+            "ui": "datetime",
+            "css_class": "vs-datetime"
+          },
+          "labels": {
+            "array": true,
+            "required": true,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "Labels",
+            "options": {
+              "placeholder": "",
+              "array": true
+            },
+            "ui": "string"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "search": {
+          "columns": [
+            "project",
+            "name",
+            "done",
+            "priority",
+            "due_at",
+            "labels",
+            "updated_at"
+          ],
+          "text": [
+            "name",
+            "project"
+          ],
+          "optional_columns": []
+        },
+        "model": "Task",
+        "route_key": "tasks",
+        "route_path": "/en/tasks",
+        "label": "Tasks",
+        "recycle": {
+          "empty": true
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "name": {
+            "style": null,
+            "value": "Launch"
+          },
+          "done": {
+            "style": null,
+            "value": false
+          },
+          "priority": {
+            "style": null,
+            "value": 1
+          },
+          "due_at": {
+            "style": null,
+            "value": null
+          },
+          "labels": {
+            "style": null,
+            "value": [
+              "urgent"
+            ]
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "complete": true,
+            "update": true,
+            "delete": true,
+            "show": true
+          },
+          "_label_": "Launch",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": {
+        "parent": "Project",
+        "parent_id": "<uuid:2>",
+        "association": "tasks"
+      },
+      "pagination": {
+        "page": 1,
+        "size": 25,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

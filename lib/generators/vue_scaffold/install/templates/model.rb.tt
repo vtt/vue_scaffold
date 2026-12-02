@@ -1,0 +1,5 @@
+# VueScaffold platform model (behaviour in VueScaffold::Models::<%= @model %>).
+# Keep the class name: it is stored in polymorphic type columns.
+class <%= @model %> < ApplicationRecord
+  include VueScaffold::Models::<%= @model %>
+end

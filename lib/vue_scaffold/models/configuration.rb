@@ -1,0 +1,307 @@
+# Platform model: include into the host app's Configuration class
+# (class Configuration < ApplicationRecord; include VueScaffold::Models::Configuration; end).
+#
+# A setting's value is stored as a string; its category says what it holds:
+# boolean, integer, float, string or json. The value is checked against the
+# category and saved in a standard form ("yes" -> "true", JSON pretty-printed),
+# and the edit form shows the input for it (a checkbox, a number, text).
+module VueScaffold::Models::Configuration
+  extend ActiveSupport::Concern
+
+  CATEGORIES = %w[boolean integer float string json].freeze
+
+  # The gem's own settings: created with their category, default and
+  # description when missing (seed!, on the first request). A host's own
+  # settings are created when its code first reads them.
+  SETTINGS = {
+    'panel_popout' => { category: 'boolean', default: true,
+                        description: 'Nested lists and forms open in pop-out windows on desktop screens (true), or inside their row (false). Open pages follow a change at once.' },
+    'serialization_encryption_key' => { category: 'string', default: '',
+                                        description: 'Key that encrypts sensitive fields in exports. An import needs the key the file was exported with.' },
+    'session_expiry' => { category: 'integer', default: 720, description: 'Minutes a session lasts at most (60-1440).' },
+    'session_lockout_attempts' => { category: 'integer', default: 10, description: 'Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).' },
+    'session_lockout_expiry' => { category: 'integer', default: 5, description: 'Minutes a locked login stays locked (1-120).' },
+    'session_password_minimum_length' => { category: 'integer', default: 8, description: 'Fewest characters a password may have (5-72).' },
+    'session_reset_password_expiry' => { category: 'integer', default: 10, description: 'Minutes a password reset code stays valid (5-120).' },
+    'session_timeout' => { category: 'integer', default: 120, description: 'Minutes without activity before a user is signed out (5-480).' },
+    'site_host' => { category: 'string', default: '', description: 'Host name used in links in emails (empty: this server\'s name).' }, # before site_email, which uses it
+    'site_email' => { category: 'string', default: '', description: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).' }
+  }.freeze
+  DESCRIPTIONS = SETTINGS.transform_values { |s| s[:description] }.freeze
+
+  # Creates the gem's settings that are missing, and describes those without
+  # a description. Values someone set stay. Once per process (force: again).
+  def self.seed!(force: false)
+    return if @seeded && !force
+    return unless ::Configuration.table_exists? && ::Configuration.column_names.include?('category')
+    @seeded = true
+    existing = ::Configuration.unscoped.where(name: SETTINGS.keys).pluck(:name, :description).to_h
+    ::Audit.disable do
+      SETTINGS.each do |name, setting|
+        if !existing.key?(name)
+          ::Configuration.create!(name: name, category: setting[:category], value: setting[:default].to_s, description: setting[:description])
+        elsif existing[name].blank?
+          ::Configuration.unscoped.where(name: name).update_all(description: setting[:description])
+        end
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+        next # created meanwhile by another process
+      end
+    end
+  rescue ActiveRecord::ActiveRecordError => e
+    VueScaffold.debug("configuration seed failed: #{e.message}")
+  end
+
+  # Settings the browser uses, with their defaults: sent with the page
+  # (vs-settings meta tag) and pushed to open pages when they change. Only
+  # these leave the server.
+  CLIENT_SETTINGS = { 'panel_popout' => true }.freeze
+
+  def self.client_settings
+    { 'panel_popout' => ::Configuration.boolean('panel_popout', true) }
+  end
+  TRUE_VALUES = %w[1 on t true yes].freeze
+  FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze
+
+  # The category a default value suggests, for a setting created on first read.
+  def self.category_for(value)
+    case value
+    when true, false then 'boolean'
+    when Integer then 'integer'
+    when Float, BigDecimal then 'float'
+    when Hash, Array then 'json'
+    else 'string'
+    end
+  end
+
+  # The category a stored value looks like (for settings from before categories).
+  def self.category_of(value)
+    text = value.to_s.strip
+    return 'boolean' if %w[true false].include?(text.downcase)
+    return 'integer' if text.match?(/\A-?\d+\z/)
+    return 'float' if text.match?(/\A-?\d+\.\d+\z/)
+    return 'json' if text.start_with?('{', '[') && (JSON.parse(text) rescue nil)
+    'string'
+  end
+
+  # The value in its standard form for the category, or raises ArgumentError.
+  def self.normalize(category, value)
+    text = value.to_s.strip
+    case category
+    when 'boolean'
+      return 'true' if TRUE_VALUES.include?(text.downcase)
+      return 'false' if FALSE_VALUES.include?(text.downcase)
+      raise ArgumentError
+    when 'integer' then Integer(text, 10).to_s
+    when 'float' then Float(text).to_s
+    when 'json' then JSON.pretty_generate(JSON.parse(text))
+    else text
+    end
+  rescue JSON::ParserError, TypeError
+    raise ArgumentError
+  end
+
+  # The value as a Ruby value of the category.
+  def self.cast(category, value)
+    case category
+    when 'boolean' then TRUE_VALUES.include?(value.to_s.strip.downcase)
+    when 'integer' then Integer(value.to_s.strip, 10)
+    when 'float' then Float(value.to_s.strip)
+    when 'json' then JSON.parse(value.to_s)
+    else value.to_s
+    end
+  end
+  include VueScaffold::AdminTable
+  include VueScaffold::Model
+  include VueScaffold::Authorizable
+  include VueScaffold::Commentable
+  include VueScaffold::Serializable
+
+  included do
+    scaffold :private, :auditing, :commenting
+
+    validates :name, presence: true, uniqueness: true
+    validates :category, inclusion: { in: CATEGORIES }
+    validate :value_fits_category
+
+    before_validation :normalize_value
+
+    before_save :apply_configuration
+
+    after_commit :commit_cache
+    after_commit :push_client_setting
+
+  end
+
+  class_methods do
+    # The value (a string). A setting read for the first time is created
+    # with the default, in the category given or the default suggests.
+    def [](name, default = nil, category = nil)
+      Rails.cache.fetch("configurations/#{name}") do
+        config = Configuration.unscoped.find_by(name: name)
+        unless config
+          category ||= VueScaffold::Models::Configuration.category_for(default)
+          value = category == 'json' && !default.is_a?(String) ? default.to_json : default
+          Audit.disable { config = Configuration.create!(name: name, value: value, category: category, description: DESCRIPTIONS[name.to_s]) }
+        end
+        config.value
+      end
+    end
+
+    def boolean(name, default = false)
+      VueScaffold::Models::Configuration::TRUE_VALUES.include?(self[name, default.to_s, 'boolean'].to_s.strip.downcase)
+    end
+
+    def int(name, default = 0)
+      Integer(self[name, default, 'integer'].to_s.strip, 10) rescue default
+    end
+
+    def float(name, default = 0.0)
+      Float(self[name, default, 'float'].to_s.strip) rescue default
+    end
+
+    def json(name, default = {})
+      JSON.parse(self[name, default.to_json, 'json'].to_s) rescue default
+    end
+
+    def to_label(user = nil, filter = nil, offset = nil, count = nil)
+      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = query.reorder(:name)
+      query = query.where('name ILIKE ?', "%#{filter}%") if filter
+      query = query.offset(offset) if offset
+      query = query.limit(count) if count
+      query.pluck(:id, :name)
+    end
+
+    def clear_cache_authorized_for?(user, record = nil, options = {})
+      user.try(:admin)
+    end
+
+    def vs_config
+      {
+        menu: [
+          { name: 'maintenance.system', parent: 'maintenance', i18n: 'menu.system', label: 'System', icon: 'fa-cogs', order: 400 },
+          { name: 'maintenance.system.configurations', parent: 'maintenance.system', i18n: 'activerecord.models.configuration,2', label: 'Configurations', icon: 'fa-cog', order: 100 },
+          { name: 'maintenance.system.configurations.clear_cache', parent: 'maintenance.system.configurations', action: 'clear_cache', i18n: 'menu.clear_cache', label: 'Clear Cache', icon: 'fa-broom', order: 100, history: false }
+        ],
+        create: {
+          columns: [ :name, :description, :category, :value ]
+        },
+        update: {
+          columns: [ :name, :description, :category, :value ]
+        },
+        list: {
+          columns: [ :name, :category, :description, :value ]
+        },
+        show: {
+          columns: [ :id, :name, :description, :category, :value ]
+        },
+        columns: {
+          name: { css_class: 'vs-tight' },
+          category: { css_class: 'vs-tight', form_ui: :select, search_ui: :select,
+                      options: { select: CATEGORIES.to_h { |c| [ c, :"configuration.categories.#{c}" ] }, dependencies: [ :value ] } },
+          value: { form_ui: :text }
+        }
+      }
+    end
+  end
+
+  def to_label
+    self.name
+  end
+
+  # The value as a Ruby value of its category (true, 42, 1.5, a Hash, ...).
+  def typed_value
+    VueScaffold::Models::Configuration.cast(category, value)
+  end
+
+  # Form input for the value, from the category (the form is drawn again
+  # when the category changes): a checkbox, a number, or text.
+  module ScaffoldColumns
+    def configuration_value_form_column(record, config)
+      value = record&.value
+      case record&.category
+      when 'boolean'
+        { 'ui' => 'checkbox', 'value' => VueScaffold::Models::Configuration::TRUE_VALUES.include?(value.to_s.strip.downcase), 'options' => { 'required' => false } }
+      when 'integer'
+        { 'ui' => 'integer', 'value' => (Integer(value.to_s.strip, 10) rescue nil) }
+      when 'float'
+        { 'ui' => 'decimal', 'value' => (Float(value.to_s.strip) rescue nil) }
+      else
+        { 'ui' => 'text', 'value' => value }
+      end
+    end
+  end
+
+  private
+
+  def normalize_value
+    self.category = 'string' if category.blank?
+    self.value = VueScaffold::Models::Configuration.normalize(category, value) if CATEGORIES.include?(category)
+  rescue ArgumentError
+    @value_invalid = true
+  end
+
+  def value_fits_category
+    errors.add(:value, I18n.t('configuration.errors.invalid_value', category: I18n.t("configuration.categories.#{category}", default: category.to_s).downcase)) if @value_invalid
+    @value_invalid = false
+  end
+
+  def apply_configuration
+    self.value ||= ''
+    self.value = self.value.strip
+    if ['site_host', 'listmaster_host'].include?(self.name)
+      self.value = `hostname -f`.strip if value.to_s.length == 0
+      Rails.application.config.action_mailer.default_url_options = { host: self.value }
+    elsif self.name == 'site_email'
+      self.value = "webmaster@#{Configuration['site_host']}" if value.to_s.length == 0
+    elsif self.name == 'session_lockout_attempts'
+      self.value = 10 if self.value.to_i > 10
+      self.value = 3 if self.value.to_i < 3
+    elsif self.name == 'session_lockout_expiry'
+      self.value = 120 if self.value.to_i > 120
+      self.value = 1 if self.value.to_i < 1
+    elsif self.name == 'session_password_minimum_length'
+      self.value = 72 if self.value.to_i > 72
+      self.value = 5 if self.value.to_i < 5
+    elsif self.name == 'session_reset_password_expiry'
+      self.value = 120 if self.value.to_i > 120
+      self.value = 5 if self.value.to_i < 5
+    elsif self.name == 'session_timeout'
+      self.value = 480 if self.value.to_i > 480
+      self.value = 5 if self.value.to_i < 5
+    elsif self.name == 'session_expiry'
+      self.value = 1440 if self.value.to_i > 1440
+      self.value = 60 if self.value.to_i < 60
+    end
+  end
+
+  # A setting the browser uses changed: open pages get the new value.
+  def push_client_setting
+    names = [ name, name_before_last_save ].compact.uniq & CLIENT_SETTINGS.keys
+    return if names.empty?
+    settings = names.to_h do |n|
+      value = persisted? && n == name ? typed_value : CLIENT_SETTINGS[n] # deleted or renamed: the default
+      [ n, value ]
+    end
+    VueScaffold::Live.settings_changed(settings)
+  end
+
+  def commit_cache
+    if self.persisted?
+      Rails.cache.write("configurations/#{self.name}", self.value)
+    else
+      Rails.cache.delete("configurations/#{self.name}")
+    end
+  end
+
+  # Custom scaffold actions (run inside VueScaffold::Handler).
+  module ScaffoldActions
+    def action_clear_cache
+      Rails.cache.clear
+      VueScaffold.config.cache.clear
+      VueScaffold::Model.clear_configs
+      @json['_reload_'] = true
+      respond(@json, :ok)
+    end
+  end
+end

@@ -1,0 +1,243 @@
+{
+  "status": 200,
+  "status_text": "Displaying comment 1-1 of 1",
+  "body": {
+    "_scaffold_": {
+      "config": {
+        "list": {
+          "columns": [
+            "user",
+            "commentable",
+            "text",
+            "audits",
+            "updated_by",
+            "updated_at",
+            "notes"
+          ]
+        },
+        "columns": {
+          "user": {
+            "label": "User",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": "/en/users",
+              "model": "User"
+            },
+            "required": false,
+            "sortable": true,
+            "options": {}
+          },
+          "text": {
+            "css_class": "vs-wrap",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "text",
+            "label": "Text",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "text"
+          },
+          "updated_at": {
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "datetime",
+            "css_class": "vs-datetime",
+            "label": "Updated at",
+            "options": {},
+            "ui": "datetime"
+          },
+          "notes": {
+            "label": "Comments",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/comments",
+              "model": "Comment"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "audits": {
+            "label": "Audits",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/audits",
+              "model": "Audit"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "commentable": {
+            "label": "Commentable",
+            "ui": "string",
+            "association": {
+              "multiple": false,
+              "route_path": null,
+              "model": null,
+              "polymorphic": true
+            },
+            "required": true,
+            "sortable": false,
+            "options": {}
+          },
+          "updated_by": {
+            "css_class": "vs-center",
+            "label": "Updated by",
+            "options": {},
+            "ui": "string",
+            "sortable": false
+          }
+        },
+        "model": "Comment",
+        "route_key": "comments",
+        "route_path": "/en/comments",
+        "label": "Comments",
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "text",
+            "updated_at"
+          ],
+          "text": [
+            "text"
+          ]
+        },
+        "recycle": {
+          "empty": true
+        },
+        "actions": {
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/comments",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/comments/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/comments/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/comments/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        }
+      },
+      "items": [
+        {
+          "id": "<uuid:1>",
+          "user": {
+            "style": null,
+            "value": "Admin",
+            "id": "<uuid:2>",
+            "link": false
+          },
+          "_routes_": {
+            "commentable": "/en/projects"
+          },
+          "commentable": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "text": {
+            "style": null,
+            "value": "Kick-off notes"
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
+          "_actions_": {
+            "update": false,
+            "delete": false,
+            "show": true
+          },
+          "_label_": "Kick-off notes",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        }
+      ],
+      "nesting": null,
+      "pagination": {
+        "page": 1,
+        "size": 2,
+        "total": 1,
+        "text": "Page %{page} (%{start}-%{stop}/%{total})"
+      },
+      "preferences": null,
+      "searching": {
+        "columns": {},
+        "text": ""
+      },
+      "sorting": {
+        "_order_": [
+          "updated_at"
+        ],
+        "updated_at": "sort-up",
+        "_default_": true
+      }
+    }
+  }
+}

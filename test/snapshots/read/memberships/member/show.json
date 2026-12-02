@@ -1,0 +1,114 @@
+{
+  "status": 200,
+  "status_text": "Showing properties of membership",
+  "body": {
+    "_panel_": {
+      "nesting": false,
+      "id": "<uuid:1>",
+      "components": [
+        {
+          "column": "id",
+          "label": "Id",
+          "value": "<uuid:1>",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "group",
+          "label": "Group",
+          "value": "Projects: Apollo",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "user",
+          "label": "User",
+          "value": "Member",
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "role",
+          "label": "Role",
+          "value": "Member",
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": "Member",
+              "1": "Manager",
+              "2": "Admin"
+            },
+            "readonly": true
+          }
+        },
+        {
+          "column": "status",
+          "label": "Status",
+          "value": "Normal",
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": "Normal",
+              "1": "Pending",
+              "2": "Rejected"
+            },
+            "readonly": true
+          }
+        },
+        {
+          "column": "enabled",
+          "label": "Enabled",
+          "value": true,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "audits",
+          "label": "Audits",
+          "value": 1,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "created_at",
+          "label": "Created at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_at",
+          "label": "Updated at",
+          "value": "<time>",
+          "ui": "datetime",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
+          "column": "updated_by",
+          "label": "Updated by",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        }
+      ],
+      "groups": [],
+      "label": "Properties (Membership)"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+---
+en:
+  activerecord:
+    attributes:
+      configuration:
+        category: Category
+  configuration:
+    categories:
+      boolean: Boolean
+      float: Float
+      integer: Integer
+      json: JSON
+      string: String
+    errors:
+      invalid_value: is not a valid %{category} value

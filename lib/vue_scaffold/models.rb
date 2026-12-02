@@ -1,0 +1,18 @@
+module VueScaffold
+  # Concerns for the admin platform's models; the host app keeps the classes
+  # (their names are stored in polymorphic type columns) and includes these.
+  module Models
+    autoload :User, 'vue_scaffold/models/user'
+    autoload :Membership, 'vue_scaffold/models/membership'
+    autoload :Group, 'vue_scaffold/models/group'
+    autoload :Permission, 'vue_scaffold/models/permission'
+    autoload :Comment, 'vue_scaffold/models/comment'
+    autoload :Audit, 'vue_scaffold/models/audit'
+    autoload :Session, 'vue_scaffold/models/session'
+    autoload :Menu, 'vue_scaffold/models/menu'
+    autoload :Help, 'vue_scaffold/models/help'
+    autoload :Configuration, 'vue_scaffold/models/configuration'
+    autoload :Language, 'vue_scaffold/models/language'
+    autoload :Translation, 'vue_scaffold/models/translation'
+  end
+end
