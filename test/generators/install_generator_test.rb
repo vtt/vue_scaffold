@@ -55,7 +55,7 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert_file 'app/views/layouts/scaffold.html.erb', /<%= vue_scaffold_meta_tags %>/, /<%= vite_javascript_tag 'scaffold' %>/
     assert_file 'app/frontend/entrypoints/scaffold.js', /mountVueScaffold/
     assert_no_file 'vite.config.ts'
-    assert_file 'vite.config.mts', /plugin-vue/, /dedupe: \['vue', 'axios', '@rails\/actioncable'\]/
+    assert_file 'vite.config.mts', /plugin-vue/, /dedupe: \['vue', 'axios', '@rails\/actioncable'\]/, /preserveSymlinks: true/
     assert_file 'package.json' do |content|
       json = JSON.parse(content)
       assert_equal "file:#{relative_gem_path}", json['dependencies']['vue_scaffold'] # a local checkout: a relative path

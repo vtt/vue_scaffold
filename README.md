@@ -295,22 +295,31 @@ import '../stylesheets/application.scss'   // optional: your own styles
 mountVueScaffold()
 ```
 
-In `vite.config` (or `vite.config.mts`), deduplicate the shared libraries:
+In `vite.config` (or `vite.config.mts`), deduplicate the shared libraries
+and keep the gem's link in `node_modules`:
 
 ```js
 export default defineConfig({
   plugins: [ RubyPlugin(), vue() ],
-  resolve: { dedupe: [ 'vue', 'axios', '@rails/actioncable' ] }
+  resolve: {
+    dedupe: [ 'vue', 'axios', '@rails/actioncable' ],
+    preserveSymlinks: true
+  }
 })
 ```
 
-Only if you keep the gem's code inside your app and change it there (for
-example `path: 'vendor/vue_scaffold'`): add its folder to
-`config/vite.json`, so that Vite rebuilds when the client changes (paths are
-relative to the project root):
+`package.json` links the gem's client (`file:`) from wherever the gem is,
+usually outside your app. Without `preserveSymlinks`, Vite follows the link
+and looks for the client's packages (Vue, Bulma, Font Awesome) next to the
+gem, where there are none: "Can't find stylesheet to import".
+
+If you work on the gem from a checkout (Gemfile `path: '../vue_scaffold'`,
+package.json `file:../vue_scaffold`), add its folder to `config/vite.json`
+so that Vite rebuilds when the client changes (paths are relative to the
+project root; the install generator does this for a checkout):
 
 ```json
-{ "all": { "watchAdditionalPaths": [ "vendor/vue_scaffold/frontend/**/*", "vendor/vue_scaffold/package.json" ] } }
+{ "all": { "watchAdditionalPaths": [ "../vue_scaffold/frontend/**/*", "../vue_scaffold/package.json" ] } }
 ```
 
 Branding: set a background image in your stylesheet with

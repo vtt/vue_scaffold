@@ -111,13 +111,13 @@ module VueScaffold
         path = %w[vite.config.mts vite.config.ts vite.config.mjs vite.config.js].find { |f| exist?(f) }
         if path.nil?
           template 'vite.config.mts.tt', 'vite.config.mts'
-        elsif read(path).include?('plugin-vue') && read(path).include?('dedupe')
+        elsif read(path).include?('plugin-vue') && read(path).include?('dedupe') && read(path).include?('preserveSymlinks')
           say_status :identical, path, :blue
         elsif default_vite_config?(read(path))
           remove_file path
           template 'vite.config.mts.tt', 'vite.config.mts'
         else
-          say_status :manual, "#{path}: add the Vue plugin (@vitejs/plugin-vue) and resolve: { dedupe: #{DEDUPE.inspect} }", :red
+          say_status :manual, "#{path}: add the Vue plugin (@vitejs/plugin-vue) and resolve: { dedupe: #{DEDUPE.inspect}, preserveSymlinks: true }", :red
         end
         # rebuild when the gem's client changes (a local checkout: inside or beside the app)
         if (relative = gem_path_in_app) && exist?('config/vite.json')

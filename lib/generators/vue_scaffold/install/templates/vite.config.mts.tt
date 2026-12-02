@@ -7,9 +7,13 @@ export default defineConfig({
     RubyPlugin(),
     vue(),
   ],
-  // the VueScaffold client and this app must share one copy of these
   resolve: {
+    // the VueScaffold client and this app must share one copy of these
     dedupe: <%= DEDUPE.map { |d| "'#{d}'" }.join(', ').then { |s| "[#{s}]" } %>,
+    // the gem lives outside this app (installed, or a checkout beside it):
+    // resolve its imports from node_modules/vue_scaffold, where they find
+    // this app's packages (Vue, Bulma, Font Awesome, ...)
+    preserveSymlinks: true,
   },
   css: {
     preprocessorOptions: {
