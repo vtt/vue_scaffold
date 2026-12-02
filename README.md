@@ -2811,7 +2811,10 @@ a column and a direction for quick sorting. Its **Sort by** opens the sort
 menu (also **Sort...** in the list's menu, on every screen): several
 columns, each A-Z or Z-A. Tapping a column cycles it A-Z, Z-A, off; its
 arrows move it up or down the order; **Default sorting** goes back to the
-model's `sorting:`. The list re-sorts at each change, and the menu stays
+model's `sorting:`. The default order (also what's left when every column
+is turned off) is marked "default" in the menu: the first column chosen
+then replaces it, so any column can be first, and tapping a default
+column flips its direction. The list re-sorts at each change, and the menu stays
 open.
 
 Pop-out windows (desktop, 1024 pixels wide or more): nested lists and forms

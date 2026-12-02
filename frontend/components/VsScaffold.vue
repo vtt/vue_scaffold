@@ -1274,9 +1274,12 @@
         // screen's default order, which the server sends back)
         const redraw = () => { if (this.contextmenu.visible && this.contextmenu.items[0] && this.contextmenu.items[0].sort_menu) this.contextmenu.items = this.sort_menu_items(); };
         const apply = (list) => () => { this.set_sort_keys(list).then(redraw); redraw(); };
-        const direction = (dir) => dir == 'sort-up' ? 'Z-A' : 'A-Z';
+        // the screen's default order (nothing chosen, or every column turned
+        // off): marked as such, and replaced by the first column chosen
+        const defaulted = !!(this.scaffold.sorting || {})._default_;
+        const direction = (dir) => (dir == 'sort-up' ? 'Z-A' : 'A-Z') + (defaulted ? ', ' + t('sorting.default_note', 'default') : '');
         const items = [ { header: t('sorting.label', 'Sort'), background: '#666', sort_menu: true } ];
-        items.push({ label: t('sorting.default', 'Default sorting'), icon: 'fa-undo', disabled: keys.length == 0 || !!(this.scaffold.sorting || {})._default_, keep_open: true, perform: apply([]) });
+        items.push({ label: t('sorting.default', 'Default sorting'), icon: 'fa-undo', disabled: keys.length == 0 || defaulted, keep_open: true, perform: apply([]) });
         items.push({ divider: true });
         keys.forEach(([ col, dir ], i) => {
           const others = keys.filter((_, j) => j != i);
@@ -1286,7 +1289,8 @@
             badge: i + 1,
             icon: dir == 'sort-up' ? 'fa-caret-up' : 'fa-caret-down', // as the column headers show it
             keep_open: true,
-            perform: apply(dir == 'sort-down' ? keys.map((k, j) => j == i ? [ col, 'sort-up' ] : k) : others),
+            // A-Z, Z-A, off; a default column only flips (off would be the default again)
+            perform: apply(dir == 'sort-down' || defaulted ? keys.map((k, j) => j == i ? [ col, dir == 'sort-down' ? 'sort-up' : 'sort-down' ] : k) : others),
             buttons: [
               { icon: 'fa-arrow-up', title: t('sorting.move_up', 'Move up'), disabled: i == 0, perform: apply(i > 0 ? swap(i - 1) : keys) },
               { icon: 'fa-arrow-down', title: t('sorting.move_down', 'Move down'), disabled: i == keys.length - 1, perform: apply(i < keys.length - 1 ? swap(i + 1) : keys) }
@@ -1296,7 +1300,7 @@
         const unsorted = this.sortable_columns.filter((col) => !keys.some(([ c ]) => c == col));
         if (keys.length > 0 && unsorted.length > 0) items.push({ divider: true });
         for (const col of unsorted) {
-          items.push({ label: columns[col].label, icon: 'fa-sort', keep_open: true, perform: apply(keys.concat([ [ col, 'sort-down' ] ])) });
+          items.push({ label: columns[col].label, icon: 'fa-sort', keep_open: true, perform: apply((defaulted ? [] : keys).concat([ [ col, 'sort-down' ] ])) });
         }
         return items;
       },

@@ -82,6 +82,7 @@ en:
       not_equals: Not equals
     sorting:
       default: Default sorting
+      default_note: default
       label: Sort
       menu: Sort...
       move_down: Move down

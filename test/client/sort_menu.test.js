@@ -69,13 +69,35 @@ describe('VsScaffold sort menu', () => {
     expect(item('Budget').buttons[1].disabled).toBe(true)
   })
 
+  it('in the default order, the first column chosen replaces it, so any column can be #1', () => {
+    // Users: sorted by login, which then cycles off; the default (updated at) is back
+    const { item, sent } = list({ _order_: [ 'starts_on' ], starts_on: 'sort-up', _default_: true })
+    expect(item('Starts').label).toBe('Starts (Z-A, default)')
+    item('Name').perform()
+    expect(sent()).toEqual({ _order_: [ 'name' ], name: 'sort-down' })
+    item('Budget').perform() // no longer the default: added after it
+    expect(sent()).toEqual({ _order_: [ 'name', 'budget' ], name: 'sort-down', budget: 'sort-down' })
+  })
+
+  it('in the default order, the default column itself changes direction (then it is chosen)', () => {
+    const { item, sent } = list({ _order_: [ 'starts_on' ], starts_on: 'sort-down', _default_: true })
+    item('Starts').perform()
+    expect(sent()).toEqual({ _order_: [ 'starts_on' ], starts_on: 'sort-up' })
+  })
+
+  it('a default column sorted Z-A flips to A-Z instead of turning off (that would be the default again)', () => {
+    const { item, sent } = list({ _order_: [ 'starts_on' ], starts_on: 'sort-up', _default_: true })
+    item('Starts').perform()
+    expect(sent()).toEqual({ _order_: [ 'starts_on' ], starts_on: 'sort-down' })
+  })
+
   it('goes back to the default order, shown from the server\'s answer', async () => {
     const { item, sent, vm } = list({ _order_: [ 'name' ], name: 'sort-down' })
     vm.$http.mockImplementation(() => { vm.scaffold.sorting = { _order_: [ 'starts_on' ], starts_on: 'sort-up', _default_: true }; return Promise.resolve({ data: {} }) })
     item('Default sorting').perform()
     expect(sent()).toEqual({ _order_: [] })
     await Promise.resolve(); await Promise.resolve()
-    expect(item('Starts (Z-A)').badge).toBe(1)
+    expect(item('Starts (Z-A, default)').badge).toBe(1)
     expect(item('Default sorting').disabled).toBe(true) // already the default
   })
 })
