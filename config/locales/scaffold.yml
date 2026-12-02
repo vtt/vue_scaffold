@@ -15,6 +15,7 @@ en:
     columns:
       hide: Hide this column
       label: Columns
+      menu: Columns...
       show_all: Show all columns
     buttons:
       cancel: Cancel

@@ -4,7 +4,7 @@
       <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header">{{ item.header }}</div>
       <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" class="dropdown-item">
         <span v-if="item.icon" class="icon is-small">
-          <i :class="item.icon" class="fas"></i>
+          <i :class="[ item.icon, item.icon_style || 'fas' ]"></i>
         </span>
         <span>{{ item.label }}</span>
         <input v-if="item.upload" type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">

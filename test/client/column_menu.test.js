@@ -33,11 +33,18 @@ function list({ hidden = [], route_path = '/en/projects', answer } = {}) {
 }
 
 describe('VsScaffold column menu', () => {
+  it('from the list\'s menu (no column: phones, iOS), it has no "Hide this column"', () => {
+    const { vm } = list()
+    VsScaffold.methods.column_contextmenu.call(vm, null, { clientX: 1, clientY: 2 })
+    expect(vm.contextmenu.items.map((i) => i.label || i.header || '-')).toEqual([ 'Columns', '-', 'Name', 'Budget', 'Tasks' ])
+  })
+
   it('lists every list column, checked when shown', () => {
     const { menu } = list({ hidden: [ 'tasks' ] })
     const items = menu()
     expect(items.map((i) => i.label || i.header || '-')).toEqual([ 'Columns', 'Hide this column', 'Show all columns', '-', 'Name', 'Budget', 'Tasks' ])
     expect(items.slice(4).map((i) => i.icon)).toEqual([ 'fa-check-square', 'fa-check-square', 'fa-square' ])
+    expect(items.at(-1).icon_style).toBe('far') // an outline square: unticked
   })
 
   it('hides a column at once and saves it', async () => {

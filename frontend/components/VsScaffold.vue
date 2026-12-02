@@ -1087,6 +1087,13 @@
             menus.push(menu_item);
           }
         }
+        if (!row && this.scaffold.config.list.columns.length > 1) {
+          // the Columns menu, also where there are no headers to right-click
+          // (phones) or no long-press menu (iOS); opened once this one closes
+          const at = { clientX: e.clientX, clientY: e.clientY };
+          menus.push({ divider: true });
+          menus.push({ label: this.$i18n.translate('scaffold', 'columns.menu', 'Columns...'), icon: 'fa-columns', perform: () => this.$nextTick(() => this.column_contextmenu(null, at)) });
+        }
         this.contextmenu.show(e.clientX, e.clientY, menus, row, () => { if (row) row._highlight_ = false });
         this.$util.clear_selection();
       },
@@ -1115,15 +1122,15 @@
           }
         }).catch((error) => {});
       },
-      // The column header's context menu: hide this column, show or hide
-      // any list column (the menu stays open for more), or show them all
-      // again. Kept in the person's preferences for this model
+      // The column header's context menu (also "Columns..." in the list's
+      // menu, col null): hide this column, show or hide any list column (the
+      // menu stays open for more), or show them all again. Kept in the person's preferences for this model
       // (Handler::Preferences).
       column_contextmenu: function(col, e) {
         this.$util.clear_selection();
-        const columns = this.scaffold.config.columns;
-        columns[col]._highlight_ = true;
-        this.contextmenu.show(e.clientX, e.clientY, this.column_menu_items(col), col, () => { columns[col]._highlight_ = false });
+        const column = col && this.scaffold.config.columns[col]; // none: opened from the list's menu
+        if (column) column._highlight_ = true;
+        this.contextmenu.show(e.clientX, e.clientY, this.column_menu_items(col), col, () => { if (column) column._highlight_ = false });
       },
       column_menu_items: function(col) {
         const t = (key, fallback) => this.$i18n.translate('scaffold', key, fallback);
@@ -1133,7 +1140,7 @@
         // a toggle saves, then shows the menu again with the new checkmarks
         const toggle = (list) => () => { this.save_hidden_columns(list); this.contextmenu.items = this.column_menu_items(col); };
         const items = [ { header: t('columns.label', 'Columns'), background: '#666' } ];
-        items.push({ label: t('columns.hide', 'Hide this column'), icon: 'fa-eye-slash', disabled: !shown.includes(col) || shown.length <= 1, perform: () => this.save_hidden_columns(hidden.concat([ col ])) });
+        if (col) items.push({ label: t('columns.hide', 'Hide this column'), icon: 'fa-eye-slash', disabled: !shown.includes(col) || shown.length <= 1, perform: () => this.save_hidden_columns(hidden.concat([ col ])) });
         if (hidden.length > 0) items.push({ label: t('columns.show_all', 'Show all columns'), icon: 'fa-undo', perform: () => this.save_hidden_columns([]) });
         items.push({ divider: true });
         for (const c of this.scaffold.config.list.columns) {
@@ -1141,7 +1148,7 @@
           const visible = shown.includes(c);
           if (!visible && !hidden.includes(c)) continue; // left out of this list (the nesting parent's column)
           const list = visible ? hidden.concat([ c ]) : hidden.filter((h) => h != c);
-          items.push({ label: columns[c].label, icon: visible ? 'fa-check-square' : 'fa-square', disabled: visible && shown.length <= 1, keep_open: true, perform: toggle(list) });
+          items.push({ label: columns[c].label, icon: visible ? 'fa-check-square' : 'fa-square', icon_style: visible ? 'fas' : 'far', disabled: visible && shown.length <= 1, keep_open: true, perform: toggle(list) });
         }
         return items;
       },

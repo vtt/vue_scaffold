@@ -550,8 +550,10 @@ Permissible models get a `permissions` column in the list (hide it with
 `list: { permissions: false }`).
 
 **Each user can hide list columns for themselves.** Right-clicking a column
-header opens a Columns menu: hide that column, tick any list column on or
-off, or show them all again. One column always stays. The choice is kept per
+header, or **Columns...** in the list's menu (on phones, where there are no
+headers, and on iPhones and iPads, which have no long-press menu), opens a
+Columns menu: hide that column, tick any list column on or off (the menu
+stays open), or show them all again. One column always stays. The choice is kept per
 model in the user's preferences (`data.preferences.<Model>.hidden_columns`;
 a visitor's in the session), without an audit entry, and is sent with every
 list of that model as `preferences`. It's saved by
