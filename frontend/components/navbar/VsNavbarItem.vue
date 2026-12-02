@@ -80,7 +80,7 @@
   }
 </script>
 <style>
-@media screen and (min-width: 768px) {
+@media screen and (min-width: 769px) { /* desktop; up to 768px is the phone menu (VsNavbar) */
   .vs-navbar-group {
     background: linear-gradient(to bottom, var(--vs-theme-menu-top), var(--vs-theme-menu-bottom));
     box-shadow: 0px 2px 4px #666666;
