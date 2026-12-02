@@ -24,7 +24,7 @@ module Dummy
     config.action_mailer.default_url_options = { host: 'www.example.com' }
     config.active_job.queue_adapter = :test
     config.cache_store = :null_store
-    config.action_cable.mount_path = '/ws'
+    config.action_cable.mount_path = nil # the vue_scaffold routes block mounts it (config.cable_path)
     config.i18n.default_locale = :en
     config.secret_key_base = 'dummy-secret-key-base-for-the-gem-tests-only'
     # the gem's tables live in the admin schema, which schema.rb leaves out: migrations only

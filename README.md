@@ -69,7 +69,7 @@ write for a standard screen.
  Browser (Vue 3 client)                         Rails app
  ─────────────────────                          ─────────────────────────────────────
  /admin/projects ─ page load (HTTP) ────────▶  the page shell (vue_scaffold)
-            ── WebSocket /ws ────────────────▶  VueScaffold::ScaffoldChannel
+            ── WebSocket /admin/ws ──────────▶  VueScaffold::ScaffoldChannel
                { path: '/en/admin/projects',         │  resolves the path to a model
                  method: 'GET', params }             │  (VueScaffold::Paths)
                                                      ▼
@@ -270,7 +270,6 @@ end
 ```ruby
 # config/routes.rb
 Rails.application.routes.draw do
-  mount ActionCable.server => '/ws'
   root 'pages#home'          # the site's root stays yours
 
   vue_scaffold do            # (/:locale)/admin/...: the locale, then the mount path
@@ -281,7 +280,8 @@ end
 
 `vue_scaffold` draws, under an optional locale and the mount path, the
 dashboard, login/logout, SSO, password reset and downloads, then the routes
-in the block, then the page shell for every scaffold URL. It has its own
+in the block, then the page shell for every scaffold URL. It also mounts
+Action Cable for the client's WebSocket (see below). It has its own
 locale scope, so call it outside the app's `scope '(:locale)'`. You do **not** add
 a route per model: the shell covers every scaffolded model. Give the locales
 another pattern with `vue_scaffold(locale: /en|de|fr/) do ... end`.
@@ -299,6 +299,15 @@ initializer (routes read it when they're drawn, so not in `to_prepare`):
 # config/initializers/vue_scaffold.rb
 VueScaffold.config.mount_path = '/backoffice' # or '/' for the site's root
 ```
+
+The WebSocket follows it too: `vue_scaffold` mounts Action Cable at
+`config.cable_path`, by default `<mount path>/ws` (`/admin/ws`), and the page
+tells the client where to connect (a `vs-cable` meta tag). Set it on its own
+with `VueScaffold.config.cable_path = '/admin/socket'`. If the app mounts
+Action Cable itself, draw the block with `vue_scaffold(cable: false)` and
+set `cable_path` to the app's path. Rails also mounts Action Cable at
+`/cable` unless `config.action_cable.mount_path = nil`; set that when the
+app has no other use for it.
 
 Links, menus, emails and the client follow it. Paths outside it are never
 the gem's, so the app's own pages and routes don't collide with model
@@ -2766,7 +2775,7 @@ another image, or none:
 import { mountVueScaffold } from 'vue_scaffold'
 
 mountVueScaffold({
-  cablePath: '/ws',                 // where ActionCable is mounted
+  cablePath: '/admin/ws',           // default: config.cable_path (the page's vs-cable meta tag)
   actions: { ... },                 // client actions (see Custom actions)
   setup(app) {                      // register components, plugins, directives
     app.component('my-weather', MyWeather)
@@ -3052,7 +3061,7 @@ the app.
 | `a public model (scaffold :public) must not include VueScaffold::Authorizable` | remove the include, or drop `:public` |
 | A `:private` model is only usable by admins | it defines no rules (`authorized_query` / `authorized_for?`): see [Your own authorization](#your-own-authorization-scaffold-private) |
 | A `:private` model's recycle bin is empty for non-admins | define `self.recycle_scope(user, audits, permission)` |
-| The page loads but shows "not logged in" | the WebSocket can't connect: check `mount ActionCable.server => '/ws'`, the cable adapter, and `config.action_cable.allowed_request_origins` in production |
+| The page loads but shows "not logged in" | the WebSocket can't connect: check that the routes draw `vue_scaffold` (it mounts the socket at `config.cable_path`), the cable adapter, and `config.action_cable.allowed_request_origins` in production |
 | POST/PUT/DELETE over HTTP answer 403 | the Origin check: the request didn't come from your site; add trusted origins to `config.allowed_origins` |
 | Client changes don't show up | add the gem's `frontend/**/*` to `watchAdditionalPaths` in `config/vite.json` |
 | Single sign-on says it failed | the server can't reach the issuer URL, the redirect URI registered with the provider differs from the one used, or the scope asks for something the provider doesn't offer; details in `config.logger` (debug) |

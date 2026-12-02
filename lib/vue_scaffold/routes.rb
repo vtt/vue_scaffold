@@ -9,24 +9,26 @@
 # own locale scope: call it outside the app's.
 #
 #   Rails.application.routes.draw do
-#     mount ActionCable.server => '/ws'
 #     root 'pages#home'                  # the app's own
-#     vue_scaffold do                    # (/:locale)/admin/...: root, sessions, downloads, ...
+#     vue_scaffold do                    # (/:locale)/admin/...: root, sessions, downloads, ...; the socket at /admin/ws
 #       post 'projects/:id/import', to: 'projects#import'  # the app's HTTP routes for its screens (uploads)
 #     end                                # last in the block: the page shell for scaffold URLs
 #   end
 module VueScaffold::Routes
   LOCALE = /[a-z]{2}(-[A-Za-z]{2,4})?/
 
-  def vue_scaffold(locale: LOCALE, &block)
+  # cable: false when the app mounts Action Cable itself (then pass its path
+  # as config.cable_path, so the client connects there).
+  def vue_scaffold(locale: LOCALE, cable: true, &block)
+    mount ActionCable.server => VueScaffold.config.cable_path if cable
     scope '(:locale)', locale: locale do
       draw = lambda do
         vue_scaffold_routes
         yield if block
         vue_scaffold_shell
       end
-      mount = VueScaffold.config.mount_path
-      mount.empty? ? draw.call : scope(mount, &draw)
+      path = VueScaffold.config.mount_path
+      path.empty? ? draw.call : scope(path, &draw)
     end
   end
 

@@ -37,7 +37,9 @@ The first release.
 - **Mount path.** The gem's screens, login and page shell live under
   `config.mount_path` (`/admin` by default, after the optional locale:
   `/en/admin/projects`), leaving the site's root to the app. Routes are
-  drawn with one `vue_scaffold do ... end` block.
+  drawn with one `vue_scaffold do ... end` block, which also mounts the
+  WebSocket at `config.cable_path` (`/admin/ws`); the client reads it from
+  the page.
 - **Hiding list columns.** Each user can hide list columns from the column
   header's context menu, kept in their preferences per model.
 - **Comments** on any record.

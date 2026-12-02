@@ -71,10 +71,24 @@ module VueScaffold
     attr_writer :mount_path
 
     # The mount path normalized: '/admin', or '' at the root.
-    def mount_path
-      path = @mount_path.to_s.strip.gsub(%r{/+}, '/').delete_suffix('/')
+    def mount_path = normalize_path(@mount_path)
+
+    # Where the client's WebSocket connects (Action Cable), mounted by the
+    # vue_scaffold routes block: '<mount path>/ws' by default ('/admin/ws'),
+    # so it stays under the gem's path. Read when routes are drawn and sent
+    # to the client in a meta tag (vs-cable).
+    attr_writer :cable_path
+
+    def cable_path = normalize_path(@cable_path).presence || "#{mount_path}/ws"
+
+    private
+
+    def normalize_path(value)
+      path = value.to_s.strip.gsub(%r{/+}, '/').delete_suffix('/')
       path.empty? || path.start_with?('/') ? path : "/#{path}"
     end
+
+    public
 
     def initialize
       @cache = VueScaffold::MemoryCache.new
@@ -95,6 +109,7 @@ module VueScaffold
       @permissions = []
       @themes = %w[blue gold graphite forest burgundy dark]
       @mount_path = '/admin'
+      @cable_path = nil
     end
 
     def logger

@@ -5,20 +5,21 @@
 //   import { mountVueScaffold } from 'vue_scaffold'
 //   mountVueScaffold()
 //
-// Options: cablePath ('/ws'), setup(app) to register extra components,
+// Options: cablePath (default: the vs-cable meta tag, config.cable_path,
+// e.g. '/admin/ws'), setup(app) to register extra components,
 // directives or plugins before mounting, actions: { name(context) { ... } }
 // for context-menu actions declared { client: 'name' } in a model's config.
 import Axios from 'axios'
 import { createApp } from 'vue'
 import { createConsumer } from '@rails/actioncable'
-import { createCableTransport, legacyParamsSerializer } from './transport'
+import { cablePathFromPage, createCableTransport, legacyParamsSerializer } from './transport'
 import { createGlobals, focusDirective } from './globals'
 import App from './App.vue'
 import './stylesheets/scaffold.scss'
 
-export { createCableTransport, legacyParamsSerializer, App }
+export { cablePathFromPage, createCableTransport, legacyParamsSerializer, App }
 
-export function createVueScaffold({ cablePath = '/ws', actions = {} } = {}) {
+export function createVueScaffold({ cablePath = cablePathFromPage(), actions = {} } = {}) {
   const globals = createGlobals();
   globals.$actions = actions;
   globals.$cable = createConsumer(cablePath);

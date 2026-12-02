@@ -48,7 +48,6 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert_file 'app/controllers/application_controller.rb', /include VueScaffold::RequestContext/, /include VueScaffold::OriginCheck/, /allow_browser/
     assert_file 'app/channels/application_cable/connection.rb', /include VueScaffold::Connection/
     assert_file 'config/routes.rb' do |routes|
-      assert_match "mount ActionCable.server => '/ws'", routes
       assert_match(/^  vue_scaffold do$/, routes)
       assert_match 'get "up"', routes
     end

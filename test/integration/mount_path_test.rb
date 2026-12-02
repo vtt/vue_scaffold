@@ -57,6 +57,25 @@ class MountPathTest < ScaffoldTestCase
     assert_equal 404, scaffold(:get, '/en/projects').status
   end
 
+  test 'the WebSocket is mounted under the mount path, and the page tells the client where' do
+    assert_equal '/admin/ws', VueScaffold.config.cable_path
+    mounted = Rails.application.routes.routes.select { |r| r.app.app == ActionCable.server }.map { |r| r.path.spec.to_s }
+    assert_equal [ '/admin/ws' ], mounted
+    page('/admin')
+    assert_includes response.body, '<meta name="vs-cable" content="/admin/ws">'
+  end
+
+  test 'the cable path can be set on its own' do
+    VueScaffold.config.cable_path = 'sockets/'
+    assert_equal '/sockets', VueScaffold.config.cable_path
+    VueScaffold.config.mount_path = '/'
+    VueScaffold.config.cable_path = nil
+    assert_equal '/ws', VueScaffold.config.cable_path # at the root
+  ensure
+    VueScaffold.config.cable_path = nil
+    VueScaffold.config.mount_path = '/admin'
+  end
+
   test 'single sign-on comes back to sessions/authorize under the mount path' do
     request = Struct.new(:base_url).new('https://example.org')
     assert_equal 'https://example.org/admin/sessions/authorize', VueScaffold::SSO.default_redirect_uri(request)

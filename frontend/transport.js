@@ -17,6 +17,13 @@ const encode = (v) => encodeURIComponent(v)
   .replace(/%3A/gi, ':').replace(/%24/g, '$').replace(/%2C/gi, ',')
   .replace(/%20/g, '+').replace(/%5B/gi, '[').replace(/%5D/gi, ']').replace(/%40/gi, '@')
 
+// Where the socket connects: config.cable_path (under the gem's mount path,
+// e.g. /admin/ws), from the page's vs-cable meta tag.
+export function cablePathFromPage() {
+  const meta = document.querySelector('meta[name="vs-cable"]')
+  return (meta && meta.getAttribute('content')) || '/ws'
+}
+
 // Query string as axios 0.19 built it, which the server expects: object
 // values JSON-encoded (_nesting_, _pagination_, _searching_, _sorting_, ...),
 // arrays as key[]=v. (axios 1.x would send _nesting_[parent]=... instead.)

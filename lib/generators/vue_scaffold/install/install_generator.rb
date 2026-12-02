@@ -68,8 +68,8 @@ module VueScaffold
         path = 'config/routes.rb'
         return say_status(:identical, path, :blue) if read(path).match?(/^\s*vue_scaffold\b/)
         route_block = <<~RUBY.indent(2)
-          mount ActionCable.server => '/ws'
-          # the gem's screens under config.mount_path (/admin): dashboard, login/logout, SSO, password reset, downloads
+          # the gem's screens under config.mount_path (/admin): dashboard, login/logout, SSO,
+          # password reset, downloads; its WebSocket at config.cable_path (/admin/ws)
           vue_scaffold do
             # your own HTTP routes for your screens (uploads) go here
           end
