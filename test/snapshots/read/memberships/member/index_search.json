@@ -4,45 +4,6 @@
   "body": {
     "_scaffold_": {
       "config": {
-        "actions": {
-          "list": {
-            "enabled": true,
-            "type": "collection",
-            "permission": "read",
-            "method": "GET",
-            "url": "/en/memberships",
-            "icon": "fa-sync",
-            "label": "Refresh",
-            "order": 200
-          },
-          "delete": {
-            "enabled": true,
-            "batch": true,
-            "confirm": true,
-            "type": "member",
-            "permission": "delete",
-            "method": "DELETE",
-            "url": "/en/memberships/:id",
-            "icon": "fa-trash",
-            "icon_batch": "fa-trash-alt",
-            "label": "Delete",
-            "order": 200
-          },
-          "show": {
-            "enabled": true,
-            "type": "member",
-            "permission": "read",
-            "method": "GET",
-            "url": "/en/memberships/:id",
-            "icon": "fa-eye",
-            "label": "Properties",
-            "order": 300
-          },
-          "mark": {
-            "enabled": true,
-            "type": ""
-          }
-        },
         "list": {
           "columns": [
             "group",
@@ -184,7 +145,46 @@
         "model": "VueScaffold::Membership",
         "route_key": "memberships",
         "route_path": "/en/memberships",
-        "label": "Memberships"
+        "label": "Memberships",
+        "actions": {
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/memberships/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        }
       },
       "items": [
         {

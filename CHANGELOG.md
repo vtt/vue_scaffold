@@ -34,11 +34,6 @@ The first release.
   audited associations, can be recovered, and any earlier version of a record
   can be restored, with a preview and a lock check. Columns declared in
   `secrets:` are never written to the trail.
-- **Join requests.** Every signed-in user lists the enabled groups (details
-  only of their own) and asks to join one from its row menu. The group's
-  managers are emailed; managers of the group and the groups above it decide
-  under **Pending group requests**. A rejected request stays, so it can't be
-  repeated.
 - **Comments** on any record.
 - **Export and import** of records with their associations, optionally
   encrypted.

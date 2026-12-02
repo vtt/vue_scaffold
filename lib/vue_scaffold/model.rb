@@ -105,12 +105,6 @@ module VueScaffold
 
       def vs_config = {}
 
-      # The records whose details (audit trail, comments) the user may see:
-      # the ones they may read, unless the model lists rows it shows only in
-      # part (Group: every enabled group is listed, but only the user's own
-      # groups have their details shown).
-      def vs_detail_query(user) = authorized_query(user, 'read')
-
       # Base query for the list action before authorization; nil means unscoped.
       def vs_list_scope(nesting:, params:) = nil
 

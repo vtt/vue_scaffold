@@ -927,8 +927,7 @@ or a [custom action's](#custom-actions) permission):
 | `self.authorized_for?(user, permission = 'read', options = {})` | whether to offer the action at all | the list, **New**, the menus |
 | `#authorized_for?(user, permission = 'read', options = {})` | one record | show, edit, delete, comments on it, its name in other models' screens |
 | `self.recycle_scope(user, audits, permission = 'recycle')` | the deleted records `user` may see, recover or expunge | the recycle bin (without it: admins only) |
-| `self.authorized_column_for?(user, permission, column)` and `#authorized_column_for?` (optional) | one column | hiding columns, refusing their values; the instance method blanks that column in one row of a list |
-| `self.vs_detail_query(user)` (optional) | the records whose details `user` may see | the visibility of their audit trail and comments (default: `authorized_query(user, 'read')`) |
+| `self.authorized_column_for?(user, permission, column)` and `#authorized_column_for?` (optional) | one column | hiding columns, refusing their values |
 
 ```ruby
 # Tickets belong to the user who opened them: owners see and handle their own,
@@ -1075,12 +1074,7 @@ end
 
 To hide or protect single columns, override
 `authorized_column_for?(user, permission, column)` (class and instance
-methods). The class method hides a column from the whole screen; the
-instance method leaves it blank in the rows it refuses, so a list can show
-rows the user may only partly see. When rows are listed that way, also
-override `self.vs_detail_query(user)` with the records whose audit trail and
-comments the user may see (the Groups screen does both: see
-[Join requests](#join-requests)).
+methods).
 
 A model without `Authorizable` is open to every logged-in user.
 
@@ -1196,34 +1190,6 @@ Two further rules:
 Admins are not restricted by any of this, and their grants are left alone.
 `bin/rails vue_scaffold:delegation:check` lists child group permissions that
 go beyond their parent group.
-
-### Join requests
-
-Every signed-in user sees all enabled groups on the **Groups** screen, so
-someone without access can find the group they need. Groups they don't have
-access to show only their name and description (the other columns are
-blank, and their audit trail and comments stay hidden); the **Enabled**
-column, and disabled groups, are for site admins only.
-
-1. **Asking:** right-click a group and choose **Request to join group**. It is
-   offered to every signed-in user (not site admins or immutable users) on
-   groups they have never belonged to or asked for. The request is a pending
-   membership, which grants nothing until it is approved.
-2. **The email:** the group's own managers and admins are emailed (through
-   `config.parent_mailer`) with a link to the site.
-3. **Deciding:** the managers and admins of the group and of every group above
-   it see **Pending group requests (n)** in the navbar once signed in. It
-   opens Memberships searched for pending requests, where **Approve** and
-   **Reject** (row menu) decide one. Leaving it pending ignores it. Like every
-   administrative action, this runs signed in, over the socket.
-4. **The answer:** the requester is emailed the decision. An approved request
-   becomes a normal membership and its permissions apply at once. A rejected
-   one stays, as a membership with the status *rejected*, so the same group
-   cannot be asked again (deleting it allows a new request).
-
-A membership's `status` is `NORMAL` (0), `PENDING` (1) or `REJECTED` (2)
-(`VueScaffold::Membership::PENDING`, ...). Only a normal membership can be
-enabled.
 
 ### Simulating a user
 

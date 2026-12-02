@@ -47,8 +47,6 @@
         "link": true
       },
       "_actions_": {
-        "approve": false,
-        "reject": false,
         "update": true,
         "delete": true,
         "show": true,

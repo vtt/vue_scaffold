@@ -1,4 +1,0 @@
-<%= I18n.t(@approved ? 'security.mailers.join_approved' : 'security.mailers.join_rejected', locale: @locale) %>
-
-<%= I18n.t(@approved ? 'security.mailers.join_approved_text' : 'security.mailers.join_rejected_text', group: @group.name, locale: @locale) %>
-<% if @approved %><%= @link %><% end %>
