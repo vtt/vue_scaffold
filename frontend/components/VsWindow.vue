@@ -257,7 +257,7 @@
 }
 .vs-window-bar {
   align-items: center;
-  background: linear-gradient(to bottom, #1B6C97, #2183B8);
+  background: linear-gradient(to bottom, var(--vs-theme-dark), var(--vs-theme));
   color: #fff;
   cursor: move;
   display: flex;
@@ -328,9 +328,9 @@ body.vs-window-moving * {
   display: none; /* no minimized windows */
 }
 .vs-taskbar-item {
-  background-color: #dde8f0;
+  background-color: var(--vs-theme-light);
   border-right: 1px solid #ccc;
-  color: #1B6C97;
+  color: var(--vs-theme-dark);
   cursor: pointer;
   font-size: 0.75rem;
   max-width: 22rem;
@@ -340,7 +340,7 @@ body.vs-window-moving * {
   white-space: nowrap;
 }
 .vs-taskbar-item:hover {
-  background-color: #c9dbe8;
+  background-color: var(--vs-theme-light-hover);
 }
 .vs-popout {
   background-color: #40a71b;

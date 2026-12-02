@@ -5,8 +5,48 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
 @import '@fortawesome/fontawesome-free/scss/brands';
 @import './_bulma';
 
+/* Color themes. The page's <html> carries data-vs-theme (the user's choice,
+   else the site_theme setting); blue is the default. An app adds a theme by
+   defining these variables under its own [data-vs-theme="name"] and listing
+   the name in config.themes. */
+:root {
+  --vs-theme-dark: #1B6C97;         /* navbar, title bars: gradient top */
+  --vs-theme: #2183B8;              /* gradient bottom */
+  --vs-theme-accent: #3273dc;       /* links, focus outlines, active tabs, link/info buttons */
+  --vs-theme-muted: #5c7088;        /* menu headers, nested list rules */
+  --vs-theme-light: #dde8f0;        /* minimized windows */
+  --vs-theme-light-hover: #c9dbe8;
+  --vs-theme-border: #b5c4d8;       /* editor borders */
+  --vs-theme-page: #e1efff;         /* page background, fading to white */
+  --vs-theme-link: #485fc7;         /* links (Bulma's) */
+  --vs-theme-row: #E6F2FF;          /* every other row of a list */
+  --vs-theme-row-marked: #b9cae2;   /* ... when marked */
+}
+[data-vs-theme="gold"] {
+  --vs-theme-dark: #8C6A10;
+  --vs-theme: #B48A1E;
+  --vs-theme-accent: #9A7412;
+  --vs-theme-muted: #7D6C48;
+  --vs-theme-light: #F4EAD0;
+  --vs-theme-light-hover: #EAD9AD;
+  --vs-theme-border: #D9C79A;
+  --vs-theme-page: #FBF3DE;
+  --vs-theme-link: #8C6A10;
+  --vs-theme-row: #F8EED3;
+  --vs-theme-row-marked: #E5D3A1;
+}
+a { color: var(--vs-theme-link); }
+.select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vs-theme-link); } /* dropdown chevrons */
+.button.is-link, .button.is-link:hover, .button.is-link:focus, .button.is-link.is-hovered,
+.button.is-info, .button.is-info:hover, .button.is-info:focus, .button.is-info.is-hovered {
+  background-color: var(--vs-theme-accent);
+  border-color: transparent;
+  color: #fff;
+}
+.button.is-link:hover, .button.is-info:hover { filter: brightness(0.92); }
+
 html, body {
-  background: linear-gradient(to bottom, #e1efff 0%, #ffffff 100%);
+  background: linear-gradient(to bottom, var(--vs-theme-page) 0%, #ffffff 100%);
   height: 100%;
   font-size: 14px;
   margin: 0;

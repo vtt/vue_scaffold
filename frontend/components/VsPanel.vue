@@ -242,7 +242,7 @@
 }
 .tabs.vs-panel-tabs li.is-active a {
   color: #363636;
-  border-bottom-color: #3273dc;
+  border-bottom-color: var(--vs-theme-accent);
 }
 .tabs.vs-panel-tabs li.vs-tab-invalid a {
   color: #cc0f35;

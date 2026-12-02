@@ -50,6 +50,14 @@
         const meta = document.querySelector('meta[name=vs-settings]');
         if (meta) Object.assign(this.$util.shared.settings, JSON.parse(meta.content));
       } catch (e) {}
+      // the color theme on <html data-vs-theme>: the user's own, else the
+      // site's. The server sets it for the first paint; until the client
+      // knows the user's choice (user_theme undefined) it is left as it is.
+      this.$watch(() => [ this.$util.shared.settings.user_theme, this.$util.shared.settings.site_theme ], ([ user, site ]) => {
+        if (user === undefined) return;
+        const theme = user || site;
+        if (theme) document.documentElement.setAttribute('data-vs-theme', theme);
+      });
       window.onpopstate = (e) => {
         this.scaffold = { url: window.location.pathname };
       };

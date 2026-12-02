@@ -48,6 +48,10 @@
       });
       this.$http.interceptors.response.use((response) => {
         if (response.data['_navbar_']) this.data = response.data['_navbar_'];
+        // the theme: the user's own (null: the site's) and the site's, with
+        // the navigation (after signing in or out) or after choosing one
+        const theme = (response.data['_navbar_'] && response.data['_navbar_'].theme) || response.data['_theme_'];
+        if (theme) Object.assign(this.$util.shared.settings, { user_theme: theme.user || null, site_theme: theme.site });
         return response;
       }, (error) => {
         return Promise.reject(error);
@@ -97,7 +101,7 @@
 <style>
 .vs-navbar {
   align-items: center;
-  background: linear-gradient(to bottom, #1B6C97, #2183B8);
+  background: linear-gradient(to bottom, var(--vs-theme-dark), var(--vs-theme));
   box-shadow: 0px 2px 4px #666666;
   display: flex;
   min-height: 2rem;

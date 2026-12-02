@@ -93,6 +93,22 @@ module VueScaffold
       store.key?(keys) ? store[keys] : (store[keys] = yield)
     end
 
+    # The site's color theme: the site_theme setting when it names one of
+    # config.themes, else the first of them (blue).
+    def site_theme
+      name = ::Configuration['site_theme', config.themes.first].to_s
+      config.themes.include?(name) ? name : config.themes.first
+    end
+
+    # A user's own color theme (their preference, when still offered), or nil.
+    def user_theme(user)
+      name = user.try(:data).try(:dig, 'preferences', 'theme').to_s
+      config.themes.include?(name) ? name : nil
+    end
+
+    # The theme a page shows: the user's own, else the site's.
+    def theme_for(user) = user_theme(user) || site_theme
+
     # A model class its name leads back to (a constant): not a class built at
     # runtime, which can't be addressed by name or marshaled into a cache.
     def named_model?(model) = model.name.present? && model.name.safe_constantize.equal?(model)

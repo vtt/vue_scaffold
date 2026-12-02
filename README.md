@@ -49,12 +49,13 @@ write for a standard screen.
 19. [Single sign-on](#single-sign-on)
 20. [Translations](#translations)
 21. [Live updates](#live-updates)
-22. [The Vue client](#the-vue-client)
-23. [Configuration reference](#configuration-reference)
-24. [Platform models reference](#platform-models-reference)
-25. [Rake tasks](#rake-tasks)
-26. [Testing your app](#testing-your-app)
-27. [Troubleshooting](#troubleshooting)
+22. [Color themes](#color-themes)
+23. [The Vue client](#the-vue-client)
+24. [Configuration reference](#configuration-reference)
+25. [Platform models reference](#platform-models-reference)
+26. [Rake tasks](#rake-tasks)
+27. [Testing your app](#testing-your-app)
+28. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -324,6 +325,10 @@ project root; the install generator does this for a checkout):
 
 Branding: set a background image in your stylesheet with
 `:root { --vs-background-image: url('../images/logo.png'); }`.
+
+Give the layout's `<html>` the color theme, so the page has the right colors
+before the client starts (see [Color themes](#color-themes)):
+`<html data-vs-theme="<%= vue_scaffold_theme %>">`.
 
 #### 7. Initializer
 
@@ -1985,6 +1990,7 @@ Configuration.find_by(name: 'session_timeout').typed_value
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows on desktop; `false`: in their row (see The Vue client) |
+| `site_theme` | `blue` (default), `gold`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
 | `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
 
 ---
@@ -2423,6 +2429,52 @@ a shared ActionCable adapter (Redis or Solid Cable).
 
 ---
 
+## Color themes
+
+The screens come in two color themes, **blue** (the default) and **gold**.
+The theme colors the navbar, pop-out windows, menu headers, the status bar's
+minimized windows, links and focus outlines, the link and info buttons, the
+striping of lists and the page background. Forms and messages keep their
+neutral colors, and nested lists keep their own stripes (which show the depth).
+
+- The `site_theme` setting (Configurations) is the theme for everyone, signed
+  in or not. Open pages follow a change at once.
+- Each signed-in user can choose their own in their user menu (the navbar's
+  last entry): **Theme**, then a theme, or *Site default* to follow the site
+  again. The choice is kept in their preferences, follows them to any
+  browser, and applies at once. Choosing one writes no audit entry.
+
+The layout's `<html data-vs-theme="<%= vue_scaffold_theme %>">` gives the
+first paint the right colors; the install generator writes it.
+
+**Your own theme.** A theme is a set of CSS variables under
+`[data-vs-theme="name"]`. Define yours in your stylesheet and add its name:
+
+```scss
+[data-vs-theme="teal"] {
+  --vs-theme-dark: #0F5F5C;       /* navbar and title bars: top of the gradient */
+  --vs-theme: #17837F;            /* bottom of the gradient */
+  --vs-theme-accent: #12706C;     /* links, focus outlines, active tabs, link/info buttons */
+  --vs-theme-muted: #4F6F6D;      /* menu headers, nested list rules */
+  --vs-theme-light: #D6ECEA;      /* minimized windows */
+  --vs-theme-light-hover: #BFE0DD;
+  --vs-theme-border: #A9CFCB;     /* editor borders */
+  --vs-theme-page: #E3F4F2;       /* page background, fading to white */
+  --vs-theme-link: #0F5F5C;       /* links */
+  --vs-theme-row: #E8F5F3;        /* every other row of a list */
+  --vs-theme-row-marked: #BFDFDB; /* ... when marked */
+}
+```
+
+```ruby
+config.themes = %w[blue gold teal]   # offered in the user menu, accepted by site_theme
+```
+
+Name a theme's menu entry with the translation `scaffold.themes.<name>`
+(otherwise its name is used).
+
+---
+
 ## The Vue client
 
 ```js
@@ -2499,6 +2551,7 @@ VueScaffold.configure do |config|
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
+  config.themes = %w[blue gold]                 # color themes users choose from (see Color themes)
   config.status_report = ->(controller, format) { 'OK' }   # GET /?stat: a status text for monitoring
   config.dashboard { |d| ... }                  # see Dashboard
 end

@@ -83,6 +83,11 @@ en:
       listing: Displaying %{label} %{start}-%{stop} of %{total}
       showing: Showing properties of %{label}
       updated: Updated %{label}
+    themes:
+      blue: Blue
+      default: Site default
+      gold: Gold
+      label: Theme
     texts:
       list_changed: List changed — click to refresh
       record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.

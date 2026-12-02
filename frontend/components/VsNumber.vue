@@ -110,7 +110,7 @@
   cursor: pointer;
 }
 .vs-number-spinner > button:focus {
-  outline: 1px solid #3273dc;
+  outline: 1px solid var(--vs-theme-accent);
   z-index: 10;
 }
 

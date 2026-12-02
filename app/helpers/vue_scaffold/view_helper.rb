@@ -2,6 +2,14 @@
 # needs when the session is not authenticated (login form post, single
 # sign-on, password reset), and client settings from Configuration.
 module VueScaffold::ViewHelper
+  # The color theme for the page's <html data-vs-theme="...">, so it shows in
+  # the right colors before the client starts: the signed-in user's choice,
+  # else the site's (site_theme).
+  def vue_scaffold_theme
+    user = controller.respond_to?(:current_user, true) ? controller.send(:current_user) : nil
+    VueScaffold.theme_for(user)
+  end
+
   def vue_scaffold_meta_tags
     urls = Rails.application.routes.url_helpers
     safe_join([

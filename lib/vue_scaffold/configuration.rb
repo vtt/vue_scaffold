@@ -55,6 +55,10 @@ module VueScaffold
     # its models' actions declare with permission:), offered on the
     # Permissions screen, e.g. %w[archive publish].
     attr_accessor :permissions
+    # Color themes users choose from (the navbar's user menu) and the
+    # site_theme setting accepts: the gem's blue and gold, plus any the app
+    # defines in CSS ([data-vs-theme="name"], README: Color themes).
+    attr_accessor :themes
 
     def initialize
       @cache = VueScaffold::MemoryCache.new
@@ -73,6 +77,7 @@ module VueScaffold
       @allowed_origins = []
       @sync_menus = true
       @permissions = []
+      @themes = %w[blue gold]
     end
 
     def logger

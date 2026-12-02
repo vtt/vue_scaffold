@@ -75,7 +75,7 @@
     padding: 0.5em;
   }
   .vs-help-aside li > a:hover {
-    color: #3273dc;
+    color: var(--vs-theme-accent);
   }
   .vs-help .active > a {
     background-color: #f8f8f8;

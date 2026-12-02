@@ -350,7 +350,7 @@
 }
 .vs-editor-toolbar button.is-active {
   background: #dbe4f0;
-  border-color: #b5c4d8;
+  border-color: var(--vs-theme-border);
 }
 .vs-editor-toolbar button:disabled,
 .vs-editor-color.is-disabled {
@@ -471,7 +471,7 @@
   padding: 0.75em 1em;
 }
 .vs-editor.is-show-blocks .tiptap > * {
-  outline: 1px dashed #b5c4d8;
+  outline: 1px dashed var(--vs-theme-border);
   outline-offset: 2px;
 }
 .vs-editor-source {

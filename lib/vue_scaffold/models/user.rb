@@ -140,6 +140,11 @@ module VueScaffold::Models::User
       true
     end
 
+    # Choosing a color theme: any signed-in user, for themselves.
+    def theme_authorized_for?(user, record = nil, options = {})
+      user.is_a?(::User) && user.enabled
+    end
+
     def simulate_authorized_for?(user, record = nil, options = {})
       return false if record.try(:id) == user.try(:id)
       return false if record && (!record.enabled || record.admin || record.immutable)
@@ -332,6 +337,22 @@ module VueScaffold::Models::User
       Audit.generate(event: :security, item_type: 'User', item_id: @record.id, message: 'reset_api_token')
       @status = I18n.t('security.status.api_token', login: @record.login)
       @json['_message_'] = { css_class: 'is-success', label: I18n.t('security.texts.api_token_title'), text: "<b>#{token}</b>" }
+      respond(@json, :ok)
+    end
+
+    # The signed-in user picks a color theme (name: one of config.themes;
+    # empty: back to the site's). Kept in their preferences, without an audit
+    # entry or a new lock version: a display choice, not a change to the user.
+    def action_theme
+      user = @current_user || @user # the person signed in (@user is the one simulated, if any)
+      return halt(:unauthorized) unless user
+      name = params['name'].to_s
+      return halt(:bad_request) unless name.empty? || VueScaffold.config.themes.include?(name)
+      data = (user.data || {}).deep_dup
+      preferences = (data['preferences'] ||= {})
+      name.empty? ? preferences.delete('theme') : preferences['theme'] = name
+      user.update_columns(data: data)
+      @json['_theme_'] = { 'user' => VueScaffold.user_theme(user), 'site' => VueScaffold.site_theme }
       respond(@json, :ok)
     end
 

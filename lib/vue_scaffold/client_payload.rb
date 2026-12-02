@@ -4,6 +4,17 @@
 module VueScaffold::ClientPayload
   module_function
 
+  # The user menu's Theme entry: the site's theme (the user's own cleared)
+  # and each theme of config.themes.
+  def theme_menu
+    url = ->(name) { "#{::User.vs_collection_path('theme')}?name=#{CGI.escape(name)}" }
+    items = [ { label: I18n.t('scaffold.themes.default', default: 'Site default'), icon: 'fa-undo', enabled: true, display: 0, nohistory: true, url: url.call(''), theme: '' } ]
+    VueScaffold.config.themes.each do |name|
+      items << { label: I18n.t("scaffold.themes.#{name}", default: name.humanize), icon: 'fa-circle', enabled: true, display: 0, nohistory: true, url: url.call(name), theme: name }
+    end
+    { label: I18n.t('scaffold.themes.label', default: 'Theme'), icon: 'fa-palette', enabled: true, display: 0, nohistory: true, url: nil, items: items }
+  end
+
   def build(user:, current_user:, navbar_cache_key: nil, i18n_cache_key: nil)
     json = {}
     version = VueScaffold.config.cache_version.call
@@ -13,10 +24,13 @@ module VueScaffold::ClientPayload
         # a visitor: the profile answers 401, which opens the login dialog
         { label: I18n.t('security.actions.login'), icon: 'fa-sign-in-alt', enabled: true, display: 0, nohistory: true, url: ::User.vs_collection_path('profile') }
       else
-        { label: user.try(:name), icon: (user == current_user ? 'fa-user-cog' : 'fa-user-ninja'), enabled: true, display: 0, nohistory: true, url: ::User.vs_collection_path('profile'), items: [ { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ] }
+        { label: user.try(:name), icon: (user == current_user ? 'fa-user-cog' : 'fa-user-ninja'), enabled: true, display: 0, nohistory: true, url: ::User.vs_collection_path('profile'),
+          items: [ theme_menu, { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ] }
       end
       { cache_key: navbar_key, start: ::Menu.generate(user, ::Menu.unscoped.where(enabled: true).to_a)[0] + [ profile_menu ] }
     end unless navbar_key == navbar_cache_key
+    # the theme the page shows (not cached: it follows the user's choice and the site setting)
+    json['_navbar_'] = json['_navbar_'].merge(theme: { user: VueScaffold.user_theme(current_user), site: VueScaffold.site_theme }) if json['_navbar_']
     i18n_key = "#{I18n.locale}/#{version}"
     json['_i18n_'] = VueScaffold.cache_fetch("scaffold_i18n", i18n_key) do
       scaffold_translations = I18n.t('scaffold', locale: 'en')

@@ -52,7 +52,7 @@ class InstallGeneratorTest < Rails::Generators::TestCase
       assert_operator routes.index('vue_scaffold_routes'), :<, routes.index('vue_scaffold_shell')
       assert_match 'get "up"', routes
     end
-    assert_file 'app/views/layouts/scaffold.html.erb', /<%= vue_scaffold_meta_tags %>/, /<%= vite_javascript_tag 'scaffold' %>/
+    assert_file 'app/views/layouts/scaffold.html.erb', /<html data-vs-theme="<%= vue_scaffold_theme %>">/, /<%= vue_scaffold_meta_tags %>/, /<%= vite_javascript_tag 'scaffold' %>/
     assert_file 'app/frontend/entrypoints/scaffold.js', /mountVueScaffold/
     assert_no_file 'vite.config.ts'
     assert_file 'vite.config.mts', /plugin-vue/, /dedupe: \['vue', 'axios', '@rails\/actioncable'\]/, /preserveSymlinks: true/

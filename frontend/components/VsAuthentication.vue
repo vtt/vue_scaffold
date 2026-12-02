@@ -46,7 +46,7 @@
         <button v-if="timeout.visible" @click="extend_session" class="button is-link">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
         <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="message"></span>
         <a v-if="message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password')" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
-        <span v-else-if="reset_password == 0 && !timeout.visible && sso.url"><i class="fas fa-sign-in-alt" style="color:#3273dc;margin-top:0.5em"></i> <a @click="sso_connect">{{ $i18n.translate('security', 'texts.sso_connect', sso.label || 'Connect with single sign-on') }}</a></span>
+        <span v-else-if="reset_password == 0 && !timeout.visible && sso.url"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect">{{ $i18n.translate('security', 'texts.sso_connect', sso.label || 'Connect with single sign-on') }}</a></span>
       </footer>
     </div>
   </div>
@@ -409,7 +409,7 @@
   max-width: 22em;
 }
 .vs-authentication a:hover {
-  color: #3273dc;
+  color: var(--vs-theme-accent);
   text-decoration: underline;
 }
 .vs-authentication > header,

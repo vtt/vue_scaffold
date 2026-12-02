@@ -128,7 +128,7 @@
   outline: none;
 }
 .vs-contextmenu-header {
-  background-color: #5c7088;
+  background-color: var(--vs-theme-muted);
   color: #fff;
   padding: 0 1em;
   text-align: center;

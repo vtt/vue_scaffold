@@ -1,6 +1,6 @@
 require 'test_helper'
 
-# Settings the browser uses (panel_popout) come with the page and are pushed
+# Settings the browser uses (panel_popout, site_theme) come with the page and are pushed
 # to every open page when they change; other settings never leave the server.
 # Settings the gem reads are described when they are created.
 class ConfigurationClientSettingsTest < ScaffoldTestCase
@@ -11,12 +11,12 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
   test 'the page carries the client settings' do
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => true }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => true, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
     end
     Configuration.find_by!(name: 'panel_popout').update!(value: 'false') # seeded
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => false }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => false, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
     end
   end
 
@@ -24,6 +24,8 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     config = Configuration.find_by!(name: 'panel_popout') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => false } }) { config.update!(value: 'no') }
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => true } }) { config.destroy! } # back to the default
+    theme = Configuration.find_by!(name: 'site_theme') # seeded
+    assert_broadcast_on(stream, { type: 'settings', settings: { 'site_theme' => 'gold' } }) { theme.update!(value: 'gold') }
   end
 
   test 'other settings are not pushed' do

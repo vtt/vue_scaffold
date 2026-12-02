@@ -24,6 +24,8 @@ module VueScaffold::Models::Configuration
     'session_password_minimum_length' => { category: 'integer', default: 8, description: 'Fewest characters a password may have (5-72).' },
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: 'Minutes a password reset code stays valid (5-120).' },
     'session_timeout' => { category: 'integer', default: 120, description: 'Minutes without activity before a user is signed out (5-480).' },
+    'site_theme' => { category: 'string', default: 'blue',
+                      description: 'Color theme for everyone who hasn\'t chosen their own in their user menu (blue, gold, or one the app adds). Open pages follow a change at once.' },
     'site_host' => { category: 'string', default: '', description: 'Host name used in links in emails (empty: this server\'s name).' }, # before site_email, which uses it
     'site_email' => { category: 'string', default: '', description: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).' }
   }.freeze
@@ -54,10 +56,10 @@ module VueScaffold::Models::Configuration
   # Settings the browser uses, with their defaults: sent with the page
   # (vs-settings meta tag) and pushed to open pages when they change. Only
   # these leave the server.
-  CLIENT_SETTINGS = { 'panel_popout' => true }.freeze
+  CLIENT_SETTINGS = { 'panel_popout' => true, 'site_theme' => 'blue' }.freeze
 
   def self.client_settings
-    { 'panel_popout' => ::Configuration.boolean('panel_popout', true) }
+    { 'panel_popout' => ::Configuration.boolean('panel_popout', true), 'site_theme' => VueScaffold.site_theme }
   end
   TRUE_VALUES = %w[1 on t true yes].freeze
   FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze

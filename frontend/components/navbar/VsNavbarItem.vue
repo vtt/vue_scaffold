@@ -1,7 +1,7 @@
 <template>
   <div class="vs-navbar-item" :class="{ 'vs-navbar-item-nesting': data.items, 'is-expanded': expanded }" @mouseenter="fit" @mouseleave="unfit">
     <a :disabled="!data.enabled || null" class="vs-navbar-link" @click.prevent.stop="$emit('navigate', data, $event)">
-      <span v-if="data.icon" class="icon"><i class="fas" :class="data.icon"></i></span>
+      <span v-if="data.icon" class="icon"><i class="fas" :class="current_theme ? 'fa-check' : data.icon"></i></span>
       <span>{{ data.label }}</span>
     </a>
     <a v-if="data.items" class="vs-navbar-toggle" :aria-expanded="expanded" @click.prevent.stop="expanded = !expanded"><i class="fas" :class="expanded ? 'fa-chevron-up' : 'fa-chevron-down'"></i></a>
@@ -18,6 +18,14 @@
       data: {
         type: Object,
         default: function () { return {} }
+      }
+    },
+    computed: {
+      // a Theme entry for the theme the page shows ('' is the site's)
+      current_theme: function () {
+        if (this.data.theme === undefined) return false;
+        const settings = this.$util.shared.settings;
+        return this.data.theme === '' ? !settings.user_theme : settings.user_theme === this.data.theme;
       }
     },
     data: function () {
@@ -74,7 +82,7 @@
 <style>
 @media screen and (min-width: 768px) {
   .vs-navbar-group {
-    background: linear-gradient(to bottom, #1B6C97, #2183B8);
+    background: linear-gradient(to bottom, var(--vs-theme-dark), var(--vs-theme));
     box-shadow: 0px 2px 4px #666666;
     display: none;
     margin-top: 2.5em;
@@ -84,7 +92,7 @@
     min-width: 10em;
   }
   .vs-navbar-group > .vs-navbar-item:not(:last-child) {
-    border-bottom: 1px #1b6c97 solid;
+    border-bottom: 1px var(--vs-theme-dark) solid;
   }
   .vs-navbar-item {
     display: flex;

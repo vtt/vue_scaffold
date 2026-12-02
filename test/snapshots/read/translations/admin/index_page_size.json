@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 373",
+  "status_text": "Displaying translations 1-2 of 377",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "menu.clear_cache"
+            "value": "scaffold.themes.blue"
           },
           "value": {
             "style": null,
-            "value": "Clear Cache"
+            "value": "Blue"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : menu.clear_cache",
+          "_label_": "en : scaffold.themes.blue",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "menu.display.external"
+            "value": "scaffold.themes.default"
           },
           "value": {
             "style": null,
-            "value": "External"
+            "value": "Site default"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : menu.display.external",
+          "_label_": "en : scaffold.themes.default",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 373,
+        "total": 377,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

@@ -1402,10 +1402,10 @@
   background-color: #ececec;
 }
 .vs-table-container > table > tbody > tr:nth-child(odd) {
-  background-color: #E6F2FF;
+  background-color: var(--vs-theme-row);
 }
 .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) {
-  background-color: #b9cae2;
+  background-color: var(--vs-theme-row-marked);
 }
 .vs-even > .vs-table-container > table > tbody > tr:nth-child(odd) {
   background-color: #fafae0;
@@ -1762,7 +1762,7 @@ td.vs-row-menu {
   .vs-table-container > table > tbody > tr.vs-scaffold {
     margin: 0 0 0.5rem 0.45rem;
     padding-left: 0;
-    border-left: 2px solid #5c7088;
+    border-left: 2px solid var(--vs-theme-muted);
     width: auto;
   }
   .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view {
