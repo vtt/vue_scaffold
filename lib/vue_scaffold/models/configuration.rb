@@ -249,7 +249,7 @@ module VueScaffold::Models::Configuration
   def apply_configuration
     self.value ||= ''
     self.value = self.value.strip
-    if ['site_host', 'listmaster_host'].include?(self.name)
+    if self.name == 'site_host'
       self.value = `hostname -f`.strip if value.to_s.length == 0
       Rails.application.config.action_mailer.default_url_options = { host: self.value }
     elsif self.name == 'site_email'
