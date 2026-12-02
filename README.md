@@ -45,17 +45,18 @@ write for a standard screen.
 15. [Menus](#menus)
 16. [Dashboard](#dashboard)
 17. [Users, login and sessions](#users-login-and-sessions)
-18. [IP locations (IP2Location)](#ip-locations-ip2location)
-19. [Single sign-on](#single-sign-on)
-20. [Translations](#translations)
-21. [Live updates](#live-updates)
-22. [Color themes](#color-themes)
-23. [The Vue client](#the-vue-client)
-24. [Configuration reference](#configuration-reference)
-25. [Platform models reference](#platform-models-reference)
-26. [Rake tasks](#rake-tasks)
-27. [Testing your app](#testing-your-app)
-28. [Troubleshooting](#troubleshooting)
+18. [An app with its own users](#an-app-with-its-own-users)
+19. [IP locations (IP2Location)](#ip-locations-ip2location)
+20. [Single sign-on](#single-sign-on)
+21. [Translations](#translations)
+22. [Live updates](#live-updates)
+23. [Color themes](#color-themes)
+24. [The Vue client](#the-vue-client)
+25. [Configuration reference](#configuration-reference)
+26. [Platform models reference](#platform-models-reference)
+27. [Rake tasks](#rake-tasks)
+28. [Testing your app](#testing-your-app)
+29. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -1998,6 +1999,178 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows on desktop; `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
 | `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
+
+---
+
+## An app with its own users
+
+`VueScaffold::User` is the app's user model: sign-in, password resets,
+one-time passwords, single sign-on, groups and permissions all go through it.
+An app that already has a `users` table moves its people into
+`admin.users` once, then builds on the gem's model. It doesn't keep two user
+tables linked.
+
+### The `User` shorthand
+
+To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
+alias it in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+Rails.application.config.to_prepare do
+  Object.send(:remove_const, :User) if Object.const_defined?(:User, false)
+  Object.const_set(:User, VueScaffold::User)
+end
+```
+
+It has to be in `to_prepare`: the gem's models aren't loaded yet while
+initializers run, and in development each code reload makes a new
+`VueScaffold::User`, which the alias has to follow. A plain
+`User = VueScaffold::User` line fails at boot with `uninitialized constant`.
+Don't keep an `app/models/user.rb` of your own alongside it.
+
+The alias is only a second name. Stored types stay `VueScaffold::User` (audit
+entries, comments, polymorphic columns), and the screen, its URL (`/users`)
+and translations (`activerecord.models.user`) are the same with or without
+it.
+
+Associations still name the class in full:
+
+```ruby
+belongs_to :author, class_name: 'VueScaffold::User'
+belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
+```
+
+Rails looks up an association's class by name and refuses one whose own name
+is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
+with `Missing model class User`. Use the alias in code (`User.find`,
+`User.where(...)`, `is_a?(User)`), not in association declarations.
+
+### Your own columns and logic
+
+The app adds columns to `admin.users` with ordinary migrations:
+
+```ruby
+class AddPhoneToUsers < ActiveRecord::Migration[8.1]
+  def change
+    add_column 'admin.users', :phone, :string
+    add_reference 'admin.users', :department, foreign_key: true   # public.departments
+  end
+end
+```
+
+Its own associations, validations, callbacks and methods go in a concern,
+included from the same `to_prepare` block. Override `vs_config` there to show
+the new columns on the Users screen. Call `super` and add to what the gem
+defines rather than replacing it:
+
+```ruby
+# app/models/concerns/user_extensions.rb
+module UserExtensions
+  extend ActiveSupport::Concern
+
+  included do
+    belongs_to :department, optional: true
+    has_many :posts, foreign_key: :author_id, inverse_of: :author
+    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
+  end
+
+  class_methods do
+    def vs_config
+      super.tap do |config|
+        config[:list][:columns] += [ :phone, :department ]
+        config[:show][:columns] += [ :phone, :department ]
+        config[:create][:columns] += [ :phone, :department ]
+        config[:create][:groups].first[:columns] += [ :phone, :department ]
+      end
+    end
+  end
+
+  def display_name = "#{name} (#{department&.name || 'no department'})"
+end
+```
+
+```ruby
+Rails.application.config.to_prepare do
+  Object.send(:remove_const, :User) if Object.const_defined?(:User, false)
+  Object.const_set(:User, VueScaffold::User)
+  VueScaffold::User.include UserExtensions
+end
+```
+
+New columns are audited, exported and restored like the gem's own. A column
+that holds a secret goes in `secrets` too
+(`config[:secrets] += [ :pin_digest ]`); see
+[Secrets: kept out of the trail](#secrets-kept-out-of-the-trail). Leave the
+gem's columns, validations and callbacks as they are. Sign-in, the
+authorization rules and the Users screen depend on them.
+
+### Moving existing users into `admin.users`
+
+Do it in one migration, timestamped after the gem's
+(`20261201040000_create_vue_scaffold_schema`), so the gem's tables exist when
+it runs. The gem's ids are UUIDs, so every column that refers to a user (a
+`user_id`, `author_id`, ...) changes type as well. A temporary `legacy_id`
+column on `admin.users` maps each old id to the new one.
+
+```ruby
+class MoveUsersToVueScaffold < ActiveRecord::Migration[8.1]
+  REFERENCES = { posts: :author_id, orders: :user_id }   # every column that refers to public.users
+
+  def up
+    add_column 'admin.users', :phone, :string            # the app's own columns that stay
+    add_column 'admin.users', :legacy_id, :bigint
+    add_index 'admin.users', :legacy_id, unique: true
+
+    # login, name and email are required, and login and email are unique.
+    execute <<~SQL
+      INSERT INTO admin.users (legacy_id, login, name, email, password_digest, admin, enabled, phone, created_at, updated_at)
+      SELECT id, COALESCE(username, email), COALESCE(full_name, email), lower(email), encrypted_password,
+             is_admin, locked_at IS NULL, phone, created_at, updated_at
+      FROM public.users
+    SQL
+
+    REFERENCES.each do |table, column|
+      add_column table, :"#{column}_uuid", :uuid
+      execute <<~SQL
+        UPDATE #{table} t SET #{column}_uuid = u.id FROM admin.users u WHERE u.legacy_id = t.#{column}
+      SQL
+      remove_column table, column                          # drops its index and foreign key
+      rename_column table, :"#{column}_uuid", column
+      add_index table, column
+      add_foreign_key table, 'admin.users', column: column
+    end
+
+    remove_column 'admin.users', :legacy_id
+    rename_table 'public.users', 'legacy_users'           # drop it once everything checks out
+  end
+
+  def down
+    raise ActiveRecord::IrreversibleMigration
+  end
+end
+```
+
+What to look out for:
+
+- **Passwords.** bcrypt hashes copy straight into `password_digest`, and
+  everyone signs in with the password they had. This covers
+  `has_secure_password` (`password_digest`) and Devise's default
+  (`encrypted_password`), but not Devise with a `pepper`. Other schemes
+  (Argon2, SHA, ...) can't be copied. Leave `password_digest` empty and set
+  `force_password_change`, and people use *Reset your password* at their
+  first login. With [single sign-on](#single-sign-on), matching by email
+  needs no password at all.
+- **Polymorphic references.** Rewrite the type as well as the id:
+  `UPDATE notes SET owner_type = 'VueScaffold::User' WHERE owner_type = 'User'`.
+- **Site admins.** `admin` is a site admin, who is never restricted. Other
+  roles become groups and permissions (see [Authorization](#authorization)),
+  set up on the screens or in a seed after the move.
+- **The old sign-in.** Remove the app's own authentication (Devise, a
+  `SessionsController`, a `current_user` helper). Controllers that include
+  the gem's request context get `current_user`, which returns the signed-in
+  `VueScaffold::User`. Everyone signs in again after the switch.
+- **Code that used the old model.** Move its associations and methods into
+  the `UserExtensions` concern above, and delete `app/models/user.rb`.
 
 ---
 
