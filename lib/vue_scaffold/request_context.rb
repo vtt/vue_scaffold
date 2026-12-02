@@ -53,7 +53,10 @@ module VueScaffold::RequestContext
     session[:ip_address] = request.remote_ip.to_s
     session[:client] = request.env["HTTP_USER_AGENT"]
     session[:url] = "#{request.base_url}#{request.path}"
-    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session, &block)
+    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session) do
+      # changes made here: from the session (no socket), by the screen in vs-id
+      VueScaffold::Live.with_origin(nil, request.headers['vs-id'], &block)
+    end
   end
 
   def set_locale

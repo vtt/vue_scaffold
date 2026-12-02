@@ -2,8 +2,8 @@
 # changes. Signals carry no field values; clients re-request what they show
 # through their own authorization.
 #
-#   { type: 'change', model: 'Email::Alias', id:, action: 'created'|'updated'|'deleted', by: }
-#   { type: 'change', model: 'Email::Domain', id:, action: 'related', by: }   # a child changed
+#   { type: 'change', model: 'Email::Alias', id:, action: 'created'|'updated'|'deleted', by:, view: }
+#   { type: 'change', model: 'Email::Domain', id:, action: 'related', by:, view: }   # a child changed
 #   { type: 'permissions' }                                                  # to one user
 #   { type: 'settings', settings: { 'panel_popout' => true } }               # to everyone
 #
@@ -12,7 +12,10 @@
 # page receives with the page anyway.
 #
 # `by` identifies where the change came from (the socket connection, or the
-# HTTP session) so a client can ignore its own changes.
+# HTTP session), and `view` the screen in it that made the change (the
+# client's vs-id), so that screen, which updated itself, can skip the signal
+# while the connection's other screens (a dialog's change shown in a list)
+# still refresh.
 module VueScaffold::Live
   module_function
 
@@ -34,20 +37,24 @@ module VueScaffold::Live
     session_token(id.respond_to?(:private_id) ? id.private_id : id.to_s)
   end
 
-  def with_origin(token)
-    previous = Thread.current[:vue_scaffold_origin]
+  def with_origin(token, view = nil)
+    previous = [ Thread.current[:vue_scaffold_origin], Thread.current[:vue_scaffold_view] ]
     Thread.current[:vue_scaffold_origin] = token
+    Thread.current[:vue_scaffold_view] = view.presence
     yield
   ensure
-    Thread.current[:vue_scaffold_origin] = previous
+    Thread.current[:vue_scaffold_origin], Thread.current[:vue_scaffold_view] = previous
   end
+
+  # The screen behind the current change (the request's vs-id), if any.
+  def current_view = Thread.current[:vue_scaffold_view]
 
   # Signals a committed change of a scaffolded record, and a 'related' change
   # to the parent records it belongs to (counts and nested lists there).
   def changed(record, action)
     by = current_token
-    broadcast(record.class.name, record.id, action, by)
-    parents(record).each { |model, id| broadcast(model, id, 'related', by) } if record.class.vs_live_parents?
+    broadcast(record.class.name, record.id, action, by, current_view)
+    parents(record).each { |model, id| broadcast(model, id, 'related', by, current_view) } if record.class.vs_live_parents?
   rescue StandardError => e
     VueScaffold.debug("live signal failed: #{e.message}")
   end
@@ -55,7 +62,7 @@ module VueScaffold::Live
   # Signals changes made without callbacks (bulk import, update_all).
   def changed_ids(model, ids, action)
     by = current_token
-    Array(ids).each { |id| broadcast(model.name, id, action, by) }
+    Array(ids).each { |id| broadcast(model.name, id, action, by, current_view) }
   rescue StandardError => e
     VueScaffold.debug("live signal failed: #{e.message}")
   end
@@ -76,8 +83,8 @@ module VueScaffold::Live
     VueScaffold.debug("live settings signal failed: #{e.message}")
   end
 
-  def broadcast(model, id, action, by)
-    ActionCable.server.broadcast(stream_for_model(model), { type: 'change', model: model, id: id, action: action, by: by })
+  def broadcast(model, id, action, by, view = nil)
+    ActionCable.server.broadcast(stream_for_model(model), { type: 'change', model: model, id: id, action: action, by: by, view: view })
   end
 
   # [model name, id] of scaffolded parents, before and after a parent change.

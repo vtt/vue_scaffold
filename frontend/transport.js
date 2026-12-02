@@ -105,11 +105,12 @@ export function createCableTransport(consumer, { channel = 'VueScaffold::Scaffol
       received(reply) {
         if (reply.type === 'hello') { origin = reply.by; return }
         if (reply.type) {
-          // live update: { type: 'change', model, id, action } or { type: 'permissions' }
-          // our own changes: the screen updated itself, except the counts in
-          // parent rows ('related'), which only the server can recount
+          // live update: { type: 'change', model, id, action, view } or { type: 'permissions' }
+          // own: a change made through this connection; the screen that made
+          // it (view) skips it, other screens here still refresh (a change
+          // made in a dialog shown in a list)
           const own = !!(reply.by && reply.by === origin)
-          if (!own || reply.action === 'related') window.dispatchEvent(new CustomEvent('vs:signal', { detail: { ...reply, own } }))
+          window.dispatchEvent(new CustomEvent('vs:signal', { detail: { ...reply, own } }))
           return
         }
         const entry = pending.get(reply.id)
@@ -174,7 +175,8 @@ export function createCableTransport(consumer, { channel = 'VueScaffold::Scaffol
     const params = { ...Object.fromEntries(url.searchParams), ...queryParams(config.params), ...body }
     const headers = config.headers || {}
     return { action: 'request', path: url.pathname, method: (config.method || 'get').toUpperCase(), params,
-             navbar_cache_key: headers['vs-navbar-cache-key'], i18n_cache_key: headers['vs-i18n-cache-key'] }
+             navbar_cache_key: headers['vs-navbar-cache-key'], i18n_cache_key: headers['vs-i18n-cache-key'],
+             view: headers['vs-id'] } // the screen sending it: its changes' signals carry it
   }
 
   function httpRequest(config) {

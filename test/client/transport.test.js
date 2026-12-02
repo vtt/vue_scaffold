@@ -188,20 +188,30 @@ describe('createCableTransport', () => {
     beforeEach(() => { signals = []; window.addEventListener('vs:signal', listener) })
     afterEach(() => window.removeEventListener('vs:signal', listener))
 
-    it("passes on other people's changes, and of our own only 'related' (parent counts)", () => {
+    it('passes on every change, marking those made through this connection (own) with the screen that made them', () => {
       const { consumer, client } = setup()
       client.get('/x').catch(() => {})
       const received = consumer.subscription.received
       received({ type: 'hello', by: 'me' })
-      received({ type: 'change', model: 'Project', id: 1, action: 'updated', by: 'someone' })
-      received({ type: 'change', model: 'Project', id: 2, action: 'updated', by: 'me' })
-      received({ type: 'change', model: 'Project', id: 3, action: 'related', by: 'me' })
+      received({ type: 'change', model: 'Project', id: 1, action: 'updated', by: 'someone', view: null })
+      received({ type: 'change', model: 'Project', id: 2, action: 'updated', by: 'me', view: 'list-1' })
       received({ type: 'permissions' })
       expect(signals).toEqual([
-        { type: 'change', model: 'Project', id: 1, action: 'updated', by: 'someone', own: false },
-        { type: 'change', model: 'Project', id: 3, action: 'related', by: 'me', own: true },
+        { type: 'change', model: 'Project', id: 1, action: 'updated', by: 'someone', view: null, own: false },
+        { type: 'change', model: 'Project', id: 2, action: 'updated', by: 'me', view: 'list-1', own: true },
         { type: 'permissions', own: false }
       ])
+    })
+
+    it("names the requesting screen (vs-id) in its commands, so its changes' signals carry it", async () => {
+      const { consumer, transport, client } = setup()
+      transport.reconnect()
+      consumer.subscription.connected()
+      client.put('/en/users/1', { name: 'Jane' }, { headers: { 'vs-id': 'list-1' } }).catch(() => {})
+      client.put('/en/users/1', { name: 'Jane' }).catch(() => {}) // a dialog: no screen
+      const [ fromList, fromDialog ] = consumer.performed.filter((p) => p.action === 'request')
+      expect(fromList.view).toBe('list-1')
+      expect(fromDialog.view).toBeUndefined()
     })
 
     it('watches each model while a view shows it, telling the server once the views settle', () => {

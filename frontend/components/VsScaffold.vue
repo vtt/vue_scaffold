@@ -801,6 +801,9 @@
       // Live update signal from the server (another user or tab changed data).
       live_signal: function(signal) {
         if (signal.type !== 'change' || !this.scaffold || !this.scaffold.config || signal.model !== this.scaffold.config.model) return;
+        // this list's own change: it updated itself from the response, except
+        // counts in parent rows ('related'), which only the server recounts
+        if (signal.own && signal.view && signal.view === this.vsid && signal.action !== 'related') return;
         if (signal.action === 'updated') { // the same warning in edit forms popped out
           for (const w of this.windows) if (w.kind == 'panel' && w.item_id == signal.id && w.data.lock_version !== undefined) w.data.conflict = true;
         }

@@ -136,6 +136,7 @@ module VueScaffold::Cable
     end
 
     # origin: the connection's live-update token (changes made by this command carry it)
+    # view: the screen that sent the command (the client's vs-id), carried as well
     # Keeps the session active (the client's "extend session"): re-checks it
     # and records the activity. Returns the user, or nil if the session is gone.
     def touch
@@ -145,7 +146,7 @@ module VueScaffold::Cable
       user
     end
 
-    def call(path:, verb: 'GET', params: {}, navbar_cache_key: nil, i18n_cache_key: nil, origin: nil)
+    def call(path:, verb: 'GET', params: {}, navbar_cache_key: nil, i18n_cache_key: nil, origin: nil, view: nil)
       # Fresh row every command (the session model caches decoded data across
       # reload); a deleted session or a logout is noticed immediately.
       @session_record = ActiveRecord::SessionStore::Session.find_by(id: @session_record.id)
@@ -170,7 +171,7 @@ module VueScaffold::Cable
       I18n.with_locale(I18n.available_locales.map(&:to_s).include?(locale.to_s) ? locale : I18n.default_locale) do
         VueScaffold::RequestContext.with_request_data(ip: @ip, session: store, user: current_user) do
           VueScaffold::Audit.set(operator: nil, user_id: current_user&.id, user_login: current_user&.login)
-          VueScaffold::Live.with_origin(origin) do
+          VueScaffold::Live.with_origin(origin, view) do
             run(model, action, all_params, path, verb, user, current_user, store, navbar_cache_key, i18n_cache_key)
           end
         end
