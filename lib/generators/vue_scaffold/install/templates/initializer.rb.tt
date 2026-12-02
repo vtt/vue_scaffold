@@ -35,7 +35,7 @@ Rails.application.config.to_prepare do
 
     # `User` as a short name for VueScaffold::User in the app's code
     # (associations still say class_name: 'VueScaffold::User'); see the
-    # README's "An app with its own users".
+    # README's "Integrating an app with existing users".
     # config.alias_user = 'User'
   end
 end

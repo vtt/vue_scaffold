@@ -60,7 +60,7 @@ module VueScaffold
     # defines in CSS ([data-vs-theme="name"], README: Color themes).
     attr_accessor :themes
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
-    # (README: An app with its own users). Set when code is ready (the gem's
+    # (README: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
     # Associations still need class_name: 'VueScaffold::User'.
     attr_accessor :alias_user

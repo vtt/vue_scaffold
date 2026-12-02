@@ -45,7 +45,7 @@ write for a standard screen.
 15. [Menus](#menus)
 16. [Dashboard](#dashboard)
 17. [Users, login and sessions](#users-login-and-sessions)
-18. [An app with its own users](#an-app-with-its-own-users)
+18. [Integrating an app with existing users](#integrating-an-app-with-existing-users)
 19. [IP locations (IP2Location)](#ip-locations-ip2location)
 20. [Single sign-on](#single-sign-on)
 21. [Translations](#translations)
@@ -116,6 +116,11 @@ write for a standard screen.
 ---
 
 ## Installation
+
+Adding the gem to an app that already has users (a `users` table, Devise,
+`has_secure_password`)? Install as below, then follow
+[Integrating an app with existing users](#integrating-an-app-with-existing-users)
+to move them into the gem's `admin.users`.
 
 ### Quick install
 
@@ -2002,7 +2007,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 
 ---
 
-## An app with its own users
+## Integrating an app with existing users
 
 `VueScaffold::User` is the app's user model: sign-in, password resets,
 one-time passwords, single sign-on, groups and permissions all go through it.
@@ -2010,103 +2015,16 @@ An app that already has a `users` table moves its people into
 `admin.users` once, then builds on the gem's model. It doesn't keep two user
 tables linked.
 
-### The `User` shorthand
+The steps, in order:
 
-To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
-set `alias_user` in `config/initializers/vue_scaffold.rb`:
+1. [Migrate the existing users](#1-migrate-the-existing-users) into
+   `admin.users`, and point the app's references at them.
+2. [Keep the `User` name](#2-keep-the-user-name) in the app's code
+   (optional).
+3. [Add the app's own columns and logic](#3-add-the-apps-own-columns-and-logic)
+   to `VueScaffold::User`.
 
-```ruby
-VueScaffold.configure do |config|
-  config.alias_user = 'User'
-end
-```
-
-The gem defines `User = VueScaffold::User` once the app's code can load, and
-again after every reload in development (each reload makes a new
-`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
-initializer fails at boot with `uninitialized constant`, because the gem's
-models can't load while initializers run. If the app still has a `User` of
-its own (an `app/models/user.rb`), the gem stops with an error rather than
-replace it. Delete that file once its code has moved (see below).
-
-The alias is only a second name. Stored types stay `VueScaffold::User` (audit
-entries, comments, polymorphic columns), and the screen, its URL (`/users`)
-and translations (`activerecord.models.user`) are the same with or without
-it.
-
-Associations still name the class in full:
-
-```ruby
-belongs_to :author, class_name: 'VueScaffold::User'
-belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
-```
-
-Rails looks up an association's class by name and refuses one whose own name
-is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
-with `Missing model class User`. Use the alias in code (`User.find`,
-`User.where(...)`, `is_a?(User)`), not in association declarations.
-
-### Your own columns and logic
-
-The app adds columns to `admin.users` with ordinary migrations:
-
-```ruby
-class AddPhoneToUsers < ActiveRecord::Migration[8.1]
-  def change
-    add_column 'admin.users', :phone, :string
-    add_reference 'admin.users', :department, foreign_key: true   # public.departments
-  end
-end
-```
-
-Its own associations, validations, callbacks and methods go in a concern,
-included from a `to_prepare` block (the one the initializer already has). Override `vs_config` there to show
-the new columns on the Users screen. Call `super` and add to what the gem
-defines rather than replacing it:
-
-```ruby
-# app/models/concerns/user_extensions.rb
-module UserExtensions
-  extend ActiveSupport::Concern
-
-  included do
-    belongs_to :department, optional: true
-    has_many :posts, foreign_key: :author_id, inverse_of: :author
-    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
-  end
-
-  class_methods do
-    def vs_config
-      super.tap do |config|
-        config[:list][:columns] += [ :phone, :department ]
-        config[:show][:columns] += [ :phone, :department ]
-        config[:create][:columns] += [ :phone, :department ]
-        config[:create][:groups].first[:columns] += [ :phone, :department ]
-      end
-    end
-  end
-
-  def display_name = "#{name} (#{department&.name || 'no department'})"
-end
-```
-
-```ruby
-Rails.application.config.to_prepare do
-  VueScaffold.configure do |config|
-    config.alias_user = 'User'
-  end
-  VueScaffold::User.include UserExtensions
-end
-```
-
-New columns are audited, exported and restored like the gem's own. A column
-that holds a secret goes in `secrets` too
-(`config[:secrets] += [ :pin_digest ]`); see
-[Secrets: kept out of the trail](#secrets-kept-out-of-the-trail). Leave the
-gem's columns, validations and callbacks as they are. Sign-in, the
-authorization rules and the Users screen depend on them.
-
-### Moving existing users into `admin.users`
+### 1. Migrate the existing users
 
 Do it in one migration, timestamped after the gem's
 (`20261201040000_create_vue_scaffold_schema`), so the gem's tables exist when
@@ -2172,7 +2090,103 @@ What to look out for:
   the gem's request context get `current_user`, which returns the signed-in
   `VueScaffold::User`. Everyone signs in again after the switch.
 - **Code that used the old model.** Move its associations and methods into
-  the `UserExtensions` concern above, and delete `app/models/user.rb`.
+  the `UserExtensions` concern (step 3), and delete `app/models/user.rb`.
+
+### 2. Keep the `User` name
+
+To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
+set `alias_user` in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+VueScaffold.configure do |config|
+  config.alias_user = 'User'
+end
+```
+
+The gem defines `User = VueScaffold::User` once the app's code can load, and
+again after every reload in development (each reload makes a new
+`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
+initializer fails at boot with `uninitialized constant`, because the gem's
+models can't load while initializers run. If the app still has a `User` of
+its own (an `app/models/user.rb`), the gem stops with an error rather than
+replace it. Delete that file once its code has moved (see below).
+
+The alias is only a second name. Stored types stay `VueScaffold::User` (audit
+entries, comments, polymorphic columns), and the screen, its URL (`/users`)
+and translations (`activerecord.models.user`) are the same with or without
+it.
+
+Associations still name the class in full:
+
+```ruby
+belongs_to :author, class_name: 'VueScaffold::User'
+belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
+```
+
+Rails looks up an association's class by name and refuses one whose own name
+is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
+with `Missing model class User`. Use the alias in code (`User.find`,
+`User.where(...)`, `is_a?(User)`), not in association declarations.
+
+### 3. Add the app's own columns and logic
+
+The app adds columns to `admin.users` with ordinary migrations:
+
+```ruby
+class AddPhoneToUsers < ActiveRecord::Migration[8.1]
+  def change
+    add_column 'admin.users', :phone, :string
+    add_reference 'admin.users', :department, foreign_key: true   # public.departments
+  end
+end
+```
+
+Its own associations, validations, callbacks and methods go in a concern,
+included from a `to_prepare` block (the one the initializer already has). Override `vs_config` there to show
+the new columns on the Users screen. Call `super` and add to what the gem
+defines rather than replacing it:
+
+```ruby
+# app/models/concerns/user_extensions.rb
+module UserExtensions
+  extend ActiveSupport::Concern
+
+  included do
+    belongs_to :department, optional: true
+    has_many :posts, foreign_key: :author_id, inverse_of: :author
+    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
+  end
+
+  class_methods do
+    def vs_config
+      super.tap do |config|
+        config[:list][:columns] += [ :phone, :department ]
+        config[:show][:columns] += [ :phone, :department ]
+        config[:create][:columns] += [ :phone, :department ]
+        config[:create][:groups].first[:columns] += [ :phone, :department ]
+      end
+    end
+  end
+
+  def display_name = "#{name} (#{department&.name || 'no department'})"
+end
+```
+
+```ruby
+Rails.application.config.to_prepare do
+  VueScaffold.configure do |config|
+    config.alias_user = 'User'
+  end
+  VueScaffold::User.include UserExtensions
+end
+```
+
+New columns are audited, exported and restored like the gem's own. A column
+that holds a secret goes in `secrets` too
+(`config[:secrets] += [ :pin_digest ]`); see
+[Secrets: kept out of the trail](#secrets-kept-out-of-the-trail). Leave the
+gem's columns, validations and callbacks as they are. Sign-in, the
+authorization rules and the Users screen depend on them.
 
 ---
 
@@ -2782,7 +2796,7 @@ VueScaffold.configure do |config|
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
   config.themes = %w[blue gold graphite forest burgundy] # color themes users choose from (see Color themes)
-  config.alias_user = 'User'                    # User as a name for VueScaffold::User (see An app with its own users)
+  config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
   config.status_report = ->(controller, format) { 'OK' }   # GET /?stat: a status text for monitoring
   config.dashboard { |d| ... }                  # see Dashboard
 end

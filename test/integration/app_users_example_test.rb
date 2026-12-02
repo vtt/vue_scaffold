@@ -1,6 +1,6 @@
 require 'test_helper'
 
-# The README's "An app with its own users", run as written (its code blocks
+# The README's "Integrating an app with existing users", run as written (its code blocks
 # read from the README): an app's own users moved into admin.users, the User
 # alias, and the app's columns and logic added to VueScaffold::User.
 #
@@ -10,7 +10,7 @@ class AppUsersExampleTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   README = File.read(File.expand_path('../../README.md', __dir__))
-  SECTION = README[/^## An app with its own users.*?(?=^## )/m] or raise 'app users section not found'
+  SECTION = README[/^## Integrating an app with existing users.*?(?=^## )/m] or raise 'app users section not found'
   BLOCKS = SECTION.scan(/```ruby\n(.*?)```/m).flatten
   MOVE = BLOCKS.find { |b| b.include?('class MoveUsersToVueScaffold') }
   ADD_COLUMNS = BLOCKS.find { |b| b.include?('class AddPhoneToUsers') }
