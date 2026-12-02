@@ -85,8 +85,11 @@ en:
       updated: Updated %{label}
     themes:
       blue: Blue
+      burgundy: Burgundy
       default: Site default
+      forest: Forest
       gold: Gold
+      graphite: Graphite
       label: Theme
     texts:
       list_changed: List changed — click to refresh

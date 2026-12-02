@@ -3,7 +3,14 @@ require 'test_helper'
 # Color themes: the site's (site_theme setting) and each user's own, chosen
 # in the navbar's user menu and kept in their preferences.
 class ThemesTest < ScaffoldTestCase
-  teardown { VueScaffold.config.themes = %w[blue gold] }
+  setup { @themes = VueScaffold.config.themes }
+  teardown { VueScaffold.config.themes = @themes }
+
+  test 'the gem comes with five themes' do
+    assert_equal %w[blue gold graphite forest burgundy], VueScaffold.config.themes
+    css = File.read(File.expand_path('../../frontend/stylesheets/scaffold.scss', __dir__))
+    (VueScaffold.config.themes - %w[blue]).each { |name| assert_includes css, %([data-vs-theme="#{name}"]), name } # blue: the defaults
+  end
 
   def page_theme
     get '/en/projects', headers: { 'Accept' => 'text/html' }

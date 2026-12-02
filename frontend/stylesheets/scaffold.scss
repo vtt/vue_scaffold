@@ -65,6 +65,90 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
 }
 a { color: var(--vs-theme-link); }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vs-theme-link); } /* dropdown chevrons */
+/* Graphite: charcoal chrome, quiet and neutral */
+[data-vs-theme="graphite"] {
+  --vs-theme-dark: #2F3640;
+  --vs-theme: #46505C;
+  --vs-theme-accent: #4F6D8F;
+  --vs-theme-muted: #5A6470;
+  --vs-theme-light: #E3E6EA;
+  --vs-theme-light-hover: #D2D7DD;
+  --vs-theme-border: #C3C9D1;
+  --vs-theme-page: #ECEFF2;
+  --vs-theme-link: #3F5F85;
+  --vs-theme-row: #EEF1F4;
+  --vs-theme-row-marked: #CDD4DC;
+  --vs-theme-nested-odd: #E8F1EF;
+  --vs-theme-nested-odd-marked: #C6D9D5;
+  --vs-theme-nested-even: #F2EEE7;
+  --vs-theme-nested-even-marked: #DCD3C4;
+  --vs-theme-panel-odd: #D9E7E4;
+  --vs-theme-panel-even: #E7E0D3;
+  --vs-theme-menu-top: #2F3640;
+  --vs-theme-menu-bottom: #46505C;
+  --vs-theme-menu-border: #262C34;
+  --vs-theme-menu-hover: #5A6878;
+  --vs-theme-on: #ffffff;
+  --vs-theme-on-shadow: 1px 1px 3px #000;
+  --vs-theme-on-hover: #DCE6F2;
+  --vs-theme-phone-menu: #EEF1F4;
+}
+/* Forest: deep green */
+[data-vs-theme="forest"] {
+  --vs-theme-dark: #2E5E3E;
+  --vs-theme: #3F7D52;
+  --vs-theme-accent: #2F7A4A;
+  --vs-theme-muted: #4F6B57;
+  --vs-theme-light: #DDEEDF;
+  --vs-theme-light-hover: #C8E3CC;
+  --vs-theme-border: #B5D3BB;
+  --vs-theme-page: #E6F3E8;
+  --vs-theme-link: #2A6B41;
+  --vs-theme-row: #EAF5EC;
+  --vs-theme-row-marked: #C3DEC9;
+  --vs-theme-nested-odd: #F5F1DE;
+  --vs-theme-nested-odd-marked: #DED5AE;
+  --vs-theme-nested-even: #E6EEF5;
+  --vs-theme-nested-even-marked: #C4D3E2;
+  --vs-theme-panel-odd: #EBE4C6;
+  --vs-theme-panel-even: #D6E2EE;
+  --vs-theme-menu-top: #2E5E3E;
+  --vs-theme-menu-bottom: #3F7D52;
+  --vs-theme-menu-border: #24502F;
+  --vs-theme-menu-hover: #1F4A2C;
+  --vs-theme-on: #ffffff;
+  --vs-theme-on-shadow: 1px 1px 3px #000;
+  --vs-theme-on-hover: #E2F5E6;
+  --vs-theme-phone-menu: #EAF5EC;
+}
+/* Burgundy: wine, with cream striping */
+[data-vs-theme="burgundy"] {
+  --vs-theme-dark: #6E1E2A;
+  --vs-theme: #8E2A38;
+  --vs-theme-accent: #8E2A38;
+  --vs-theme-muted: #7A5058;
+  --vs-theme-light: #F3E1E3;
+  --vs-theme-light-hover: #E9CDD1;
+  --vs-theme-border: #DDBBC0;
+  --vs-theme-page: #F8EBEC;
+  --vs-theme-link: #7E2432;
+  --vs-theme-row: #FAF0EE;
+  --vs-theme-row-marked: #E8CFCB;
+  --vs-theme-nested-odd: #F6F1E1;
+  --vs-theme-nested-odd-marked: #E2D7B3;
+  --vs-theme-nested-even: #E9EEF2;
+  --vs-theme-nested-even-marked: #C9D4DE;
+  --vs-theme-panel-odd: #EEE5C8;
+  --vs-theme-panel-even: #D9E2EA;
+  --vs-theme-menu-top: #6E1E2A;
+  --vs-theme-menu-bottom: #8E2A38;
+  --vs-theme-menu-border: #5A1822;
+  --vs-theme-menu-hover: #551620;
+  --vs-theme-on: #ffffff;
+  --vs-theme-on-shadow: 1px 1px 3px #000;
+  --vs-theme-on-hover: #FFE1E5;
+  --vs-theme-phone-menu: #FAF0EE;
+}
 .button.is-link, .button.is-link:hover, .button.is-link:focus, .button.is-link.is-hovered,
 .button.is-info, .button.is-info:hover, .button.is-info:focus, .button.is-info.is-hovered {
   background-color: var(--vs-theme-accent);

@@ -25,7 +25,7 @@ module VueScaffold::Models::Configuration
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: 'Minutes a password reset code stays valid (5-120).' },
     'session_timeout' => { category: 'integer', default: 120, description: 'Minutes without activity before a user is signed out (5-480).' },
     'site_theme' => { category: 'string', default: 'blue',
-                      description: 'Color theme for everyone who hasn\'t chosen their own in their user menu (blue, gold, or one the app adds). Open pages follow a change at once.' },
+                      description: 'Color theme for everyone who hasn\'t chosen their own in their user menu (blue, gold, graphite, forest, burgundy, or one the app adds). Open pages follow a change at once.' },
     'site_host' => { category: 'string', default: '', description: 'Host name used in links in emails (empty: this server\'s name).' }, # before site_email, which uses it
     'site_email' => { category: 'string', default: '', description: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).' }
   }.freeze

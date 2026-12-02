@@ -2431,7 +2431,9 @@ a shared ActionCable adapter (Redis or Solid Cable).
 
 ## Color themes
 
-The screens come in two color themes, **blue** (the default) and **gold**.
+The screens come in five color themes: **blue** (the default), **gold**,
+**graphite** (charcoal, neutral), **forest** (deep green) and **burgundy**
+(wine). Drop any from `config.themes` to stop offering it.
 The theme colors the navbar, pop-out windows, menu headers, the status bar's
 minimized windows, links and focus outlines, the link and info buttons, the
 striping of lists (nested lists alternate two more colors by depth) and the
@@ -2481,7 +2483,7 @@ first paint the right colors; the install generator writes it.
 ```
 
 ```ruby
-config.themes = %w[blue gold teal]   # offered in the user menu, accepted by site_theme
+config.themes = %w[blue gold graphite forest burgundy teal]   # offered in the user menu, accepted by site_theme
 ```
 
 Name a theme's menu entry with the translation `scaffold.themes.<name>`
@@ -2565,7 +2567,7 @@ VueScaffold.configure do |config|
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
-  config.themes = %w[blue gold]                 # color themes users choose from (see Color themes)
+  config.themes = %w[blue gold graphite forest burgundy] # color themes users choose from (see Color themes)
   config.status_report = ->(controller, format) { 'OK' }   # GET /?stat: a status text for monitoring
   config.dashboard { |d| ... }                  # see Dashboard
 end
