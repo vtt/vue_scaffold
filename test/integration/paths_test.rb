@@ -49,7 +49,8 @@ class PathsTest < ScaffoldTestCase
     assert_equal 405, scaffold(:get, '/en/translations/download').status
     assert_equal 405, scaffold(:delete, '/en/sessions/0').status   # logout
     assert_equal 405, scaffold(:post, "/en/projects/#{data[:project].id}/import").status
-    assert_equal 405, scaffold(:get, "/en/memberships/#{data[:membership].id}/approve").status
+    # no administrative action stays on HTTP: memberships are approved over the socket
+    assert_equal 404, scaffold(:get, "/en/memberships/#{data[:membership].id}/approve").status
   end
 
   test 'an HTTP-only action of the app runs over HTTP' do

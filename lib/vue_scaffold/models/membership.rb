@@ -47,9 +47,6 @@ module VueScaffold::Models::Membership
       []
     end
 
-    # the approve link in join-request emails
-    def vs_http_actions = %w[approve]
-
     def authorized_query(user, permission = 'read', options = {})
       return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled

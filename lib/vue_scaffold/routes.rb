@@ -20,7 +20,6 @@ module VueScaffold::Routes
       post 'reset_password', on: :collection
     end
     get 'translations/download', to: 'vue_scaffold/translations#download', as: :download_translations
-    get 'memberships/:id/approve', to: 'vue_scaffold/memberships#approve', as: :approve_membership
     # export and import of Serializable models, at their paths (/projects/serialize_all, ...)
     match '*vs_path', to: 'vue_scaffold/serialization#perform', via: %i[get post], format: false,
                       constraints: ->(request) { VueScaffold::Routes.serialization_request?(request) }

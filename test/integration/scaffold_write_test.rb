@@ -137,7 +137,6 @@ class ScaffoldWriteTest < ScaffoldTestCase
     assert_scaffold_snapshot 'write/custom/groups_add_user', scaffold(:post, "/en/groups/#{data[:group].id}/add_user", { user_id: data.admin.id })
     assert VueScaffold::Membership.exists?(group_id: data[:group].id, user_id: data.admin.id)
 
-    assert_equal 405, scaffold(:get, "/en/memberships/#{data[:membership].id}/approve").status # HTML-only, stays on HTTP
     assert_scaffold_snapshot 'write/custom/helps_fetch', scaffold(:get, '/en/helps/0/fetch')
     audit = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: data[:project].id).order(:created_at).first
     assert_scaffold_snapshot 'write/custom/audits_details', scaffold(:get, "/en/audits/#{audit.id}/details")
