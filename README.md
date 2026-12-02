@@ -1,5 +1,7 @@
 # VueScaffold
 
+[![CI](https://github.com/vtt/vue_scaffold/actions/workflows/ci.yml/badge.svg)](https://github.com/vtt/vue_scaffold/actions/workflows/ci.yml)
+
 Admin screens for a Rails app, driven by your models. You describe a model
 once, which columns to list, search, show and edit, and VueScaffold gives you
 a complete screen for it:
@@ -2964,6 +2966,12 @@ permissions, group roles and delegation, sign-in, password reset, one-time
 passwords and single sign-on, the WebSocket channel and live updates, menus,
 configurations, the install generator, and the README's examples, which they
 run as written.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs them on every push to
+`main` and every pull request, on Ruby 3.3 and 3.4 with PostgreSQL 16, 17
+and 18, so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
+gem's `admin.vs_uuidv7()`. Tables a test creates take their id default from
+`VueScaffold::AuditPartitions.uuidv7_sql`, never a hard-coded `uuidv7()`.
 
 What every screen returns is kept as JSON snapshots in `test/snapshots`
 (ids and times replaced by placeholders). After a change that is meant to

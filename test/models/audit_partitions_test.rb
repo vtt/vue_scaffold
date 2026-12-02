@@ -78,6 +78,6 @@ class AuditPartitionsTest < ActiveSupport::TestCase
     assert_in_delta Time.now.to_f * 1000, now.delete('-')[0, 12].to_i(16), 5_000      # its time is now (ms)
     assert_equal Time.utc(2026, 12, 1).to_i * 1000, at.delete('-')[0, 12].to_i(16)
   ensure
-    connection.execute('DROP FUNCTION IF EXISTS admin.vs_uuidv7(timestamptz)')
+    connection.execute('DROP FUNCTION IF EXISTS admin.vs_uuidv7(timestamptz)') if connection.database_version >= 180000 # before 18 the gem's tables use it
   end
 end

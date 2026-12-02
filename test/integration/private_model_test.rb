@@ -8,7 +8,7 @@ class PrivateModelTest < ScaffoldTestCase
 
   setup do
     ActiveRecord::Base.connection.execute(<<~SQL)
-      CREATE TABLE public.tickets (id uuid PRIMARY KEY DEFAULT uuidv7(), owner_id uuid, subject varchar NOT NULL,
+      CREATE TABLE public.tickets (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, owner_id uuid, subject varchar NOT NULL,
         created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL)
     SQL
     Object.class_eval(TICKET.sub('class Ticket < ApplicationRecord', "class Ticket < ApplicationRecord\n  self.table_name = 'public.tickets'")) unless Object.const_defined?(:Ticket)

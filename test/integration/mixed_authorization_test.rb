@@ -8,10 +8,10 @@ class MixedAuthorizationTest < ScaffoldTestCase
   setup do
     connection = ActiveRecord::Base.connection
     connection.execute(<<~SQL)
-      CREATE TABLE public.open_parents (id uuid PRIMARY KEY DEFAULT uuidv7(), name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
-      CREATE TABLE public.secret_children (id uuid PRIMARY KEY DEFAULT uuidv7(), open_parent_id uuid REFERENCES public.open_parents(id),
+      CREATE TABLE public.open_parents (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
+      CREATE TABLE public.secret_children (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, open_parent_id uuid REFERENCES public.open_parents(id),
         secret varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
-      CREATE TABLE public.open_tags (id uuid PRIMARY KEY DEFAULT uuidv7(), project_id uuid, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
+      CREATE TABLE public.open_tags (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, project_id uuid, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
     SQL
     define_models
     [ OpenParent, SecretChild, OpenTag ].each do |model|
@@ -201,8 +201,8 @@ end
 class PublicParentPrivateChildTest < ScaffoldTestCase
   setup do
     ActiveRecord::Base.connection.execute(<<~SQL)
-      CREATE TABLE public.public_parents (id uuid PRIMARY KEY DEFAULT uuidv7(), name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
-      CREATE TABLE public.private_children (id uuid PRIMARY KEY DEFAULT uuidv7(), public_parent_id uuid REFERENCES public.public_parents(id),
+      CREATE TABLE public.public_parents (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
+      CREATE TABLE public.private_children (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, public_parent_id uuid REFERENCES public.public_parents(id),
         owner_id uuid, secret varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
     SQL
     define_models
@@ -333,8 +333,8 @@ end
 class PrivateParentPublicChildTest < ScaffoldTestCase
   setup do
     ActiveRecord::Base.connection.execute(<<~SQL)
-      CREATE TABLE public.private_parents (id uuid PRIMARY KEY DEFAULT uuidv7(), owner_id uuid, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
-      CREATE TABLE public.public_children (id uuid PRIMARY KEY DEFAULT uuidv7(), private_parent_id uuid REFERENCES public.private_parents(id),
+      CREATE TABLE public.private_parents (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, owner_id uuid, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
+      CREATE TABLE public.public_children (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, private_parent_id uuid REFERENCES public.private_parents(id),
         text varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
     SQL
     define_models

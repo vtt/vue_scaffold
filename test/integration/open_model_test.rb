@@ -6,7 +6,7 @@ require 'test_helper'
 class OpenModelTest < ScaffoldTestCase
   setup do
     ActiveRecord::Base.connection.execute(<<~SQL)
-      CREATE TABLE public.open_notes (id uuid PRIMARY KEY DEFAULT uuidv7(), title varchar NOT NULL,
+      CREATE TABLE public.open_notes (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, title varchar NOT NULL,
         created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL)
     SQL
     unless Object.const_defined?(:OpenNote)

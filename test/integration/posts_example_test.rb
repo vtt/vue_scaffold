@@ -21,9 +21,9 @@ module PostsExample
   def self.included(base)
     base.setup do
       ActiveRecord::Base.connection.execute(<<~SQL)
-        CREATE TABLE public.posts (id uuid PRIMARY KEY DEFAULT uuidv7(), title varchar NOT NULL, body text, author_id uuid,
+        CREATE TABLE public.posts (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, title varchar NOT NULL, body text, author_id uuid,
           published_at timestamp(6), lock_version integer NOT NULL DEFAULT 0, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
-        CREATE TABLE public.translated_posts (id uuid PRIMARY KEY DEFAULT uuidv7(), post_id uuid NOT NULL REFERENCES public.posts(id),
+        CREATE TABLE public.translated_posts (id uuid PRIMARY KEY DEFAULT #{VueScaffold::AuditPartitions.uuidv7_sql}, post_id uuid NOT NULL REFERENCES public.posts(id),
           locale varchar NOT NULL, title varchar NOT NULL, body text, published_at timestamp(6), lock_version integer NOT NULL DEFAULT 0,
           created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
       SQL
