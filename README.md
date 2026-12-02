@@ -88,9 +88,9 @@ write for a standard screen.
   then opens the WebSocket with its session cookie. Every command re-checks
   the user, the session and the permissions, so logging out or losing a
   permission takes effect immediately.
-- **Your models stay yours.** The gem ships concerns (`VueScaffold::Models::User`,
-  `::Group`, ...) that your app's own classes include, and the `scaffold`
-  macro for any model you want a screen for.
+- **Your models stay yours.** The gem's own models live in its namespace
+  (`VueScaffold::User`, `VueScaffold::Group`, ...), so they never collide with
+  the app's classes. The `scaffold` macro gives any model of yours a screen.
 
 ---
 

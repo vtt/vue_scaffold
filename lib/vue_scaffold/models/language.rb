@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Language class
-# (class Language < ApplicationRecord; include VueScaffold::Models::Language; end).
+# Platform model: the behaviour of VueScaffold::Language
+# (app/models/vue_scaffold/language.rb includes it).
 module VueScaffold::Models::Language
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

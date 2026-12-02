@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Session class
-# (class Session < ApplicationRecord; include VueScaffold::Models::Session; end).
+# Platform model: the behaviour of VueScaffold::Session
+# (app/models/vue_scaffold/session.rb includes it).
 module VueScaffold::Models::Session
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

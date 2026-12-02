@@ -12,10 +12,11 @@ Gem::Specification.new do |spec|
   spec.metadata    = {
     'source_code_uri' => "#{spec.homepage}/tree/main",
     'documentation_uri' => "#{spec.homepage}#readme",
+    'changelog_uri' => "#{spec.homepage}/blob/main/CHANGELOG.md",
     'bug_tracker_uri' => "#{spec.homepage}/issues",
     'rubygems_mfa_required' => 'true' # publishing needs a one-time code
   }
-  spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md', 'MIT-LICENSE']
+  spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md', 'CHANGELOG.md', 'MIT-LICENSE']
   spec.required_ruby_version = '>= 3.3' # SecureRandom.uuid_v7 (audit ids)
 
   # Lower bounds: the versions the test suite runs on (vite_rails: 3.0); upper: the next major.

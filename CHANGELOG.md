@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to vue_scaffold are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+The first release.
+
+### Added
+
+- **Screens from models.** `scaffold` and `vs_config` give a model list,
+  search, show, create, edit, delete and batch-edit screens, addressed by
+  model path (`/projects`, `/billing/invoices`) instead of routes. Includes
+  form groups, column options, column hooks for computed values and custom
+  inputs, and custom member, collection and client-side actions.
+- **Associations.** `belongs_to` columns become selects and links, and
+  `has_many` columns become counts that open nested lists. Polymorphic
+  associations get a type picker.
+- **ActionCable transport.** The Vue 3 client talks to the server over one
+  WebSocket. Every command re-checks the user, the session and the
+  permissions. Uploads, downloads and links in emails stay on HTTP.
+- **Live updates.** Changes are pushed to open screens, including association
+  counts and the parent rows of nested lists.
+- **Authorization.** Groups (a tree), memberships with member, manager and
+  admin roles, and permissions per model with self and descendants scopes.
+  Also: the app's own rules (`scaffold :private`), public models, delegation
+  through associations, and simulating another user.
+- **Audit trail and recycle bin.** Every change is recorded with the
+  operator, IP address and location. Deleted records, along with their
+  audited associations, can be recovered, and any earlier version of a record
+  can be restored, with a preview and a lock check. Columns declared in
+  `secrets:` are never written to the trail.
+- **Comments** on any record.
+- **Export and import** of records with their associations, optionally
+  encrypted.
+- **Users, login and sessions** (`VueScaffold::User`): password login with
+  lockout, password reset by email, one-time passwords (TOTP), API tokens,
+  sessions listed and closed live, and `VueScaffold::SessionsCleanupJob`.
+- **Single sign-on** with any OpenID Connect provider.
+- **Integrating an app with existing users:** a migration guide into
+  `admin.users`, and `config.alias_user` to keep the `User` name.
+- **IP locations** through an IP2Location lookup the app plugs in
+  (`config.ip2location`).
+- **Menus, a dashboard, in-app help pages and database translations,** each
+  edited on its own screen.
+- **Color themes:** blue, gold, graphite, forest, burgundy and dark. There is
+  a site default (`site_theme`), each user can choose their own, apps can
+  add themes in CSS, and each theme can have its own background image.
+- **Pop-out windows** for nested lists and forms on desktop. They resize to
+  fit their content.
+- **An install generator** that sets up an app in one step: the
+  initializer, session store, controller and cable connection, routes,
+  layout, client entry point, Vite config and npm packages.
+- **Platform models in the gem's namespace** (`VueScaffold::User`, `Group`,
+  `Membership`, `Permission`, `Session`, `Audit`, `Comment`, `Configuration`,
+  `Language`, `Translation`, `Menu`, `Help`), with their tables in the `admin`
+  PostgreSQL schema and UUIDv7 primary keys.
+
+### Requirements
+
+- Ruby 3.3+, Rails 8.1+, PostgreSQL.
+
+[Unreleased]: https://github.com/vtt/vue_scaffold/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vtt/vue_scaffold/releases/tag/v0.1.0

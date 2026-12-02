@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Group class
-# (class Group < ApplicationRecord; include VueScaffold::Models::Group; end).
+# Platform model: the behaviour of VueScaffold::Group
+# (app/models/vue_scaffold/group.rb includes it).
 module VueScaffold::Models::Group
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

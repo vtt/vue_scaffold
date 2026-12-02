@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Comment class
-# (class Comment < ApplicationRecord; include VueScaffold::Models::Comment; end).
+# Platform model: the behaviour of VueScaffold::Comment
+# (app/models/vue_scaffold/comment.rb includes it).
 module VueScaffold::Models::Comment
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

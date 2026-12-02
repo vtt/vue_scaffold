@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Help class
-# (class Help < ApplicationRecord; include VueScaffold::Models::Help; end).
+# Platform model: the behaviour of VueScaffold::Help
+# (app/models/vue_scaffold/help.rb includes it).
 module VueScaffold::Models::Help
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

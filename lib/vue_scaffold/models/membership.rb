@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Membership class
-# (class Membership < ApplicationRecord; include VueScaffold::Models::Membership; end).
+# Platform model: the behaviour of VueScaffold::Membership
+# (app/models/vue_scaffold/membership.rb includes it).
 module VueScaffold::Models::Membership
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

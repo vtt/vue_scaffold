@@ -1,5 +1,5 @@
-# Platform model: include into the host app's User class
-# (class User < ApplicationRecord; include VueScaffold::Models::User; end).
+# Platform model: the behaviour of VueScaffold::User
+# (app/models/vue_scaffold/user.rb includes it).
 module VueScaffold::Models::User
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

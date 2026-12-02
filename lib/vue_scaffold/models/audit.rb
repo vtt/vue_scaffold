@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Audit class
-# (class Audit < ApplicationRecord; include VueScaffold::Models::Audit; end).
+# Platform model: the behaviour of VueScaffold::Audit
+# (app/models/vue_scaffold/audit.rb includes it).
 module VueScaffold::Models::Audit
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

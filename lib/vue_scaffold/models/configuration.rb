@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Configuration class
-# (class Configuration < ApplicationRecord; include VueScaffold::Models::Configuration; end).
+# Platform model: the behaviour of VueScaffold::Configuration
+# (app/models/vue_scaffold/configuration.rb includes it).
 #
 # A setting's value is stored as a string; its category says what it holds:
 # boolean, integer, float, string or json. The value is checked against the

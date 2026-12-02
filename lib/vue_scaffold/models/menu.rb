@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Menu class
-# (class Menu < ApplicationRecord; include VueScaffold::Models::Menu; end).
+# Platform model: the behaviour of VueScaffold::Menu
+# (app/models/vue_scaffold/menu.rb includes it).
 module VueScaffold::Models::Menu
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

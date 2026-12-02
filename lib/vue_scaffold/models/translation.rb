@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Translation class
-# (class Translation < ApplicationRecord; include VueScaffold::Models::Translation; end).
+# Platform model: the behaviour of VueScaffold::Translation
+# (app/models/vue_scaffold/translation.rb includes it).
 module VueScaffold::Models::Translation
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable

@@ -1,5 +1,5 @@
-# Platform model: include into the host app's Permission class
-# (class Permission < ApplicationRecord; include VueScaffold::Models::Permission; end).
+# Platform model: the behaviour of VueScaffold::Permission
+# (app/models/vue_scaffold/permission.rb includes it).
 module VueScaffold::Models::Permission
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable
