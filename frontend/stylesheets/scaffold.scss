@@ -35,6 +35,8 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-on-shadow: 1px 1px 3px #000;
   --vs-theme-on-hover: #FFE3B1;     /* a navbar link under the mouse */
   --vs-theme-phone-menu: aliceblue; /* the navbar's menu on phones */
+  --vs-theme-close: #40a71b;        /* close and pop-out buttons of nested lists and panels */
+  --vs-theme-close-hover: #2d840e;
 }
 [data-vs-theme="gold"] {
   --vs-theme-dark: #8C6A10;
@@ -186,6 +188,8 @@ a { color: var(--vs-theme-link); }
   --vs-theme-on-shadow: none;
   --vs-theme-on-hover: #9CC7F0;
   --vs-theme-phone-menu: #1C2027;
+  --vs-theme-close: #3A4450;
+  --vs-theme-close-hover: #4B5766;
   color-scheme: dark;              /* native scrollbars, date pickers, checkboxes */
 }
 [data-vs-theme="dark"] body,

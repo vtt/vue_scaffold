@@ -346,7 +346,7 @@ body.vs-window-moving * {
 /* the same size as the close button (.vs-close) everywhere: in rem, not
    the size of the text around it (a window, a docked row, a title) */
 .vs-popout {
-  background-color: #40a71b;
+  background-color: var(--vs-theme-close);
   border: none;
   color: #fff;
   cursor: pointer;
@@ -360,6 +360,6 @@ body.vs-window-moving * {
   width: 1.65rem;
 }
 .vs-popout:hover {
-  background-color: #2d840e;
+  background-color: var(--vs-theme-close-hover);
 }
 </style>

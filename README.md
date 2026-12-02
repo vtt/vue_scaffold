@@ -2485,6 +2485,8 @@ first paint the right colors; the install generator writes it.
   --vs-theme-on-shadow: 1px 1px 3px #000;
   --vs-theme-on-hover: #D6F5F2;    /* a navbar link under the mouse */
   --vs-theme-phone-menu: #E8F5F3;  /* the navbar's menu on phones */
+  --vs-theme-close: #17837F;       /* close and pop-out buttons of nested lists and panels */
+  --vs-theme-close-hover: #0F5F5C;
 }
 ```
 

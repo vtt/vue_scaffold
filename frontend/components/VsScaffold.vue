@@ -1503,7 +1503,7 @@ table tr > td.vs-center {
 /* in rem: one size everywhere (a button's em is the browser's button font
    size, not the text around it); the pop-out button (.vs-popout) matches */
 .vs-close {
-  background-color: #40a71b;
+  background-color: var(--vs-theme-close);
   border: none;
   cursor: pointer;
   height: 1.65rem;
@@ -1516,7 +1516,7 @@ table tr > td.vs-center {
   display: inline-block;
 }
 .vs-close:hover {
-  background-color: #2d840e;
+  background-color: var(--vs-theme-close-hover);
 }
 .vs-close::before,
 .vs-close::after {
