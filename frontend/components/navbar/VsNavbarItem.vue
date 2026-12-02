@@ -4,7 +4,7 @@
       <span v-if="data.icon" class="icon"><i class="fas" :class="current_theme ? 'fa-check' : data.icon"></i></span>
       <span>{{ data.label }}</span>
     </a>
-    <a v-if="data.items" class="vs-navbar-toggle" :aria-expanded="expanded" @click.prevent.stop="expanded = !expanded"><i class="fas" :class="expanded ? 'fa-chevron-up' : 'fa-chevron-down'"></i></a>
+    <a v-if="data.items" class="vs-navbar-toggle" :aria-expanded="expanded" @click.prevent.stop="expanded = !expanded"><i class="fas" :class="expanded ? 'fa-caret-up' : 'fa-caret-down'"></i></a>
     <div v-if="data.items" class="vs-navbar-group" :class="{ 'vs-navbar-measuring': measuring }" :style="offset" ref="group">
       <vs-navbar-item @navigate="(data, event) => $emit('navigate', data, event)" v-for="(item,index) in data.items" :data="item" :key="'item_' + index"></vs-navbar-item>
     </div>
@@ -177,13 +177,20 @@
     flex-wrap: wrap;
     align-items: center;
   }
+  /* the label is as wide as its text (it opens the menu's screen); the
+     rest of the row, up to the caret, expands the group */
   .vs-navbar-item-nesting > .vs-navbar-link {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
   }
   .vs-navbar-toggle {
-    display: block;
+    display: flex;
+    flex: 1 1 auto;
+    align-self: stretch;
+    align-items: center;
+    justify-content: flex-end;
     padding: 0.35rem 0.9rem;
     color: inherit;
+    font-size: 1.2em;
   }
   .vs-navbar-item-nesting > .vs-navbar-group {
     display: none;
