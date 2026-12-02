@@ -1,0 +1,141 @@
+// The context menu (VsContextMenu): what each kind of item sends, the confirm
+// dialog, the preview before a restore, and uploads.
+import { describe, it, expect, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { reactive } from 'vue'
+import VsContextMenu from '../../frontend/components/VsContextMenu.vue'
+import { createGlobals } from '../../frontend/globals'
+
+function setup(items, answers = []) {
+  const { $dialog, $i18n } = createGlobals()
+  $dialog.data = reactive({})
+  const $http = vi.fn((options) => Promise.resolve(answers.length ? answers.shift() : { data: {} }))
+  const data = reactive({ visible: true, x: 10, y: 10, items })
+  const wrapper = mount(VsContextMenu, {
+    props: { data, vsid: 'view-1' },
+    global: { config: { globalProperties: { $http, $dialog, $i18n } } }
+  })
+  const item = (label) => wrapper.findAll('a.dropdown-item').find((a) => a.text().includes(label))
+  return { wrapper, $http, $dialog, item }
+}
+
+// a confirm dialog's buttons call their action with [event, finish]
+const confirmYes = ($dialog, finish = () => {}) => $dialog.data.resolve.action([ {}, finish ])
+const confirmNo = ($dialog, finish = () => {}) => $dialog.data.reject.action([ {}, finish ])
+
+describe('VsContextMenu', () => {
+  it('shows headers, items (disabled ones marked) and dividers', () => {
+    const { wrapper } = setup([
+      { header: 'Big project' },
+      { label: 'Edit', icon: 'fa-edit', action: { method: 'GET', url: '/en/projects/:id/edit', id: 7 } },
+      { divider: true },
+      { label: 'Delete', disabled: true, action: { method: 'DELETE', url: '/en/projects/:id', id: 7 } }
+    ])
+    expect(wrapper.find('.vs-contextmenu-header').text()).toBe('Big project')
+    const links = wrapper.findAll('a.dropdown-item')
+    expect(links.map((a) => a.text())).toEqual([ 'Edit', 'Delete' ])
+    expect(links[0].attributes('disabled')).toBeUndefined()
+    expect(links[1].attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('hr')).toHaveLength(1)
+  })
+
+  it('sends an action with the record id in its URL, params for a GET and a body otherwise', async () => {
+    const { wrapper, $http, item } = setup([
+      { label: 'Show', action: { method: 'GET', url: '/en/projects/:id', id: 7, params: { _nesting_: { parent: 'x' } } } },
+      { label: 'Archive', action: { method: 'POST', url: '/en/projects/:id/archive', id: 7, params: { reason: 'old' } } }
+    ])
+    await item('Show').trigger('click')
+    expect($http).toHaveBeenLastCalledWith({ method: 'GET', url: '/en/projects/7', headers: { 'vs-id': 'view-1' }, params: { _nesting_: { parent: 'x' } } })
+    await item('Archive').trigger('click')
+    expect($http).toHaveBeenLastCalledWith({ method: 'POST', url: '/en/projects/7/archive', headers: { 'vs-id': 'view-1' }, data: { reason: 'old' } })
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('runs a client action (perform) and closes', async () => {
+    const perform = vi.fn()
+    const { wrapper, $http, item } = setup([ { label: 'Copy link', perform } ])
+    await item('Copy link').trigger('click')
+    expect(perform).toHaveBeenCalledOnce()
+    expect($http).not.toHaveBeenCalled()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('asks before an action marked confirm, and sends it only when confirmed', async () => {
+    const { $http, $dialog, item } = setup([
+      { label: 'Delete', action: { method: 'DELETE', url: '/en/projects/:id', id: 7, confirm: true, confirm_text: 'Delete Big project?' } }
+    ])
+    await item('Delete').trigger('click')
+    expect($dialog.data).toMatchObject({ label: 'Confirmation: Delete', text: 'Delete Big project?', css_class: 'is-danger', visible: true })
+    expect($http).not.toHaveBeenCalled()
+
+    const finish = vi.fn()
+    confirmYes($dialog, finish)
+    await flushPromises()
+    expect($http).toHaveBeenCalledWith(expect.objectContaining({ method: 'DELETE', url: '/en/projects/7' }))
+    expect(finish).toHaveBeenCalledOnce()
+  })
+
+  it('a refused confirmation sends nothing', async () => {
+    const { $http, $dialog, item } = setup([ { label: 'Delete', action: { method: 'DELETE', url: '/en/projects/:id', id: 7, confirm: true } } ])
+    await item('Delete').trigger('click')
+    const finish = vi.fn()
+    confirmNo($dialog, finish)
+    await flushPromises()
+    expect($http).not.toHaveBeenCalled()
+    expect(finish).toHaveBeenCalledOnce() // the dialog closes
+  })
+
+  it('a batch confirmation lists the selected records', async () => {
+    const { $dialog, item } = setup([
+      { label: 'Delete', action: { method: 'POST', url: '/en/projects/batch', type: 'batch', confirm: true, params: { _batch_: [ { id: 1, label: 'Big' }, { id: 2, label: 'Small' } ] } } }
+    ])
+    await item('Delete').trigger('click')
+    expect($dialog.data.label).toBe('Confirmation: Delete (Batch)')
+    expect($dialog.data.text).toBe('<ol><li>Big</li><li>Small</li></ol>')
+  })
+
+  describe('preview (restoring a version)', () => {
+    const restore = { label: 'Restore', action: { method: 'POST', url: '/en/audits/:id/restore', id: 'a1', preview: true, params: { item: 'x' } } }
+
+    it('asks what would change, confirms with that answer, then restores the version the preview saw', async () => {
+      const preview = { data: { _preview_: { changes: true, text: '<p>name: Old → New</p>', lock_version: 4 } } }
+      const { $http, $dialog, item } = setup([ restore ], [ preview ])
+      await item('Restore').trigger('click')
+      expect($http).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', url: '/en/audits/a1/restore', data: { item: 'x', _preview_: true } }))
+      await flushPromises()
+      expect($dialog.data).toMatchObject({ label: 'Confirmation: Restore', text: '<p>name: Old → New</p>', css_class: 'is-danger', visible: true })
+
+      confirmYes($dialog)
+      await flushPromises()
+      expect($http).toHaveBeenLastCalledWith(expect.objectContaining({ data: { item: 'x', _item_lock_version_: 4 } }))
+      expect($http).toHaveBeenCalledTimes(2)
+    })
+
+    it('only tells when there is nothing to restore', async () => {
+      const preview = { data: { _preview_: { changes: false, text: 'Already the current version' } } }
+      const { $http, $dialog, item } = setup([ restore ], [ preview ])
+      await item('Restore').trigger('click')
+      await flushPromises()
+      expect($dialog.data).toMatchObject({ text: 'Already the current version', css_class: 'is-info', resolve: null })
+      expect($http).toHaveBeenCalledOnce()
+    })
+  })
+
+  it('uploads the chosen files with the action params (objects as JSON, empty ones left out)', async () => {
+    const { wrapper, $http } = setup([
+      { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import', params: { _nesting_: { parent: 'groups', id: 3 }, overwrite: true, none: null } } }
+    ])
+    const input = wrapper.find('input[type=file]')
+    const file = new File([ '{}' ], 'projects.json', { type: 'application/json' })
+    Object.defineProperty(input.element, 'files', { value: [ file ] })
+    await input.trigger('change')
+    const options = $http.mock.calls[0][0]
+    expect(options).toMatchObject({ method: 'POST', url: '/en/projects/import', headers: { 'Content-Type': 'multipart/form-data', 'vs-id': 'view-1' } })
+    const form = options.data
+    expect(form.get('files[]').name).toBe('projects.json')
+    expect(form.get('_nesting_')).toBe('{"parent":"groups","id":3}')
+    expect(form.get('overwrite')).toBe('true')
+    expect(form.has('none')).toBe(false)
+  })
+})

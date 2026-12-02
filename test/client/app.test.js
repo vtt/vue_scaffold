@@ -1,0 +1,126 @@
+// The app shell (App.vue): the color theme on <html>, client settings, and
+// what it takes from every response (status line, messages, translations).
+// Its screens are stubbed; requests go through a real axios with a fake adapter.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { shallowMount, flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import axios from 'axios'
+import App from '../../frontend/App.vue'
+import VsNavbar from '../../frontend/components/VsNavbar.vue'
+import { createGlobals } from '../../frontend/globals'
+
+// The only components that import the gem's peer packages (tiptap, qrious),
+// which this repo doesn't install (.npmrc): never shown in these tests.
+vi.mock('../../frontend/components/VsEditor.vue', () => ({ default: { name: 'vs-editor', render: () => null } }))
+vi.mock('../../frontend/components/inputs/VsInputOTP.vue', () => ({ default: { name: 'vs-input-otp', render: () => null } }))
+
+function setup({ answer, settingsMeta } = {}) {
+  document.head.innerHTML = settingsMeta ? `<meta name="vs-settings" content='${settingsMeta}'>` : ''
+  const globals = createGlobals()
+  const adapter = vi.fn(answer || ((config) => Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config })))
+  globals.$http = axios.create({ adapter })
+  const wrapper = shallowMount(App, { global: { config: { globalProperties: globals } } })
+  return { wrapper, globals, adapter }
+}
+
+const ok = (data, headers = {}) => (config) => Promise.resolve({ data, status: 200, statusText: 'OK', headers, config })
+
+describe('App', () => {
+  beforeEach(() => document.documentElement.setAttribute('data-vs-theme', 'blue')) // what the server rendered
+
+  describe('color theme', () => {
+    it("leaves the server's theme until the user's choice is known", async () => {
+      const { globals } = setup()
+      globals.$util.shared.settings.site_theme = 'gold'
+      await nextTick()
+      expect(document.documentElement.getAttribute('data-vs-theme')).toBe('blue')
+    })
+
+    it("shows the user's own theme, else the site's", async () => {
+      const { globals } = setup()
+      Object.assign(globals.$util.shared.settings, { user_theme: null, site_theme: 'gold' })
+      await nextTick()
+      expect(document.documentElement.getAttribute('data-vs-theme')).toBe('gold')
+      globals.$util.shared.settings.user_theme = 'dark'
+      await nextTick()
+      expect(document.documentElement.getAttribute('data-vs-theme')).toBe('dark')
+    })
+
+    it('takes the theme the navbar receives with the navigation, or after one is chosen (_theme_)', async () => {
+      const globals = createGlobals()
+      const answers = [
+        { _navbar_: { cache_key: 'n1', items: [], theme: { user: null, site: 'forest' } } },
+        { _theme_: { user: 'burgundy', site: 'forest' } }
+      ]
+      globals.$http = axios.create({ adapter: (config) => Promise.resolve({ data: answers.shift(), status: 200, headers: {}, config }) })
+      shallowMount(App, { global: { config: { globalProperties: globals } } })
+      shallowMount(VsNavbar, { global: { config: { globalProperties: globals } } })
+      await globals.$http.get('/en/projects')
+      await nextTick()
+      expect(document.documentElement.getAttribute('data-vs-theme')).toBe('forest')
+      await globals.$http.put('/en/users/theme', { name: 'burgundy' })
+      await nextTick()
+      expect(document.documentElement.getAttribute('data-vs-theme')).toBe('burgundy')
+    })
+  })
+
+  describe('client settings', () => {
+    it('reads them from the page, and applies changes pushed by the server at once', () => {
+      const { globals } = setup({ settingsMeta: '{"panel_popout":true}' })
+      expect(globals.$util.shared.settings.panel_popout).toBe(true)
+      window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'settings', settings: { panel_popout: false } } }))
+      expect(globals.$util.shared.settings.panel_popout).toBe(false)
+    })
+  })
+
+  describe('responses', () => {
+    it('shows the status line, keeping earlier ones as history', async () => {
+      const { wrapper, globals, adapter } = setup()
+      adapter.mockImplementation(ok({}, { 'vs-status': 'Displaying projects', 'vs-user': 'admin', 'vs-xhr': String(Date.now()) }))
+      await globals.$http.get('/en/projects')
+      adapter.mockImplementation(ok({}, { 'vs-status': 'Project saved', 'vs-user': 'admin' }))
+      await globals.$http.put('/en/projects/1', {})
+      const status = wrapper.vm.status
+      expect(status).toMatchObject({ success: true, message: 'Project saved', user: 'admin' })
+      expect(status.history.map((h) => h.message)).toEqual([ 'Displaying projects' ])
+    })
+
+    it('marks a failed request in the status line', async () => {
+      const { wrapper, globals, adapter } = setup()
+      adapter.mockImplementation((config) => Promise.reject(Object.assign(new Error('409'), {
+        config, response: { status: 409, data: {}, headers: { 'vs-status': 'Changed by someone else', 'vs-user': 'admin' } }
+      })))
+      await globals.$http.put('/en/projects/1', {}).catch(() => {})
+      expect(wrapper.vm.status).toMatchObject({ success: false, message: 'Changed by someone else' })
+    })
+
+    it('shows a message the server sends (_message_), and merges translations (_i18n_) and the locale', async () => {
+      const { globals, adapter } = setup()
+      adapter.mockImplementation(ok({ _message_: { label: 'Restored', text: 'The project was restored', css_class: 'is-success' }, _i18n_: { scaffold: { buttons: { save: 'Sichern' } } } }, { 'vs-locale': 'de' }))
+      await globals.$http.post('/en/audits/1/restore', {})
+      expect(globals.$dialog.data).toMatchObject({ label: 'Restored', text: 'The project was restored', css_class: 'is-success', visible: true })
+      expect(globals.$i18n.translate('scaffold', 'buttons.save', 'Save')).toBe('Sichern')
+      expect(globals.$i18n.locale).toBe('de')
+    })
+
+    it('stamps requests with the translations version and a no-cache parameter', async () => {
+      const { globals, adapter } = setup()
+      globals.$i18n.data.cache_key = 't7'
+      await globals.$http.get('/en/projects')
+      const config = adapter.mock.calls.at(-1)[0]
+      expect(config.headers['vs-i18n-cache-key']).toBe('t7')
+      expect(config.params._xhr_).toEqual(expect.any(Number))
+    })
+  })
+
+  it('navigating loads the screen and adds it to the browser history', async () => {
+    const { wrapper, adapter } = setup()
+    adapter.mockImplementation(ok({ _scaffold_: { config: {} }, _execjs_: null }))
+    const push = vi.spyOn(history, 'pushState')
+    wrapper.vm.navigate({ url: '/en/projects', label: 'Projects', display: 0 }, {})
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith('Projects', 'Projects', '/en/projects')
+    expect(wrapper.vm.view).toBe('scaffold')
+    expect(wrapper.vm.scaffold).toMatchObject({ url: '/en/projects', prefetch: { scaffold: { config: {} } } })
+  })
+})

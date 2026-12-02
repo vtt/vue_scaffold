@@ -2969,7 +2969,7 @@ run as written.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs them on every push to
 `main` and every pull request, on Ruby 3.3 and 3.4 with PostgreSQL 16, 17
-and 18, so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
+and 18 (and the client's tests below in a job of their own), so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
 gem's `admin.vs_uuidv7()`. Tables a test creates take their id default from
 `VueScaffold::AuditPartitions.uuidv7_sql`, never a hard-coded `uuidv7()`.
 
@@ -2980,6 +2980,25 @@ alter the output, record them again and review the diff:
 ```sh
 SNAPSHOT_UPDATE=1 bin/test test/integration/scaffold_read_test.rb test/integration/scaffold_write_test.rb
 ```
+
+The Vue client has tests of its own in `test/client`, run with
+[Vitest](https://vitest.dev) in jsdom (no browser or Rails server needed):
+
+```sh
+npm install
+npm test             # once
+npm run test:watch   # again on every change
+```
+
+They cover the socket transport (`frontend/transport.js`: queuing until the
+socket connects, the fallback to HTTP, the login dialog's 401, repeating GETs
+after a dropped connection, live signals and watched models), the global
+helpers, pop-out windows (opening size, following the content's height,
+sizes set by hand), the context menu (confirmations, the preview before a
+restore, uploads), form inputs (validation, password masking, durations) and
+the app shell (color theme, client settings, the status line and messages).
+They import the components straight from `frontend/`, with the server played
+by a fake ActionCable consumer or a stubbed axios adapter.
 
 Tests of how an app uses the gem (its models, screens and data) belong in
 the app.
