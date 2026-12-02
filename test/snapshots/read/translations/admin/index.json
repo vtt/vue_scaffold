@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 380",
+  "status_text": "Displaying translations 1-25 of 398",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,6 +242,942 @@
           },
           "key": {
             "style": null,
+            "value": "security.actions.approve"
+          },
+          "value": {
+            "style": null,
+            "value": "Approve"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.actions.approve",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.actions.pending_requests"
+          },
+          "value": {
+            "style": null,
+            "value": "Pending group requests"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.actions.pending_requests",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:3>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.actions.reject"
+          },
+          "value": {
+            "style": null,
+            "value": "Reject"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.actions.reject",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:4>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.errors.request_not_approved"
+          },
+          "value": {
+            "style": null,
+            "value": "can only be set once the join request is approved"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.errors.request_not_approved",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_approved"
+          },
+          "value": {
+            "style": null,
+            "value": "Request Approved"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_approved",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:6>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_approved_subject"
+          },
+          "value": {
+            "style": null,
+            "value": "You have joined the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_approved_subject",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_approved_text"
+          },
+          "value": {
+            "style": null,
+            "value": "Your request to join the group '%{group}' was approved."
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_approved_text",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:8>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_rejected"
+          },
+          "value": {
+            "style": null,
+            "value": "Request Declined"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_rejected",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:9>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_rejected_subject"
+          },
+          "value": {
+            "style": null,
+            "value": "Your request to join the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_rejected_subject",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:10>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_rejected_text"
+          },
+          "value": {
+            "style": null,
+            "value": "Your request to join the group '%{group}' was declined."
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_rejected_text",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:11>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_request"
+          },
+          "value": {
+            "style": null,
+            "value": "Request to Join a Group"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_request",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:12>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_request_subject"
+          },
+          "value": {
+            "style": null,
+            "value": "Request to join the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_request_subject",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:13>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.join_request_text"
+          },
+          "value": {
+            "style": null,
+            "value": "Sign in to approve or reject it under Pending group requests."
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.join_request_text",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:14>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.mailers.open_site"
+          },
+          "value": {
+            "style": null,
+            "value": "Open the site"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.mailers.open_site",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.status.approved"
+          },
+          "value": {
+            "style": null,
+            "value": "Approved '%{user}' joining the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.status.approved",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:16>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.status.rejected"
+          },
+          "value": {
+            "style": null,
+            "value": "Rejected '%{user}' joining the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.status.rejected",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:17>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.status.requested"
+          },
+          "value": {
+            "style": null,
+            "value": "Requested to join the group '%{group}'"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.status.requested",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:18>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "security.texts.join_group_confirm"
+          },
+          "value": {
+            "style": null,
+            "value": "Ask this group's managers to let you join? You can ask only once."
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : security.texts.join_group_confirm",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:19>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
             "value": "activerecord.attributes.audit.children"
           },
           "value": {
@@ -287,7 +1223,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:2>",
+          "id": "<uuid:20>",
           "language": {
             "style": null,
             "value": "en"
@@ -339,7 +1275,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:3>",
+          "id": "<uuid:21>",
           "language": {
             "style": null,
             "value": "en"
@@ -391,7 +1327,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:4>",
+          "id": "<uuid:22>",
           "language": {
             "style": null,
             "value": "en"
@@ -443,7 +1379,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:5>",
+          "id": "<uuid:23>",
           "language": {
             "style": null,
             "value": "en"
@@ -495,7 +1431,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:6>",
+          "id": "<uuid:24>",
           "language": {
             "style": null,
             "value": "en"
@@ -547,7 +1483,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:7>",
+          "id": "<uuid:25>",
           "language": {
             "style": null,
             "value": "en"
@@ -597,949 +1533,13 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
-        },
-        {
-          "id": "<uuid:8>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.errors.messages.restrict_dependent_destroy.has_one"
-          },
-          "value": {
-            "style": null,
-            "value": "Cannot delete record because a dependent %{record} exists"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.errors.messages.restrict_dependent_destroy.has_one",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:9>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.audit.one"
-          },
-          "value": {
-            "style": null,
-            "value": "Audit"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.audit.one",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:10>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.audit.other"
-          },
-          "value": {
-            "style": null,
-            "value": "Audits"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.audit.other",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:11>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.comment.one"
-          },
-          "value": {
-            "style": null,
-            "value": "Comment"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.comment.one",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:12>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.comment.other"
-          },
-          "value": {
-            "style": null,
-            "value": "Comments"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.comment.other",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:13>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.expunge"
-          },
-          "value": {
-            "style": null,
-            "value": "Expunge"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.expunge",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:14>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.expunge_all"
-          },
-          "value": {
-            "style": null,
-            "value": "Expunge all"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.expunge_all",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:15>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.recover"
-          },
-          "value": {
-            "style": null,
-            "value": "Recover"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.recover",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:16>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.recyclebin"
-          },
-          "value": {
-            "style": null,
-            "value": "Recycle Bin"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.recyclebin",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:17>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.restore"
-          },
-          "value": {
-            "style": null,
-            "value": "Restore"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.restore",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:18>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.created"
-          },
-          "value": {
-            "style": null,
-            "value": "created"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.created",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:19>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.deleted"
-          },
-          "value": {
-            "style": null,
-            "value": "deleted"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.deleted",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:20>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.details"
-          },
-          "value": {
-            "style": null,
-            "value": "Details"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.details",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:21>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.expunged"
-          },
-          "value": {
-            "style": null,
-            "value": "expunged"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.expunged",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:22>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.recovered"
-          },
-          "value": {
-            "style": null,
-            "value": "recovered"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.recovered",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:23>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.restored"
-          },
-          "value": {
-            "style": null,
-            "value": "restored"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.restored",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:24>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.security"
-          },
-          "value": {
-            "style": null,
-            "value": "security"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.security",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:25>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.events.updated"
-          },
-          "value": {
-            "style": null,
-            "value": "updated"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.events.updated",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 380,
+        "total": 398,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

@@ -12,10 +12,6 @@
         "style": null,
         "value": null
       },
-      "enabled": {
-        "style": null,
-        "value": true
-      },
       "permissions": {
         "style": null,
         "value": 7,
@@ -45,6 +41,7 @@
         "link": false
       },
       "_actions_": {
+        "join": false,
         "show": true
       },
       "_label_": "Projects: Apollo",

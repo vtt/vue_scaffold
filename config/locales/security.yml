@@ -8,14 +8,18 @@ en:
   security:
     actions:
       add_user: Add user
+      approve: Approve
       join_group: Request to join group
       login: Sign in
       logout: Logout
+      pending_requests: Pending group requests
+      reject: Reject
       reset_api_token: Reset API token
       simulate: Simulate user
       switch: Switch to
     errors:
       exceeds_parent_group: Exceeds what the parent group '%{group}' holds
+      request_not_approved: can only be set once the join request is approved
     labels:
       email: Email address
       enable_one_time_password: Enable one-time-password
@@ -30,6 +34,16 @@ en:
       recovery_email: Recovery email address
       reset_password_token: Reset password token
     mailers:
+      join_approved: Request Approved
+      join_approved_subject: "You have joined the group '%{group}'"
+      join_approved_text: "Your request to join the group '%{group}' was approved."
+      join_rejected: Request Declined
+      join_rejected_subject: "Your request to join the group '%{group}'"
+      join_rejected_text: "Your request to join the group '%{group}' was declined."
+      join_request: Request to Join a Group
+      join_request_subject: "Request to join the group '%{group}'"
+      join_request_text: Sign in to approve or reject it under Pending group requests.
+      open_site: Open the site
       notice_agent: Agent
       notice_ip: IP address
       notice_login: Login Notice from New Location
@@ -49,11 +63,15 @@ en:
     status:
       added_user: Added user '%{user_label}' to group '%{group_label}'
       api_token: Reset new API token for user '%{login}'
+      approved: "Approved '%{user}' joining the group '%{group}'"
+      rejected: "Rejected '%{user}' joining the group '%{group}'"
+      requested: "Requested to join the group '%{group}'"
     texts:
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
       group_join_title: Request to join group
       group_join_text: You will be notified by email once your request has been processed.
+      join_group_confirm: "Ask this group's managers to let you join? You can ask only once."
       immutable: Disable changes (eg. for 'oldstudent' user)
       login_disabled: Account disabled!
       login_failed: Invalid login or password

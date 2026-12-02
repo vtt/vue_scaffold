@@ -270,18 +270,8 @@ module VueScaffold
       items = []
       @records.each do |record|
         item = get_list_column_values(record)
-        # check authorization for member actions
-        actions = {}
-        batchable = false
-        @list_config['actions'].each do |k,v|
-          next if !v || k == 'mark' || (v['member'] != true && v['type'] != 'member')
-          if @model.respond_to?("#{k}_authorized_for?", true)
-            actions[k] = v['enabled'] == false ? false : @model.send("#{k}_authorized_for?", @user, record, { constraints: @query_ids, nesting: @nesting })
-          else
-            actions[k] = true
-          end
-          batchable = true if actions[k] && v['batch']
-        end
+        actions = member_actions_for(record)
+        batchable = actions.any? { |k, allowed| allowed && @list_config['actions'][k]['batch'] }
         item['_actions_'] = actions
         item['_label_'] = record.to_label
         item['_lock_version_'] = record.try(:lock_version)
@@ -595,6 +585,19 @@ module VueScaffold
       @list_config
     end
 
+    # The member actions the user may run on a row (its context menu).
+    def member_actions_for(record)
+      @list_config ||= filter_list_config
+      @list_config['actions'].each_with_object({}) do |(k, v), actions|
+        next if !v || k == 'mark' || (v['member'] != true && v['type'] != 'member')
+        actions[k] = if @model.respond_to?("#{k}_authorized_for?", true)
+          v['enabled'] == false ? false : @model.send("#{k}_authorized_for?", @user, record, { constraints: @query_ids, nesting: @nesting })
+        else
+          true
+        end
+      end
+    end
+
     def get_list_column_values(record)
       @list_config ||= filter_list_config
       # get count maps
@@ -610,6 +613,12 @@ module VueScaffold
       @list_config['list']['columns'].each do |col|
         if col == @nesting_parent_inverse_association_column
           @list_config['columns'][col]['association']['model'] ||= @nesting_parent_model.name
+          next
+        end
+        # a column this row keeps from the user (e.g. a group they have no
+        # access to shows only its name and description): blank
+        if record.respond_to?(:authorized_column_for?) && !record.authorized_column_for?(@user, 'read', col)
+          item[col] = { 'value' => '' }
           next
         end
         if respond_to?("#{@model.model_name.singular}_#{col}_column")  # model column value

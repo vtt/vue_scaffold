@@ -63,7 +63,9 @@ class ModelAuthorizationTest < ActiveSupport::TestCase
       refute model.authorized_for?(newbie, permission), "#{model} #{permission}"
       assert_equal 0, model.authorized_query(newbie, permission).count, "#{model} rows"
     end
-    assert_equal 0, VueScaffold::Group.authorized_query(newbie, 'read').count # list allowed but empty
+    # every enabled group is listed (to ask to join it), with none of its details
+    assert_equal VueScaffold::Group.unscoped.where(enabled: true).count, VueScaffold::Group.authorized_query(newbie, 'read').count
+    assert_equal 0, VueScaffold::Group.vs_detail_query(newbie).count
   end
 
   test 'disabled users are denied' do

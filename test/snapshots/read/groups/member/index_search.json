@@ -1,10 +1,21 @@
 {
   "status": 200,
-  "status_text": "Displaying group 1-1 of 1",
+  "status_text": "Displaying groups 1-3 of 3",
   "body": {
     "_scaffold_": {
       "config": {
         "actions": {
+          "join": {
+            "icon": "fa-door-open",
+            "label": "Request to join group",
+            "confirm": true,
+            "confirm_text": "Ask this group's managers to let you join? You can ask only once.",
+            "hidden": true,
+            "method": "POST",
+            "type": "member",
+            "enabled": true,
+            "url": "/en/groups/:id/join"
+          },
           "list": {
             "enabled": true,
             "type": "collection",
@@ -34,7 +45,6 @@
           "columns": [
             "name",
             "description",
-            "enabled",
             "permissions",
             "memberships",
             "audits",
@@ -165,16 +175,52 @@
         {
           "id": "<uuid:1>",
           "name": {
+            "style": null,
+            "value": "Projects: Administrators"
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "permissions": {
+            "value": ""
+          },
+          "memberships": {
+            "value": ""
+          },
+          "audits": {
+            "value": ""
+          },
+          "updated_by": {
+            "value": ""
+          },
+          "updated_at": {
+            "value": ""
+          },
+          "notes": {
+            "value": ""
+          },
+          "_actions_": {
+            "join": true,
+            "show": true
+          },
+          "_label_": "Projects: Administrators",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "name": {
             "style": "font-weight: 700; ",
             "value": "Projects: Apollo"
           },
           "description": {
             "style": null,
             "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
           },
           "permissions": {
             "style": null,
@@ -205,9 +251,50 @@
             "link": false
           },
           "_actions_": {
+            "join": false,
             "show": true
           },
           "_label_": "Projects: Apollo",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:3>",
+          "name": {
+            "style": null,
+            "value": "Translation: English"
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "permissions": {
+            "value": ""
+          },
+          "memberships": {
+            "value": ""
+          },
+          "audits": {
+            "value": ""
+          },
+          "updated_by": {
+            "value": ""
+          },
+          "updated_at": {
+            "value": ""
+          },
+          "notes": {
+            "value": ""
+          },
+          "_actions_": {
+            "join": true,
+            "show": true
+          },
+          "_label_": "Translation: English",
           "_lock_version_": 0,
           "_highlight_": false,
           "_scaffold_": null,
@@ -220,7 +307,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 1,
+        "total": 3,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

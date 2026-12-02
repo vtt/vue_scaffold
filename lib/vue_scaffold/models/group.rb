@@ -54,7 +54,10 @@ module VueScaffold::Models::Group
         ids = user.subordinate_group_ids
         ids.empty? ? self.none : self.unscoped.where(id: ids)
       when 'read'
-        self.unscoped.where("groups.id IN (with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id IN (select group_id from admin.memberships where enabled = true and user_id = '#{user.id}') UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups)")
+        # every enabled group is listed (to request joining it); only the
+        # groups the user has access to show more than their name and
+        # description (authorized_column_for?)
+        self.unscoped.where(enabled: true)
       else
         self.none
       end
@@ -69,6 +72,36 @@ module VueScaffold::Models::Group
       query.pluck(:id, :name)
     end
 
+    # The groups `user` has access to: theirs and the groups below them.
+    def accessible_ids(user)
+      return [] unless user.is_a?(VueScaffold::User)
+      user = user.simulated_user if user.simulated_user
+      VueScaffold.request_cache(:vs_accessible_group_ids, user.id) { user.group_ids(true) }
+    end
+
+    # Audit trail and comments: only of the groups the user has access to.
+    def vs_detail_query(user)
+      return authorized_query(user, 'read') if user.is_a?(VueScaffold::User) && (user.simulated_user || user).admin?
+      unscoped.where(id: accessible_ids(user))
+    end
+
+    # The enabled column is for site admins only (no one else sees a disabled group).
+    def authorized_column_for?(user, permission = 'read', col)
+      return false if col.to_s == 'enabled' && !(user.is_a?(VueScaffold::User) && (user.simulated_user || user).admin?)
+      super
+    end
+
+    # "Request to join": a signed-in user (not a site admin) on an enabled
+    # group they have never asked for or belonged to (a rejected request
+    # stays, so they cannot ask again).
+    def join_authorized_for?(user, record = nil, options = {})
+      return false unless user.is_a?(VueScaffold::User) && user.enabled
+      user = user.simulated_user if user.simulated_user
+      return false if user.admin? || user.immutable
+      return true unless record
+      record.enabled && !VueScaffold.request_cache(:vs_membership_group_ids, user.id) { VueScaffold::Membership.unscoped.where(user_id: user.id).pluck(:group_id) }.include?(record.id)
+    end
+
     # group managers and admins add users to their groups (and subgroups)
     def add_user_authorized_for?(user, record = nil, options ={})
       return false unless user.is_a?(VueScaffold::User)
@@ -80,7 +113,9 @@ module VueScaffold::Models::Group
       {
         menu: { name: 'security.groups', parent: 'security', i18n: 'activerecord.models.group,2', label: 'Groups', icon: 'fa-user-tag', order: 100 },
         actions: {
-          'add_user': { icon: 'fa-user-plus', label: :'security.actions.add_user', type: 'member' }
+          'add_user': { icon: 'fa-user-plus', label: :'security.actions.add_user', type: 'member' },
+          # hidden on groups the user already belongs to or asked for
+          'join': { icon: 'fa-door-open', label: :'security.actions.join_group', confirm: true, confirm_text: :'security.texts.join_group_confirm', hidden: true, method: 'POST', type: 'member' }
         },
         batch: { columns: [ :description, :enabled ] },
         create: {
@@ -111,7 +146,8 @@ module VueScaffold::Models::Group
     return false if user.immutable
     case permission.to_s
     when 'read'
-      true
+      # every enabled group (its details only where the user has access: authorized_column_for?)
+      self.enabled
     when 'create'
       # a child of a group the group admin administers (at any depth)
       !self.persisted? && self.parent_id.present? && user.administered_group_ids(true).include?(self.parent_id)
@@ -123,6 +159,14 @@ module VueScaffold::Models::Group
     else
       false
     end
+  end
+
+  # A group the user has no access to shows only its name and description.
+  def authorized_column_for?(user, permission = 'read', col)
+    return false unless super
+    return true if permission.to_s != 'read' || %w[name description].include?(col.to_s)
+    user = user.simulated_user if user.simulated_user
+    user.admin? || VueScaffold::Group.accessible_ids(user).include?(self.id)
   end
 
   # ids of this group and the groups above it
@@ -199,6 +243,22 @@ module VueScaffold::Models::Group
 
   # Custom scaffold actions (run inside VueScaffold::Handler).
   module ScaffoldActions
+    # Request to join the group: a pending membership, which grants nothing
+    # until one of the group's managers approves it; they are told by email.
+    def action_join
+      return halt(:not_found) unless @record
+      return unauthorized unless VueScaffold::Group.join_authorized_for?(@user, @record)
+      membership = VueScaffold::Membership.create!(user: @user, group: @record, role: VueScaffold::Membership::MEMBER,
+                                                   status: VueScaffold::Membership::PENDING, enabled: false)
+      VueScaffold::Membership.notify_request(membership)
+      Thread.current[:request_cache]&.delete([ :vs_membership_group_ids, @user.id ]) # the row no longer offers it
+      @status = I18n.t('security.status.requested', group: @record.name)
+      @json['_message_'] = { label: I18n.t('security.texts.group_join_title'), text: I18n.t('security.texts.group_join_text'), css_class: 'is-success' }
+      @json['_id_'] = @record.id
+      @json['item'] = get_list_column_values(@record).merge('_actions_' => member_actions_for(@record), '_lock_version_' => @record.lock_version, '_label_' => @record.to_label)
+      respond(@json, :created)
+    end
+
     def action_add_user
       if @verb == 'POST'
         status = :created

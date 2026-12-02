@@ -41,7 +41,7 @@ module VueScaffold::Models::Comment
           next if commentable_type == self.name # replies: reached from their thread below
           commentable_class = commentable_type.safe_constantize
           if commentable_class.respond_to?(:authorized_query) && !options[:descendants].include?(commentable_type)
-            sub_query = commentable_class.authorized_query(user, permission, options)
+            sub_query = permission.to_s == 'read' && commentable_class.respond_to?(:vs_detail_query) ? commentable_class.vs_detail_query(user) : commentable_class.authorized_query(user, permission, options)
             next if VueScaffold.denied_query?(sub_query)
             # attribute key: a 'comments.' hash key makes Rails alias joined admin.comments and breaks merges
             threads = threads.or(self.unscoped.where(commentable_type: commentable_type).where("comments.commentable_id IN (#{sub_query.select(:id).to_sql})"))

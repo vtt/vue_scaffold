@@ -4,6 +4,64 @@
   "body": {
     "_scaffold_": {
       "config": {
+        "actions": {
+          "list": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/memberships/recycle_list",
+            "order": 200,
+            "icon": "fa-sync",
+            "type": "collection",
+            "label": "Refresh"
+          },
+          "show": {
+            "enabled": true,
+            "method": "GET",
+            "url": "/en/memberships/:id/recycle_show",
+            "order": 300,
+            "icon": "fa-eye",
+            "type": "member",
+            "label": "Properties"
+          },
+          "expunge": {
+            "batch": true,
+            "enabled": true,
+            "confirm": true,
+            "method": "DELETE",
+            "url": "/en/memberships/:id/recycle_expunge",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "icon_batch": "fa-trash-alt",
+            "type": "member",
+            "label": "Expunge"
+          },
+          "expunge_all": {
+            "enabled": true,
+            "confirm": true,
+            "confirm_text": "Are you sure you want to empty the Recycle Bin?",
+            "method": "DELETE",
+            "url": "/en/memberships/recycle_expunge_all",
+            "order": 100,
+            "icon": "fa-trash-alt",
+            "type": "collection",
+            "label": "Expunge all"
+          },
+          "recover": {
+            "batch": true,
+            "enabled": true,
+            "method": "POST",
+            "url": "/en/memberships/:id/recycle_recover",
+            "order": 200,
+            "icon": "fa-trash-restore",
+            "icon_batch": "fa-trash-restore",
+            "type": "member",
+            "label": "Recover"
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          }
+        },
         "list": {
           "columns": [
             "group",
@@ -154,64 +212,6 @@
         "route_key": "memberships",
         "route_path": "/en/memberships/recycle_list",
         "label": "Recycle Bin (Memberships)",
-        "actions": {
-          "list": {
-            "enabled": true,
-            "method": "GET",
-            "url": "/en/memberships/recycle_list",
-            "order": 200,
-            "icon": "fa-sync",
-            "type": "collection",
-            "label": "Refresh"
-          },
-          "show": {
-            "enabled": true,
-            "method": "GET",
-            "url": "/en/memberships/:id/recycle_show",
-            "order": 300,
-            "icon": "fa-eye",
-            "type": "member",
-            "label": "Properties"
-          },
-          "expunge": {
-            "batch": true,
-            "enabled": true,
-            "confirm": true,
-            "method": "DELETE",
-            "url": "/en/memberships/:id/recycle_expunge",
-            "order": 100,
-            "icon": "fa-trash-alt",
-            "icon_batch": "fa-trash-alt",
-            "type": "member",
-            "label": "Expunge"
-          },
-          "expunge_all": {
-            "enabled": true,
-            "confirm": true,
-            "confirm_text": "Are you sure you want to empty the Recycle Bin?",
-            "method": "DELETE",
-            "url": "/en/memberships/recycle_expunge_all",
-            "order": 100,
-            "icon": "fa-trash-alt",
-            "type": "collection",
-            "label": "Expunge all"
-          },
-          "recover": {
-            "batch": true,
-            "enabled": true,
-            "method": "POST",
-            "url": "/en/memberships/:id/recycle_recover",
-            "order": 200,
-            "icon": "fa-trash-restore",
-            "icon_batch": "fa-trash-restore",
-            "type": "member",
-            "label": "Recover"
-          },
-          "mark": {
-            "enabled": true,
-            "type": ""
-          }
-        },
         "contextmenu_label": "Memberships"
       },
       "items": [],

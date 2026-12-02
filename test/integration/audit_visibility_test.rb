@@ -1,7 +1,7 @@
 require 'test_helper'
 
 # A user sees the audit trail of what they may read: the audits of records
-# their read rules cover, and the history of deleted records they could read
+# whose details their read rules show (vs_detail_query), and the history of deleted records they could read
 # where those records lived.
 class AuditVisibilityTest < ScaffoldTestCase
   setup do
@@ -26,7 +26,9 @@ class AuditVisibilityTest < ScaffoldTestCase
       VueScaffold::Audit.unscoped.find_each do |audit|
         klass = audit.item_type.safe_constantize
         next unless klass.respond_to?(:authorized_query) && klass.unscoped.exists?(id: audit.item_id)
-        readable = klass.authorized_query(u, 'read').exists?(id: audit.item_id)
+        # the records whose details they may see (every enabled group is
+        # listed, but only their own groups' history is shown)
+        readable = klass.vs_detail_query(u).exists?(id: audit.item_id)
         assert_equal readable, shown.include?(audit.id), "#{u.login}: audit of #{audit.item_type} #{audit.item_id} (#{audit.event})"
       end
     end

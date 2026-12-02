@@ -4,6 +4,132 @@
   "body": {
     "_scaffold_": {
       "config": {
+        "actions": {
+          "approve": {
+            "icon": "fa-check",
+            "label": "Approve",
+            "confirm": true,
+            "hidden": true,
+            "method": "POST",
+            "order": 1,
+            "type": "member",
+            "enabled": true,
+            "url": "/en/memberships/:id/approve"
+          },
+          "reject": {
+            "icon": "fa-ban",
+            "label": "Reject",
+            "confirm": true,
+            "hidden": true,
+            "method": "POST",
+            "order": 2,
+            "type": "member",
+            "enabled": true,
+            "url": "/en/memberships/:id/reject"
+          },
+          "create": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "create",
+            "method": "GET",
+            "url": "/en/memberships/new",
+            "icon": "fa-plus",
+            "label": "New",
+            "order": 100
+          },
+          "list": {
+            "enabled": true,
+            "type": "collection",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships",
+            "icon": "fa-sync",
+            "label": "Refresh",
+            "order": 200
+          },
+          "update": {
+            "enabled": true,
+            "batch": true,
+            "type": "member",
+            "permission": "update",
+            "method": "GET",
+            "batch_form": true,
+            "url": "/en/memberships/:id/edit",
+            "icon": "fa-edit",
+            "icon_batch": "fa-pen",
+            "label": "Edit",
+            "order": 100
+          },
+          "delete": {
+            "enabled": true,
+            "batch": true,
+            "confirm": true,
+            "type": "member",
+            "permission": "delete",
+            "method": "DELETE",
+            "url": "/en/memberships/:id",
+            "icon": "fa-trash",
+            "icon_batch": "fa-trash-alt",
+            "label": "Delete",
+            "order": 200
+          },
+          "show": {
+            "enabled": true,
+            "type": "member",
+            "permission": "read",
+            "method": "GET",
+            "url": "/en/memberships/:id",
+            "icon": "fa-eye",
+            "label": "Properties",
+            "order": 300
+          },
+          "mark": {
+            "enabled": true,
+            "type": ""
+          },
+          "serialize": {
+            "type": "member",
+            "batch": true,
+            "download": true,
+            "icon": "fa-file-export",
+            "icon_batch": "fa-file-export",
+            "label": "Export",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/memberships/:id/serialize"
+          },
+          "serialize_all": {
+            "type": "collection",
+            "download": true,
+            "icon": "fa-file-export",
+            "label": "Export all",
+            "order": 900,
+            "permission": "serialize",
+            "enabled": true,
+            "url": "/en/memberships/serialize_all"
+          },
+          "deserialize": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (keep existing records)",
+            "order": 910,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/memberships/deserialize"
+          },
+          "deserialize_overwrite": {
+            "type": "collection",
+            "upload": true,
+            "icon": "fa-file-import",
+            "label": "Import (overwrite existing records)",
+            "order": 911,
+            "permission": "deserialize",
+            "enabled": true,
+            "url": "/en/memberships/deserialize_overwrite"
+          }
+        },
         "list": {
           "columns": [
             "group",
@@ -148,110 +274,6 @@
         "label": "Memberships",
         "recycle": {
           "empty": true
-        },
-        "actions": {
-          "create": {
-            "enabled": true,
-            "type": "collection",
-            "permission": "create",
-            "method": "GET",
-            "url": "/en/memberships/new",
-            "icon": "fa-plus",
-            "label": "New",
-            "order": 100
-          },
-          "list": {
-            "enabled": true,
-            "type": "collection",
-            "permission": "read",
-            "method": "GET",
-            "url": "/en/memberships",
-            "icon": "fa-sync",
-            "label": "Refresh",
-            "order": 200
-          },
-          "update": {
-            "enabled": true,
-            "batch": true,
-            "type": "member",
-            "permission": "update",
-            "method": "GET",
-            "batch_form": true,
-            "url": "/en/memberships/:id/edit",
-            "icon": "fa-edit",
-            "icon_batch": "fa-pen",
-            "label": "Edit",
-            "order": 100
-          },
-          "delete": {
-            "enabled": true,
-            "batch": true,
-            "confirm": true,
-            "type": "member",
-            "permission": "delete",
-            "method": "DELETE",
-            "url": "/en/memberships/:id",
-            "icon": "fa-trash",
-            "icon_batch": "fa-trash-alt",
-            "label": "Delete",
-            "order": 200
-          },
-          "show": {
-            "enabled": true,
-            "type": "member",
-            "permission": "read",
-            "method": "GET",
-            "url": "/en/memberships/:id",
-            "icon": "fa-eye",
-            "label": "Properties",
-            "order": 300
-          },
-          "mark": {
-            "enabled": true,
-            "type": ""
-          },
-          "serialize": {
-            "type": "member",
-            "batch": true,
-            "download": true,
-            "icon": "fa-file-export",
-            "icon_batch": "fa-file-export",
-            "label": "Export",
-            "order": 900,
-            "permission": "serialize",
-            "enabled": true,
-            "url": "/en/memberships/:id/serialize"
-          },
-          "serialize_all": {
-            "type": "collection",
-            "download": true,
-            "icon": "fa-file-export",
-            "label": "Export all",
-            "order": 900,
-            "permission": "serialize",
-            "enabled": true,
-            "url": "/en/memberships/serialize_all"
-          },
-          "deserialize": {
-            "type": "collection",
-            "upload": true,
-            "icon": "fa-file-import",
-            "label": "Import (keep existing records)",
-            "order": 910,
-            "permission": "deserialize",
-            "enabled": true,
-            "url": "/en/memberships/deserialize"
-          },
-          "deserialize_overwrite": {
-            "type": "collection",
-            "upload": true,
-            "icon": "fa-file-import",
-            "label": "Import (overwrite existing records)",
-            "order": 911,
-            "permission": "deserialize",
-            "enabled": true,
-            "url": "/en/memberships/deserialize_overwrite"
-          }
         }
       },
       "items": [
@@ -300,6 +322,8 @@
             "link": true
           },
           "_actions_": {
+            "approve": false,
+            "reject": false,
             "update": true,
             "delete": true,
             "show": true,

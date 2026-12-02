@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 380",
+  "status_text": "Displaying translations 1-2 of 398",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.children"
+            "value": "security.actions.approve"
           },
           "value": {
             "style": null,
-            "value": "Details"
+            "value": "Approve"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.children",
+          "_label_": "en : security.actions.approve",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.updated_at"
+            "value": "security.actions.pending_requests"
           },
           "value": {
             "style": null,
-            "value": "Timestamp"
+            "value": "Pending group requests"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.updated_at",
+          "_label_": "en : security.actions.pending_requests",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 380,
+        "total": 398,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

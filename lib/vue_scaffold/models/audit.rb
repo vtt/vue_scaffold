@@ -59,7 +59,7 @@ module VueScaffold::Models::Audit
       return self.unscoped if user.admin?
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
         audited_models.reduce(self.none) do |query, model|
-          readable = model.authorized_query(user, 'read')
+          readable = model.respond_to?(:vs_detail_query) ? model.vs_detail_query(user) : model.authorized_query(user, 'read')
           unless VueScaffold.denied_query?(readable)
             ids = readable.unscope(:order).select(Arel.sql("#{model.quoted_table_name}.#{model.connection.quote_column_name(model.primary_key)}"))
             query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{ids.to_sql})"))

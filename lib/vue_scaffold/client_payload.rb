@@ -15,10 +15,20 @@ module VueScaffold::ClientPayload
     { label: I18n.t('scaffold.themes.label', default: 'Theme'), icon: 'fa-palette', enabled: true, display: 0, nohistory: true, url: nil, items: items }
   end
 
+  # "Pending group requests (n)": join requests the user may decide, opened
+  # as the Memberships list searched for pending ones.
+  def pending_requests_menu(count)
+    searching = { columns: { status: { operator: 'equals', value1: VueScaffold::Membership::PENDING.to_s, value2: '' } }, text: '' }
+    { label: "#{I18n.t('security.actions.pending_requests')} (#{count})", icon: 'fa-user-clock', enabled: true, display: 0, nohistory: false,
+      url: "#{VueScaffold::Membership.vs_collection_path}?_searching_=#{CGI.escape(searching.to_json)}" }
+  end
+
   def build(user:, current_user:, navbar_cache_key: nil, i18n_cache_key: nil)
     json = {}
     version = VueScaffold.config.cache_version.call
-    navbar_key = "#{I18n.locale}/#{version}/#{user.try(:login)}/#{user == current_user}/#{user.try(:authorization_cache_key)}/#{VueScaffold::Menu.unscoped.pluck(Arel.sql("count(*),max(updated_at)")).first.map(&:to_i).join('/')}"
+    # join requests to decide (the navbar changes when they come and go)
+    pending = user && (user.admin? || user.managing_group_ids.any?) ? VueScaffold::Membership.pending_requests_for(user).count : 0
+    navbar_key = "#{I18n.locale}/#{version}/#{user.try(:login)}/#{user == current_user}/#{user.try(:authorization_cache_key)}/#{pending}/#{VueScaffold::Menu.unscoped.pluck(Arel.sql("count(*),max(updated_at)")).first.map(&:to_i).join('/')}"
     json['_navbar_'] = VueScaffold.cache_fetch("navbar", navbar_key, current_user.try(:login)) do
       profile_menu = if user.nil?
         # a visitor: the profile answers 401, which opens the login dialog
@@ -27,7 +37,8 @@ module VueScaffold::ClientPayload
         { label: user.try(:name), icon: (user == current_user ? 'fa-user-cog' : 'fa-user-ninja'), enabled: true, display: 0, nohistory: true, url: VueScaffold::User.vs_collection_path('profile'),
           items: [ theme_menu, { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ] }
       end
-      { cache_key: navbar_key, start: VueScaffold::Menu.generate(user, VueScaffold::Menu.unscoped.where(enabled: true).to_a)[0] + [ profile_menu ] }
+      requests = pending.positive? ? [ pending_requests_menu(pending) ] : []
+      { cache_key: navbar_key, start: VueScaffold::Menu.generate(user, VueScaffold::Menu.unscoped.where(enabled: true).to_a)[0] + requests + [ profile_menu ] }
     end unless navbar_key == navbar_cache_key
     # the theme the page shows (not cached: it follows the user's choice and the site setting)
     json['_navbar_'] = json['_navbar_'].merge(theme: { user: VueScaffold.user_theme(current_user), site: VueScaffold.site_theme }) if json['_navbar_']
