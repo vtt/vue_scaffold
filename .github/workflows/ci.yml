@@ -55,7 +55,25 @@ jobs:
           bundler-cache: true
 
       - name: Run the tests
-        run: bin/test
+        run: |
+          set -o pipefail
+          bin/test 2>&1 | tee test-output.txt
+
+      # Each failing test as an annotation on the run's summary page (readable
+      # without opening the log): its name and the first lines of the message.
+      - name: Report failures
+        if: failure()
+        run: |
+          ruby -e '
+            blocks = File.read("test-output.txt").split(/^(?=(?:Failure|Error):$)/).select { |b| b.start_with?("Failure:", "Error:") }
+            blocks.first(20).each do |block|
+              lines = block.lines.map(&:rstrip).reject(&:empty?)
+              title = lines[1].to_s[0, 200]
+              body = lines[2, 12].to_a.join("%0A").gsub(":", "%3A")[0, 2000]
+              puts "::error title=#{title.gsub(":", "%3A").gsub(",", "%2C")}::#{body}"
+            end
+            puts "::error title=No Failure/Error blocks::#{File.read("test-output.txt").lines.last(15).join.gsub("\n", "%0A")}" if blocks.empty?
+          '
 
   client:
     name: Vue client
