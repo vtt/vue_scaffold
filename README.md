@@ -544,7 +544,7 @@ A name in a column list doesn't have to be a database column. Associations
 [column hook](#column-hooks-computed-values-and-custom-inputs)) work too.
 
 `scaffold :auditing` appends `audits`, `updated_by` and `updated_at` to the
-list and show views; `:commenting` appends a `notes` (Comments) column (see
+list and show views; `:commenting` appends a `notes` column, labeled Notes (see
 [Comments](#comments)).
 Permissible models get a `permissions` column in the list (hide it with
 `list: { permissions: false }`).
@@ -1415,9 +1415,12 @@ Clicking it opens the record's comments nested under the row:
   top of the thread. Deleting a comment deletes its replies, and both can be
   recovered from the recycle bin.
 
-The **Comments** screen (Maintenance menu) lists all the comments a user may
-read. New comments are added on their record, not there. Leave the column
-out with `list: { notes: false }`. In code: `record.notes`, and
+Each record's comments are in its **Notes** column (`scaffold.texts.notes`),
+so a model that also lists comments of its own, like Users (the comments a
+user wrote), doesn't show two Comments columns. The **Comments** screen
+(Maintenance menu) lists all the comments a user may read. New comments are
+added on their record, not there. Leave the column out with
+`list: { notes: false }`. In code: `record.notes`, and
 `VueScaffold::Comment.create!(commentable: record, text: '...')` (the author defaults to
 the signed-in user).
 

@@ -111,7 +111,7 @@ en:
       help: Help
       loading: loading...
       locale: Locale
-      notes: Comments
+      notes: Notes # the column of the comments on a record (:commenting); Comments is the model
       nothing: Nothing
       profile: Profile
       recyclebin: Recycle Bin

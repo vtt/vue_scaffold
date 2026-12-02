@@ -80,7 +80,7 @@
             "ui": "datetime"
           },
           "notes": {
-            "label": "Comments",
+            "label": "Notes",
             "ui": "string",
             "association": {
               "multiple": true,
