@@ -21,6 +21,10 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-link: #485fc7;         /* links (Bulma's) */
   --vs-theme-row: #E6F2FF;          /* every other row of a list */
   --vs-theme-row-marked: #b9cae2;   /* ... when marked */
+  --vs-theme-nested-odd: #ECFFE7;   /* nested lists, by depth: the first level */
+  --vs-theme-nested-odd-marked: #bddcb5;
+  --vs-theme-nested-even: #fafae0;  /* the second level */
+  --vs-theme-nested-even-marked: #e5e5b7;
 }
 [data-vs-theme="gold"] {
   --vs-theme-dark: #8C6A10;
@@ -34,6 +38,10 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-link: #8C6A10;
   --vs-theme-row: #F8EED3;
   --vs-theme-row-marked: #E5D3A1;
+  --vs-theme-nested-odd: #EDF2E1;   /* sage: the first nested level (and every other one below) */
+  --vs-theme-nested-odd-marked: #CBD9B0;
+  --vs-theme-nested-even: #E8ECF5;  /* slate: the second nested level */
+  --vs-theme-nested-even-marked: #C3CCE3;
 }
 a { color: var(--vs-theme-link); }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vs-theme-link); } /* dropdown chevrons */

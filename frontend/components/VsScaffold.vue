@@ -1408,16 +1408,16 @@
   background-color: var(--vs-theme-row-marked);
 }
 .vs-even > .vs-table-container > table > tbody > tr:nth-child(odd) {
-  background-color: #fafae0;
+  background-color: var(--vs-theme-nested-even);
 }
 .vs-even > .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) {
-  background-color: #e5e5b7;
+  background-color: var(--vs-theme-nested-even-marked);
 }
 .vs-odd > .vs-table-container > table > tbody > tr:nth-child(odd) {
-  background-color: #ECFFE7;
+  background-color: var(--vs-theme-nested-odd);
 }
 .vs-odd > .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) {
-  background-color: #bddcb5;
+  background-color: var(--vs-theme-nested-odd-marked);
 }
 .vs-header {
   display: flex;

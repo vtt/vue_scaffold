@@ -2434,8 +2434,8 @@ a shared ActionCable adapter (Redis or Solid Cable).
 The screens come in two color themes, **blue** (the default) and **gold**.
 The theme colors the navbar, pop-out windows, menu headers, the status bar's
 minimized windows, links and focus outlines, the link and info buttons, the
-striping of lists and the page background. Forms and messages keep their
-neutral colors, and nested lists keep their own stripes (which show the depth).
+striping of lists (nested lists alternate two more colors by depth) and the
+page background. Forms and messages keep their neutral colors.
 
 - The `site_theme` setting (Configurations) is the theme for everyone, signed
   in or not. Open pages follow a change at once.
@@ -2463,6 +2463,10 @@ first paint the right colors; the install generator writes it.
   --vs-theme-link: #0F5F5C;       /* links */
   --vs-theme-row: #E8F5F3;        /* every other row of a list */
   --vs-theme-row-marked: #BFDFDB; /* ... when marked */
+  --vs-theme-nested-odd: #F3F0E4;  /* nested lists, by depth: the first level */
+  --vs-theme-nested-odd-marked: #DDD6BC;
+  --vs-theme-nested-even: #ECEAF5; /* the second level */
+  --vs-theme-nested-even-marked: #CDC8E3;
 }
 ```
 
