@@ -65,7 +65,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/helps",
-              "model": "Help"
+              "model": "VueScaffold::Help"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -119,7 +119,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -133,7 +133,7 @@
             "sortable": false
           }
         },
-        "model": "Help",
+        "model": "VueScaffold::Help",
         "route_key": "helps",
         "route_path": "/en/helps",
         "label": "Helps",

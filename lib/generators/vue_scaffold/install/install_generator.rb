@@ -7,7 +7,7 @@ module VueScaffold
     #
     #   bin/rails generate vue_scaffold:install
     #
-    # Creates the platform model classes, the initializer, the scaffold layout
+    # Creates the initializer, the scaffold layout
     # and JavaScript entry point; wires the base controller, the ActionCable
     # connection and the routes; adds the client and its peer dependencies to
     # package.json and the Vite config. Safe to run again: steps already done
@@ -15,30 +15,12 @@ module VueScaffold
     class InstallGenerator < Rails::Generators::Base
       source_root File.expand_path('templates', __dir__)
 
-      desc 'Install VueScaffold: models, initializer, routes, layout, client and Vite setup.'
+      desc 'Install VueScaffold: initializer, routes, layout, client and Vite setup (its models are its own: VueScaffold::User, ...).'
 
       class_option :skip_frontend, type: :boolean, default: false, desc: 'Skip the layout, entry point, package.json and Vite changes'
       class_option :skip_npm, type: :boolean, default: false, desc: 'Do not run npm install'
 
-      MODELS = %w[User Group Membership Permission Session Audit Comment Configuration Language Translation Menu Help].freeze
       DEDUPE = %w[vue axios @rails/actioncable].freeze
-
-      def create_models
-        MODELS.each do |name|
-          path = "app/models/#{name.underscore}.rb"
-          if File.exist?(File.join(destination_root, path))
-            concern = "VueScaffold::Models::#{name}"
-            if read(path).include?(concern)
-              say_status :identical, path, :blue
-            else
-              say_status :skip, "#{path} exists: add `include #{concern}` to it", :yellow
-            end
-          else
-            @model = name
-            template 'model.rb.tt', path
-          end
-        end
-      end
 
       def create_initializer
         template 'initializer.rb.tt', 'config/initializers/vue_scaffold.rb'

@@ -55,7 +55,8 @@ write for a standard screen.
 25. [Platform models reference](#platform-models-reference)
 26. [Rake tasks](#rake-tasks)
 27. [Testing your app](#testing-your-app)
-28. [Troubleshooting](#troubleshooting)
+28. [Upgrading](#upgrading)
+29. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -205,23 +206,28 @@ It creates, in the schema `admin`: `users`, `groups`, `memberships`,
 `languages`, `translations`, `menus` and `helps`. A database that already has
 `admin.users` is left untouched.
 
-#### 3. Add the platform model classes
+#### 3. The platform models (nothing to add)
 
-Your app owns these classes; the gem provides their behaviour. Create one
-file per model under `app/models`:
+The gem brings its own models, in its namespace: `VueScaffold::User`,
+`VueScaffold::Group`, `VueScaffold::Membership`, `VueScaffold::Permission`,
+`VueScaffold::Session`, `VueScaffold::Audit`, `VueScaffold::Comment`,
+`VueScaffold::Configuration`, `VueScaffold::Language`,
+`VueScaffold::Translation`, `VueScaffold::Menu` and `VueScaffold::Help`. They
+never collide with your app's own `User`, `Group`, `Comment` and so on, which
+stay yours.
+
+Their screens keep plain names: `/users`, `/groups`, translations under
+`activerecord.models.user`. Polymorphic columns (audits, permissions,
+comments) store the full class name, e.g. `VueScaffold::User`.
+
+To add methods or associations, include a module from an initializer:
 
 ```ruby
-# app/models/user.rb
-class User < ApplicationRecord
-  include VueScaffold::Models::User
+# config/initializers/vue_scaffold.rb
+Rails.application.config.to_prepare do
+  VueScaffold::User.include(UserExtensions)   # app/models/concerns/user_extensions.rb
 end
 ```
-
-Do the same for `Group`, `Membership`, `Permission`, `Session`, `Audit`,
-`Comment`, `Configuration`, `Language`, `Translation`, `Menu` and `Help`,
-each including `VueScaffold::Models::<Name>`. Class names are stored in
-polymorphic columns, so keep them exactly as listed. You can add your own
-methods and associations to these classes.
 
 #### 4. Session store, base controller and WebSocket connection
 
@@ -623,7 +629,7 @@ class Project < ApplicationRecord
 
     # Form input: { 'ui' => ..., 'value' => ..., 'options' => { ... } }
     def project_owner_form_column(record, config)
-      people = User.where(enabled: true).order(:name).pluck(:id, :name).to_h
+      people = VueScaffold::User.where(enabled: true).order(:name).pluck(:id, :name).to_h
       { 'ui' => 'select', 'value' => record.try(:owner_id), 'options' => { 'column' => 'owner_id', 'select' => people } }
     end
   end
@@ -672,7 +678,7 @@ end
 class Task < ApplicationRecord
   scaffold
   belongs_to :project, inverse_of: :tasks
-  belongs_to :assignee, class_name: 'User', optional: true
+  belongs_to :assignee, class_name: 'VueScaffold::User', optional: true
   has_many :time_entries, inverse_of: :task
   def to_label = name
   def self.vs_config
@@ -829,7 +835,7 @@ foreign key as `column`, and the choices as `select`:
 ```ruby
 module ScaffoldColumns
   def task_assignee_form_column(record, config)
-    people = User.where(enabled: true).order(:name).limit(500).pluck(:id, :name).to_h
+    people = VueScaffold::User.where(enabled: true).order(:name).limit(500).pluck(:id, :name).to_h
     { 'ui' => 'select', 'value' => record.try(:assignee_id),
       'options' => { 'column' => 'assignee_id', 'select' => people } }
   end
@@ -918,7 +924,7 @@ or a [custom action's](#custom-actions) permission):
 # site admins everything, nobody else anything.
 class Ticket < ApplicationRecord
   scaffold :private, :auditing, :commenting
-  belongs_to :owner, class_name: 'User'
+  belongs_to :owner, class_name: 'VueScaffold::User'
 
   before_validation(on: :create) { self.owner ||= Thread.current[:current_user] }
 
@@ -926,7 +932,7 @@ class Ticket < ApplicationRecord
 
   # The tickets user may act on with permission.
   def self.authorized_query(user, permission = 'read', options = {})
-    return none unless user.is_a?(User) && user.enabled # a visitor: nothing
+    return none unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: nothing
     return unscoped if user.admin?
     return unscoped if permission.to_s == 'create'
     OWNER_PERMISSIONS.include?(permission.to_s) ? unscoped.where(owner_id: user.id) : none
@@ -934,19 +940,19 @@ class Ticket < ApplicationRecord
 
   # Model level: signed-in users get the list and New (the list shows their own).
   def self.authorized_for?(user, permission = 'read', options = {})
-    user.is_a?(User) && user.enabled
+    user.is_a?(VueScaffold::User) && user.enabled
   end
 
   # Record level: one ticket.
   def authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User) && user.enabled
+    return false unless user.is_a?(VueScaffold::User) && user.enabled
     return true if user.admin? || permission.to_s == 'create'
     OWNER_PERMISSIONS.include?(permission.to_s) && owner_id == user.id
   end
 
   # The recycle bin: deleted tickets, by their last attributes.
   def self.recycle_scope(user, audits, permission = 'recycle')
-    return audits.none unless user.is_a?(User) && user.enabled
+    return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
     return audits if user.admin?
     audits.where("audits.data -> 'attributes' ->> 'owner_id' = ?", user.id.to_s)
   end
@@ -1018,11 +1024,11 @@ and anything further down that `belongs_to` a task, without separate grants.
 Apollo.
 
 ```ruby
-group = Group.create!(name: 'Apollo team')
+group = VueScaffold::Group.create!(name: 'Apollo team')
 group.permissions.create!(name: 'read',   item_type: 'Project', item_id: apollo.id, permissible_self: true, permissible_descendants: true)
 group.permissions.create!(name: 'update', item_type: 'Project', item_id: apollo.id, permissible_self: false, permissible_descendants: true)
 group.permissions.create!(name: 'create', item_type: 'Project', item_id: apollo.id, permissible_self: false, permissible_descendants: true)
-Membership.create!(group: group, user: alice)              # role 0: member
+VueScaffold::Membership.create!(group: group, user: alice)              # role 0: member
 ```
 
 Alice can now see Apollo, and read, edit and create its tasks, but cannot
@@ -1298,7 +1304,7 @@ once, for example in a data migration:
 ```ruby
 class ScrubAuditSecrets < ActiveRecord::Migration[8.1]
   def up
-    VueScaffold::Auditable.scrub_secrets!          # every audited model; or scrub_secrets!(User)
+    VueScaffold::Auditable.scrub_secrets!          # every audited model; or scrub_secrets!(VueScaffold::User)
   end
 
   def down = raise(ActiveRecord::IrreversibleMigration)
@@ -1308,9 +1314,9 @@ end
 In code:
 
 ```ruby
-Audit.disable { Project.create!(name: 'Imported') }   # no audit entry
-Audit.nesting { parent.save!; child.save! }           # child entries nest under the parent's
-Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: 'reset_api_token')
+VueScaffold::Audit.disable { Project.create!(name: 'Imported') }   # no audit entry
+VueScaffold::Audit.nesting { parent.save!; child.save! }           # child entries nest under the parent's
+VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_api_token')
 ```
 
 **Partitioned by month.** `admin.audits` is range-partitioned on `id`, so it
@@ -1359,7 +1365,7 @@ Clicking it opens the record's comments nested under the row:
 The **Comments** screen (Maintenance menu) lists all the comments a user may
 read. New comments are added on their record, not there. Leave the column
 out with `list: { notes: false }`. In code: `record.notes`, and
-`Comment.create!(commentable: record, text: '...')` (the author defaults to
+`VueScaffold::Comment.create!(commentable: record, text: '...')` (the author defaults to
 the signed-in user).
 
 ---
@@ -1419,12 +1425,12 @@ screen, and exports encrypt their records (AES-256-GCM, with a key derived
 from the setting and a salt per file). The model name and version stay
 readable. Importing needs the same key.
 
-**The format** (version 2) is one readable JSON document; gzipped files are
+**The format** (version 3) is one readable JSON document; gzipped files are
 accepted on import:
 
 ```json
 {
-  "format": "vue_scaffold", "version": 2, "model": "Project",
+  "format": "vue_scaffold", "version": 3, "model": "Project",
   "exported_at": "2026-12-01T08:00:00Z", "exported_by": "admin", "count": 1, "encrypted": false,
   "records": [
     {
@@ -1518,7 +1524,7 @@ helpers. End with `respond(@json, status)`. Useful response keys:
 | `@status = '...'` | status bar text |
 | `@json['_refresh_'] = true` | reload the list (`'parent'`: reload the parent list) |
 | `@json['_message_'] = { label:, text:, css_class: }` | message dialog (`text` may be HTML; `css_class` e.g. `'is-success'`) |
-| `@json['_panel_'] = { ... }` | open a form panel (see `Group#action_add_user` in the gem for a full example) |
+| `@json['_panel_'] = { ... }` | open a form panel (see `VueScaffold::Group#action_add_user` in the gem for a full example) |
 | `@json['_unmark_'] = true` | clear the marked rows |
 
 An action that opens a form uses the HTTP verb only for the form's own
@@ -1618,7 +1624,7 @@ screen.
 class Post < ApplicationRecord
   scaffold :auditing, :commenting
   include Publishing
-  belongs_to :author, class_name: 'User', optional: true
+  belongs_to :author, class_name: 'VueScaffold::User', optional: true
   has_many :translated_posts, inverse_of: :post
 
   before_validation(on: :create) { self.author ||= Thread.current[:current_user] }
@@ -1660,19 +1666,19 @@ the records that belong to it, its translations:
 
 ```ruby
 # Writers: create, read and edit every post, and every translation (descendants).
-writers = Group.create!(name: 'Writers')
+writers = VueScaffold::Group.create!(name: 'Writers')
 %w[create read update].each do |name|
   writers.permissions.create!(name: name, item_type: 'Post', permissible_self: true, permissible_descendants: true)
 end
 
 # Editors: read and publish every post, and every translation.
-editors = Group.create!(name: 'Editors')
+editors = VueScaffold::Group.create!(name: 'Editors')
 %w[read publish].each do |name|
   editors.permissions.create!(name: name, item_type: 'Post', permissible_self: true, permissible_descendants: true)
 end
 
 # The launch post's translators: publish its translations, not the post itself.
-translators = Group.create!(name: 'Launch translators')
+translators = VueScaffold::Group.create!(name: 'Launch translators')
 translators.permissions.create!(name: 'read', item_type: 'Post', item_id: launch.id, permissible_self: true, permissible_descendants: true)
 translators.permissions.create!(name: 'publish', item_type: 'Post', item_id: launch.id, permissible_self: false, permissible_descendants: true)
 ```
@@ -1703,17 +1709,17 @@ a translation needs `publish` on its post. The tables, the concern and the
 class Post < ApplicationRecord
   scaffold :private, :auditing, :commenting
   include Publishing
-  belongs_to :author, class_name: 'User', optional: true
+  belongs_to :author, class_name: 'VueScaffold::User', optional: true
   has_many :translated_posts, inverse_of: :post
 
   before_validation(on: :create) { self.author ||= Thread.current[:current_user] }
 
   # The app's own setting (Configurations): the logins of the publishers.
-  def self.publisher?(user) = user.admin? || Configuration.json('post_publishers', []).include?(user.login)
+  def self.publisher?(user) = user.admin? || VueScaffold::Configuration.json('post_publishers', []).include?(user.login)
 
   # The posts user may act on with permission.
   def self.authorized_query(user, permission = 'read', options = {})
-    return none unless user.is_a?(User) && user.enabled
+    return none unless user.is_a?(VueScaffold::User) && user.enabled
     return unscoped if publisher?(user)
     case permission.to_s
     when 'read' then unscoped.where(author_id: user.id).or(unscoped.where.not(published_at: nil))
@@ -1725,7 +1731,7 @@ class Post < ApplicationRecord
 
   # Model level: signed-in users get the screens; Publish only publishers.
   def self.authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User) && user.enabled
+    return false unless user.is_a?(VueScaffold::User) && user.enabled
     permission.to_s == 'publish' ? publisher?(user) : true
   end
 
@@ -1737,7 +1743,7 @@ class Post < ApplicationRecord
 
   # The recycle bin: authors their own deleted posts, publishers all of them.
   def self.recycle_scope(user, audits, permission = 'recycle')
-    return audits.none unless user.is_a?(User) && user.enabled
+    return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
     return audits if publisher?(user)
     audits.where("audits.data -> 'attributes' ->> 'author_id' = ?", user.id.to_s)
   end
@@ -1850,7 +1856,7 @@ Paths for links: `Project.vs_collection_path('export')` → `/en/projects/export
 ## Menus
 
 Menus are records in `admin.menus`, editable on the **Menus** screen. A link
-is a model (`Project`), a model action (`Configuration#clear_cache`) or a
+is a model (`Project`), a model action (`VueScaffold::Configuration#clear_cache`) or a
 URL. A menu entry is shown only to users who may list its model.
 
 Models declare their menus in `vs_config`:
@@ -1889,7 +1895,7 @@ VueScaffold.configure do |config|
     d.text('Disk usage', refresh: 300) { |user| `df -h /` }
     d.html('Notice') { |user| '<b>Maintenance tonight</b>' }
     d.frame 'Report', url: '/report.html'
-    d.scaffold 'Recent activity', model: 'Audit'
+    d.scaffold 'Recent activity', model: 'VueScaffold::Audit'
     d.component('Weather', 'my-weather') { |user| { city: 'Vancouver' } }
   end
 end
@@ -1976,10 +1982,10 @@ is sent to the browser.
 Read settings in code with the helper for their category:
 
 ```ruby
-Configuration.boolean('panel_popout', true)      # true / false
-Configuration.int('session_timeout', 120)        # Integer
-Configuration['site_email']                      # String
-Configuration.find_by(name: 'session_timeout').typed_value
+VueScaffold::Configuration.boolean('panel_popout', true)      # true / false
+VueScaffold::Configuration.int('session_timeout', 120)        # Integer
+VueScaffold::Configuration['site_email']                      # String
+VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 ```
 
 | Setting | Meaning |
@@ -2299,14 +2305,14 @@ sign in, or `nil` to refuse. It receives the verified claims and the request:
 # only your domain
 config.sso_user = ->(claims, request) {
   email = claims['email'].to_s.downcase
-  User.find_by(email: email) if email.end_with?('@example.org')
+  VueScaffold::User.find_by(email: email) if email.end_with?('@example.org')
 }
 
 # by the provider's stable account id ("sub"), which never changes even when
 # the email does; the id is kept in the user's tokens after the first match
 config.sso_user = ->(claims, request) {
-  User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
-    User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
+  VueScaffold::User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
+    VueScaffold::User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
 }
 ```
 
@@ -2627,25 +2633,26 @@ end
 
 ## Platform models reference
 
-All live in the schema `admin`. Your app defines the class and includes the
-matching `VueScaffold::Models::*` concern.
+All are the gem's own classes (`VueScaffold::<Name>`), with their tables in
+the schema `admin`; the behaviour is in the matching `VueScaffold::Models::*`
+module.
 
 | Model | What it holds |
 | --- | --- |
-| `User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account whose sessions never expire), `force_password_change`, tokens |
-| `Group` | a tree of groups (`parent_id`) |
-| `Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin), approval status |
-| `Permission` | group grants (see Authorization) |
-| `Session` | logins: IP address, user agent, last activity |
-| `Audit` | the audit trail and recycle bin |
-| `Comment` | comments on any record |
-| `Configuration` | settings (`Configuration['name', default]`) |
-| `Language`, `Translation` | database translations |
-| `Menu` | navigation |
-| `Help` | in-app help pages (a tree, shown from the Help menu) |
+| `VueScaffold::User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account whose sessions never expire), `force_password_change`, tokens |
+| `VueScaffold::Group` | a tree of groups (`parent_id`) |
+| `VueScaffold::Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin), approval status |
+| `VueScaffold::Permission` | group grants (see Authorization) |
+| `VueScaffold::Session` | logins: IP address, user agent, last activity |
+| `VueScaffold::Audit` | the audit trail and recycle bin |
+| `VueScaffold::Comment` | comments on any record |
+| `VueScaffold::Configuration` | settings (`VueScaffold::Configuration['name', default]`) |
+| `VueScaffold::Language`, `VueScaffold::Translation` | database translations |
+| `VueScaffold::Menu` | navigation |
+| `VueScaffold::Help` | in-app help pages (a tree, shown from the Help menu) |
 
 `VueScaffold::NON_PERMISSIBLES` (`User`, `Group`, `Membership`, `Permission`,
-`Session`, `Audit`, `Comment`) use built-in rules instead of permission
+`Session`, `Audit` and `Comment`, all `VueScaffold::`) use built-in rules instead of permission
 records:
 
 - group managers and admins can see users and manage their groups'
@@ -2704,11 +2711,11 @@ Then test what a user sees and may do:
 ```ruby
 class ProjectsTest < ScaffoldTestCase
   setup do
-    @alice = User.create!(login: 'alice', name: 'Alice', email: 'alice@example.com', password: 'secret-password')
+    @alice = VueScaffold::User.create!(login: 'alice', name: 'Alice', email: 'alice@example.com', password: 'secret-password')
     @apollo = Project.create!(name: 'Apollo')
-    group = Group.create!(name: 'Apollo team')
+    group = VueScaffold::Group.create!(name: 'Apollo team')
     group.permissions.create!(name: 'read', item_type: 'Project', item_id: @apollo.id, permissible_self: true)
-    Membership.create!(group: group, user: @alice)
+    VueScaffold::Membership.create!(group: group, user: @alice)
     Project.create!(name: 'Gemini')                 # Alice may not see this one
   end
 
@@ -2748,8 +2755,8 @@ default in the test environment. The menu sync doesn't run in tests.
 
 ### The gem's own tests
 
-The gem is tested on its own, against `test/dummy`: a small app with the
-platform model classes and two models of its own (projects and their tasks).
+The gem is tested on its own, against `test/dummy`: a small app with
+two models of its own (projects and their tasks) beside the gem's.
 The tests create and migrate their database (`vue_scaffold_test`) themselves:
 
 ```sh
@@ -2778,6 +2785,27 @@ SNAPSHOT_UPDATE=1 bin/test test/integration/scaffold_read_test.rb test/integrati
 
 Tests of how an app uses the gem (its models, screens and data) belong in
 the app.
+
+## Upgrading
+
+**The gem's models moved into its namespace** (`VueScaffold::User`, ...,
+export format version 3). An app that defined `User`, `Group`, ... including
+`VueScaffold::Models::*` removes those twelve files (or keeps its own
+`User` for its own table) and refers to the gem's classes by their full
+names. Existing data stores the plain names; rename them once in a data
+migration:
+
+```ruby
+class NamespaceVueScaffoldTypes < ActiveRecord::Migration[8.1]
+  def up = VueScaffold.namespace_stored_types!   # type columns, menu links, deleted rows in the recycle bin
+  def down = raise(ActiveRecord::IrreversibleMigration)
+end
+```
+
+Export files of version 2 still import: their plain names are read as the
+gem's classes.
+
+---
 
 ## Troubleshooting
 

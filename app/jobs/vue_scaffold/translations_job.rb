@@ -4,7 +4,7 @@ class VueScaffold::TranslationsJob < ActiveJob::Base
   queue_as :default
 
   def perform(code, key, options)
-    if ::Language.exists?(code: code)
+    if VueScaffold::Language.exists?(code: code)
       options = YAML.safe_load(options, permitted_classes: [Symbol], aliases: true)
       translations = []
       if options['default'].is_a?(String)
@@ -18,7 +18,7 @@ class VueScaffold::TranslationsJob < ActiveJob::Base
       else
         translations << { code: code, key: key, value: value }
       end
-      ::Translation.import(translations, ignore: true, validate: false)
+      VueScaffold::Translation.import(translations, ignore: true, validate: false)
     end
   end
 end

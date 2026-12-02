@@ -13,7 +13,7 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     assert_select 'meta[name=vs-settings]' do |meta|
       assert_equal({ 'panel_popout' => true, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
     end
-    Configuration.find_by!(name: 'panel_popout').update!(value: 'false') # seeded
+    VueScaffold::Configuration.find_by!(name: 'panel_popout').update!(value: 'false') # seeded
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
       assert_equal({ 'panel_popout' => false, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
@@ -21,25 +21,25 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
   end
 
   test 'a change to a client setting is pushed to every open page, with the value' do
-    config = Configuration.find_by!(name: 'panel_popout') # seeded
+    config = VueScaffold::Configuration.find_by!(name: 'panel_popout') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => false } }) { config.update!(value: 'no') }
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => true } }) { config.destroy! } # back to the default
-    theme = Configuration.find_by!(name: 'site_theme') # seeded
+    theme = VueScaffold::Configuration.find_by!(name: 'site_theme') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'site_theme' => 'gold' } }) { theme.update!(value: 'gold') }
   end
 
   test 'other settings are not pushed' do
     assert_no_broadcasts(stream) do
-      Configuration.find_by!(name: 'serialization_encryption_key').update!(value: 'secret') # seeded
-      Configuration.create!(name: 'host_setting', category: 'string', value: 'x')
+      VueScaffold::Configuration.find_by!(name: 'serialization_encryption_key').update!(value: 'secret') # seeded
+      VueScaffold::Configuration.create!(name: 'host_setting', category: 'string', value: 'x')
     end
   end
 
   test 'settings the gem reads are described when created' do
-    Configuration.int('session_timeout', 120)
-    Configuration.boolean('panel_popout', true)
-    Configuration['made_up_setting', 'x']
-    descriptions = Configuration.unscoped.where(name: %w[session_timeout panel_popout made_up_setting]).pluck(:name, :description).to_h
+    VueScaffold::Configuration.int('session_timeout', 120)
+    VueScaffold::Configuration.boolean('panel_popout', true)
+    VueScaffold::Configuration['made_up_setting', 'x']
+    descriptions = VueScaffold::Configuration.unscoped.where(name: %w[session_timeout panel_popout made_up_setting]).pluck(:name, :description).to_h
     assert_match(/Minutes without activity/, descriptions['session_timeout'])
     assert_match(/pop-out windows/, descriptions['panel_popout'])
     assert_nil descriptions['made_up_setting']
@@ -51,10 +51,10 @@ class ConfigurationSeedTest < ActiveSupport::TestCase
   SETTINGS = VueScaffold::Models::Configuration::SETTINGS
 
   test 'missing gem settings are created with category, default and description; existing values stay' do
-    Configuration.unscoped.where(name: SETTINGS.keys).delete_all
-    Configuration.create!(name: 'session_timeout', category: 'integer', value: '30') # someone's value, no description
+    VueScaffold::Configuration.unscoped.where(name: SETTINGS.keys).delete_all
+    VueScaffold::Configuration.create!(name: 'session_timeout', category: 'integer', value: '30') # someone's value, no description
     VueScaffold::Models::Configuration.seed!(force: true)
-    rows = Configuration.unscoped.where(name: SETTINGS.keys).index_by(&:name)
+    rows = VueScaffold::Configuration.unscoped.where(name: SETTINGS.keys).index_by(&:name)
     assert_equal SETTINGS.keys.sort, rows.keys.sort
     SETTINGS.each do |name, setting|
       assert_equal setting[:category], rows[name].category, name
@@ -64,7 +64,7 @@ class ConfigurationSeedTest < ActiveSupport::TestCase
     assert_equal %w[true 720 8], rows.values_at('panel_popout', 'session_expiry', 'session_password_minimum_length').map(&:value)
     assert rows['site_host'].value.present?                                     # this server's name
     assert_equal "webmaster@#{rows['site_host'].value}", rows['site_email'].value # from the site_host
-    assert_no_difference -> { Configuration.count } do
+    assert_no_difference -> { VueScaffold::Configuration.count } do
       VueScaffold::Models::Configuration.seed!(force: true) # nothing more to do
     end
   end

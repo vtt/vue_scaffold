@@ -5,18 +5,18 @@ require 'test_helper'
 class MenusSyncTest < ActiveSupport::TestCase
   setup { VueScaffold.config.cache.clear }
 
-  def menu(name) = Menu.unscoped.find_by!(name: name)
+  def menu(name) = VueScaffold::Menu.unscoped.find_by!(name: name)
 
   test 'the database already has every declared menu' do
     assert_equal [], VueScaffold::Menus.sync!
     assert_equal 'Project', menu('work.projects').link
     assert_equal menu('work').id, menu('work.projects').parent_id
-    assert_equal 'Translation#download', menu('maintenance.i18n.translations.download').link
+    assert_equal 'VueScaffold::Translation#download', menu('maintenance.i18n.translations.download').link
   end
 
   test 'label, order and icon edits are kept; parent and link are restored' do
     projects = menu('work.projects')
-    projects.update!(label: 'All projects', order: 5, icon: 'fa-globe', parent_id: menu('security').id, link: 'Group')
+    projects.update!(label: 'All projects', order: 5, icon: 'fa-globe', parent_id: menu('security').id, link: 'VueScaffold::Group')
     assert_equal [ 'work.projects' ], VueScaffold::Menus.sync!
     projects.reload
     assert_equal [ 'All projects', 5, 'fa-globe' ], [ projects.label, projects.order, projects.icon ]
@@ -26,7 +26,7 @@ class MenusSyncTest < ActiveSupport::TestCase
 
   test 'a deleted menu comes back with its children' do
     menu('work').destroy!
-    assert_not Menu.unscoped.exists?(name: 'work.tasks')
+    assert_not VueScaffold::Menu.unscoped.exists?(name: 'work.tasks')
     created = VueScaffold::Menus.sync!
     assert_includes created, 'work'
     assert_includes created, 'work.tasks'
@@ -42,7 +42,7 @@ class MenusSyncTest < ActiveSupport::TestCase
       assert_equal [ 'reports.projects' ], VueScaffold::Menus.sync!
       assert_nil menu('reports.projects').parent_id
       assert_equal [], VueScaffold::Menus.sync!                      # still no parent: stays put
-      Menu.create!(name: 'reports', label: 'Reports', link: '/')     # created by hand
+      VueScaffold::Menu.create!(name: 'reports', label: 'Reports', link: '/')     # created by hand
       assert_equal [ 'reports.projects' ], VueScaffold::Menus.sync!  # next boot
       assert_equal menu('reports').id, menu('reports.projects').parent_id
     ensure
@@ -51,8 +51,8 @@ class MenusSyncTest < ActiveSupport::TestCase
   end
 
   test 'menus created by hand are left alone' do
-    custom = Menu.create!(name: 'custom.reports', label: 'Reports', link: 'https://reports.example.org', parent_id: menu('work').id)
-    own = Menu.create!(name: 'custom.projects', label: 'My projects', link: 'Project', parent_id: nil)
+    custom = VueScaffold::Menu.create!(name: 'custom.reports', label: 'Reports', link: 'https://reports.example.org', parent_id: menu('work').id)
+    own = VueScaffold::Menu.create!(name: 'custom.projects', label: 'My projects', link: 'Project', parent_id: nil)
     assert_equal [], VueScaffold::Menus.sync!
     assert_equal [ menu('work').id, 'https://reports.example.org' ], [ custom.reload.parent_id, custom.link ]
     assert_nil own.reload.parent_id

@@ -31,7 +31,7 @@ class SerializationTest < ScaffoldTestCase
   test 'export: a record with everything below it, as readable JSON' do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
-    assert_equal [ 'vue_scaffold', 2, 'Project', 1, false ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
+    assert_equal [ 'vue_scaffold', 3, 'Project', 1, false ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
     record = document['records'].first
     assert_equal [ project.id, 'Apollo' ], record.values_at('id', 'name')
     assert_not record.key?('lock_version')
@@ -67,7 +67,7 @@ class SerializationTest < ScaffoldTestCase
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
     removed = data[:task]
-    Audit.disable { Task.where(id: removed.id).delete_all }
+    VueScaffold::Audit.disable { Task.where(id: removed.id).delete_all }
     body = import('/en/projects/deserialize', document)
     assert_equal 'is-success', body['_message_']['css_class'], body['_message_']['text']
     restored = Task.find(removed.id) # same id
@@ -127,7 +127,7 @@ class SerializationTest < ScaffoldTestCase
     grant('deserialize')
     sign_in(data.member)
     document = export("/en/projects/#{project.id}/serialize")
-    Audit.disable { Task.where(id: data[:task].id).delete_all }
+    VueScaffold::Audit.disable { Task.where(id: data[:task].id).delete_all }
     assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
     assert Task.exists?(data[:task].id)
     # children always land under the record they are nested in (whatever their file says)
@@ -146,31 +146,31 @@ class SerializationTest < ScaffoldTestCase
   end
 
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
-    Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret')
+    VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret')
     VueScaffold.config.cache.clear
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
     assert document['encrypted']
     assert_kind_of String, document['records']
     assert_not_includes document['records'], project.name
-    Audit.disable { Task.where(id: data[:task].id).delete_all }
+    VueScaffold::Audit.disable { Task.where(id: data[:task].id).delete_all }
     assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
-    Configuration.unscoped.find_by!(name: 'serialization_encryption_key').update!(value: 'another secret')
+    VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').update!(value: 'another secret')
     VueScaffold.config.cache.clear
     assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
   end
 
   test 'notes and their replies travel with the record' do
-    reply = Comment.create!(user: data.admin, commentable: data[:comment], text: 'a reply')
+    reply = VueScaffold::Comment.create!(user: data.admin, commentable: data[:comment], text: 'a reply')
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
     note = document['records'].first['_children_']['notes'].first
     assert_equal data[:comment].text, note['text']
     assert_equal [ 'a reply' ], note['_children_']['notes'].map { |n| n['text'] }
-    assert_equal({ '_ref_' => 'User', 'id' => data.admin.id }, note['user_id'].slice('_ref_', 'id'))
-    Audit.disable { Comment.where(id: reply.id).delete_all }
+    assert_equal({ '_ref_' => 'VueScaffold::User', 'id' => data.admin.id }, note['user_id'].slice('_ref_', 'id'))
+    VueScaffold::Audit.disable { VueScaffold::Comment.where(id: reply.id).delete_all }
     assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
-    restored = Comment.find(reply.id)
+    restored = VueScaffold::Comment.find(reply.id)
     assert_equal [ data[:comment], data.admin ], [ restored.commentable, restored.user ]
   end
 
@@ -178,5 +178,19 @@ class SerializationTest < ScaffoldTestCase
     sign_in(data.admin)
     assert_match(/another kind/, import('/en/projects/deserialize', { format: 'vue_scaffold', version: 2, model: 'Task', records: [] })['_message_']['text'])
     assert_match(/Not an export/, import('/en/projects/deserialize', 'hello')['_message_']['text'])
+  end
+
+  test 'a version 2 file (plain names for the gem models) still imports' do
+    reply = VueScaffold::Comment.create!(user: data.admin, commentable: data[:comment], text: 'a reply')
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    plain = ->(text) { text.gsub('"VueScaffold::User"', '"User"').gsub('"VueScaffold::Comment"', '"Comment"') }
+    legacy = JSON.parse(plain.call(JSON.generate(document.merge('version' => 2))))
+    assert_includes JSON.generate(legacy), '"_ref_":"User"'
+    VueScaffold::Audit.disable { VueScaffold::Comment.where(id: reply.id).delete_all }
+    body = import('/en/projects/deserialize', legacy)
+    assert_equal 'is-success', body['_message_']['css_class'], body['_message_']['text']
+    restored = VueScaffold::Comment.find(reply.id)
+    assert_equal [ data[:comment], data.admin ], [ restored.commentable, restored.user ] # "Comment" and "User" read as the gem's
   end
 end

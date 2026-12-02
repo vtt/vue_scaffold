@@ -5,22 +5,22 @@ require 'test_helper'
 # authorization silently granting access (as happened with to_sql in Rails 7).
 class DeniedQueryTest < ActiveSupport::TestCase
   test 'none is denied' do
-    assert VueScaffold.denied_query?(User.none)
+    assert VueScaffold.denied_query?(VueScaffold::User.none)
     assert VueScaffold.denied_query?(nil)
   end
 
   test 'merging none stays denied' do
-    assert VueScaffold.denied_query?(User.where(enabled: true).merge(User.none))
-    assert VueScaffold.denied_query?(User.unscoped.merge(User.none))
+    assert VueScaffold.denied_query?(VueScaffold::User.where(enabled: true).merge(VueScaffold::User.none))
+    assert VueScaffold.denied_query?(VueScaffold::User.unscoped.merge(VueScaffold::User.none))
   end
 
   test 'none OR a grant is not denied' do
-    refute VueScaffold.denied_query?(User.none.or(User.where(admin: true)))
+    refute VueScaffold.denied_query?(VueScaffold::User.none.or(VueScaffold::User.where(admin: true)))
   end
 
   test 'ordinary relations are not denied' do
-    refute VueScaffold.denied_query?(User.unscoped)
-    refute VueScaffold.denied_query?(User.where('1=0')) # empty by data, not by authorization
+    refute VueScaffold.denied_query?(VueScaffold::User.unscoped)
+    refute VueScaffold.denied_query?(VueScaffold::User.where('1=0')) # empty by data, not by authorization
   end
 end
 
@@ -30,7 +30,7 @@ class ModelAuthorizationTest < ActiveSupport::TestCase
     @data = GemData.build
   end
 
-  def user(login) = User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
+  def user(login) = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
 
   test 'a member is granted only what their team allows' do
     member = @data.member
@@ -39,31 +39,31 @@ class ModelAuthorizationTest < ActiveSupport::TestCase
     refute @data[:other_project].authorized_for?(member, 'read')
     assert @data[:task].authorized_for?(member, 'update')
     refute @data[:project].authorized_for?(member, 'update') # descendants only
-    refute User.authorized_for?(member, 'create')
-    refute Group.authorized_for?(member, 'create')
-    refute Configuration.authorized_for?(member, 'read')
+    refute VueScaffold::User.authorized_for?(member, 'create')
+    refute VueScaffold::Group.authorized_for?(member, 'create')
+    refute VueScaffold::Configuration.authorized_for?(member, 'read')
   end
 
   test 'admin is granted everything' do
-    assert User.authorized_for?(@data.admin, 'create')
-    assert Configuration.authorized_for?(@data.admin, 'update')
+    assert VueScaffold::User.authorized_for?(@data.admin, 'create')
+    assert VueScaffold::Configuration.authorized_for?(@data.admin, 'update')
   end
 
   test 'group managers can create users; plain members cannot' do
-    refute User.authorized_for?(@data.member, 'create') # role 0 (member)
+    refute VueScaffold::User.authorized_for?(@data.member, 'create') # role 0 (member)
     manager = user('manager')
-    Membership.create!(user: manager, group: @data[:group], enabled: true, role: 1)
-    assert User.authorized_for?(manager.reload, 'create')
+    VueScaffold::Membership.create!(user: manager, group: @data[:group], enabled: true, role: 1)
+    assert VueScaffold::User.authorized_for?(manager.reload, 'create')
   end
 
   test 'a user without memberships can access nothing' do
     newbie = user('newbie')
-    [ Project, Task, Configuration, User ].each do |model|
-      permission = model == User ? 'create' : 'read'
+    [ Project, Task, VueScaffold::Configuration, VueScaffold::User ].each do |model|
+      permission = model == VueScaffold::User ? 'create' : 'read'
       refute model.authorized_for?(newbie, permission), "#{model} #{permission}"
       assert_equal 0, model.authorized_query(newbie, permission).count, "#{model} rows"
     end
-    assert_equal 0, Group.authorized_query(newbie, 'read').count # list allowed but empty
+    assert_equal 0, VueScaffold::Group.authorized_query(newbie, 'read').count # list allowed but empty
   end
 
   test 'disabled users are denied' do

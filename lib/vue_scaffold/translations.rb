@@ -26,12 +26,12 @@ module VueScaffold::Translations
   # database over them; afterwards, re-merge when translations changed.
   def prepare!
     unless CACHE.key?('init')
-      ::Language.set_available_locales
+      VueScaffold::Language.set_available_locales
       to_database
       from_database # after to_database, so the cache also knows imported keys
       CACHE['init'] = true
     end
-    changed_at = Rails.cache.fetch("i18n/timestamp") { ::Translation.unscoped.maximum(:updated_at).to_i }
+    changed_at = Rails.cache.fetch("i18n/timestamp") { VueScaffold::Translation.unscoped.maximum(:updated_at).to_i }
     if changed_at > CACHE[:timestamp]
       Rails.cache.write('i18n/timestamp', Time.now.to_i)
       from_database
@@ -63,19 +63,19 @@ module VueScaffold::Translations
   def to_database
     I18n.backend.load_translations if I18n.backend.translations.count == 0
     I18n.backend.translations.keys.each do |locale|
-      next unless ::Language.exists?(code: locale)
+      next unless VueScaffold::Language.exists?(code: locale)
       data = []
       I18n.backend.flatten_translations(locale, I18n.backend.translations[locale], nil, nil).each do |key, value|
         data << { code: locale, key: key, value: value } if value.is_a?(String)
       end
-      ::Translation.import(data, ignore: true, validate: false) # existing translation keys will ignore on conflict
+      VueScaffold::Translation.import(data, ignore: true, validate: false) # existing translation keys will ignore on conflict
     end
   end
 
   def from_database
-    ::Language.unscoped.where(enabled: true).pluck(:code).each do |code|
+    VueScaffold::Language.unscoped.where(enabled: true).pluck(:code).each do |code|
       CACHE[code.to_sym] = {}
-      ::Translation.unscoped.where(code: code).pluck(:key, :value).each do |key, value|
+      VueScaffold::Translation.unscoped.where(code: code).pluck(:key, :value).each do |key, value|
         CACHE[code.to_sym][key.to_sym] = value
         I18n.backend.translations.deep_merge!(key.split('.').unshift(code).map(&:to_sym).reverse.inject(value) { |x, y| { y => x } }) if value
       end

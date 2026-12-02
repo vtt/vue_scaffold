@@ -93,8 +93,8 @@ class MixedAuthorizationTest < ScaffoldTestCase
   test "scaffold :private: no Authorizable; the model's own rules decide" do
     custom = private_model('CustomRules') do
       # an app's own authorization, not the gem's permissions: signed-in users read, nobody writes
-      def self.authorized_query(user, permission = 'read', options = {}) = user.is_a?(User) && permission.to_s == 'read' ? unscoped : none
-      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(User) && permission.to_s == 'read'
+      def self.authorized_query(user, permission = 'read', options = {}) = user.is_a?(VueScaffold::User) && permission.to_s == 'read' ? unscoped : none
+      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(VueScaffold::User) && permission.to_s == 'read'
       def authorized_for?(user, permission = 'read', options = {}) = self.class.authorized_for?(user, permission, options)
     end
     assert_not custom.include?(VueScaffold::Authorizable)
@@ -114,7 +114,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
   end
 
   test 'the gem models bring their own rules (scaffold :private)' do
-    [ User, Group, Membership, Permission, Audit, Comment, Session, Configuration, Menu, Help, Language, Translation ].each do |model|
+    [ VueScaffold::User, VueScaffold::Group, VueScaffold::Membership, VueScaffold::Permission, VueScaffold::Audit, VueScaffold::Comment, VueScaffold::Session, VueScaffold::Configuration, VueScaffold::Menu, VueScaffold::Help, VueScaffold::Language, VueScaffold::Translation ].each do |model|
       assert model.vs_features.include?(:private), model.name
       assert_not model.vs_unruled?, model.name
     end
@@ -149,7 +149,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
   test "recovering a public parent does not bring back protected children" do
     sign_in(data.admin)
     scaffold(:delete, "/en/open_parents/#{@parent.id}")
-    audit = Audit.find_by!(item_type: 'OpenParent', item_id: @parent.id, event: 'deleted')
+    audit = VueScaffold::Audit.find_by!(item_type: 'OpenParent', item_id: @parent.id, event: 'deleted')
     reply = visit(:post, "/en/open_parents/#{audit.id}/recycle_recover")
     assert_match(/TOP-SECRET-123, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
     assert_not OpenParent.exists?(@parent.id)
@@ -213,8 +213,8 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
     end
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
-    @owner = User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
-    @stranger = User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
+    @owner = VueScaffold::User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
+    @stranger = VueScaffold::User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
     @parent = PublicParent.create!(name: 'public parent')
     @child = PrivateChild.create!(public_parent: @parent, owner: @owner, secret: 'OWNERS-EYES-ONLY')
   end
@@ -241,17 +241,17 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
       self.table_name = 'public.private_children'
       scaffold :private, :auditing
       belongs_to :public_parent, optional: true, inverse_of: :private_children
-      belongs_to :owner, class_name: 'User', optional: true
+      belongs_to :owner, class_name: 'VueScaffold::User', optional: true
       def to_label = secret
       # its own rules: owners read their own; only site admins delete or recover; visitors nothing
       def self.authorized_query(user, permission = 'read', options = {})
-        return none unless user.is_a?(User) && user.enabled
+        return none unless user.is_a?(VueScaffold::User) && user.enabled
         return unscoped if user.admin?
         permission.to_s == 'read' ? unscoped.where(owner_id: user.id) : none
       end
-      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(User) && user.enabled && (user.admin? || permission.to_s == 'read')
+      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(VueScaffold::User) && user.enabled && (user.admin? || permission.to_s == 'read')
       def authorized_for?(user, permission = 'read', options = {}) = self.class.authorized_query(user, permission).exists?(id: id)
-      def self.recycle_scope(user, audits, permission = 'recycle') = user.is_a?(User) && user.admin? ? audits : audits.none
+      def self.recycle_scope(user, audits, permission = 'recycle') = user.is_a?(VueScaffold::User) && user.admin? ? audits : audits.none
     end)
     PublicParent.has_many :private_children, inverse_of: :public_parent
   end
@@ -294,7 +294,7 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
   test "recovering the public parent does not bring the private child back, unless the child's rules allow" do
     as(data.admin)
     scaffold(:delete, "/en/public_parents/#{@parent.id}")
-    audit = Audit.find_by!(item_type: 'PublicParent', item_id: @parent.id, event: 'deleted')
+    audit = VueScaffold::Audit.find_by!(item_type: 'PublicParent', item_id: @parent.id, event: 'deleted')
     reply = visit(:post, "/en/public_parents/#{audit.id}/recycle_recover")
     assert_match(/OWNERS-EYES-ONLY, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
     as(@owner)
@@ -345,8 +345,8 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     end
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
-    @owner = User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
-    @stranger = User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
+    @owner = VueScaffold::User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
+    @stranger = VueScaffold::User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
     @parent = PrivateParent.create!(owner: @owner, name: 'OWNERS-PROJECT')
     @child = PublicChild.create!(private_parent: @parent, text: 'a public note')
   end
@@ -362,22 +362,22 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     Object.const_set(:PrivateParent, Class.new(ApplicationRecord) do
       self.table_name = 'public.private_parents'
       scaffold :private, :auditing
-      belongs_to :owner, class_name: 'User', optional: true
+      belongs_to :owner, class_name: 'VueScaffold::User', optional: true
       def to_label = name
       # its own rules: owners handle their own; site admins everything; visitors nothing
       def self.authorized_query(user, permission = 'read', options = {})
-        return none unless user.is_a?(User) && user.enabled
+        return none unless user.is_a?(VueScaffold::User) && user.enabled
         return unscoped if user.admin?
         %w[read update delete recycle recover].include?(permission.to_s) ? unscoped.where(owner_id: user.id) : none
       end
-      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(User) && user.enabled
+      def self.authorized_for?(user, permission = 'read', options = {}) = user.is_a?(VueScaffold::User) && user.enabled
       # by its attributes: also asked about records not saved yet (New, a recovery)
       def authorized_for?(user, permission = 'read', options = {})
-        return false unless user.is_a?(User) && user.enabled
+        return false unless user.is_a?(VueScaffold::User) && user.enabled
         user.admin? || (%w[read update delete recycle recover].include?(permission.to_s) && owner_id == user.id)
       end
       def self.recycle_scope(user, audits, permission = 'recycle')
-        return audits.none unless user.is_a?(User) && user.enabled
+        return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
         user.admin? ? audits : audits.where("audits.data -> 'attributes' ->> 'owner_id' = ?", user.id.to_s)
       end
     end)
@@ -456,7 +456,7 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     assert_equal 200, scaffold(:delete, "/en/private_parents/#{@parent.id}").status
     assert_not PrivateParent.exists?(@parent.id)
     assert_not PublicChild.exists?(@child.id) # public: anyone's to delete
-    audit = Audit.find_by!(item_type: 'PrivateParent', item_id: @parent.id, event: 'deleted')
+    audit = VueScaffold::Audit.find_by!(item_type: 'PrivateParent', item_id: @parent.id, event: 'deleted')
     assert_equal 200, scaffold(:post, "/en/private_parents/#{audit.id}/recycle_recover").status
     assert PrivateParent.exists?(@parent.id)
     assert PublicChild.exists?(@child.id)

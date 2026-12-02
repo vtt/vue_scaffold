@@ -44,7 +44,7 @@ class OpenModelTest < ScaffoldTestCase
 
   def signed_in(verb, request_path, params = {})
     unless @signed_in
-      user = User.create!(login: 'plain', name: 'Plain', email: 'plain@example.org', password: GemData::PASSWORD, enabled: true) # in no group
+      user = VueScaffold::User.create!(login: 'plain', name: 'Plain', email: 'plain@example.org', password: GemData::PASSWORD, enabled: true) # in no group
       sign_in(user)
       @signed_in = true
     end
@@ -83,14 +83,14 @@ class OpenModelTest < ScaffoldTestCase
 
     test "full access to a public model (#{who == :visit ? 'not signed in' : 'signed in, in no group'}): comments" do
       call = method(who)
-      other = Comment.create!(commentable: @note, text: 'by someone else', user: data.admin)
+      other = VueScaffold::Comment.create!(commentable: @note, text: 'by someone else', user: data.admin)
       created = call.(:post, '/en/comments', { _nesting_: nesting('notes'), text: 'mine', commentable_id: @note.id, commentable_type: 'OpenNote' })
       assert_equal 201, created.status
-      mine = Comment.find_by!(text: 'mine')
+      mine = VueScaffold::Comment.find_by!(text: 'mine')
       if who == :visit
         assert_nil mine.user_id # a visitor's note has no author
       else
-        assert_equal User.find_by!(login: 'plain').id, mine.user_id
+        assert_equal VueScaffold::User.find_by!(login: 'plain').id, mine.user_id
       end
       notes = call.(:get, '/en/comments', { _nesting_: nesting('notes') })
       assert_equal 200, notes.status
@@ -103,8 +103,8 @@ class OpenModelTest < ScaffoldTestCase
   test 'other models (authorization by default) still refuse visitors: 401, which opens the login dialog' do
     assert_equal 401, visit(:get, '/en/projects').status
     assert_equal 401, visit(:get, "/en/projects/#{data[:project].id}").status
-    assert_equal 0, Audit.authorized_query(nil).where(item_type: 'Project').count # their audit trail too
-    assert_equal 0, Comment.authorized_query(nil).where(commentable_type: 'Project').count
+    assert_equal 0, VueScaffold::Audit.authorized_query(nil).where(item_type: 'Project').count # their audit trail too
+    assert_equal 0, VueScaffold::Comment.authorized_query(nil).where(commentable_type: 'Project').count
     assert_equal 401, visit(:post, '/en/comments', { _nesting_: { parent: 'Project', parent_id: data[:project].id, association: 'notes' },
                                                     text: 'nope', commentable_id: data[:project].id, commentable_type: 'Project' }).status
   end
@@ -117,7 +117,7 @@ class OpenModelTest < ScaffoldTestCase
   end
 
   test 'a signed-in session that expired is asked to sign in again, not taken for a visitor' do
-    user = User.create!(login: 'expired', name: 'Expired', email: 'expired@example.org', password: GemData::PASSWORD, enabled: true)
+    user = VueScaffold::User.create!(login: 'expired', name: 'Expired', email: 'expired@example.org', password: GemData::PASSWORD, enabled: true)
     @visitor = ActiveRecord::SessionStore::Session.create!(session_id: SecureRandom.hex(16),
                                                            data: { 'user_id' => user.id, 'timestamp' => (Time.now - VueScaffold::Security.timeout - 60).to_i })
     assert_equal 401, visit(:get, path).status

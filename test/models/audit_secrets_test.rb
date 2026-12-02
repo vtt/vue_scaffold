@@ -9,11 +9,11 @@ class AuditSecretsTest < ActiveSupport::TestCase
     @data = GemData.build
   end
 
-  def entries(record) = Audit.unscoped.where(item_type: record.class.name, item_id: record.id).order(:created_at)
+  def entries(record) = VueScaffold::Audit.unscoped.where(item_type: record.class.name, item_id: record.id).order(:created_at)
 
   test 'declared in vs_config, kept on the server' do
     assert_equal %w[api_key], Project.vs_secret_columns
-    assert_equal %w[password_digest tokens], User.vs_secret_columns
+    assert_equal %w[password_digest tokens], VueScaffold::User.vs_secret_columns
     assert_equal [], Task.vs_secret_columns
     assert_not Project.vs_normalized_config.key?('secrets')
   end
@@ -26,7 +26,7 @@ class AuditSecretsTest < ActiveSupport::TestCase
     assert_not updated.data['attributes'].key?('api_key')
     assert_equal [ VueScaffold::Auditable::SECRET, VueScaffold::Auditable::SECRET ], updated.data['changes']['api_key']
     assert_equal [ nil, 5 ], updated.data['changes']['budget']
-    assert_not_includes Audit.unscoped.where(item_id: project.id).pluck(:data).to_json, 'k-'
+    assert_not_includes VueScaffold::Audit.unscoped.where(item_id: project.id).pluck(:data).to_json, 'k-'
   end
 
   test "users' passwords and tokens stay out of the trail" do
@@ -52,12 +52,12 @@ class AuditSecretsScrubTest < ActiveSupport::TestCase
   setup { VueScaffold.config.cache.clear }
 
   test 'entries recorded before a secret was declared are scrubbed' do
-    project = Audit.disable { Project.create!(name: 'Old', api_key: 'old-key') }
-    Audit.generate(event: 'created', item_type: 'Project', item_id: project.id, object_data: { attributes: project.attributes })
-    Audit.generate(event: 'updated', item_type: 'Project', item_id: project.id, object_data: { attributes: project.attributes, changes: { 'api_key' => [ nil, 'old-key' ], 'budget' => [ nil, 1 ] } })
-    other = Audit.generate(event: 'created', item_type: 'Task', item_id: SecureRandom.uuid, object_data: { attributes: { 'api_key' => 'not a secret here' } })
+    project = VueScaffold::Audit.disable { Project.create!(name: 'Old', api_key: 'old-key') }
+    VueScaffold::Audit.generate(event: 'created', item_type: 'Project', item_id: project.id, object_data: { attributes: project.attributes })
+    VueScaffold::Audit.generate(event: 'updated', item_type: 'Project', item_id: project.id, object_data: { attributes: project.attributes, changes: { 'api_key' => [ nil, 'old-key' ], 'budget' => [ nil, 1 ] } })
+    other = VueScaffold::Audit.generate(event: 'created', item_type: 'Task', item_id: SecureRandom.uuid, object_data: { attributes: { 'api_key' => 'not a secret here' } })
     assert_equal({ 'Project' => 2 }, VueScaffold::Auditable.scrub_secrets!([ Project, Task ]))
-    created, updated = Audit.unscoped.where(item_id: project.id).order(:created_at).to_a
+    created, updated = VueScaffold::Audit.unscoped.where(item_id: project.id).order(:created_at).to_a
     assert_not created.data['attributes'].key?('api_key')
     assert_equal 'Old', created.data['attributes']['name']
     assert_equal [ VueScaffold::Auditable::SECRET ] * 2, updated.data['changes']['api_key']

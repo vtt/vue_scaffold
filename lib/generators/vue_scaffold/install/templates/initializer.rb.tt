@@ -30,7 +30,7 @@ Rails.application.config.to_prepare do
       d.values('Application', area: :left, admin: true) do
         { 'Rails' => Rails.version, 'Ruby' => RUBY_VERSION, 'Environment' => Rails.env }
       end
-      d.scaffold 'Recent activity', model: 'Audit'
+      d.scaffold 'Recent activity', model: 'VueScaffold::Audit'
     end
   end
 end

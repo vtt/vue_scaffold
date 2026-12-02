@@ -22,7 +22,7 @@
             "association": {
               "multiple": false,
               "route_path": "/en/users",
-              "model": "User"
+              "model": "VueScaffold::User"
             },
             "required": false,
             "sortable": true,
@@ -56,7 +56,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -68,7 +68,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -95,7 +95,7 @@
             "sortable": false
           }
         },
-        "model": "Comment",
+        "model": "VueScaffold::Comment",
         "route_key": "comments",
         "route_path": "/en/comments",
         "label": "Comments",

@@ -63,7 +63,7 @@ module VueScaffold
         controller = "#{controller_path.to_s.camelize}Controller".safe_constantize
         return controller.vs_model if controller.respond_to?(:vs_model)
       end
-      model = controller_path.to_s.classify.safe_constantize
+      model = VueScaffold::Paths.registry[controller_path.to_s] || controller_path.to_s.classify.safe_constantize # by path: also the gem's own (users: VueScaffold::User)
       model if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
     end
 
@@ -139,14 +139,14 @@ module VueScaffold
       def recycle_scope(user, audits, permission = 'recycle')
         return audits if VueScaffold.public_model?(self) # public: everyone's recycle bin
         user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
-        return audits.none unless user.is_a?(::User) && user.enabled
+        return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
         return audits if user.admin?
         return audits if VueScaffold::NON_PERMISSIBLES.include?(name)
         # a model with its own authorization (scaffold :private) defines its
         # own recycle_scope; without one, its deleted records are admins' only
         return audits.none unless respond_to?(:get_query, true)
         permission = permission.to_s
-        permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { ::Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
+        permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { VueScaffold::Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
         model_wide = permissions.select { |p| p.item_type == name && p.item_id.nil? }
         return audits.none if model_wide.any? { |p| !p.permissible_self }
         return audits if model_wide.any?(&:permissible_self)

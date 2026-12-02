@@ -74,7 +74,7 @@ class ScaffoldWriteTest < ScaffoldTestCase
 
     assert_scaffold_snapshot 'write/projects/member/update_own_project', scaffold(:put, "#{projects}/#{data[:project].id}", { budget: 8, lock_version: data[:project].lock_version })
     assert_scaffold_snapshot 'write/users/member/create', scaffold(:post, '/en/users', { login: 'intruder', name: 'Intruder', email: 'intruder@example.org', password: 'whatever-1' })
-    refute User.exists?(login: 'intruder')
+    refute VueScaffold::User.exists?(login: 'intruder')
   end
 
   # A new or moved record must be allowed under its parent: a permission on a
@@ -101,7 +101,7 @@ class ScaffoldWriteTest < ScaffoldTestCase
     top = data[:top]
     %w[read create].each { |name| top.permissions.create!(name: name, item_type: 'Task', item_id: nil, permissible_self: true, enabled: true) }
     operator = user('operator')
-    Membership.create!(user: operator, group: top, enabled: true)
+    VueScaffold::Membership.create!(user: operator, group: top, enabled: true)
 
     sign_in(operator)
     assert_scaffold_snapshot "#{dir}/model_wide/create_task_without_project", scaffold(:post, tasks, { name: 'Loose A' })
@@ -135,11 +135,11 @@ class ScaffoldWriteTest < ScaffoldTestCase
 
     assert_scaffold_snapshot 'write/custom/groups_add_user_form', scaffold(:get, "/en/groups/#{data[:group].id}/add_user")
     assert_scaffold_snapshot 'write/custom/groups_add_user', scaffold(:post, "/en/groups/#{data[:group].id}/add_user", { user_id: data.admin.id })
-    assert Membership.exists?(group_id: data[:group].id, user_id: data.admin.id)
+    assert VueScaffold::Membership.exists?(group_id: data[:group].id, user_id: data.admin.id)
 
     assert_equal 405, scaffold(:get, "/en/memberships/#{data[:membership].id}/approve").status # HTML-only, stays on HTTP
     assert_scaffold_snapshot 'write/custom/helps_fetch', scaffold(:get, '/en/helps/0/fetch')
-    audit = Audit.unscoped.where(item_type: 'Project', item_id: data[:project].id).order(:created_at).first
+    audit = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: data[:project].id).order(:created_at).first
     assert_scaffold_snapshot 'write/custom/audits_details', scaffold(:get, "/en/audits/#{audit.id}/details")
     assert_scaffold_snapshot 'write/custom/configurations_clear_cache', scaffold(:get, '/en/configurations/clear_cache')
     assert_scaffold_snapshot 'write/custom/tasks_complete', scaffold(:put, "/en/tasks/#{data[:task].id}/complete")

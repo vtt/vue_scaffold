@@ -84,7 +84,7 @@
         {
           "column": "link",
           "label": "Link",
-          "value": "Audit",
+          "value": "VueScaffold::Audit",
           "ui": "string",
           "options": {
             "placeholder": "",

@@ -151,7 +151,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -163,7 +163,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -175,7 +175,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -187,7 +187,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/memberships",
-              "model": "Membership"
+              "model": "VueScaffold::Membership"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -199,7 +199,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/permissions",
-              "model": "Permission"
+              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -221,7 +221,7 @@
             "ui": "datetime"
           }
         },
-        "model": "User",
+        "model": "VueScaffold::User",
         "route_key": "users",
         "route_path": "/en/users/recycle_list",
         "label": "Recycle Bin (Users)",

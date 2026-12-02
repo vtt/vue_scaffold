@@ -11,7 +11,7 @@ module VueScaffold::Auditable
 
   included do
     cattr_accessor :audit_config
-    has_many :audits, as: :item, inverse_of: :item, primary_key: (VueScaffold::Auditable.column?(self, 'uuid') ? :uuid : :id)
+    has_many :audits, as: :item, class_name: 'VueScaffold::Audit', inverse_of: :item, primary_key: (VueScaffold::Auditable.column?(self, 'uuid') ? :uuid : :id)
     around_create :audit_create
     around_update :audit_update
     before_destroy :audit_destroy, prepend: true
@@ -54,13 +54,13 @@ module VueScaffold::Auditable
   # Returns { 'User' => entries changed, ... }.
   def self.scrub_secrets!(models = nil)
     models ||= VueScaffold::Paths.registry.values.select { |m| m.include?(VueScaffold::Auditable) }
-    marker = Audit.connection.quote([ SECRET, SECRET ].to_json)
+    marker = VueScaffold::Audit.connection.quote([ SECRET, SECRET ].to_json)
     Array(models).each_with_object({}) do |model, counts|
       columns = model.vs_secret_columns
       next if columns.empty?
       counts[model.name] = columns.sum do |column|
-        key = Audit.connection.quote(column)
-        Audit.unscoped.where(item_type: model.name)
+        key = VueScaffold::Audit.connection.quote(column)
+        VueScaffold::Audit.unscoped.where(item_type: model.name)
              .where("jsonb_exists(data -> 'attributes', #{key}) OR (data -> 'changes' -> #{key}) IS DISTINCT FROM #{marker}::jsonb AND jsonb_exists(data -> 'changes', #{key})")
              .update_all(<<~SQL.squish)
                data = CASE WHEN jsonb_exists(data -> 'changes', #{key})
@@ -110,17 +110,17 @@ module VueScaffold::Auditable
   end
 
   def audit_create
-    vs_audit_write('created_by', Audit.data[:operator] || Audit.data[:user_login]) unless Audit.data[:disabled]
+    vs_audit_write('created_by', VueScaffold::Audit.data[:operator] || VueScaffold::Audit.data[:user_login]) unless VueScaffold::Audit.data[:disabled]
     yield
-    Audit.generate(event: 'created', item_type: self.class.name, item_id: self.id, object_data: { attributes: vs_audit_attributes }) unless Audit.data[:disabled]
+    VueScaffold::Audit.generate(event: 'created', item_type: self.class.name, item_id: self.id, object_data: { attributes: vs_audit_attributes }) unless VueScaffold::Audit.data[:disabled]
   end
 
   def audit_update
     return unless self.changed?
-    unless Audit.data[:disabled]
-      restoring = Audit.data[:restoring]
+    unless VueScaffold::Audit.data[:disabled]
+      restoring = VueScaffold::Audit.data[:restoring]
       restored_from = restoring[:audit_id] if restoring && restoring[:item] == [ self.class.name, self.id ]
-      audit = Audit.generate(event: restored_from ? 'restored' : 'updated', item_type: self.class.name, item_id: self.id,
+      audit = VueScaffold::Audit.generate(event: restored_from ? 'restored' : 'updated', item_type: self.class.name, item_id: self.id,
                              object_data: { attributes: vs_audit_attributes, changes: vs_audit_changes },
                              meta: restored_from && { 'restored_from' => restored_from })
       vs_audit_write('updated_by', audit.operator)
@@ -129,7 +129,7 @@ module VueScaffold::Auditable
   end
 
   def audit_destroy
-    unless Audit.data[:disabled]
+    unless VueScaffold::Audit.data[:disabled]
       @audit_creates = []
       @audit_destroys = {}
       @audit_destroy_records = []
@@ -142,7 +142,7 @@ module VueScaffold::Auditable
         delete_ids = v.delete_if { |id| id == self.id && k == self.class.name }
         k.constantize.where(id: delete_ids).delete_all if delete_ids.count > 0
       end
-      Audit.import(@audit_creates, ignore: true, validate: false, timestamps: false)
+      VueScaffold::Audit.import(@audit_creates, ignore: true, validate: false, timestamps: false)
     end
   end
 
@@ -151,7 +151,7 @@ module VueScaffold::Auditable
     return if @audit_destroys[record.class.name].include?(record.id)
     @audit_destroys[record.class.name] << record.id
     @audit_destroy_records << record unless record.equal?(self)
-    audit = Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
+    audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
     @audit_creates << audit
     record.class.reflect_on_all_associations.each do |assoc|
       next unless ['ActiveRecord::Reflection::HasOneReflection', 'ActiveRecord::Reflection::HasManyReflection'].include?(assoc.class.name)

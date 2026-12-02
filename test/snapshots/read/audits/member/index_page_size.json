@@ -82,7 +82,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "sortable": true,
             "options": {}
@@ -139,7 +139,7 @@
             "children"
           ]
         },
-        "model": "Audit",
+        "model": "VueScaffold::Audit",
         "route_key": "audits",
         "route_path": "/en/audits",
         "label": "Audits"
@@ -179,7 +179,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "security/User/<uuid:2>",
+          "_label_": "security/VueScaffold::User/<uuid:2>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -220,7 +220,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Membership/<uuid:4>",
+          "_label_": "created/VueScaffold::Membership/<uuid:4>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,

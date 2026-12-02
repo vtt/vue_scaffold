@@ -82,7 +82,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "sortable": true,
             "options": {}
@@ -139,7 +139,7 @@
             "children"
           ]
         },
-        "model": "Audit",
+        "model": "VueScaffold::Audit",
         "route_key": "audits",
         "route_path": "/en/audits",
         "label": "Audits"
@@ -179,7 +179,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "security/User/<uuid:2>",
+          "_label_": "security/VueScaffold::User/<uuid:2>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -220,7 +220,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Membership/<uuid:4>",
+          "_label_": "created/VueScaffold::Membership/<uuid:4>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -261,7 +261,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/User/<uuid:2>",
+          "_label_": "created/VueScaffold::User/<uuid:2>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -302,7 +302,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:7>",
+          "_label_": "created/VueScaffold::Permission/<uuid:7>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -343,7 +343,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:9>",
+          "_label_": "created/VueScaffold::Permission/<uuid:9>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -384,7 +384,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:11>",
+          "_label_": "created/VueScaffold::Permission/<uuid:11>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -425,7 +425,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:13>",
+          "_label_": "created/VueScaffold::Permission/<uuid:13>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -466,7 +466,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:15>",
+          "_label_": "created/VueScaffold::Permission/<uuid:15>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -507,7 +507,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:17>",
+          "_label_": "created/VueScaffold::Permission/<uuid:17>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -548,7 +548,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:19>",
+          "_label_": "created/VueScaffold::Permission/<uuid:19>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -589,7 +589,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Group/<uuid:21>",
+          "_label_": "created/VueScaffold::Group/<uuid:21>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -630,7 +630,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Comment/<uuid:23>",
+          "_label_": "created/VueScaffold::Comment/<uuid:23>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,

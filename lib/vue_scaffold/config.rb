@@ -5,7 +5,7 @@ module VueScaffold
   #     config.cache = MyCache          # responds to fetch(*keys) { } and clear
   #     config.cache_version = -> { MyTranslations.timestamp }
   #   end
-  class Configuration
+  class Config
     # Process-local cache for normalized configs and authorization lookups.
     attr_accessor :cache
     # Changes whenever cached, translated configuration must be rebuilt.

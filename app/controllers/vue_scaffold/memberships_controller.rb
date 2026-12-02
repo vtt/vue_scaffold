@@ -1,5 +1,5 @@
 class VueScaffold::MembershipsController < VueScaffold::ApplicationController
-  scaffold_model 'Membership'
+  scaffold_model 'VueScaffold::Membership'
 
   def approve
     respond_to do |format|

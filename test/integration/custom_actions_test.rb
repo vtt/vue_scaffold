@@ -9,13 +9,13 @@ class CustomActionsTest < ScaffoldTestCase
     actions = Task.vs_normalized_config['actions']
     assert_equal '/en/tasks/:id/complete', actions['complete']['url']
     assert_nil actions['complete']['method']
-    simulate = User.vs_normalized_config['actions']['simulate'] # type 'security', member: true
+    simulate = VueScaffold::User.vs_normalized_config['actions']['simulate'] # type 'security', member: true
     assert_equal '/en/users/:id/simulate', simulate['url']
     assert_equal '/en/projects/:id/import', Project.vs_normalized_config['actions']['import']['url']
   end
 
   test 'a derived url follows the locale' do
-    Language.find_or_create_by!(code: 'vi') { |l| l.name = 'Tiếng Việt'; l.english_name = 'Vietnamese' }
+    VueScaffold::Language.find_or_create_by!(code: 'vi') { |l| l.name = 'Tiếng Việt'; l.english_name = 'Vietnamese' }
     I18n.with_locale(:vi) { assert_equal '/vi/tasks/:id/complete', Task.vs_normalized_config['actions']['complete']['url'] }
   end
 

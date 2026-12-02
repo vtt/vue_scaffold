@@ -4,7 +4,7 @@ require 'test_helper'
 # (validations, lock version, authorization), recorded as "restored" so it
 # can be undone; only what users edit, never secrets.
 class RestoreTest < ScaffoldTestCase
-  def entries(record) = Audit.unscoped.where(item_type: record.class.name, item_id: record.id).order(:created_at)
+  def entries(record) = VueScaffold::Audit.unscoped.where(item_type: record.class.name, item_id: record.id).order(:created_at)
   def entry(record, event, **attributes) = entries(record).where(event: event).to_a.find { |a| attributes.all? { |k, v| a.data['attributes'][k.to_s] == v } }
 
   def restore(audit, record = audit.item, **params)
@@ -72,7 +72,7 @@ class RestoreTest < ScaffoldTestCase
 
   test 'columns dropped since are ignored; columns added since keep their value' do
     audit = entry(project, 'updated', budget: 20)
-    Audit.unscoped.where(id: audit.id).update_all("data = jsonb_set(data, '{attributes}', (data -> 'attributes') - 'starts_on' || '{\"dropped_column\": 1}')")
+    VueScaffold::Audit.unscoped.where(id: audit.id).update_all("data = jsonb_set(data, '{attributes}', (data -> 'attributes') - 'starts_on' || '{\"dropped_column\": 1}')")
     project.update!(starts_on: Date.new(2026, 1, 1))
     sign_in(data.admin)
     assert_equal 200, restore(audit.reload).status
@@ -83,7 +83,7 @@ class RestoreTest < ScaffoldTestCase
     member = data.member
     member.update!(name: 'Member Two')
     old_key = member.reload.authorization_cache_key
-    User.where(id: member.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP) # code-maintained: not in the form
+    VueScaffold::User.where(id: member.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP) # code-maintained: not in the form
     sign_in(data.admin)
     assert_equal 200, restore(entry(member, 'created')).status
     assert_equal 'Member', member.reload.name
@@ -116,21 +116,21 @@ class RestoreTest < ScaffoldTestCase
     task.update!(priority: 2)
     sign_in(data.member)
     nested = scaffold(:get, '/en/audits', { _nesting_: { parent: 'Task', parent_id: task.id, association: 'audits' } })
-    offered = items(nested).to_h { |row| [ Audit.unscoped.find(row['id']).event, row.dig('_actions_', 'restore') ] }
+    offered = items(nested).to_h { |row| [ VueScaffold::Audit.unscoped.find(row['id']).event, row.dig('_actions_', 'restore') ] }
     assert_equal({ 'created' => true, 'updated' => false }, offered) # the update is the record as it is now
     top = scaffold(:get, '/en/audits')
     assert_not items(top).any? { |row| row.dig('_actions_', 'restore') }
   end
 
   test 'left out of the menu where it does not apply: security events, the current version' do
-    assert_equal true, Audit.vs_normalized_config.dig('actions', 'restore', 'hidden') # the menu skips it when disabled
+    assert_equal true, VueScaffold::Audit.vs_normalized_config.dig('actions', 'restore', 'hidden') # the menu skips it when disabled
     sign_in(data.admin)
-    login = Audit.unscoped.where(item_type: 'User', item_id: data.admin.id, event: 'security').first
+    login = VueScaffold::Audit.unscoped.where(item_type: 'VueScaffold::User', item_id: data.admin.id, event: 'security').first
     assert login, 'signing in records a security event'
     menu = { constraints: [] } # as the list's row flags ask
-    assert_not Audit.restore_authorized_for?(data.admin, login, menu)
-    assert_not Audit.restore_authorized_for?(data.admin, entries(project).where(event: 'updated').last, menu) # same as now
-    assert Audit.restore_authorized_for?(data.admin, entry(project, 'updated', budget: 20), menu)
+    assert_not VueScaffold::Audit.restore_authorized_for?(data.admin, login, menu)
+    assert_not VueScaffold::Audit.restore_authorized_for?(data.admin, entries(project).where(event: 'updated').last, menu) # same as now
+    assert VueScaffold::Audit.restore_authorized_for?(data.admin, entry(project, 'updated', budget: 20), menu)
     assert_match(/already as in this version/, restore(entries(project).where(event: 'updated').last).status_text) # called anyway: said so
   end
 

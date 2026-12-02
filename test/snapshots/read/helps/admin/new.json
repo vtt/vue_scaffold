@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": null,
-      "model": "Help",
+      "model": "VueScaffold::Help",
       "path": "/en/helps/new",
       "buttons": [
         {

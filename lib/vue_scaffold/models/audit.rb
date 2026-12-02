@@ -17,9 +17,9 @@ module VueScaffold::Models::Audit
 
     belongs_to :item, polymorphic: true, required: false
 
-    belongs_to :parent, class_name: 'Audit', required: false, inverse_of: :children
+    belongs_to :parent, class_name: 'VueScaffold::Audit', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'Audit', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Audit', foreign_key: 'parent_id', inverse_of: :parent
 
     scope :creates, -> { where(event: 'created') }
 
@@ -53,7 +53,7 @@ module VueScaffold::Models::Audit
     #   signed in or not
     def authorized_query(user, permission = 'read', options = {})
       return self.none if permission.to_s != 'read'
-      return open_audits unless user.is_a?(User)
+      return open_audits unless user.is_a?(VueScaffold::User)
       user = user.simulated_user if user.simulated_user
       return open_audits unless user.enabled
       return self.unscoped if user.admin?
@@ -76,7 +76,7 @@ module VueScaffold::Models::Audit
     # Model level: a visitor may read when public models are audited; the
     # query narrows to their entries.
     def authorized_for?(user, permission = 'read', options = {})
-      return !VueScaffold.denied_query?(authorized_query(user, permission)) if permission.to_s == 'read' && !(user.is_a?(::User) && user.enabled)
+      return !VueScaffold.denied_query?(authorized_query(user, permission)) if permission.to_s == 'read' && !(user.is_a?(VueScaffold::User) && user.enabled)
       super
     end
 
@@ -133,7 +133,7 @@ module VueScaffold::Models::Audit
       location ||= VueScaffold.ip_location(ip_address)
       timestamp ||= Time.now
       parent_id = self.data[:nesting].last.try(:id) if parent_id.nil? && self.data.key?(:nesting)
-      audit = Audit.new(id: SecureRandom.uuid_v7, event: event.to_s, item_type: item_type, item_id: item_id, ip_address: ip_address, location: location, operator: operator, created_at: timestamp, updated_at: timestamp)
+      audit = VueScaffold::Audit.new(id: SecureRandom.uuid_v7, event: event.to_s, item_type: item_type, item_id: item_id, ip_address: ip_address, location: location, operator: operator, created_at: timestamp, updated_at: timestamp)
       audit.parent_id = parent_id if parent_id
       audit.api = api if api
       audit.message = message if message
@@ -145,7 +145,7 @@ module VueScaffold::Models::Audit
     end
 
     def nested_children_ids(parent_ids, item_type = nil, event = nil)
-      query = Audit.unscoped.reorder(:created_at).where(parent_id: parent_ids)
+      query = VueScaffold::Audit.unscoped.reorder(:created_at).where(parent_id: parent_ids)
       query = query.where(item_type: item_type) if item_type
       query = query.where(event: event) if event
       ids = query.pluck(:id)
@@ -173,7 +173,7 @@ module VueScaffold::Models::Audit
 
     def details_authorized_for?(user, record = nil, options = {})
       return true if user.try(:admin?)
-      (record || Audit).authorized_for?(user, 'read', options)
+      (record || VueScaffold::Audit).authorized_for?(user, 'read', options)
     end
 
     # Restoring a version: from a record's own audit list (nested), on an
@@ -272,12 +272,12 @@ module VueScaffold::Models::Audit
   end
 
   def next
-    audit = Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at > ?', self.created_at).reorder(:created_at).first
+    audit = VueScaffold::Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at > ?', self.created_at).reorder(:created_at).first
     audit == self ? nil : audit
   end
 
   def previous
-    audit = Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at < ?', self.created_at).reorder(:created_at).last
+    audit = VueScaffold::Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at < ?', self.created_at).reorder(:created_at).last
     audit == self ? nil : audit
   end
 
@@ -339,7 +339,7 @@ module VueScaffold::Models::Audit
 
     def audit_data_column(record, config)
       output = { style: nil, value: record.item_type.safe_constantize.try(:model_name).try(:human) }
-      output[:tooltip] = { url: ::Audit.vs_member_path('details', id: record.id) } if record.item_type.safe_constantize.try(:vs_scaffolded?)
+      output[:tooltip] = { url: VueScaffold::Audit.vs_member_path('details', id: record.id) } if record.item_type.safe_constantize.try(:vs_scaffolded?)
       output
     end
 
@@ -352,7 +352,7 @@ module VueScaffold::Models::Audit
   module ScaffoldActions
     def action_details
       if @record
-        @record = Audit.find_by(id: @record.data['audit_id']) if @record.data.key?('audit_id')
+        @record = VueScaffold::Audit.find_by(id: @record.data['audit_id']) if @record.data.key?('audit_id')
         @audit = @record
         @model = @record.item_type.safe_constantize
         use_model_columns(@model) if @model
@@ -394,10 +394,10 @@ module VueScaffold::Models::Audit
       item = audit&.item
       snapshot = audit&.data.is_a?(Hash) ? audit.data['attributes'] : nil
       return halt(:not_found) unless item && snapshot.is_a?(Hash) && VueScaffold::Models::Audit::RESTORABLE_EVENTS.include?(audit.event)
-      return unauthorized unless Audit.restore_permitted?(@user, audit) # (same as the record now: answered below)
+      return unauthorized unless VueScaffold::Audit.restore_permitted?(@user, audit) # (same as the record now: answered below)
       model = item.class
       preview = params['_preview_'].present? && params['_preview_'].to_s != 'false'
-      values = Audit.restore_values(@user, audit, item)
+      values = VueScaffold::Audit.restore_values(@user, audit, item)
       label = "#{model.model_name.human.downcase} '#{item.to_label}'"
       if values.empty?
         @status = I18n.t('audit.texts.restore_unchanged', label: label)
@@ -417,7 +417,7 @@ module VueScaffold::Models::Audit
       end
       item.lock_version = params['_item_lock_version_'].to_i if params['_item_lock_version_'].present? && item.respond_to?(:lock_version=)
       saved = false
-      Audit.set(restoring: { item: [ model.name, item.id ], audit_id: audit.id }) { saved = item.save }
+      VueScaffold::Audit.set(restoring: { item: [ model.name, item.id ], audit_id: audit.id }) { saved = item.save }
       if saved
         @status = I18n.t('audit.texts.restored', label: label)
         @json['_message_'] = { css_class: 'is-success', label: @status, text: rows.map { |name, from, to| "#{ERB::Util.h(name)}: #{vs_restore_html(from)} → #{vs_restore_html(to)}" }.join('<br>') }

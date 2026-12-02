@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
-      "model": "Membership",
+      "model": "VueScaffold::Membership",
       "path": "/en/memberships/<uuid:1>/edit",
       "buttons": [
         {

@@ -40,8 +40,8 @@ class InstallGeneratorTest < Rails::Generators::TestCase
   test 'sets up an app' do
     run_generator %w[--skip-npm]
 
-    %w[User Group Membership Permission Session Audit Comment Configuration Language Translation Menu Help].each do |name|
-      assert_file "app/models/#{name.underscore}.rb", /class #{name} < ApplicationRecord\n  include VueScaffold::Models::#{name}/
+    %w[user group membership permission session audit comment configuration language translation menu help].each do |name|
+      assert_no_file "app/models/#{name}.rb" # the gem's models are its own (VueScaffold::User, ...)
     end
     assert_file 'config/initializers/vue_scaffold.rb', /config.layout = 'scaffold'/, /config.parent_mailer = 'ApplicationMailer'/, /config.dashboard/
     assert_file 'config/initializers/session_store.rb', /session_store :active_record_store/
@@ -96,12 +96,11 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     end
   end
 
-  test 'existing files are left alone, with a note' do
+  test "an app's own User and other existing files are left alone" do
     write 'app/models/user.rb', "class User < ApplicationRecord\nend\n"
     write 'config/initializers/session_store.rb', "Rails.application.config.session_store :cookie_store\n"
     output = run_generator %w[--skip-npm]
-    assert_file 'app/models/user.rb', "class User < ApplicationRecord\nend\n"
-    assert_match 'add `include VueScaffold::Models::User`', output
+    assert_file 'app/models/user.rb', "class User < ApplicationRecord\nend\n" # not the gem's: untouched
     assert_match 'session_store :active_record_store', output
   end
 end

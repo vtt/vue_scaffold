@@ -128,7 +128,7 @@
             "updated_at"
           ]
         },
-        "model": "Session",
+        "model": "VueScaffold::Session",
         "route_key": "sessions",
         "route_path": "/en/sessions",
         "label": "Sessions"

@@ -93,7 +93,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -105,7 +105,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -117,7 +117,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/memberships",
-              "model": "Membership"
+              "model": "VueScaffold::Membership"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -129,7 +129,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/permissions",
-              "model": "Permission"
+              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -143,7 +143,7 @@
             "sortable": false
           }
         },
-        "model": "Group",
+        "model": "VueScaffold::Group",
         "route_key": "groups",
         "route_path": "/en/groups",
         "label": "Groups",

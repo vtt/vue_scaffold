@@ -18,7 +18,7 @@ module VueScaffold::Models::User
 
     attr_accessor :simulated_user
 
-    has_many :my_audits, class_name: 'Audit', inverse_of: :user
+    has_many :my_audits, class_name: 'VueScaffold::Audit', inverse_of: :user
 
     has_many :comments, inverse_of: :user
 
@@ -58,7 +58,7 @@ module VueScaffold::Models::User
       none = [ '00000000-0000-0000-0000-000000000000' ] # matches no group (IN (NULL) would be unknown, not false)
       managing = user.managing_group_ids(true).presence || none
       administered = user.administered_group_ids(true).presence || none
-      sanitize_sql_array([ <<~SQL.squish, managing, ::Membership::MANAGER, ::Membership::ADMIN, administered, ::Membership::MANAGER, managing ])
+      sanitize_sql_array([ <<~SQL.squish, managing, VueScaffold::Membership::MANAGER, VueScaffold::Membership::ADMIN, administered, VueScaffold::Membership::MANAGER, managing ])
         EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id AND m.enabled = true AND m.group_id IN (?))
         AND NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id AND m.role >= ?
           AND NOT ((m.role >= ? AND m.group_id IN (?)) OR (m.role = ? AND m.group_id IN (?))))
@@ -66,7 +66,7 @@ module VueScaffold::Models::User
     end
 
     def authorized_query(user, permission = 'read', options = {})
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled
       user = user.simulated_user if user.simulated_user
       return self.unscoped.where.not(id: user.id) if user.admin? && permission.to_s == 'delete'
@@ -108,7 +108,7 @@ module VueScaffold::Models::User
     end
 
     def authorized_for?(user, permission = 'read', options = {})
-      return false unless user.is_a?(User)
+      return false unless user.is_a?(VueScaffold::User)
       return false unless user.enabled
       user = user.simulated_user if user.simulated_user
       return true if user.admin?
@@ -117,7 +117,7 @@ module VueScaffold::Models::User
     end
 
     def authorized_column_for?(user, permission = 'read', col)
-      return false unless user.is_a?(User)
+      return false unless user.is_a?(VueScaffold::User)
       return false unless user.enabled
       user = user.simulated_user if user.simulated_user
       return true if user.admin?
@@ -136,13 +136,13 @@ module VueScaffold::Models::User
     end
 
     def api_token_authorized_for?(user, record = nil, options = {})
-      return false if !user.try(:admin?) && (record.is_a?(User) && record.id != user.try(:id))
+      return false if !user.try(:admin?) && (record.is_a?(VueScaffold::User) && record.id != user.try(:id))
       true
     end
 
     # Choosing a color theme: any signed-in user, for themselves.
     def theme_authorized_for?(user, record = nil, options = {})
-      user.is_a?(::User) && user.enabled
+      user.is_a?(VueScaffold::User) && user.enabled
     end
 
     def simulate_authorized_for?(user, record = nil, options = {})
@@ -191,7 +191,7 @@ module VueScaffold::Models::User
   end
 
   def authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     # operator cannot delete self
@@ -240,7 +240,7 @@ module VueScaffold::Models::User
   end
 
   def authorized_column_for?(user, permission = 'read', col)
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     return true if user.admin?
@@ -257,7 +257,7 @@ module VueScaffold::Models::User
   # - when nested = true, it returns all active groups for the user and their nested groups' ids
   def group_ids(nested = false)
     VueScaffold.cache_fetch('group_ids', nested, self.authorization_cache_key) do
-      query = nested ? Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}') UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id)
+      query = nested ? VueScaffold::Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}') UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : VueScaffold::Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id)
       query.pluck(Arel.sql('groups.id')) # the nested query aliases its subquery as groups
     end
   end
@@ -267,7 +267,7 @@ module VueScaffold::Models::User
   # require
   def role
     VueScaffold.cache_fetch('role', self.authorization_cache_key) do
-      ::Membership.unscoped.joins(:group).where(user_id: self.id, enabled: true, 'groups.enabled': true).maximum(:role).to_i
+      VueScaffold::Membership.unscoped.joins(:group).where(user_id: self.id, enabled: true, 'groups.enabled': true).maximum(:role).to_i
     end
   end
 
@@ -275,21 +275,21 @@ module VueScaffold::Models::User
   # (they manage the group's memberships)
   # - when nested = true, it returns those groups and their nested groups' ids
   def managing_group_ids(nested = false)
-    role_group_ids(::Membership::MANAGER, nested)
+    role_group_ids(VueScaffold::Membership::MANAGER, nested)
   end
 
   # returns active group ids where the user is a group admin (they also
   # create subgroups, grant their permissions, and manage users)
   # - when nested = true, it returns those groups and their nested groups' ids
   def administered_group_ids(nested = false)
-    role_group_ids(::Membership::ADMIN, nested)
+    role_group_ids(VueScaffold::Membership::ADMIN, nested)
   end
 
   # active group ids where the user's membership role is at least `role`
   def role_group_ids(role, nested = false)
     VueScaffold.cache_fetch('role_group_ids', role, nested, self.authorization_cache_key) do
       role = Integer(role)
-      query = nested ? Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}' and role >= #{role}) UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id).where('memberships.role >= ?', role)
+      query = nested ? VueScaffold::Group.unscoped.from("(with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id in (select group_id from admin.memberships where enabled = true and user_id = '#{self.id}' and role >= #{role}) UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups) as groups") : VueScaffold::Group.unscoped.joins(:memberships).where('groups.enabled': true, 'memberships.enabled': true, 'memberships.user_id': self.id).where('memberships.role >= ?', role)
       query.pluck(Arel.sql('groups.id')) # the nested query aliases its subquery as groups
     end
   end
@@ -300,7 +300,7 @@ module VueScaffold::Models::User
   def subordinate_group_ids
     VueScaffold.cache_fetch('subordinate_group_ids', self.authorization_cache_key) do
       administered = self.administered_group_ids(true)
-      administered.empty? ? [] : Group.unscoped.where(parent_id: administered).pluck(:id)
+      administered.empty? ? [] : VueScaffold::Group.unscoped.where(parent_id: administered).pluck(:id)
     end
   end
 
@@ -321,8 +321,8 @@ module VueScaffold::Models::User
     self.tokens = {} if will_save_change_to_force_password_change? && force_password_change?
     @password ||= ''
     # if session user is not admin then enforce password length of at least Configuration's setting
-    minlength = ::Configuration.int('session_password_minimum_length', 8)
-    return true if User.current.nil? || User.current.try(:admin?) || @password.length == 0 || @password.length >= minlength
+    minlength = VueScaffold::Configuration.int('session_password_minimum_length', 8)
+    return true if VueScaffold::User.current.nil? || VueScaffold::User.current.try(:admin?) || @password.length == 0 || @password.length >= minlength
     errors[:password] << I18n.t('security.password_too_short', minimum: minlength)
     false
   end
@@ -333,8 +333,8 @@ module VueScaffold::Models::User
       return halt(:not_found) unless @record
       token = SecureRandom.alphanumeric(50)
       @record.tokens['api'] = token
-      Audit.disable { @record.save }
-      Audit.generate(event: :security, item_type: 'User', item_id: @record.id, message: 'reset_api_token')
+      VueScaffold::Audit.disable { @record.save }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: @record.id, message: 'reset_api_token')
       @status = I18n.t('security.status.api_token', login: @record.login)
       @json['_message_'] = { css_class: 'is-success', label: I18n.t('security.texts.api_token_title'), text: "<b>#{token}</b>" }
       respond(@json, :ok)
@@ -372,7 +372,7 @@ module VueScaffold::Models::User
     end
 
     def action_simulate
-      if User.find_by(id: params[:id].to_s, enabled: true, admin: false, immutable: false)
+      if VueScaffold::User.find_by(id: params[:id].to_s, enabled: true, admin: false, immutable: false)
         session[:simulated_user_id] = params[:id].to_s 
         respond({ '_reload_': true }, :ok)
       else

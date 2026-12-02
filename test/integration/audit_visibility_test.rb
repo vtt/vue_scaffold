@@ -7,23 +7,23 @@ class AuditVisibilityTest < ScaffoldTestCase
   setup do
     @project, @other = data[:project], data[:other_project]
     @team = data[:group] # read on Apollo and everything under it
-    @manager = user('manager'); Membership.create!(user: @manager, group: @team, role: 1, enabled: true)
-    @teammate = user('teammate'); Membership.create!(user: @teammate, group: @team, enabled: true)
-    @outsider = user('outsider'); Membership.create!(user: @outsider, group: data[:other_group], enabled: true)
+    @manager = user('manager'); VueScaffold::Membership.create!(user: @manager, group: @team, role: 1, enabled: true)
+    @teammate = user('teammate'); VueScaffold::Membership.create!(user: @teammate, group: @team, enabled: true)
+    @outsider = user('outsider'); VueScaffold::Membership.create!(user: @outsider, group: data[:other_group], enabled: true)
     @loner = user('loner')
   end
 
-  def visible(user, record) = Audit.authorized_query(user.reload).where(item_type: record.class.name, item_id: record.id)
+  def visible(user, record) = VueScaffold::Audit.authorized_query(user.reload).where(item_type: record.class.name, item_id: record.id)
 
   test 'users see exactly the audits of the records they may read' do
     Task.create!(project: @project, name: 'Dock').update!(done: true)
     Task.create!(project: @other, name: 'Rendezvous').update!(done: true)
-    Comment.create!(user: data.admin, commentable: @project, text: 'mine')
-    Comment.create!(user: data.admin, commentable: @other, text: 'theirs')
+    VueScaffold::Comment.create!(user: data.admin, commentable: @project, text: 'mine')
+    VueScaffold::Comment.create!(user: data.admin, commentable: @other, text: 'theirs')
     [ data.member, @manager, @teammate, @outsider, @loner ].each do |u|
       u.reload
-      shown = Audit.authorized_query(u).pluck(:id).to_set
-      Audit.unscoped.find_each do |audit|
+      shown = VueScaffold::Audit.authorized_query(u).pluck(:id).to_set
+      VueScaffold::Audit.unscoped.find_each do |audit|
         klass = audit.item_type.safe_constantize
         next unless klass.respond_to?(:authorized_query) && klass.unscoped.exists?(id: audit.item_id)
         readable = klass.authorized_query(u, 'read').exists?(id: audit.item_id)
@@ -42,8 +42,8 @@ class AuditVisibilityTest < ScaffoldTestCase
   end
 
   test 'membership audits follow the membership rules' do
-    disabled = Membership.create!(user: user('off'), group: @team, enabled: false)
-    frozen = Membership.create!(user: user('frozen', immutable: true), group: @team, enabled: true)
+    disabled = VueScaffold::Membership.create!(user: user('off'), group: @team, enabled: false)
+    frozen = VueScaffold::Membership.create!(user: user('frozen', immutable: true), group: @team, enabled: true)
     assert_empty visible(@teammate, disabled)     # plain members see active memberships only
     assert_empty visible(@teammate, frozen)       # nobody sees immutable users' memberships
     assert_not_empty visible(@manager, disabled)  # managers see all memberships of their groups
@@ -52,8 +52,8 @@ class AuditVisibilityTest < ScaffoldTestCase
   end
 
   test 'comment audits follow what the comments are about' do
-    mine = Comment.create!(user: data.admin, commentable: @project, text: 'mine')
-    theirs = Comment.create!(user: data.admin, commentable: @other, text: 'theirs')
+    mine = VueScaffold::Comment.create!(user: data.admin, commentable: @project, text: 'mine')
+    theirs = VueScaffold::Comment.create!(user: data.admin, commentable: @other, text: 'theirs')
     assert_not_empty visible(data.member, mine)
     assert_empty visible(data.member, theirs)
   end
@@ -61,8 +61,8 @@ class AuditVisibilityTest < ScaffoldTestCase
   test 'over the socket: the audit list, nested audits and details' do
     dock = Task.create!(project: @project, name: 'Dock'); dock.update!(done: true)
     rendezvous = Task.create!(project: @other, name: 'Rendezvous'); rendezvous.update!(done: true)
-    mine = Audit.unscoped.find_by!(item_type: 'Task', item_id: dock.id, event: 'updated')
-    theirs = Audit.unscoped.find_by!(item_type: 'Task', item_id: rendezvous.id, event: 'updated')
+    mine = VueScaffold::Audit.unscoped.find_by!(item_type: 'Task', item_id: dock.id, event: 'updated')
+    theirs = VueScaffold::Audit.unscoped.find_by!(item_type: 'Task', item_id: rendezvous.id, event: 'updated')
     sign_in(data.member)
     listed = items(scaffold(:get, '/en/audits', { _pagination_: { size: 100 } })).map { |row| row['id'] }
     assert_includes listed, mine.id

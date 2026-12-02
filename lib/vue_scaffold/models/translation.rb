@@ -28,7 +28,7 @@ module VueScaffold::Models::Translation
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
-      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = (user.is_a?(VueScaffold::User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
       query = query.joins(:language).reorder('languages.code, key')
       query = query.where("CONCAT(languages.code, ':', key) ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
@@ -37,7 +37,7 @@ module VueScaffold::Models::Translation
     end
 
     def to_yaml(locale, savefile = false)
-      translations = Translation.where(code: locale).reorder(:key)
+      translations = VueScaffold::Translation.where(code: locale).reorder(:key)
       output = nil
       if translations.count > 0
         h = to_deep_hash(translations.map { |t| [ t.key, t.value ] }.to_h)

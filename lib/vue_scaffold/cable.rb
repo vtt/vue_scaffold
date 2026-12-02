@@ -29,7 +29,7 @@ module VueScaffold::Cable
   # (immutable users never expire), no pending forced password change.
   def authenticate(record)
     data = record&.data || {}
-    user = ::User.find_by(id: data['user_id'], enabled: true) if data['user_id']
+    user = VueScaffold::User.find_by(id: data['user_id'], enabled: true) if data['user_id']
     return unless user
     return if data['auth'] == 'local' && user.force_password_change
     return if !user.immutable && Time.now.to_i - data['timestamp'].to_i > VueScaffold::Security.timeout.to_i
@@ -163,13 +163,13 @@ module VueScaffold::Cable
       VueScaffold::AuditPartitions.ensure_daily! # months ahead
 
       store = SessionStore.new(@session_record)
-      user = current_user && store['simulated_user_id'] ? (::User.find_by(id: store['simulated_user_id']) || current_user) : current_user
+      user = current_user && store['simulated_user_id'] ? (VueScaffold::User.find_by(id: store['simulated_user_id']) || current_user) : current_user
       current_user.simulated_user = user if current_user && user != current_user
       all_params = ActionController::Parameters.new(params.to_h.merge({ id: target.id, locale: target.locale }.compact).deep_stringify_keys)
       locale = target.locale.presence || I18n.default_locale
       I18n.with_locale(I18n.available_locales.map(&:to_s).include?(locale.to_s) ? locale : I18n.default_locale) do
         VueScaffold::RequestContext.with_request_data(ip: @ip, session: store, user: current_user) do
-          ::Audit.set(operator: nil, user_id: current_user&.id, user_login: current_user&.login)
+          VueScaffold::Audit.set(operator: nil, user_id: current_user&.id, user_login: current_user&.login)
           VueScaffold::Live.with_origin(origin) do
             run(model, action, all_params, path, verb, user, current_user, store, navbar_cache_key, i18n_cache_key)
           end

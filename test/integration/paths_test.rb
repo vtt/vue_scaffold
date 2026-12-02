@@ -20,10 +20,10 @@ class PathsTest < ScaffoldTestCase
     assert_equal [ 'Project', 'recycle_list', nil ], resolve('/en/projects/recycle_list')
     assert_equal [ 'Project', 'recycle_recover', 'x' ], resolve('/en/projects/x/recycle_recover', 'POST') # batch
     assert_equal [ 'Task', 'complete', id ], resolve("/en/tasks/#{id}/complete", 'PUT')
-    assert_equal [ 'Group', 'add_user', id ], resolve("/en/groups/#{id}/add_user", 'POST')
-    assert_equal [ 'Configuration', 'clear_cache', nil ], resolve('/en/configurations/clear_cache')
-    assert_equal [ 'Session', 'root', nil ], resolve('/en')
-    assert_equal [ 'Session', 'root', nil ], resolve('/')
+    assert_equal [ 'VueScaffold::Group', 'add_user', id ], resolve("/en/groups/#{id}/add_user", 'POST')
+    assert_equal [ 'VueScaffold::Configuration', 'clear_cache', nil ], resolve('/en/configurations/clear_cache')
+    assert_equal [ 'VueScaffold::Session', 'root', nil ], resolve('/en')
+    assert_equal [ 'VueScaffold::Session', 'root', nil ], resolve('/')
   end
 
   test 'only the actions a model has' do
@@ -40,7 +40,7 @@ class PathsTest < ScaffoldTestCase
   test 'model URLs' do
     assert_equal '/en/projects', Project.vs_collection_path
     assert_equal '/en/projects/new', Project.vs_collection_path('new')
-    assert_equal '/en/groups/:id/add_user', Group.vs_member_path('add_user')
+    assert_equal '/en/groups/:id/add_user', VueScaffold::Group.vs_member_path('add_user')
     assert_equal '/tasks', Task.vs_collection_path(locale: nil)
   end
 
@@ -75,19 +75,19 @@ class PathsTest < ScaffoldTestCase
   end
 
   test 'menu links name models, model actions or URLs' do
-    projects = Menu.new(name: 'x', link: 'Project')
+    projects = VueScaffold::Menu.new(name: 'x', link: 'Project')
     assert_equal [ Project, nil ], projects.target
     assert_equal '/projects', projects.url
-    assert_equal [ Configuration, 'clear_cache' ], Menu.new(name: 'y', link: 'Configuration#clear_cache').target
-    assert_equal [ Configuration, 'clear_cache' ], Menu.new(name: 'z', link: 'clear_cache_configurations_path').target # route-helper style names
-    assert_nil Menu.new(name: 'v', link: '/').target
-    assert_equal 'https://example.org', Menu.new(name: 'u', link: 'https://example.org').url
+    assert_equal [ VueScaffold::Configuration, 'clear_cache' ], VueScaffold::Menu.new(name: 'y', link: 'VueScaffold::Configuration#clear_cache').target
+    assert_equal [ VueScaffold::Configuration, 'clear_cache' ], VueScaffold::Menu.new(name: 'z', link: 'clear_cache_configurations_path').target # route-helper style names
+    assert_nil VueScaffold::Menu.new(name: 'v', link: '/').target
+    assert_equal 'https://example.org', VueScaffold::Menu.new(name: 'u', link: 'https://example.org').url
     assert projects.accessible?(data.admin)
     assert projects.accessible?(data.member)                         # may list projects
-    assert_not Menu.new(name: 't', link: 'Configuration').accessible?(data.member)
-    Language.find_or_create_by!(code: 'vi') { |l| l.name = 'Tiếng Việt'; l.english_name = 'Vietnamese' }
+    assert_not VueScaffold::Menu.new(name: 't', link: 'VueScaffold::Configuration').accessible?(data.member)
+    VueScaffold::Language.find_or_create_by!(code: 'vi') { |l| l.name = 'Tiếng Việt'; l.english_name = 'Vietnamese' }
     I18n.with_locale(:vi) { assert_equal '/vi/projects', projects.url }
-    download = Menu.unscoped.find_by!(name: 'maintenance.i18n.translations.download')
+    download = VueScaffold::Menu.unscoped.find_by!(name: 'maintenance.i18n.translations.download')
     assert download.accessible?(data.admin)
     assert_not download.accessible?(data.member)
   end

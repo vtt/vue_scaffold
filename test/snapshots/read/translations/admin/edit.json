@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
-      "model": "Translation",
+      "model": "VueScaffold::Translation",
       "path": "/en/translations/<uuid:1>/edit",
       "buttons": [
         {

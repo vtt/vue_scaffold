@@ -185,11 +185,11 @@ module VueScaffold
         # only this model's deleted records the user may expunge
         ids = recycled_audits('expunge').where(id: params_ids).pluck(:id)
         return halt(:not_found) if ids.count == 0
-        nested_children_ids = Audit.nested_children_ids(ids)
-        ip_address = Audit.data[:ip_address]
-        location = VueScaffold.ip_location(Audit.data[:ip_address])
-        operator = Audit.data[:operator] || Audit.data[:user_login]
-        Audit.unscoped.where(id: (ids + nested_children_ids)).update_all(event: 'expunged', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
+        nested_children_ids = VueScaffold::Audit.nested_children_ids(ids)
+        ip_address = VueScaffold::Audit.data[:ip_address]
+        location = VueScaffold.ip_location(VueScaffold::Audit.data[:ip_address])
+        operator = VueScaffold::Audit.data[:operator] || VueScaffold::Audit.data[:user_login]
+        VueScaffold::Audit.unscoped.where(id: (ids + nested_children_ids)).update_all(event: 'expunged', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
         @status = ids.count > 1 ? "#{I18n.t('scaffold.batch.label')} (#{ids.count}): #{I18n.t('audit.texts.expunged', label: VueScaffold.human_model_name(@model, count: 2).downcase)}" : I18n.t('audit.texts.expunged', label: @model.model_name.human.downcase)
         @json['_refresh_'] = 'parent'
         @json['_unmark_'] = true if params.key?('_batch_')
@@ -200,11 +200,11 @@ module VueScaffold
         return halt(refusal_status) unless @model.recycle_expunge_all_authorized_for?(@user)
         ids = recycled_audits('expunge').ids
         return halt(:ok) if ids.count == 0
-        nested_children_ids = Audit.nested_children_ids(ids)
-        ip_address = Audit.data[:ip_address]
-        location = VueScaffold.ip_location(Audit.data[:ip_address])
-        operator = Audit.data[:operator] || Audit.data[:user_login]
-        Audit.unscoped.where(id: (ids + nested_children_ids)).update_all(event: 'expunged', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
+        nested_children_ids = VueScaffold::Audit.nested_children_ids(ids)
+        ip_address = VueScaffold::Audit.data[:ip_address]
+        location = VueScaffold.ip_location(VueScaffold::Audit.data[:ip_address])
+        operator = VueScaffold::Audit.data[:operator] || VueScaffold::Audit.data[:user_login]
+        VueScaffold::Audit.unscoped.where(id: (ids + nested_children_ids)).update_all(event: 'expunged', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
         @status = I18n.t('audit.texts.expunged_all', count: ids.count, label: VueScaffold.human_model_name(@model, count: ids.count).downcase)
         @json['_refresh_'] = 'parent'
         respond(@json, :ok)
@@ -242,10 +242,10 @@ module VueScaffold
           VueScaffold::Live.changed_ids(model, model_ids, 'created') if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
         end
         if recovered_audit_ids.count > 0
-          ip_address = Audit.data[:ip_address]
-          location = VueScaffold.ip_location(Audit.data[:ip_address])
-          operator = Audit.data[:operator] || Audit.data[:user_login]
-          Audit.unscoped.where(id: recovered_audit_ids).update_all(event: 'recovered', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
+          ip_address = VueScaffold::Audit.data[:ip_address]
+          location = VueScaffold.ip_location(VueScaffold::Audit.data[:ip_address])
+          operator = VueScaffold::Audit.data[:operator] || VueScaffold::Audit.data[:user_login]
+          VueScaffold::Audit.unscoped.where(id: recovered_audit_ids).update_all(event: 'recovered', meta: { operator: operator, location: location, ip_address: ip_address }, updated_at: Time.now)
           count = (recovered[@model] || []).count
           @status = count > 1 ? "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('audit.texts.recovered', label: VueScaffold.human_model_name(@model, count: 2).downcase)}" : I18n.t('audit.texts.recovered', label: @model.model_name.human.downcase)
         end
@@ -265,7 +265,7 @@ module VueScaffold
             @config['show']['columns'].each do |col|
               @config['show']['columns'].delete(col) unless @model.authorized_column_for?(@user, 'read', col)
             end
-            @config['show']['columns'].delete('permissions') unless @user.try(:admin?) || ['Group', 'User'].include?(@model.name) # was `@model == Role`, an undefined constant
+            @config['show']['columns'].delete('permissions') unless @user.try(:admin?) || %w[VueScaffold::Group VueScaffold::User].include?(@model.name) # was `@model == Role`, an undefined constant
           end
           @config['show']['columns'] = recycle_columns(@config['show']['columns'])
           @status = I18n.t('scaffold.status.showing', label: @model.model_name.human.downcase)
@@ -281,7 +281,7 @@ module VueScaffold
       # Top-level deleted records of the model (in the nesting parent, when
       # nested) that the user may see under `permission`.
       def recycled_audits(permission)
-        query = Audit.unscoped.where(item_type: @model.name, event: 'deleted', parent_id: nil)
+        query = VueScaffold::Audit.unscoped.where(item_type: @model.name, event: 'deleted', parent_id: nil)
         query = query.where("(data -> 'attributes' ->> '#{@nesting_parent_association.foreign_key}') = ?", @nesting_parent_id) if @nesting_parent_association
         @model.recycle_scope(@user, query, permission)
       end
@@ -295,7 +295,7 @@ module VueScaffold
       # Re-inserts the record of `root` and the records deleted with it, in one
       # transaction: { records: { model => ids }, audit_ids: } or { error:, label: }.
       def recover_tree(root)
-        entries = [ root ] + Audit.unscoped.where(id: Audit.nested_children_ids([ root.id ], nil, 'deleted')).to_a
+        entries = [ root ] + VueScaffold::Audit.unscoped.where(id: VueScaffold::Audit.nested_children_ids([ root.id ], nil, 'deleted')).to_a
         by_model = entries.group_by(&:item_type).to_h { |type, list| [ type.safe_constantize, list ] }
         return { error: I18n.t('scaffold.errors.not_found') } if by_model.key?(nil)
         # uniqueness rules, including those enforced only by validations
@@ -389,17 +389,17 @@ module VueScaffold
         columns.map(&:to_s).each do |col|
           next unless @config.dig('columns', col, 'association', 'multiple')
           if col == 'audits'
-            map[col] = Audit.unscoped.where(item_type: @model.name, item_id: record_ids).group(:item_id).count(:id)
+            map[col] = VueScaffold::Audit.unscoped.where(item_type: @model.name, item_id: record_ids).group(:item_id).count(:id)
             next
           end
           assoc = @model.reflect_on_association(col)
           next unless recycle_counted?(assoc)
           if assoc.options[:through] # children of the children deleted along with it
-            through = Audit.unscoped.where(event: 'deleted', item_type: assoc.through_reflection.klass.name, parent_id: audit_ids).pluck(:id, :parent_id).to_h
-            counts = Audit.unscoped.where(event: 'deleted', item_type: assoc.source_reflection.klass.name, parent_id: through.keys).group(:parent_id).count(:id)
+            through = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.through_reflection.klass.name, parent_id: audit_ids).pluck(:id, :parent_id).to_h
+            counts = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.source_reflection.klass.name, parent_id: through.keys).group(:parent_id).count(:id)
             map[col] = counts.each_with_object(Hash.new(0)) { |(through_id, n), sum| sum[through[through_id]] += n }
           else
-            map[col] = Audit.unscoped.where(event: 'deleted', item_type: assoc.klass.name, parent_id: audit_ids).group(:parent_id).count(:id)
+            map[col] = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.klass.name, parent_id: audit_ids).group(:parent_id).count(:id)
           end
         end
         map

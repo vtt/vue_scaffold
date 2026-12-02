@@ -6,7 +6,7 @@ require 'test_helper'
 class AuditPartitionsTest < ActiveSupport::TestCase
   Partitions = VueScaffold::AuditPartitions
 
-  def partition_of(id) = Audit.connection.select_value("SELECT tableoid::regclass::text FROM admin.audits WHERE id = #{Audit.connection.quote(id)}")
+  def partition_of(id) = VueScaffold::Audit.connection.select_value("SELECT tableoid::regclass::text FROM admin.audits WHERE id = #{VueScaffold::Audit.connection.quote(id)}")
   def this_month = "admin.audits_#{Date.current.strftime('%Y_%m')}"
   def version(uuid) = uuid[14]
 
@@ -19,21 +19,21 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   end
 
   test 'audits get UUIDv7 ids, and land in the partition of their month' do
-    generated = Audit.generate(event: 'updated', item_type: 'User', item_id: SecureRandom.uuid)
-    created = Audit.create!(event: 'updated', item_type: 'User', item_id: SecureRandom.uuid, data: {})
-    raw = Audit.connection.select_value("INSERT INTO admin.audits (event, data, created_at, updated_at) VALUES ('updated', '{}', now(), now()) RETURNING id")
+    generated = VueScaffold::Audit.generate(event: 'updated', item_type: 'VueScaffold::User', item_id: SecureRandom.uuid)
+    created = VueScaffold::Audit.create!(event: 'updated', item_type: 'VueScaffold::User', item_id: SecureRandom.uuid, data: {})
+    raw = VueScaffold::Audit.connection.select_value("INSERT INTO admin.audits (event, data, created_at, updated_at) VALUES ('updated', '{}', now(), now()) RETURNING id")
     [ generated.id, created.id, raw ].each do |id|
       assert_equal '7', version(id), id
       assert_equal this_month, partition_of(id)
     end
-    legacy = Audit.create!(id: SecureRandom.uuid, event: 'updated', data: {}) # a UUIDv4 still has a home
+    legacy = VueScaffold::Audit.create!(id: SecureRandom.uuid, event: 'updated', data: {}) # a UUIDv4 still has a home
     assert_equal 'admin.audits_default', partition_of(legacy.id)
   end
 
   test 'a month starts at the smallest UUIDv7 of its first millisecond' do
     ms = Time.utc(2026, 12, 1).to_i * 1000
-    assert_equal "'#{format('%012x', ms).insert(8, '-')}-0000-0000-000000000000'", Partitions.bound('id', Date.new(2026, 12, 1), Audit.connection)
-    assert_raises(ArgumentError) { Partitions.bound('created_at', Date.new(2026, 12, 1), Audit.connection) }
+    assert_equal "'#{format('%012x', ms).insert(8, '-')}-0000-0000-000000000000'", Partitions.bound('id', Date.new(2026, 12, 1), VueScaffold::Audit.connection)
+    assert_raises(ArgumentError) { Partitions.bound('created_at', Date.new(2026, 12, 1), VueScaffold::Audit.connection) }
   end
 
   test 'partitions keep being created ahead as months go by' do
@@ -45,15 +45,15 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   end
 
   test 'the deleted records of the recycle bin are found through the partitions' do
-    deleted = Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, object_data: { 'name' => 'gone' })
-    child = Audit.generate(event: 'deleted', item_type: 'Task', item_id: SecureRandom.uuid, parent_id: deleted.id)
-    assert_equal deleted, Audit.unscoped.where(item_type: 'Project', event: 'deleted', parent_id: nil).order(created_at: :desc).first
-    assert_equal [ child.id ], Audit.unscoped.where(parent_id: deleted.id).ids
-    assert_equal deleted, Audit.find(deleted.id)
+    deleted = VueScaffold::Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, object_data: { 'name' => 'gone' })
+    child = VueScaffold::Audit.generate(event: 'deleted', item_type: 'Task', item_id: SecureRandom.uuid, parent_id: deleted.id)
+    assert_equal deleted, VueScaffold::Audit.unscoped.where(item_type: 'Project', event: 'deleted', parent_id: nil).order(created_at: :desc).first
+    assert_equal [ child.id ], VueScaffold::Audit.unscoped.where(parent_id: deleted.id).ids
+    assert_equal deleted, VueScaffold::Audit.find(deleted.id)
   end
 
   test 'every table makes UUIDv7 ids' do
-    defaults = Audit.connection.select_rows(<<~SQL)
+    defaults = VueScaffold::Audit.connection.select_rows(<<~SQL)
       SELECT c.table_schema || '.' || c.table_name, c.column_default FROM information_schema.columns c
       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
       WHERE c.column_name = 'id' AND c.data_type = 'uuid' AND t.table_type = 'BASE TABLE' AND c.table_schema NOT IN ('pg_catalog', 'information_schema')
@@ -69,7 +69,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   end
 
   test 'before PostgreSQL 18, the gem makes UUIDv7 in SQL' do
-    connection = Audit.connection
+    connection = VueScaffold::Audit.connection
     Partitions.create_uuidv7_function!(connection, force: true) # (created on its own before 18)
     now = connection.select_value('SELECT admin.vs_uuidv7()::text')
     at = connection.select_value("SELECT admin.vs_uuidv7('2026-12-01 00:00:00+00')::text")

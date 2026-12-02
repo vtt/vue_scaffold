@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
-      "model": "Permission",
+      "model": "VueScaffold::Permission",
       "path": "/en/permissions/<uuid:1>/edit",
       "buttons": [
         {
@@ -99,22 +99,6 @@
             ],
             "select": [
               [
-                "Configuration",
-                "Configuration"
-              ],
-              [
-                "Help",
-                "Help"
-              ],
-              [
-                "Language",
-                "Language"
-              ],
-              [
-                "Menu",
-                "Menu"
-              ],
-              [
                 "Project",
                 "Project"
               ],
@@ -123,8 +107,24 @@
                 "Task"
               ],
               [
-                "Translation",
-                "Translation"
+                "VueScaffold::Configuration",
+                "VueScaffold::Configuration"
+              ],
+              [
+                "VueScaffold::Help",
+                "VueScaffold::Help"
+              ],
+              [
+                "VueScaffold::Language",
+                "VueScaffold::Language"
+              ],
+              [
+                "VueScaffold::Menu",
+                "VueScaffold::Menu"
+              ],
+              [
+                "VueScaffold::Translation",
+                "VueScaffold::Translation"
               ]
             ]
           },

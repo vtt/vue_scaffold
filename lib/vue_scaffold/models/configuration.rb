@@ -35,15 +35,15 @@ module VueScaffold::Models::Configuration
   # a description. Values someone set stay. Once per process (force: again).
   def self.seed!(force: false)
     return if @seeded && !force
-    return unless ::Configuration.table_exists? && ::Configuration.column_names.include?('category')
+    return unless VueScaffold::Configuration.table_exists? && VueScaffold::Configuration.column_names.include?('category')
     @seeded = true
-    existing = ::Configuration.unscoped.where(name: SETTINGS.keys).pluck(:name, :description).to_h
-    ::Audit.disable do
+    existing = VueScaffold::Configuration.unscoped.where(name: SETTINGS.keys).pluck(:name, :description).to_h
+    VueScaffold::Audit.disable do
       SETTINGS.each do |name, setting|
         if !existing.key?(name)
-          ::Configuration.create!(name: name, category: setting[:category], value: setting[:default].to_s, description: setting[:description])
+          VueScaffold::Configuration.create!(name: name, category: setting[:category], value: setting[:default].to_s, description: setting[:description])
         elsif existing[name].blank?
-          ::Configuration.unscoped.where(name: name).update_all(description: setting[:description])
+          VueScaffold::Configuration.unscoped.where(name: name).update_all(description: setting[:description])
         end
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
         next # created meanwhile by another process
@@ -59,7 +59,7 @@ module VueScaffold::Models::Configuration
   CLIENT_SETTINGS = { 'panel_popout' => true, 'site_theme' => 'blue' }.freeze
 
   def self.client_settings
-    { 'panel_popout' => ::Configuration.boolean('panel_popout', true), 'site_theme' => VueScaffold.site_theme }
+    { 'panel_popout' => VueScaffold::Configuration.boolean('panel_popout', true), 'site_theme' => VueScaffold.site_theme }
   end
   TRUE_VALUES = %w[1 on t true yes].freeze
   FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze
@@ -139,11 +139,11 @@ module VueScaffold::Models::Configuration
     # with the default, in the category given or the default suggests.
     def [](name, default = nil, category = nil)
       Rails.cache.fetch("configurations/#{name}") do
-        config = Configuration.unscoped.find_by(name: name)
+        config = VueScaffold::Configuration.unscoped.find_by(name: name)
         unless config
           category ||= VueScaffold::Models::Configuration.category_for(default)
           value = category == 'json' && !default.is_a?(String) ? default.to_json : default
-          Audit.disable { config = Configuration.create!(name: name, value: value, category: category, description: DESCRIPTIONS[name.to_s]) }
+          VueScaffold::Audit.disable { config = VueScaffold::Configuration.create!(name: name, value: value, category: category, description: DESCRIPTIONS[name.to_s]) }
         end
         config.value
       end
@@ -166,7 +166,7 @@ module VueScaffold::Models::Configuration
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
-      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = (user.is_a?(VueScaffold::User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
       query = query.reorder(:name)
       query = query.where('name ILIKE ?', "%#{filter}%") if filter
       query = query.offset(offset) if offset
@@ -255,7 +255,7 @@ module VueScaffold::Models::Configuration
       self.value = `hostname -f`.strip if value.to_s.length == 0
       Rails.application.config.action_mailer.default_url_options = { host: self.value }
     elsif self.name == 'site_email'
-      self.value = "webmaster@#{Configuration['site_host']}" if value.to_s.length == 0
+      self.value = "webmaster@#{VueScaffold::Configuration['site_host']}" if value.to_s.length == 0
     elsif self.name == 'session_lockout_attempts'
       self.value = 10 if self.value.to_i > 10
       self.value = 3 if self.value.to_i < 3

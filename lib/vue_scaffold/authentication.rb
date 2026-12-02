@@ -18,7 +18,7 @@ module VueScaffold::Authentication
     if authenticated_session
       response.headers['vs-session-login'] = current_user.login
       response.headers['vs-session-timeout'] = timeout.to_s
-      ::Audit.set(operator: nil, user_id: current_user.id, user_login: current_user.login)
+      VueScaffold::Audit.set(operator: nil, user_id: current_user.id, user_login: current_user.login)
     else
       response.headers['vs-session-url'] = Rails.application.routes.url_helpers.sessions_path(locale: I18n.locale)
       response.headers['vs-session-sso'] = VueScaffold::Security.sso_url(request)

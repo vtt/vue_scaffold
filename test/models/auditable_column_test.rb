@@ -33,9 +33,9 @@ class AuditableColumnTest < ActiveSupport::TestCase
 
   test 'created_by and updated_by are kept in __vs_data__, not in the model data' do
     project = nil
-    Audit.set(operator: 'creator') { project = Project.create!(name: 'Audited') }
+    VueScaffold::Audit.set(operator: 'creator') { project = Project.create!(name: 'Audited') }
     assert_equal({ 'created_by' => 'creator' }, project.reload[COLUMN])
-    Audit.set(operator: 'editor') { project.update!(name: 'Audited again') }
+    VueScaffold::Audit.set(operator: 'editor') { project.update!(name: 'Audited again') }
     assert_equal [ 'creator', 'editor' ], [ project.reload.created_by, project.updated_by ]
     assert_not project.has_attribute?('data') # the app needs no column of its own
   end

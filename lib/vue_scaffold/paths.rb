@@ -84,7 +84,7 @@ module VueScaffold::Paths
   end
 
   def root_target(locale)
-    model = ::Session if defined?(::Session)
+    model = VueScaffold::Session if defined?(VueScaffold::Session)
     Target.new(model: model, action: 'root', id: nil, locale: locale) if model && actions(model).include?('root')
   end
 

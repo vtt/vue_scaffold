@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
-      "model": "Comment",
+      "model": "VueScaffold::Comment",
       "path": "/en/comments/<uuid:1>/edit",
       "buttons": [
         {

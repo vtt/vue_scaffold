@@ -12,7 +12,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: ::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_login_subject', login: login, locale: locale))
+    mail(from: VueScaffold::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_login_subject', login: login, locale: locale))
   end
 
   def password_reset_notice(time, email, login, token, referer, ip, agent, locale)
@@ -25,7 +25,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: ::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_password_reset_subject', login: login, locale: locale))
+    mail(from: VueScaffold::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_password_reset_subject', login: login, locale: locale))
   end
 
   def password_update_notice(time, email, login, referer, ip, agent, locale)
@@ -37,6 +37,6 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: ::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_password_update_subject', login: login, locale: locale))
+    mail(from: VueScaffold::Configuration['site_email'], to: email, subject: I18n.t('security.mailers.notice_password_update_subject', login: login, locale: locale))
   end
 end

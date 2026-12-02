@@ -23,7 +23,7 @@ module VueScaffold::Models::Language
 
   class_methods do
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
-      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = (user.is_a?(VueScaffold::User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
       query = query.reorder('code, english_name')
       query = query.where("CONCAT(code, ':', english_name) ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
@@ -34,7 +34,7 @@ module VueScaffold::Models::Language
     def set_available_locales
       I18n.available_locales = nil
       locales = I18n.available_locales
-      I18n.available_locales = Language.where(enabled: true).reorder(:code).pluck(:code).map(&:to_sym).push(I18n.default_locale).uniq & locales
+      I18n.available_locales = VueScaffold::Language.where(enabled: true).reorder(:code).pluck(:code).map(&:to_sym).push(I18n.default_locale).uniq & locales
     end
 
     def vs_config
@@ -70,16 +70,16 @@ module VueScaffold::Models::Language
   private
 
   def create_translation_group
-    pgroup = Group.find_by(name: 'Translation: Adminstrators')
-    translator_group = Group.find_or_create_by(parent_id: pgroup.try(:id), name: "Translation: #{self.english_name}")
-    translator_group.permissions.create(name: 'create', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'read', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'update', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'delete', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'expunge', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'recover', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    translator_group.permissions.create(name: 'recycle', item_type: 'Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
-    Language.set_available_locales
+    pgroup = VueScaffold::Group.find_by(name: 'Translation: Adminstrators')
+    translator_group = VueScaffold::Group.find_or_create_by(parent_id: pgroup.try(:id), name: "Translation: #{self.english_name}")
+    translator_group.permissions.create(name: 'create', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'read', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'update', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'delete', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'expunge', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'recover', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    translator_group.permissions.create(name: 'recycle', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
+    VueScaffold::Language.set_available_locales
   end
 
   def update_i18n_timestamp

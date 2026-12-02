@@ -16,15 +16,15 @@ end
 namespace :vue_scaffold do
   desc 'Create the first admin (LOGIN, EMAIL, NAME, PASSWORD; a random password is printed when none is given), the default language and the declared menus'
   task admin: :environment do
-    Audit.disable do
+    VueScaffold::Audit.disable do
       code = I18n.default_locale.to_s
-      Language.find_or_create_by!(code: code) { |l| l.name = l.english_name = (code == 'en' ? 'English' : code) }
+      VueScaffold::Language.find_or_create_by!(code: code) { |l| l.name = l.english_name = (code == 'en' ? 'English' : code) }
       login = ENV.fetch('LOGIN', 'admin')
-      if (user = User.find_by(login: login))
+      if (user = VueScaffold::User.find_by(login: login))
         puts "User #{login} exists#{' (admin)' if user.admin?}; nothing changed."
       else
         password = ENV['PASSWORD'].presence || SecureRandom.alphanumeric(16)
-        User.create!(login: login, name: ENV.fetch('NAME', 'Administrator'), email: ENV.fetch('EMAIL', "#{login}@example.com"),
+        VueScaffold::User.create!(login: login, name: ENV.fetch('NAME', 'Administrator'), email: ENV.fetch('EMAIL', "#{login}@example.com"),
                      password: password, admin: true)
         puts "Created admin #{login}#{" with password: #{password}" unless ENV['PASSWORD'].present?}"
       end
@@ -37,7 +37,7 @@ namespace :vue_scaffold do
   namespace :sessions do
     desc 'Delete expired sessions (not written for longer than session_expiry; immutable users\' stay)'
     task cleanup: :environment do
-      puts "Deleted #{::Session.delete_expired!} expired sessions"
+      puts "Deleted #{VueScaffold::Session.delete_expired!} expired sessions"
     end
   end
 end

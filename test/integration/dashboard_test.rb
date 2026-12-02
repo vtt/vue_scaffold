@@ -10,8 +10,8 @@ class DashboardTest < ScaffoldTestCase
       d.values('Version', area: :side, admin: true) { calls << :version; { 'Release' => '1.0' } }
       d.table('Sizes', area: :right, columns: %w[Table Size]) { |user| [ [ 'users', '1 MB' ], [ 'groups', user.login ] ] }
       d.text('Broken', area: :main) { raise 'no such file' }
-      d.scaffold 'Recent activity', model: 'Audit', area: :main
-      d.scaffold 'Settings', model: 'Configuration', area: :main
+      d.scaffold 'Recent activity', model: 'VueScaffold::Audit', area: :main
+      d.scaffold 'Settings', model: 'VueScaffold::Configuration', area: :main
       d.html('Members only', if: ->(user) { user.login == 'member' }) { '<b>hi</b>' }
     end
   end

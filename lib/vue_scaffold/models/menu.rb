@@ -10,9 +10,9 @@ module VueScaffold::Models::Menu
   included do
     scaffold :private, :auditing, :commenting
 
-    belongs_to :parent, class_name: 'Menu', required: false, inverse_of: :children
+    belongs_to :parent, class_name: 'VueScaffold::Menu', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'Menu', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Menu', foreign_key: 'parent_id', inverse_of: :parent
 
     validates :name, presence: true, uniqueness: true
 
@@ -73,12 +73,12 @@ module VueScaffold::Models::Menu
         },
         columns: {
           children: { show_nested_column: true },
-          display: { css_class: 'vs-center', form_ui: :select, options: { select: Menu::DISPLAYS }, search_ui: :select },
+          display: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Menu::DISPLAYS }, search_ui: :select },
           icon: { css_class: 'vs-tight' },
-          link: { description: 'A model (Email::Domain), a model action (Configuration#clear_cache) or a URL' },
+          link: { description: 'A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache) or a URL' },
           name: { css_class: 'vs-tight' },
           order: { css_class: 'vs-center' },
-          role: { css_class: 'vs-center', form_ui: :select, options: { select: Membership::ROLES }, search_ui: :select }
+          role: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Membership::ROLES }, search_ui: :select }
         },
         sorting: { order: :asc }
       }
@@ -137,7 +137,7 @@ module VueScaffold::Models::Menu
 
   def set_default_order
     unless self.persisted?
-      max_order = (self.parent_id ? self.parent.children.maximum(:order) : Menu.where(parent_id: nil).maximum(:order))
+      max_order = (self.parent_id ? self.parent.children.maximum(:order) : VueScaffold::Menu.where(parent_id: nil).maximum(:order))
       self.order ||= (max_order ? (max_order/100 + 1) * 100 : 0);
     end
   end

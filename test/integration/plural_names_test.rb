@@ -32,6 +32,6 @@ class PluralNamesTest < ScaffoldTestCase
     VueScaffold::Translations::CACHE[:en]&.delete(:'activerecord.models.task')
     perform_enqueued_jobs { VueScaffold.human_model_name(Task); VueScaffold.human_model_name(Task, count: 2) }
     assert_equal({ 'activerecord.models.task.one' => 'Task', 'activerecord.models.task.other' => 'Tasks' },
-                 Translation.unscoped.where(code: 'en', key: %w[activerecord.models.task.one activerecord.models.task.other]).pluck(:key, :value).to_h)
+                 VueScaffold::Translation.unscoped.where(code: 'en', key: %w[activerecord.models.task.one activerecord.models.task.other]).pluck(:key, :value).to_h)
   end
 end

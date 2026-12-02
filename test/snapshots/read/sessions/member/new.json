@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": null,
-      "model": "Session",
+      "model": "VueScaffold::Session",
       "path": "/en/sessions/new",
       "buttons": [
         {

@@ -28,10 +28,10 @@ class SearchTest < ScaffoldTestCase
   end
 
   test '"not equals" and "not contains" keep records without a value' do
-    Group.unscoped.update_all(description: nil)
-    tagged = Group.unscoped.first
+    VueScaffold::Group.unscoped.update_all(description: nil)
+    tagged = VueScaffold::Group.unscoped.first
     tagged.update!(description: 'internal')
-    others = Group.unscoped.where.not(id: tagged.id).ids.sort
+    others = VueScaffold::Group.unscoped.where.not(id: tagged.id).ids.sort
     assert_equal others, ids('/en/groups', columns: { description: condition('not_equals', 'internal') }).sort
     assert_equal others, ids('/en/groups', columns: { description: condition('not_contains', 'intern') }).sort
     assert_equal [ tagged.id ], ids('/en/groups', columns: { description: condition('contains', 'TERN') })

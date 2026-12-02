@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": null,
-      "model": "Menu",
+      "model": "VueScaffold::Menu",
       "path": "/en/menus/new",
       "buttons": [
         {
@@ -38,55 +38,55 @@
               ],
               [
                 "<uuid:2>",
-                "Work"
-              ],
-              [
-                "<uuid:3>",
                 "Maintenance"
               ],
               [
+                "<uuid:3>",
+                "Work"
+              ],
+              [
                 "<uuid:4>",
-                "Users"
-              ],
-              [
-                "<uuid:5>",
-                "Tasks"
-              ],
-              [
-                "<uuid:6>",
                 "Sessions"
               ],
               [
-                "<uuid:7>",
-                "Projects"
-              ],
-              [
-                "<uuid:8>",
-                "Permissions"
-              ],
-              [
-                "<uuid:9>",
+                "<uuid:5>",
                 "Memberships"
               ],
               [
-                "<uuid:10>",
-                "Internationalization"
-              ],
-              [
-                "<uuid:11>",
-                "Groups"
-              ],
-              [
-                "<uuid:12>",
+                "<uuid:6>",
                 "System"
               ],
               [
-                "<uuid:13>",
+                "<uuid:7>",
                 "Comments"
               ],
               [
-                "<uuid:14>",
+                "<uuid:8>",
+                "Users"
+              ],
+              [
+                "<uuid:9>",
+                "Permissions"
+              ],
+              [
+                "<uuid:10>",
+                "Groups"
+              ],
+              [
+                "<uuid:11>",
                 "Audits"
+              ],
+              [
+                "<uuid:12>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:13>",
+                "Tasks"
+              ],
+              [
+                "<uuid:14>",
+                "Projects"
               ],
               [
                 "<uuid:15>",
@@ -98,15 +98,15 @@
               ],
               [
                 "<uuid:17>",
-                "Languages"
-              ],
-              [
-                "<uuid:18>",
                 "Helps"
               ],
               [
-                "<uuid:19>",
+                "<uuid:18>",
                 "Configurations"
+              ],
+              [
+                "<uuid:19>",
+                "Languages"
               ],
               [
                 "<uuid:20>",
@@ -187,7 +187,7 @@
           "ui": "string",
           "options": {
             "placeholder": "",
-            "description": "A model (Email::Domain), a model action (Configuration#clear_cache) or a URL",
+            "description": "A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache) or a URL",
             "required": false,
             "error": null,
             "input": false

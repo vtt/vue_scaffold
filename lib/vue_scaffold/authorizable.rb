@@ -1,7 +1,7 @@
 module VueScaffold::Authorizable
   extend ActiveSupport::Concern
   included do
-    has_many(:permissions, as: :item, inverse_of: :item) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
+    has_many(:permissions, as: :item, class_name: 'VueScaffold::Permission', inverse_of: :item) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
   end
 
   ### Class methods ###
@@ -11,20 +11,20 @@ module VueScaffold::Authorizable
     def authorized_query(user, permission = 'read', opt = {})
       # sanity check: these non-permissible models must have this function overrided
       raise "#{self.name}: authorized query override missing" if VueScaffold::NON_PERMISSIBLES.include?(self.name)
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       user = user.simulated_user if user.simulated_user
       return self.none unless user.enabled
       return self.unscoped if user.admin?
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission, opt) do
         options = opt.merge({ user: user, permission: permission.to_s })
-        options[:permissions] = VueScaffold.cache_fetch('permissions', permission.to_s, user.authorization_cache_key) { Permission.unscoped.where(enabled: true, name: permission.to_s, group_id: user.group_ids).to_a }
+        options[:permissions] = VueScaffold.cache_fetch('permissions', permission.to_s, user.authorization_cache_key) { VueScaffold::Permission.unscoped.where(enabled: true, name: permission.to_s, group_id: user.group_ids).to_a }
         self.get_query(options)
       end
     end
 
     # returns boolean
     def authorized_for?(user, permission = 'read', options = {})
-      return false unless user.is_a?(User)
+      return false unless user.is_a?(VueScaffold::User)
       return false unless user.enabled
       return true if user.admin?
       !VueScaffold.denied_query?(self.authorized_query(user, permission))
@@ -32,10 +32,10 @@ module VueScaffold::Authorizable
 
     # returns boolean
     def authorized_column_for?(user, permission = 'read', col)
-      return false unless user.is_a?(User)
+      return false unless user.is_a?(VueScaffold::User)
       return false unless user.enabled
       return true if user.admin?
-      return false if ['permissions'].include?(col.to_s) && self != Group
+      return false if ['permissions'].include?(col.to_s) && self != VueScaffold::Group
       true
     end
 
@@ -104,7 +104,7 @@ module VueScaffold::Authorizable
       # A new record must also be allowed under the parents it is being created in.
       return self.class.authorized_for?(user, permission, options) && placement_authorized_for?(user, permission)
     end
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     return true if user.admin?
@@ -113,7 +113,7 @@ module VueScaffold::Authorizable
     return false if permission.to_s == 'update' && parent_change_pending? && !placement_authorized_for?(user, 'create')
     # special case for 'create' permission
     if permission.to_s == 'create'
-      return true if Permission.unscoped.where(enabled: true, permissible_descendants: true, name: 'create', item_type: self.class.name, item_id: self.id, group_id: user.group_ids).count > 0
+      return true if VueScaffold::Permission.unscoped.where(enabled: true, permissible_descendants: true, name: 'create', item_type: self.class.name, item_id: self.id, group_id: user.group_ids).count > 0
     end
     q = self.class.authorized_query(user, permission)
     # provide id contrainsts to avoid N+1 queries overhead
@@ -136,14 +136,14 @@ module VueScaffold::Authorizable
   # including records without a parent. Models outside the permission
   # framework (VueScaffold::NON_PERMISSIBLES) keep their own rules.
   def placement_authorized_for?(user, permission = 'create')
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     user = user.simulated_user if user.simulated_user
     return false unless user.enabled
     return true if user.admin?
     klass = self.class
     return true if VueScaffold::NON_PERMISSIBLES.include?(klass.name)
     permission = permission.to_s
-    permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
+    permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { VueScaffold::Permission.unscoped.where(enabled: true, name: permission, group_id: user.group_ids).to_a }
     model_wide = permissions.select { |p| p.item_type == klass.name && p.item_id.nil? }
     return false if model_wide.any? { |p| !p.permissible_self } # model-wide deny
     return true if model_wide.any?(&:permissible_self)           # model-wide grant
@@ -169,7 +169,7 @@ module VueScaffold::Authorizable
 
   # returns boolean
   def authorized_column_for?(user, permission = 'read', col)
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     true
   end

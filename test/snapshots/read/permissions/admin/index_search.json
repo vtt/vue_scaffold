@@ -27,7 +27,7 @@
             "association": {
               "multiple": false,
               "route_path": "/en/groups",
-              "model": "Group"
+              "model": "VueScaffold::Group"
             },
             "required": true,
             "sortable": true,
@@ -154,7 +154,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -166,7 +166,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -198,7 +198,7 @@
           ],
           "optional_columns": []
         },
-        "model": "Permission",
+        "model": "VueScaffold::Permission",
         "route_key": "permissions",
         "route_path": "/en/permissions",
         "label": "Permissions",
@@ -1115,7 +1115,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1171,7 +1171,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / create",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / create",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1194,7 +1194,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1250,7 +1250,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / delete",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / delete",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1273,7 +1273,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1329,7 +1329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / expunge",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / expunge",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1352,7 +1352,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1408,7 +1408,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / read",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / read",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1431,7 +1431,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1487,7 +1487,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / recover",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recover",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1510,7 +1510,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1566,7 +1566,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / recycle",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recycle",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1589,7 +1589,7 @@
           },
           "item_type": {
             "style": null,
-            "value": "Language"
+            "value": "VueScaffold::Language"
           },
           "_routes_": {
             "item": "/en/languages"
@@ -1645,7 +1645,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / Language ~ en : English / update",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / update",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,

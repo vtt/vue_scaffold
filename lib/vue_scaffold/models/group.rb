@@ -11,9 +11,9 @@ module VueScaffold::Models::Group
   included do
     scaffold :private, :auditing, :commenting
 
-    belongs_to :parent, class_name: 'Group', required: false, inverse_of: :children
+    belongs_to :parent, class_name: 'VueScaffold::Group', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'Group', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Group', foreign_key: 'parent_id', inverse_of: :parent
 
     has_many :memberships, inverse_of: :group
 
@@ -40,7 +40,7 @@ module VueScaffold::Models::Group
 
   class_methods do
     def authorized_query(user, permission = 'read', options = {})
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled
       user = user.simulated_user if user.simulated_user
       return self.unscoped if user.admin?
@@ -71,7 +71,7 @@ module VueScaffold::Models::Group
 
     # group managers and admins add users to their groups (and subgroups)
     def add_user_authorized_for?(user, record = nil, options ={})
-      return false unless user.is_a?(User)
+      return false unless user.is_a?(VueScaffold::User)
       return true if user.admin?
       record ? user.managing_group_ids(true).include?(record.id) : user.managing_group_ids.count > 0
     end
@@ -104,7 +104,7 @@ module VueScaffold::Models::Group
   end
 
   def authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     return true if user.admin?
@@ -128,12 +128,12 @@ module VueScaffold::Models::Group
   # ids of this group and the groups above it
   def ancestor_and_self_ids(id = self.id)
     return [] if id.blank?
-    Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))
+    VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))
   end
 
   def nested_groups
     return self.none unless self.persisted?
-    Group.unscoped.where("id in (with recursive nested_groups(id) as (select id from admin.groups where id = '#{self.id}' UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups)")
+    VueScaffold::Group.unscoped.where("id in (with recursive nested_groups(id) as (select id from admin.groups where id = '#{self.id}' UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups)")
   end
 
   def to_label
@@ -143,7 +143,7 @@ module VueScaffold::Models::Group
   private
 
   def collect_affected_user_ids
-    @affected_user_ids = ::Membership.unscoped.where(group_id: nested_groups.select(:id)).distinct.pluck(:user_id)
+    @affected_user_ids = VueScaffold::Membership.unscoped.where(group_id: nested_groups.select(:id)).distinct.pluck(:user_id)
   end
 
   def parent_outside_own_subtree
@@ -156,9 +156,9 @@ module VueScaffold::Models::Group
   def update_authorization_cache_keys
     ids = ancestor_and_self_ids(id) | ancestor_and_self_ids(parent_id)
     ids |= ancestor_and_self_ids(parent_id_before_last_save) if saved_change_to_parent_id?
-    user_ids = ::Membership.unscoped.where(group_id: ids).distinct.pluck(:user_id) | (@affected_user_ids || [])
+    user_ids = VueScaffold::Membership.unscoped.where(group_id: ids).distinct.pluck(:user_id) | (@affected_user_ids || [])
     return if user_ids.empty?
-    ::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+    VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
     VueScaffold::Live.permissions_changed(user_ids)
   end
 
@@ -187,7 +187,7 @@ module VueScaffold::Models::Group
 
     def group_parent_id_form_column(record, config)
       options = config[:options] || {}
-      query = Group.unscoped
+      query = VueScaffold::Group.unscoped
       query = query.where.not(id: record.nested_groups.ids) if record.try(:persisted?)
       unless @user.admin?
         query = query.where(id: @user.managing_group_ids(true))
@@ -203,11 +203,11 @@ module VueScaffold::Models::Group
       if @verb == 'POST'
         status = :created
         # managers give the member or manager role; refused before anything is created
-        return unauthorized if params['role'].present? && !Membership.assignable_roles(@user, @record.id).include?(params['role'].to_i)
+        return unauthorized if params['role'].present? && !VueScaffold::Membership.assignable_roles(@user, @record.id).include?(params['role'].to_i)
         if params['user_id']
-          user = User.find_by(id: params['user_id'])
+          user = VueScaffold::User.find_by(id: params['user_id'])
           return unauthorized unless user.try(:authorized_for?, @user)
-          new_membership = Membership.new(group_id: @record.id, user_id: user.id)
+          new_membership = VueScaffold::Membership.new(group_id: @record.id, user_id: user.id)
           if params['role'].present?
             new_membership.role = params['role'].to_i
           end
@@ -223,18 +223,18 @@ module VueScaffold::Models::Group
             @json['errors'] = new_membership.errors
           end
         else
-          new_user_config = User.vs_normalized_config.deep_dup # changed below (form groups)
+          new_user_config = VueScaffold::User.vs_normalized_config.deep_dup # changed below (form groups)
           authorized_params = []
           params.keys.each do |k|
             next unless new_user_config['create']['columns'].include?(k)
-            next unless User.authorized_column_for?(@user, 'create', k)
+            next unless VueScaffold::User.authorized_column_for?(@user, 'create', k)
             authorized_params << k
           end
           authorized_params = params.permit(authorized_params)
-          new_user = User.new(authorized_params)
+          new_user = VueScaffold::User.new(authorized_params)
           return unauthorized if new_user.respond_to?(:authorized_for?) && !new_user.authorized_for?(@user, 'create')
           if new_user.save
-            new_membership = Membership.new(group_id: @record.id, user_id: new_user.id)
+            new_membership = VueScaffold::Membership.new(group_id: @record.id, user_id: new_user.id)
             if params['role'].present?
                 new_membership.role = params['role'].to_i
             end
@@ -265,18 +265,18 @@ module VueScaffold::Models::Group
         cancel_button = { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         buttons = [ create_button, cancel_button ]
         components = []
-        new_user = User.new
-        new_user_config = User.vs_normalized_config.deep_dup # changed below (form groups)
+        new_user = VueScaffold::User.new
+        new_user_config = VueScaffold::User.vs_normalized_config.deep_dup # changed below (form groups)
         new_user_columns = new_user_config['create']['columns'] rescue []
-        roles = Membership.assignable_roles(@user, @record.id)
-        components << { 'label' => Membership.human_attribute_name(:role), 'column' => 'role', 'value' => nil , 'ui' => 'select', 'options' => { 'select' => Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) }, 'description' => I18n.t('security.texts.role_scope') }, 'validated' => true } if roles.any?
-        components << { 'label' => User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => User.authorized_query(@user).where.not(admin: true, id: Membership.where(group_id: @record.id).pluck(:user_id)).reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
+        roles = VueScaffold::Membership.assignable_roles(@user, @record.id)
+        components << { 'label' => VueScaffold::Membership.human_attribute_name(:role), 'column' => 'role', 'value' => nil , 'ui' => 'select', 'options' => { 'select' => VueScaffold::Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) }, 'description' => I18n.t('security.texts.role_scope') }, 'validated' => true } if roles.any?
+        components << { 'label' => VueScaffold::User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => VueScaffold::User.authorized_query(@user).where.not(admin: true, id: VueScaffold::Membership.where(group_id: @record.id).pluck(:user_id)).reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
         groups = new_user_config['create']['groups']
         groups[0]['columns'].unshift('user')
         groups[1]['columns'].unshift('role')
         new_user_columns.each do |col|
           ui = new_user_config['columns'][col]['form_ui']
-          next if ui.nil? || new_user_config['columns'][col].key?('association') || !User.authorized_column_for?(@user, 'create', col)
+          next if ui.nil? || new_user_config['columns'][col].key?('association') || !VueScaffold::User.authorized_column_for?(@user, 'create', col)
           options = new_user_config['columns'][col]['options'] || {}
           options['description'] = new_user_config['columns'][col]['description']
           options['required'] = new_user_config['columns'][col]['required']
@@ -287,7 +287,7 @@ module VueScaffold::Models::Group
           value = '' if value.nil?
           components << { 'label' => new_user_config['columns'][col]['label'], 'column' => col, 'value' => value, 'ui' => ui, 'options' => options, 'validated' => true }
         end
-        @json.merge!({ '_panel_': { id: @record.id, path: @path, buttons: buttons, components: components, groups: groups, label: "#{@record.to_label} - #{I18n.t('scaffold.actions.create')} (#{Membership.model_name.human})" } })
+        @json.merge!({ '_panel_': { id: @record.id, path: @path, buttons: buttons, components: components, groups: groups, label: "#{@record.to_label} - #{I18n.t('scaffold.actions.create')} (#{VueScaffold::Membership.model_name.human})" } })
         respond(@json, :ok)
       end
     end

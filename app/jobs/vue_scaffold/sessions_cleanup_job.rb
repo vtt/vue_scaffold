@@ -7,6 +7,6 @@ class VueScaffold::SessionsCleanupJob < ActiveJob::Base
   CRON = '11 0 * * *' # daily at 00:11
 
   def perform
-    ::Session.delete_expired!
+    VueScaffold::Session.delete_expired!
   end
 end

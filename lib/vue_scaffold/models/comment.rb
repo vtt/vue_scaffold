@@ -30,8 +30,8 @@ module VueScaffold::Models::Comment
     # permission): their own, the notes on records they hold the permission
     # for, and every reply below those, at any depth (comments on comments).
     def authorized_query(user, permission = 'read', options = {})
-      user = user.simulated_user if user.is_a?(User) && user.simulated_user
-      return with_replies(open_threads) unless user.is_a?(User) && user.enabled # a visitor: notes on public models
+      user = user.simulated_user if user.is_a?(VueScaffold::User) && user.simulated_user
+      return with_replies(open_threads) unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: notes on public models
       return self.unscoped if user.admin?
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
         options[:descendants] ||= []
@@ -87,11 +87,11 @@ module VueScaffold::Models::Comment
     # the record at the top of the thread.
     # (a visitor: the record decides, public models only)
     def update_authorized_for?(user, record = nil, options = {})
-      record ? record.authorized_for?(user, 'update', options) : user.nil? || (user.is_a?(::User) && user.enabled)
+      record ? record.authorized_for?(user, 'update', options) : user.nil? || (user.is_a?(VueScaffold::User) && user.enabled)
     end
 
     def delete_authorized_for?(user, record = nil, options = {})
-      record ? record.authorized_for?(user, 'delete', options) : user.nil? || (user.is_a?(::User) && user.enabled)
+      record ? record.authorized_for?(user, 'delete', options) : user.nil? || (user.is_a?(VueScaffold::User) && user.enabled)
     end
 
     def authorized_for?(user, permission = 'read', options = {})
@@ -99,11 +99,11 @@ module VueScaffold::Models::Comment
       return super unless permission.to_s == 'create'
       return true if user.nil? # a visitor: only on public models (the record decides)
       user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
-      user.is_a?(::User) && user.enabled && !user.immutable # the record decides (instance authorized_for?)
+      user.is_a?(VueScaffold::User) && user.enabled && !user.immutable # the record decides (instance authorized_for?)
     end
 
     def nested_comment_ids(ids)
-      nested_ids = Comment.where(commentable_type: 'Comment', commentable_id: ids).pluck(:id)
+      nested_ids = VueScaffold::Comment.where(commentable_type: 'VueScaffold::Comment', commentable_id: ids).pluck(:id)
       return nested_ids if nested_ids.count == 0
       nested_ids += nested_comment_ids(nested_ids)
     end
@@ -134,7 +134,7 @@ module VueScaffold::Models::Comment
     permission = permission.to_s
     return true if open_thread? # a record of a public model: everyone, signed in or not
     return super unless %w[create comment update delete].include?(permission)
-    return false unless user.is_a?(::User) && user.enabled
+    return false unless user.is_a?(VueScaffold::User) && user.enabled
     effective = user.simulated_user || user
     return true if effective.admin?
     case permission
@@ -150,7 +150,7 @@ module VueScaffold::Models::Comment
   # The record a thread of notes is about (not a note).
   def thread_root
     node = commentable
-    100.times { break unless node.is_a?(::Comment); node = node.commentable } # depth guard
+    100.times { break unless node.is_a?(VueScaffold::Comment); node = node.commentable } # depth guard
     node
   end
 
@@ -171,7 +171,7 @@ module VueScaffold::Models::Comment
   private
 
   def may_comment_on?(user, target)
-    root = target.is_a?(::Comment) ? target.thread_root : target
+    root = target.is_a?(VueScaffold::Comment) ? target.thread_root : target
     root.respond_to?(:authorized_for?) ? root.authorized_for?(user, 'comment') : root.present?
   end
 

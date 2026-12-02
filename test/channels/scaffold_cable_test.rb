@@ -34,9 +34,9 @@ class VueScaffoldConnectionTest < ActionCable::Connection::TestCase
     cookie = login_session(@data.member)
     record = VueScaffold::Cable.session_record(cookie)
 
-    User.where(id: @data.member.id).update_all(enabled: false) # disabled by an admin
+    VueScaffold::User.where(id: @data.member.id).update_all(enabled: false) # disabled by an admin
     assert_reject_connection { cookies[VueScaffold::Cable.session_key] = cookie; connect }
-    User.where(id: @data.member.id).update_all(enabled: true)
+    VueScaffold::User.where(id: @data.member.id).update_all(enabled: true)
 
     record.update!(data: record.data.merge('timestamp' => (Time.now - VueScaffold::Security.timeout - 60).to_i))
     assert_reject_connection { cookies[VueScaffold::Cable.session_key] = cookie; connect }
@@ -110,18 +110,18 @@ class VueScaffoldChannelTest < ActionCable::Channel::TestCase
     other = "/en/projects/#{@data[:other_project].id}"
     assert_includes [ 403, 404 ], request(other)['status']
     assert_nil connection.closed # refused, not logged out: the socket stays open
-    Membership.create!(user: @data.member, group: @data[:other_group], enabled: true) # Gemini's team
+    VueScaffold::Membership.create!(user: @data.member, group: @data[:other_group], enabled: true) # Gemini's team
     assert_equal 200, request(other)['status']
   end
 
   test 'a disabled user or a logged-out session is refused on the next command and closed' do
     record = connect_as(@data.member)
     assert_equal 200, request('/en/tasks')['status']
-    User.where(id: @data.member.id).update_all(enabled: false) # disabled by an admin
+    VueScaffold::User.where(id: @data.member.id).update_all(enabled: false) # disabled by an admin
     assert_equal 401, request('/en/tasks')['status']
     assert_equal 'unauthorized', connection.closed
 
-    User.where(id: @data.member.id).update_all(enabled: true)
+    VueScaffold::User.where(id: @data.member.id).update_all(enabled: true)
     connect_as(@data.admin)
     record = ActiveRecord::SessionStore::Session.find(connection.session_record.id)
     record.update!(data: record.data.merge('user_id' => nil)) # logged out over HTTP
@@ -142,8 +142,8 @@ class VueScaffoldChannelTest < ActionCable::Channel::TestCase
       reply = request("/en/sessions/#{other.id}", method: 'DELETE')
       assert_equal 200, reply['status']
     end
-    assert_not Session.unscoped.exists?(other.id)
-    assert Session.unscoped.exists?(mine.id)
+    assert_not VueScaffold::Session.unscoped.exists?(other.id)
+    assert VueScaffold::Session.unscoped.exists?(mine.id)
     assert_nil connection.instance_variable_get(:@closed)
   end
 
@@ -151,7 +151,7 @@ class VueScaffoldChannelTest < ActionCable::Channel::TestCase
     admin = VueScaffold::Cable.session_record(login_session(@data.admin))
     connect_as(@data.member)
     assert_includes [ 403, 404 ], request("/en/sessions/#{admin.id}", method: 'DELETE')['status']
-    assert Session.unscoped.exists?(admin.id)
+    assert VueScaffold::Session.unscoped.exists?(admin.id)
   end
 
   test 'a command that fails on the server is answered with 500' do
@@ -263,7 +263,7 @@ class VueScaffoldForcedLogoutTest < ActiveSupport::TestCase
 
   test 'deleting a session disconnects its sockets' do
     record = VueScaffold::Cable.session_record(login_session(@data.member))
-    session = Session.find(record.id)
+    session = VueScaffold::Session.find(record.id)
     assert_broadcast_on("action_cable/#{record.session_id}", disconnect_message) do
       session.destroy!
     end

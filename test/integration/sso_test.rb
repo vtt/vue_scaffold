@@ -92,7 +92,7 @@ class SsoTest < ScaffoldTestCase
     assert_equal [ 'authorization_code', 'the-code', 'http://www.example.com/sessions/authorize' ], form.values_at('grant_type', 'code', 'redirect_uri')
     assert_equal @authorize['code_challenge'], Base64.urlsafe_encode64(Digest::SHA256.digest(form['code_verifier']), padding: false)
     assert_equal "Basic #{Base64.strict_encode64("#{CLIENT_ID}:s3cret")}", request.headers['Authorization']
-    assert_equal 'login_sso', Audit.where(item_type: 'User', item_id: user.id, event: 'security').order(:created_at).last.message
+    assert_equal 'login_sso', VueScaffold::Audit.where(item_type: 'VueScaffold::User', item_id: user.id, event: 'security').order(:created_at).last.message
   end
 
   test 'a callback the session did not start is refused (no login CSRF), and so is a replay' do
@@ -164,11 +164,11 @@ class SsoTest < ScaffoldTestCase
     @claims = { email: 'New.Person@Example.org', name: 'New Person' }
     start
     assert_equal 'unknown', callback
-    assert_nil User.find_by(email: 'new.person@example.org')
+    assert_nil VueScaffold::User.find_by(email: 'new.person@example.org')
     VueScaffold.config.sso_signup = true
     start
     assert_equal 'ok', callback
-    created = User.find_by!(email: 'new.person@example.org')
+    created = VueScaffold::User.find_by!(email: 'new.person@example.org')
     assert_equal [ 'new.person', 'New Person' ], [ created.login, created.name ]
     assert_empty created.groups # no permissions until an admin adds them
     @claims = { email: user.email.upcase }
@@ -213,12 +213,12 @@ class SsoTest < ScaffoldTestCase
     @claims = { email: 'vis.user@elsewhere.example', name: nil, full_name: 'Vis User' }
     start
     assert_equal 'ok', callback
-    assert_equal 'Vis User', User.find_by!(email: 'vis.user@elsewhere.example').name
+    assert_equal 'Vis User', VueScaffold::User.find_by!(email: 'vis.user@elsewhere.example').name
   end
 
   test 'config.sso_user decides who signs in' do
     seen = nil
-    VueScaffold.config.sso_user = ->(claims, request) { seen = [ claims['sub'], request.host ]; claims['email'].to_s.end_with?('@blocked.example') ? nil : User.find_by(email: claims['email']) }
+    VueScaffold.config.sso_user = ->(claims, request) { seen = [ claims['sub'], request.host ]; claims['email'].to_s.end_with?('@blocked.example') ? nil : VueScaffold::User.find_by(email: claims['email']) }
     start
     assert_equal 'ok', callback
     assert_equal [ 'subject-1', 'www.example.com' ], seen

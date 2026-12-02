@@ -44,7 +44,7 @@ module PostsExample
     end
   end
 
-  def person(login) = User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
+  def person(login) = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
   def as(user) = (reset!; sign_in(user))
   def publish(model_path, record) = scaffold(:post, "/en/#{model_path}/#{record.id}/publish")
 end
@@ -60,9 +60,9 @@ class PostsWithPermissionsTest < ScaffoldTestCase
     @other_fr = TranslatedPost.create!(post: @other, locale: 'fr', title: 'Autres nouvelles')
     launch = @launch
     eval(PostsExample::GRANTS, binding) # the README's grants
-    @writer = person('writer'); Membership.create!(user: @writer, group: Group.find_by!(name: 'Writers'), enabled: true)
-    @editor = person('editor'); Membership.create!(user: @editor, group: Group.find_by!(name: 'Editors'), enabled: true)
-    @translator = person('translator'); Membership.create!(user: @translator, group: Group.find_by!(name: 'Launch translators'), enabled: true)
+    @writer = person('writer'); VueScaffold::Membership.create!(user: @writer, group: VueScaffold::Group.find_by!(name: 'Writers'), enabled: true)
+    @editor = person('editor'); VueScaffold::Membership.create!(user: @editor, group: VueScaffold::Group.find_by!(name: 'Editors'), enabled: true)
+    @translator = person('translator'); VueScaffold::Membership.create!(user: @translator, group: VueScaffold::Group.find_by!(name: 'Launch translators'), enabled: true)
   end
 
   test 'writers create and edit posts and translations, but do not publish' do
@@ -119,7 +119,7 @@ class PostsPrivateTest < ScaffoldTestCase
     @author = person('author')
     @reader = person('reader')
     @publisher = person('publisher')
-    Configuration.create!(name: 'post_publishers', category: 'json', value: [ 'publisher' ].to_json)
+    VueScaffold::Configuration.create!(name: 'post_publishers', category: 'json', value: [ 'publisher' ].to_json)
     @post = Post.create!(title: 'Draft', author: @author)
     @post_fr = TranslatedPost.create!(post: @post, locale: 'fr', title: 'Brouillon')
   end

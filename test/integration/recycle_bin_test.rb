@@ -4,7 +4,7 @@ require 'test_helper'
 # deleted along with it), refuses what would break uniqueness or has lost
 # its parent, and every action is limited to what the user may see.
 class RecycleBinTest < ScaffoldTestCase
-  def deleted_audit(record) = Audit.unscoped.find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted')
+  def deleted_audit(record) = VueScaffold::Audit.unscoped.find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted')
 
   def delete_record(path, record)
     assert_equal 200, scaffold(:delete, "#{path}/#{record.id}", { lock_version: record.try(:lock_version) }.compact).status
@@ -31,23 +31,23 @@ class RecycleBinTest < ScaffoldTestCase
 
   test 'a group tree is recovered whole or not at all' do
     team = data[:group]
-    s = Group.create!(name: 'S', parent: team)
-    t = Group.create!(name: 'T', parent: s)
-    [ s, t ].each { |g| Permission.create!(group: g, name: 'read', item: data[:project], permissible_self: true, permissible_descendants: true) }
-    Membership.create!(group: t, user: data.member, enabled: true)
+    s = VueScaffold::Group.create!(name: 'S', parent: team)
+    t = VueScaffold::Group.create!(name: 'T', parent: s)
+    [ s, t ].each { |g| VueScaffold::Permission.create!(group: g, name: 'read', item: data[:project], permissible_self: true, permissible_descendants: true) }
+    VueScaffold::Membership.create!(group: t, user: data.member, enabled: true)
     sign_in(data.admin)
     audit = delete_record('/en/groups', s)
-    blocker = Group.create!(name: 'T', parent: team) # a child's name is taken
+    blocker = VueScaffold::Group.create!(name: 'T', parent: team) # a child's name is taken
     result = recover('/en/groups', audit)
     assert_match(/Could not recover 'T'/, notice(result))
-    assert_not Group.exists?(s.id)
-    assert_equal 0, Permission.where(group_id: [ s.id, t.id ]).count
-    assert_equal [ 'deleted' ], Audit.unscoped.where(id: [ audit.id ] + Audit.nested_children_ids([ audit.id ])).distinct.pluck(:event)
+    assert_not VueScaffold::Group.exists?(s.id)
+    assert_equal 0, VueScaffold::Permission.where(group_id: [ s.id, t.id ]).count
+    assert_equal [ 'deleted' ], VueScaffold::Audit.unscoped.where(id: [ audit.id ] + VueScaffold::Audit.nested_children_ids([ audit.id ])).distinct.pluck(:event)
     blocker.destroy!
     assert_nil recover('/en/groups', audit).body['_message_']
-    assert_equal s.id, Group.find(t.id).parent_id
-    assert_equal 2, Permission.where(group_id: [ s.id, t.id ]).count
-    assert_equal 1, Membership.where(group_id: t.id).count
+    assert_equal s.id, VueScaffold::Group.find(t.id).parent_id
+    assert_equal 2, VueScaffold::Permission.where(group_id: [ s.id, t.id ]).count
+    assert_equal 1, VueScaffold::Membership.where(group_id: t.id).count
   end
 
   test 'uniqueness enforced only by validations is respected too' do
@@ -56,22 +56,22 @@ class RecycleBinTest < ScaffoldTestCase
     audit = delete_record('/en/users', temp)
     user('temp2', email: 'temp@example.org')
     assert_match(/already been taken/, notice(recover('/en/users', audit)))
-    assert_equal 1, User.where(email: 'temp@example.org').count
+    assert_equal 1, VueScaffold::User.where(email: 'temp@example.org').count
 
     top = data[:top]
-    grant = Permission.create!(group: top, name: 'comment', item_type: 'Project', permissible_self: true) # item_id NULL: the index does not catch it
+    grant = VueScaffold::Permission.create!(group: top, name: 'comment', item_type: 'Project', permissible_self: true) # item_id NULL: the index does not catch it
     audit = delete_record('/en/permissions', grant)
-    Permission.create!(group: top, name: 'comment', item_type: 'Project', permissible_self: true)
+    VueScaffold::Permission.create!(group: top, name: 'comment', item_type: 'Project', permissible_self: true)
     assert_match(/already been taken/, notice(recover('/en/permissions', audit)))
-    assert_equal 1, Permission.where(group: top, name: 'comment', item_type: 'Project', item_id: nil).count
+    assert_equal 1, VueScaffold::Permission.where(group: top, name: 'comment', item_type: 'Project', item_id: nil).count
   end
 
   test 'a record whose parent no longer exists is reported, not an error' do
-    group = Group.create!(name: 'G', parent: data[:group])
-    grant = Permission.create!(group: group, name: 'read', item: data[:project], permissible_self: true)
+    group = VueScaffold::Group.create!(name: 'G', parent: data[:group])
+    grant = VueScaffold::Permission.create!(group: group, name: 'read', item: data[:project], permissible_self: true)
     sign_in(data.admin)
     audit = delete_record('/en/permissions', grant)
-    Group.where(id: group.id).delete_all
+    VueScaffold::Group.where(id: group.id).delete_all
     result = recover('/en/permissions', audit)
     assert_equal 200, result.status
     assert_match(/no longer exists/, notice(result))
@@ -97,7 +97,7 @@ class RecycleBinTest < ScaffoldTestCase
     sign_in(data.admin)
     mine = delete_record('/en/tasks', data[:task])
     theirs = delete_record('/en/tasks', data[:other_task])
-    history = Audit.unscoped.where(item_type: 'Project', item_id: data[:project].id).where.not(event: 'deleted').first
+    history = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: data[:project].id).where.not(event: 'deleted').first
     as(data.member) # recycle/recover/expunge on Apollo's tasks only
     listed = items(scaffold(:get, '/en/tasks/recycle_list')).map { |row| row['id'] }
     assert_includes listed, mine.id
@@ -115,8 +115,8 @@ class RecycleBinTest < ScaffoldTestCase
   test 'managers see deleted memberships of the groups they manage only' do
     data[:membership].update!(role: 1)
     agent = user('agent')
-    in_team = Membership.create!(group: data[:group], user: agent, enabled: true)
-    outside = Membership.create!(group: data[:other_group], user: agent, enabled: true)
+    in_team = VueScaffold::Membership.create!(group: data[:group], user: agent, enabled: true)
+    outside = VueScaffold::Membership.create!(group: data[:other_group], user: agent, enabled: true)
     sign_in(data.admin)
     a1 = delete_record('/en/memberships', in_team)
     a2 = delete_record('/en/memberships', outside)
@@ -125,13 +125,13 @@ class RecycleBinTest < ScaffoldTestCase
     assert_includes listed, a1.id
     assert_not_includes listed, a2.id
     assert_equal 404, recover('/en/memberships', a2).status
-    assert_not Membership.exists?(outside.id)
+    assert_not VueScaffold::Membership.exists?(outside.id)
   end
 
   test "the bin counts what was deleted along with each record, also where column hooks read live tables" do
     project = data[:other_project]                    # Gemini: Orbit, plus one more task and a note
     Task.create!(project: project, name: 'Dock')
-    Comment.create!(user: data.admin, commentable: project, text: 'Gemini note')
+    VueScaffold::Comment.create!(user: data.admin, commentable: project, text: 'Gemini note')
     project.update!(budget: 5)                        # history: created, updated
     sign_in(data.admin)
     audit = delete_record('/en/projects', project.reload)
@@ -139,7 +139,7 @@ class RecycleBinTest < ScaffoldTestCase
     assert_includes list.dig('config', 'list', 'columns').map(&:to_s), 'tasks'
     row = list['items'].find { |i| i['id'] == audit.id }
     assert_equal [ 2, 1, 7 ], [ row.dig('tasks', 'value'), row.dig('notes', 'value'), row.dig('permissions', 'value') ] # 7: the teams' grants on it
-    assert_equal Audit.unscoped.where(item_type: 'Project', item_id: project.id).count, row.dig('audits', 'value')
+    assert_equal VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id).count, row.dig('audits', 'value')
     shown = scaffold(:get, "/en/projects/#{audit.id}/recycle_show").body.dig('_panel_', 'components').to_h { |c| [ c['column'], c['value'] ] }
     assert_equal 2, shown['tasks'] # (Project's show view has no notes)
     assert_includes scaffold(:get, '/en/tasks/recycle_list').body.dig('_scaffold_', 'config', 'list', 'columns').map(&:to_s), 'project' # the parent's name stays

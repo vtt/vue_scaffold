@@ -566,7 +566,7 @@ module VueScaffold
       end
       if @list_config.key?('recycle') && @model.respond_to?(:recycle_list_authorized_for?)
         if @model.recycle_list_authorized_for?(@user)
-          audit_query = Audit.unscoped.where(event: 'deleted', item_type: @model.name, parent_id: nil)
+          audit_query = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: @model.name, parent_id: nil)
           audit_query = audit_query.where("data->'attributes'->>'#{@nesting_parent_association.foreign_key}' = ?", @nesting_parent_id) if @nesting_parent_association
           @list_config['recycle']['empty'] = (audit_query.count == 0)
         else
@@ -646,7 +646,7 @@ module VueScaffold
         ui = @config['columns'][col]['ui']
         next if ui.nil? || col == @nesting_parent_inverse_association_column
         next if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
-        next if col == 'permissions' && !@user.try(:admin?) && !['Group', 'User'].include?(@model.name)
+        next if col == 'permissions' && !@user.try(:admin?) && !%w[VueScaffold::Group VueScaffold::User].include?(@model.name)
         options = @config['columns'][col]['options'] || {}
         options['readonly'] = true
         if respond_to?("#{@model.model_name.singular}_#{col}_show_column")  # model column show value

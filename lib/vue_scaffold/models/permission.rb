@@ -32,7 +32,7 @@ module VueScaffold::Models::Permission
 
   class_methods do
     def authorized_query(user, permission = 'read', options = {})
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled
       user = user.simulated_user if user.simulated_user
       return self.unscoped if user.admin?
@@ -50,7 +50,7 @@ module VueScaffold::Models::Permission
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
-      query = (user.is_a?(User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = (user.is_a?(VueScaffold::User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
       query = query.joins(:group).reorder('groups.name, permissions.name')
       query = query.where("CONCAT(permissions.name, ' (', groups.name, ')') ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
@@ -121,7 +121,7 @@ module VueScaffold::Models::Permission
   end
 
   def authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     return true if user.admin?
@@ -142,8 +142,8 @@ module VueScaffold::Models::Permission
 
   def permissible
     [
-      { label: Permission.human_attribute_name(:permissible_self), value: self.permissible_self },
-      { label: Permission.human_attribute_name(:permissible_descendants), value: self.permissible_descendants },
+      { label: VueScaffold::Permission.human_attribute_name(:permissible_self), value: self.permissible_self },
+      { label: VueScaffold::Permission.human_attribute_name(:permissible_descendants), value: self.permissible_descendants },
     ]
   end
 
@@ -159,9 +159,9 @@ module VueScaffold::Models::Permission
   private
 
   def covered_by_parent_group
-    parent_id = ::Group.unscoped.where(id: group_id).pick(:parent_id)
+    parent_id = VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)
     return if VueScaffold::Delegation.covered?(self, parent_id)
-    errors.add(:base, I18n.t('security.errors.exceeds_parent_group', group: ::Group.unscoped.where(id: parent_id).pick(:name)))
+    errors.add(:base, I18n.t('security.errors.exceeds_parent_group', group: VueScaffold::Group.unscoped.where(id: parent_id).pick(:name)))
   end
 
   GRANT_ATTRIBUTES = %w[enabled name item_type item_id permissible_self permissible_descendants group_id].freeze
@@ -169,7 +169,7 @@ module VueScaffold::Models::Permission
   def grant_changing? = (changes_to_save.keys & GRANT_ATTRIBUTES).any?
 
   def note_covered_below
-    groups = ::Group.unscoped.where(parent_id: [ group_id_in_database, group_id ].compact.uniq).pluck(:id, :parent_id)
+    groups = VueScaffold::Group.unscoped.where(parent_id: [ group_id_in_database, group_id ].compact.uniq).pluck(:id, :parent_id)
     @covered_below = VueScaffold::Delegation.covered_permission_ids(groups)
   end
 
@@ -180,7 +180,7 @@ module VueScaffold::Models::Permission
 
   def update_authorization_cache_key
     user_ids = self.group.users.pluck(:id)
-    ::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+    VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
     VueScaffold::Live.permissions_changed(user_ids)
   end
 
@@ -188,7 +188,7 @@ module VueScaffold::Models::Permission
   module ScaffoldColumns
     def permission_group_form_column(record, config)
       options = config[:options] || {}
-      query = Group.unscoped
+      query = VueScaffold::Group.unscoped
       query = query.where(id: @user.subordinate_group_ids) unless @user.try(:admin)
       # group admins grant only to the groups below the ones they administer
       { 'ui' => 'select', 'options' => options.merge({ 'column' => 'group_id', 'select' => query.reorder(:created_at, :id).pluck(:id, :name) }), 'value' => record.try(:group_id) }

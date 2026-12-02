@@ -34,7 +34,7 @@ module VueScaffold::Models::Membership
     # admin of it (or a group above), member or manager for its managers, none
     # otherwise. Without a group: what the user may give in some group.
     def assignable_roles(user, group_id)
-      return [] unless user.is_a?(::User)
+      return [] unless user.is_a?(VueScaffold::User)
       user = user.simulated_user if user.simulated_user
       return ROLES.keys if user.admin?
       if group_id.nil?
@@ -51,7 +51,7 @@ module VueScaffold::Models::Membership
     def vs_http_actions = %w[approve]
 
     def authorized_query(user, permission = 'read', options = {})
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled
       user = user.simulated_user if user.simulated_user
       return self.unscoped if user.admin?
@@ -85,14 +85,14 @@ module VueScaffold::Models::Membership
     # managers see deleted memberships of the groups they manage
     def recycle_scope(user, audits, permission = 'recycle')
       user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
-      return audits.none unless user.is_a?(::User) && user.enabled
+      return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
       return audits if user.admin?
       audits.where("(audits.data -> 'attributes' ->> 'group_id') IN (?)", user.managing_group_ids(true).map(&:to_s).presence || [ '' ])
     end
 
     def recycle_recover_callback(ids = [])
-      user_ids = ::Membership.unscoped.where(id: ids, enabled: true).pluck(:user_id)
-      User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+      user_ids = VueScaffold::Membership.unscoped.where(id: ids, enabled: true).pluck(:user_id)
+      VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
       VueScaffold::Live.permissions_changed(user_ids)
     end
 
@@ -107,7 +107,7 @@ module VueScaffold::Models::Membership
 
     def create_authorized_for?(user, nesting_parent_record = nil, options = {})
       return true if user.admin?
-      return user.managing_group_ids(true).include?(nesting_parent_record.id) if nesting_parent_record.is_a?(Group)
+      return user.managing_group_ids(true).include?(nesting_parent_record.id) if nesting_parent_record.is_a?(VueScaffold::Group)
       super
     end
 
@@ -129,7 +129,7 @@ module VueScaffold::Models::Membership
             description: :'security.texts.role_scope', # what managers and admins can do
             form_ui: :select,
             options: {
-              select: Membership::ROLES
+              select: VueScaffold::Membership::ROLES
             },
             search_ui: :select
           },
@@ -160,7 +160,7 @@ module VueScaffold::Models::Membership
   ROLES = { MEMBER => :'security.roles.member', MANAGER => :'security.roles.manager', ADMIN => :'security.roles.admin' }.freeze
 
   def authorized_for?(user, permission = 'read', options = {})
-    return false unless user.is_a?(User)
+    return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     return true if user.admin?
     return false if user.immutable
@@ -174,7 +174,7 @@ module VueScaffold::Models::Membership
       return false if self.persisted?
       # operator cannot create/recover membership unless in one of their groups, with a role they may give
       return false unless user.managing_group_ids(true).include?(self.group_id)
-      return false unless Membership.assignable_roles(user, self.group_id).include?(self.role.to_i)
+      return false unless VueScaffold::Membership.assignable_roles(user, self.group_id).include?(self.role.to_i)
       return true
     when 'read', 'recycle'
       # operator cannot read/recycle memberships of immutable users
@@ -193,7 +193,7 @@ module VueScaffold::Models::Membership
       groups = [ self.group_id, (self.group_id_in_database if self.persisted?) ].compact.uniq
       return false unless groups.all? { |g| user.managing_group_ids(true).include?(g) }
       roles = [ self.role.to_i, (self.role_in_database.to_i if self.persisted?) ].compact.uniq
-      return false unless groups.all? { |g| (roles - Membership.assignable_roles(user, g)).empty? }
+      return false unless groups.all? { |g| (roles - VueScaffold::Membership.assignable_roles(user, g)).empty? }
       return true
     else
       return false
@@ -211,11 +211,11 @@ module VueScaffold::Models::Membership
   # a stale object) and uses update_all: update_columns is guarded by
   # lock_version since Rails 7.1 and silently skips stale objects.
   def update_user_and_authorization_cache_key
-    user = ::User.unscoped.find_by(id: user_id)
+    user = VueScaffold::User.unscoped.find_by(id: user_id)
     return unless user
     data = user.data
     data['groups'] = user.groups.ids
-    ::User.unscoped.where(id: user.id).update_all([ "data = ?, #{VueScaffold::AUTHORIZATION_CACHE_BUMP}", data.to_json ])
+    VueScaffold::User.unscoped.where(id: user.id).update_all([ "data = ?, #{VueScaffold::AUTHORIZATION_CACHE_BUMP}", data.to_json ])
     VueScaffold::Live.permissions_changed(user.id)
   end
 
@@ -223,7 +223,7 @@ module VueScaffold::Models::Membership
   module ScaffoldColumns
     def membership_group_form_column(record, config)
       options = config[:options] || {}
-      query = Group.unscoped
+      query = VueScaffold::Group.unscoped
       query = query.where(id: @user.managing_group_ids(true)) unless @user.try(:admin)
       # the roles offered depend on the group
       { 'ui' => 'select', 'options' => options.merge({ 'column' => 'group_id', 'dependencies' => [ 'role' ], 'select' => query.reorder(:created_at, :id).pluck(:id, :name).to_h }), 'value' => record.try(:group_id) }
@@ -232,8 +232,8 @@ module VueScaffold::Models::Membership
     # the roles the operator may give in the group (managers: member or manager)
     def membership_role_form_column(record, config)
       options = config[:options] || {}
-      roles = Membership.assignable_roles(@user, record.try(:group_id))
-      { 'ui' => 'select', 'options' => options.merge({ 'select' => Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) } }), 'value' => record.try(:role) }
+      roles = VueScaffold::Membership.assignable_roles(@user, record.try(:group_id))
+      { 'ui' => 'select', 'options' => options.merge({ 'select' => VueScaffold::Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) } }), 'value' => record.try(:role) }
     end
   end
 end

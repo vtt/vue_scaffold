@@ -27,7 +27,7 @@ class PrivateModelTest < ScaffoldTestCase
     ActiveRecord::Base.connection.schema_cache.clear_data_source_cache!('public.tickets')
   end
 
-  def person(login) = User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
+  def person(login) = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
   def as(user) = (reset!; sign_in(user))
   def items(result) = result.body.dig('_scaffold_', 'items')
   def path = '/en/tickets'
@@ -73,8 +73,8 @@ class PrivateModelTest < ScaffoldTestCase
     assert_operator items(scaffold(:get, '/en/audits', nesting.('audits'))).size, :>=, 1
     assert_equal 201, scaffold(:post, '/en/comments', nesting.('notes').merge(text: 'still down', commentable_id: ticket.id, commentable_type: 'Ticket')).status
     as(@bob)
-    assert_equal 0, Audit.authorized_query(@bob).where(item_type: 'Ticket').count
-    assert_equal 0, Comment.authorized_query(@bob).where(commentable_type: 'Ticket').count
+    assert_equal 0, VueScaffold::Audit.authorized_query(@bob).where(item_type: 'Ticket').count
+    assert_equal 0, VueScaffold::Comment.authorized_query(@bob).where(commentable_type: 'Ticket').count
     assert_equal 403, scaffold(:post, '/en/comments', nesting.('notes').merge(text: 'me too', commentable_id: ticket.id, commentable_type: 'Ticket')).status
   end
 
@@ -96,9 +96,9 @@ class PrivateModelTest < ScaffoldTestCase
       self.table_name = 'public.tickets'
       def self.name = 'BareTicket'
       scaffold :private
-      def self.authorized_query(user, permission = 'read', options = {}) = user.is_a?(User) ? unscoped : none
+      def self.authorized_query(user, permission = 'read', options = {}) = user.is_a?(VueScaffold::User) ? unscoped : none
     end
-    audits = Audit.unscoped.where(item_type: 'BareTicket')
+    audits = VueScaffold::Audit.unscoped.where(item_type: 'BareTicket')
     assert_equal audits.none.to_sql, bare.recycle_scope(@alice, audits).to_sql
     assert_equal audits.to_sql, bare.recycle_scope(data.admin, audits).to_sql
   ensure

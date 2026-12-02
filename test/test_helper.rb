@@ -15,8 +15,8 @@ WebMock.disable_net_connect!(allow_localhost: true)
 Dir[File.join(__dir__, 'support', '*.rb')].sort.each { |file| require file }
 
 # translations imported once, committed (not rolled back with the first test)
-Language.find_or_create_by!(code: 'en') { |l| l.name = 'English'; l.english_name = 'English' }
-Language.set_available_locales
+VueScaffold::Language.find_or_create_by!(code: 'en') { |l| l.name = 'English'; l.english_name = 'English' }
+VueScaffold::Language.set_available_locales
 VueScaffold::Translations.to_database
 VueScaffold::Translations.from_database
 VueScaffold::Translations::CACHE['init'] = true

@@ -1,12 +1,12 @@
 require 'zlib'
 
-# Backup and restore of records with everything below them (format 2), for
+# Backup and restore of records with everything below them (format version 3), for
 # moving data between databases. Driven by the built-in actions Export
 # (permission "serialize") and Import (permission "deserialize"); see
 # VueScaffold::Serializable for the model API.
 #
 #   {
-#     "format": "vue_scaffold", "version": 2, "model": "Project",
+#     "format": "vue_scaffold", "version": 3, "model": "Project",
 #     "exported_at": "...", "exported_by": "admin", "count": 1, "encrypted": false,
 #     "records": [
 #       { "id": "...", "name": "Apollo", ...every column...,
@@ -31,9 +31,12 @@ require 'zlib'
 #   the rest stays readable.
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
-  VERSION = 2
+  VERSION = 3
+  # Version 2 files (before the gem's models were namespaced) name them
+  # plainly ("User", "Comment"): read as VueScaffold::User, ...
+  LEGACY_VERSIONS = [ 2 ].freeze
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
-  SKIP_MODELS = %w[Audit Session].freeze
+  SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze
 
   class Error < StandardError; end
   # stops a restore at its first problem (everything is rolled back)
@@ -72,7 +75,7 @@ module VueScaffold::Serialization
     nil
   end
 
-  def encryption_key = ::Configuration['serialization_encryption_key', ''].to_s
+  def encryption_key = VueScaffold::Configuration['serialization_encryption_key', ''].to_s
 
   def encryptor(key, salt)
     secret = ActiveSupport::KeyGenerator.new(key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt, 32)
@@ -161,7 +164,7 @@ module VueScaffold::Serialization
         # a savepoint when called inside a transaction: only the restore is undone
         ActiveRecord::Base.transaction(requires_new: true) do
           ActiveRecord::Base.no_touching do
-            Audit.set(message: 'import') if defined?(::Audit) && ::Audit.respond_to?(:set)
+            VueScaffold::Audit.set(message: 'import') if defined?(VueScaffold::Audit) && VueScaffold::Audit.respond_to?(:set)
             records.each { |hash| import_record(model, hash, link) }
           end
         end
@@ -181,7 +184,9 @@ module VueScaffold::Serialization
       data = Zlib.gunzip(data) if data.start_with?("\x1F\x8B".b)
       document = JSON.parse(data.force_encoding('UTF-8')) rescue raise(Error, I18n.t('serialization.json_invalid'))
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
-      raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
+      raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION || LEGACY_VERSIONS.include?(document['version'])
+      legacy = document['version'] != VERSION
+      document['model'] = VueScaffold.namespaced_type(document['model']) if legacy
       raise Error, I18n.t('serialization.model_mismatch', model: model.model_name.human) unless document['model'] == model.name
       records = document['records']
       if document['encrypted']
@@ -194,7 +199,22 @@ module VueScaffold::Serialization
         end
       end
       raise Error, I18n.t('serialization.json_invalid') unless records.is_a?(Array)
-      records
+      legacy ? upgrade_legacy_names(records) : records
+    end
+
+    # A version 2 file's records: references ("_ref_") and polymorphic type
+    # columns (*_type) naming the gem's models plainly get their namespace.
+    def upgrade_legacy_names(value)
+      case value
+      when Array then value.map { |v| upgrade_legacy_names(v) }
+      when Hash
+        value.to_h do |key, v|
+          if (key == '_ref_' || key.to_s.end_with?('_type')) && v.is_a?(String) then [ key, VueScaffold.namespaced_type(v) ]
+          else [ key, upgrade_legacy_names(v) ]
+          end
+        end
+      else value
+      end
     end
 
     def import_record(model, hash, link)
@@ -271,7 +291,7 @@ module VueScaffold::Serialization
 
     def allowed?(record)
       return true if VueScaffold::Serialization.admin?(@user) || !record.respond_to?(:authorized_for?)
-      return false if VueScaffold::NON_PERMISSIBLES.include?(record.class.name) && record.class.name != 'Comment'
+      return false if VueScaffold::NON_PERMISSIBLES.include?(record.class.name) && record.class.name != 'VueScaffold::Comment'
       record.authorized_for?(@user, 'deserialize')
     end
 
@@ -281,7 +301,7 @@ module VueScaffold::Serialization
       model = record.class
       if VueScaffold::NON_PERMISSIBLES.include?(model.name)
         # comments follow the record they are on; the other platform records: admins only
-        return model.name == 'Comment' && record.commentable.respond_to?(:authorized_for?) && record.commentable.authorized_for?(@user, 'deserialize')
+        return model.name == 'VueScaffold::Comment' && record.commentable.respond_to?(:authorized_for?) && record.commentable.authorized_for?(@user, 'deserialize')
       end
       model.authorized_for?(@user, 'deserialize') && record.placement_authorized_for?(@user, 'deserialize')
     end

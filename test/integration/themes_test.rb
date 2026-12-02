@@ -25,12 +25,12 @@ class ThemesTest < ScaffoldTestCase
   end
 
   test 'the site theme is a setting, blue by default, sent to the browser' do
-    assert_equal [ 'blue', 'string' ], Configuration.unscoped.where(name: 'site_theme').pick(:value, :category)
+    assert_equal [ 'blue', 'string' ], VueScaffold::Configuration.unscoped.where(name: 'site_theme').pick(:value, :category)
     assert_equal 'blue', VueScaffold::Models::Configuration.client_settings['site_theme']
-    Configuration.unscoped.find_by!(name: 'site_theme').update!(value: 'gold')
+    VueScaffold::Configuration.unscoped.find_by!(name: 'site_theme').update!(value: 'gold')
     VueScaffold.config.cache.clear
     assert_equal 'gold', VueScaffold.site_theme
-    Configuration.unscoped.find_by!(name: 'site_theme').update!(value: 'purple') # not a theme: the first one
+    VueScaffold::Configuration.unscoped.find_by!(name: 'site_theme').update!(value: 'purple') # not a theme: the first one
     assert_equal 'blue', VueScaffold.site_theme
   end
 
@@ -44,13 +44,13 @@ class ThemesTest < ScaffoldTestCase
 
   test 'a user chooses a theme, kept in their preferences without an audit entry' do
     sign_in(data.member)
-    entries = Audit.unscoped.where(item_type: 'User', item_id: data.member.id).count
+    entries = VueScaffold::Audit.unscoped.where(item_type: 'VueScaffold::User', item_id: data.member.id).count
     lock = data.member.reload.lock_version # (signing in wrote the user)
     result = choose('gold')
     assert_equal 200, result.status
     assert_equal({ 'user' => 'gold', 'site' => 'blue' }, result.body['_theme_'])
     assert_equal 'gold', data.member.reload.data.dig('preferences', 'theme')
-    assert_equal [ entries, lock ], [ Audit.unscoped.where(item_type: 'User', item_id: data.member.id).count, data.member.lock_version ]
+    assert_equal [ entries, lock ], [ VueScaffold::Audit.unscoped.where(item_type: 'VueScaffold::User', item_id: data.member.id).count, data.member.lock_version ]
     assert_equal({ 'user' => nil, 'site' => 'blue' }, choose('').body['_theme_']) # back to the site's
     assert_nil data.member.reload.data.dig('preferences', 'theme')
     assert_equal 400, choose('purple').status

@@ -58,7 +58,7 @@ class LiveSignalsTest < ActiveSupport::TestCase
     user = @data.member
     group = @data[:other_group]
     assert_broadcast_on(VueScaffold::ScaffoldChannel.broadcasting_for(user), { type: 'permissions' }) do
-      Membership.create!(user: user, group: group, enabled: true)
+      VueScaffold::Membership.create!(user: user, group: group, enabled: true)
     end
   end
 end
@@ -94,9 +94,9 @@ class LiveWatchTest < ActionCable::Channel::TestCase
 
   test 'watch streams only models the user may list, and stops dropped ones' do
     connect_as(@data.member)
-    perform :watch, { 'models' => [ 'Task', 'Configuration', 'NoSuchModel', 'Kernel' ] }
+    perform :watch, { 'models' => [ 'Task', 'VueScaffold::Configuration', 'NoSuchModel', 'Kernel' ] }
     assert_has_stream VueScaffold::Live.stream_for_model('Task')
-    assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('Configuration')
+    assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('VueScaffold::Configuration')
     assert_equal 1, subscription.streams.count { |s| s.start_with?('vue_scaffold:changes:') }
 
     perform :watch, { 'models' => [ 'Project' ] }

@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying audits 1-13 of 13",
+  "status_text": "Displaying audits 1-14 of 14",
   "body": {
     "_scaffold_": {
       "config": {
@@ -82,7 +82,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "sortable": true,
             "options": {}
@@ -139,7 +139,7 @@
             "children"
           ]
         },
-        "model": "Audit",
+        "model": "VueScaffold::Audit",
         "route_key": "audits",
         "route_path": "/en/audits",
         "label": "Audits"
@@ -157,28 +157,29 @@
           },
           "operator": {
             "style": null,
-            "value": "System"
+            "value": "member"
           },
           "event": {
             "style": null,
-            "value": "created",
-            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+            "value": "security",
+            "html": "<span class=\"vs-tooltip-target\" title=\"security\">security</span>"
           },
           "data": {
             "style": null,
-            "value": "Membership",
+            "value": "User",
             "tooltip": {
               "url": "/en/audits/<uuid:1>/details"
             }
           },
           "children": {
             "style": null,
-            "value": ""
+            "value": "",
+            "html": "<span class=\"vs-tooltip-target\" title=\"login success\">Login sucessful</span>"
           },
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Membership/<uuid:2>",
+          "_label_": "security/VueScaffold::User/<uuid:2>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -207,7 +208,7 @@
           },
           "data": {
             "style": null,
-            "value": "User",
+            "value": "Membership",
             "tooltip": {
               "url": "/en/audits/<uuid:3>/details"
             }
@@ -219,7 +220,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/User/<uuid:4>",
+          "_label_": "created/VueScaffold::Membership/<uuid:4>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -248,7 +249,7 @@
           },
           "data": {
             "style": null,
-            "value": "Permission",
+            "value": "User",
             "tooltip": {
               "url": "/en/audits/<uuid:5>/details"
             }
@@ -260,7 +261,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:6>",
+          "_label_": "created/VueScaffold::User/<uuid:2>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -269,7 +270,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:7>",
+          "id": "<uuid:6>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -291,7 +292,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:7>/details"
+              "url": "/en/audits/<uuid:6>/details"
             }
           },
           "children": {
@@ -301,7 +302,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:8>",
+          "_label_": "created/VueScaffold::Permission/<uuid:7>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -310,7 +311,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:9>",
+          "id": "<uuid:8>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -332,7 +333,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:9>/details"
+              "url": "/en/audits/<uuid:8>/details"
             }
           },
           "children": {
@@ -342,7 +343,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:10>",
+          "_label_": "created/VueScaffold::Permission/<uuid:9>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -351,7 +352,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:11>",
+          "id": "<uuid:10>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -373,7 +374,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:11>/details"
+              "url": "/en/audits/<uuid:10>/details"
             }
           },
           "children": {
@@ -383,7 +384,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:12>",
+          "_label_": "created/VueScaffold::Permission/<uuid:11>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -392,7 +393,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:13>",
+          "id": "<uuid:12>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -414,7 +415,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:13>/details"
+              "url": "/en/audits/<uuid:12>/details"
             }
           },
           "children": {
@@ -424,7 +425,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:14>",
+          "_label_": "created/VueScaffold::Permission/<uuid:13>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -433,7 +434,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:15>",
+          "id": "<uuid:14>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -455,7 +456,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:15>/details"
+              "url": "/en/audits/<uuid:14>/details"
             }
           },
           "children": {
@@ -465,7 +466,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:16>",
+          "_label_": "created/VueScaffold::Permission/<uuid:15>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -474,7 +475,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:17>",
+          "id": "<uuid:16>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -496,7 +497,7 @@
             "style": null,
             "value": "Permission",
             "tooltip": {
-              "url": "/en/audits/<uuid:17>/details"
+              "url": "/en/audits/<uuid:16>/details"
             }
           },
           "children": {
@@ -506,7 +507,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Permission/<uuid:18>",
+          "_label_": "created/VueScaffold::Permission/<uuid:17>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -515,7 +516,48 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:19>",
+          "id": "<uuid:18>",
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "location": {
+            "style": null,
+            "value": ""
+          },
+          "operator": {
+            "style": null,
+            "value": "System"
+          },
+          "event": {
+            "style": null,
+            "value": "created",
+            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
+          },
+          "data": {
+            "style": null,
+            "value": "Permission",
+            "tooltip": {
+              "url": "/en/audits/<uuid:18>/details"
+            }
+          },
+          "children": {
+            "style": null,
+            "value": ""
+          },
+          "_actions_": {
+            "show": true
+          },
+          "_label_": "created/VueScaffold::Permission/<uuid:19>",
+          "_lock_version_": null,
+          "_highlight_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:20>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -537,7 +579,7 @@
             "style": null,
             "value": "Group",
             "tooltip": {
-              "url": "/en/audits/<uuid:19>/details"
+              "url": "/en/audits/<uuid:20>/details"
             }
           },
           "children": {
@@ -547,7 +589,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Group/<uuid:20>",
+          "_label_": "created/VueScaffold::Group/<uuid:21>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -556,7 +598,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:21>",
+          "id": "<uuid:22>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -578,7 +620,7 @@
             "style": null,
             "value": "Comment",
             "tooltip": {
-              "url": "/en/audits/<uuid:21>/details"
+              "url": "/en/audits/<uuid:22>/details"
             }
           },
           "children": {
@@ -588,7 +630,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Comment/<uuid:22>",
+          "_label_": "created/VueScaffold::Comment/<uuid:23>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -597,7 +639,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:24>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -619,7 +661,7 @@
             "style": null,
             "value": "Task",
             "tooltip": {
-              "url": "/en/audits/<uuid:23>/details"
+              "url": "/en/audits/<uuid:24>/details"
             }
           },
           "children": {
@@ -629,7 +671,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Task/<uuid:24>",
+          "_label_": "created/Task/<uuid:25>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -638,7 +680,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:26>",
           "updated_at": {
             "style": null,
             "value": "<time>"
@@ -660,7 +702,7 @@
             "style": null,
             "value": "Project",
             "tooltip": {
-              "url": "/en/audits/<uuid:25>/details"
+              "url": "/en/audits/<uuid:26>/details"
             }
           },
           "children": {
@@ -670,7 +712,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Project/<uuid:26>",
+          "_label_": "created/Project/<uuid:27>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -683,7 +725,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 13,
+        "total": 14,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

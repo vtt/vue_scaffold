@@ -27,7 +27,7 @@ module VueScaffold::Delegation
   # of group `parent_id`.
   def covered?(permission, parent_id)
     return true if parent_id.nil? || deny?(permission)
-    source = ::Permission.unscoped.where(enabled: true, group_id: parent_id, name: permission.name).to_a
+    source = VueScaffold::Permission.unscoped.where(enabled: true, group_id: parent_id, name: permission.name).to_a
     klass = permission.item_type.to_s.safe_constantize
     return exact_match?(permission, source) unless permissible_model?(klass)
     model_wide = source.select { |p| p.item_type == klass.name && p.item_id.nil? }
@@ -54,7 +54,7 @@ module VueScaffold::Delegation
   def capped_operator?
     user = Thread.current[:current_user]
     user = user.simulated_user || user if user.respond_to?(:simulated_user)
-    user.is_a?(::User) && !user.admin?
+    user.is_a?(VueScaffold::User) && !user.admin?
   end
 
   # ids of the enabled permissions of the given groups that their parent
@@ -62,7 +62,7 @@ module VueScaffold::Delegation
   def covered_permission_ids(groups)
     groups.flat_map do |group_id, parent_id|
       next [] if parent_id.nil?
-      ::Permission.unscoped.where(group_id: group_id, enabled: true).select { |p| !deny?(p) && covered?(p, parent_id) }.map(&:id)
+      VueScaffold::Permission.unscoped.where(group_id: group_id, enabled: true).select { |p| !deny?(p) && covered?(p, parent_id) }.map(&:id)
     end
   end
 
@@ -71,7 +71,7 @@ module VueScaffold::Delegation
   # transaction; each change is audited and signals live clients.
   def disable_lost!(ids)
     return if ids.blank?
-    ::Permission.unscoped.where(id: ids, enabled: true).includes(:group).find_each do |permission|
+    VueScaffold::Permission.unscoped.where(id: ids, enabled: true).includes(:group).find_each do |permission|
       permission.update!(enabled: false) unless covered?(permission, permission.group&.parent_id)
     end
   end
@@ -79,7 +79,7 @@ module VueScaffold::Delegation
   # Enabled permissions that exceed their parent group (granted by an admin,
   # or before delegation existed): [[group name, permission label], ...].
   def uncovered
-    ::Permission.unscoped.joins(:group).where(enabled: true).where.not(groups: { parent_id: nil }).includes(:group).filter_map do |permission|
+    VueScaffold::Permission.unscoped.joins(:group).where(enabled: true).where.not(groups: { parent_id: nil }).includes(:group).filter_map do |permission|
       [ permission.group.name, permission.to_label ] unless covered?(permission, permission.group.parent_id)
     end
   end

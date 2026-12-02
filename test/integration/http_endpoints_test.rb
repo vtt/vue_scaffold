@@ -31,10 +31,10 @@ class HttpEndpointsTest < ScaffoldTestCase
     sign_in(data.admin)
     get '/en/translations/download'
     assert_response :ok
-    other = Session.unscoped.create!(session_id: 'other-session', data: {})
+    other = VueScaffold::Session.unscoped.create!(session_id: 'other-session', data: {})
     delete "/en/sessions/#{other.id}", headers: { 'Accept' => 'application/json' } # ending another session: socket only
     assert_response :not_found
-    assert Session.unscoped.exists?(other.id)
+    assert VueScaffold::Session.unscoped.exists?(other.id)
     delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
     assert_response :ok
     assert JSON.parse(response.body)['_logout_']

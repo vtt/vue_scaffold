@@ -33,7 +33,7 @@ class NotesTest < ScaffoldTestCase
     grant_comment
     assert nested_actions(nesting).key?('create')
     assert_equal 201, add_note('Review in March').status
-    note = Comment.find_by!(text: 'Review in March')
+    note = VueScaffold::Comment.find_by!(text: 'Review in March')
     assert_equal [ project, data.member ], [ note.commentable, note.user ] # the author is whoever is signed in
   end
 
@@ -43,7 +43,7 @@ class NotesTest < ScaffoldTestCase
   end
 
   test 'a record with no notes yet still opens them when the user may add one' do
-    Comment.where(commentable: project).delete_all
+    VueScaffold::Comment.where(commentable: project).delete_all
     sign_in(data.member)
     assert_not row('/en/projects', project.id)['notes']['link']
     grant_comment
@@ -54,7 +54,7 @@ class NotesTest < ScaffoldTestCase
     grant_comment
     sign_in(data.member)
     add_note('mine')
-    mine = Comment.find_by!(text: 'mine')
+    mine = VueScaffold::Comment.find_by!(text: 'mine')
     theirs = data[:comment] # by the admin
     assert mine.authorized_for?(data.member, 'update')
     assert_equal true, mine.authorized_for?(data.member, 'delete')
@@ -71,11 +71,11 @@ class NotesTest < ScaffoldTestCase
   # --- replies: notes on notes, at any depth, from several users ---
 
   def reader
-    @reader ||= user('reader').tap { |u| Membership.create!(user: u, group: data[:group], enabled: true) } # reads the project, may not comment
+    @reader ||= user('reader').tap { |u| VueScaffold::Membership.create!(user: u, group: data[:group], enabled: true) } # reads the project, may not comment
   end
 
   def reply(to, text)
-    scaffold(:post, '/en/comments', { _nesting_: { parent: 'Comment', parent_id: to.id, association: 'notes' }, text: text, commentable_id: to.id, commentable_type: 'Comment' })
+    scaffold(:post, '/en/comments', { _nesting_: { parent: 'VueScaffold::Comment', parent_id: to.id, association: 'notes' }, text: text, commentable_id: to.id, commentable_type: 'VueScaffold::Comment' })
   end
 
   test 'replies to a note, and replies to replies, need comment on the record at the top' do
@@ -83,14 +83,14 @@ class NotesTest < ScaffoldTestCase
     sign_in(data.member)
     assert_equal 403, reply(note, 'not yet').status
     grant_comment
-    assert nested_actions({ parent: 'Comment', parent_id: note.id, association: 'notes' }).key?('create') # New in the note's replies
+    assert nested_actions({ parent: 'VueScaffold::Comment', parent_id: note.id, association: 'notes' }).key?('create') # New in the note's replies
     assert_equal 201, reply(note, 'first reply').status
-    first = Comment.find_by!(text: 'first reply')
+    first = VueScaffold::Comment.find_by!(text: 'first reply')
     assert_equal 201, reply(first, 'reply to the reply').status
-    deeper = Comment.find_by!(text: 'reply to the reply')
+    deeper = VueScaffold::Comment.find_by!(text: 'reply to the reply')
     assert_equal 201, reply(deeper, 'three levels down').status
     assert_equal [ first, note ], [ deeper.commentable, first.commentable ]
-    assert_equal project, Comment.find_by!(text: 'three levels down').thread_root
+    assert_equal project, VueScaffold::Comment.find_by!(text: 'three levels down').thread_root
   end
 
   test 'a note has replies from several users, each with replies of its own' do
@@ -99,7 +99,7 @@ class NotesTest < ScaffoldTestCase
     reply(data[:comment], 'from the member')
     as(data.admin)
     reply(data[:comment], 'from the admin')
-    reply(Comment.find_by!(text: 'from the member'), 'admin answers the member')
+    reply(VueScaffold::Comment.find_by!(text: 'from the member'), 'admin answers the member')
     replies = data[:comment].notes.order(:created_at)
     assert_equal [ 'from the member', 'from the admin' ], replies.map(&:text)
     assert_equal [ data.member, data.admin ], replies.map(&:user)
@@ -110,14 +110,14 @@ class NotesTest < ScaffoldTestCase
     grant_comment
     sign_in(data.member)
     reply(data[:comment], 'early reply')
-    assert_includes Comment.authorized_query(reader).pluck(:text), 'early reply' # someone else's reply
-    reply(Comment.find_by!(text: 'early reply'), 'late reply')
-    assert_includes Comment.authorized_query(reader).pluck(:text), 'late reply'  # no stale cache
+    assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'early reply' # someone else's reply
+    reply(VueScaffold::Comment.find_by!(text: 'early reply'), 'late reply')
+    assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'late reply'  # no stale cache
     # reading is not replying: the team's comment grant goes, reading stays
     data[:group].permissions.where(name: 'comment').destroy_all
     bump(reader)
-    assert_not Comment.find_by!(text: 'late reply').authorized_for?(reader.reload, 'comment')
-    assert_includes Comment.authorized_query(reader).pluck(:text), 'late reply'
+    assert_not VueScaffold::Comment.find_by!(text: 'late reply').authorized_for?(reader.reload, 'comment')
+    assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'late reply'
   end
 
   test 'the thread stays hidden from those who may not read the record' do
@@ -125,7 +125,7 @@ class NotesTest < ScaffoldTestCase
     grant_comment
     sign_in(data.member)
     reply(data[:comment], 'internal')
-    assert_not_includes Comment.authorized_query(outsider).pluck(:text), 'internal'
+    assert_not_includes VueScaffold::Comment.authorized_query(outsider).pluck(:text), 'internal'
   end
 
   test 'a note row counts its replies and opens them' do
@@ -141,12 +141,12 @@ class NotesTest < ScaffoldTestCase
     grant_comment
     sign_in(data.member)
     reply(data[:comment], 'child')
-    reply(Comment.find_by!(text: 'child'), 'grandchild')
+    reply(VueScaffold::Comment.find_by!(text: 'child'), 'grandchild')
     as(data.admin)
     result = scaffold(:delete, "/en/comments/#{data[:comment].id}", { lock_version: data[:comment].reload.lock_version })
     assert_equal 200, result.status
     assert_nil result.body['_message_']
-    assert_empty Comment.where(text: %w[child grandchild])
-    assert_equal 3, Audit.where(event: 'deleted', item_type: 'Comment').count # each recoverable from the recycle bin
+    assert_empty VueScaffold::Comment.where(text: %w[child grandchild])
+    assert_equal 3, VueScaffold::Audit.where(event: 'deleted', item_type: 'VueScaffold::Comment').count # each recoverable from the recycle bin
   end
 end

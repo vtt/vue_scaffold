@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 381",
+  "status_text": "Displaying translations 1-2 of 380",
   "body": {
     "_scaffold_": {
       "config": {
@@ -24,7 +24,7 @@
             "association": {
               "multiple": false,
               "route_path": "/en/languages",
-              "model": "Language"
+              "model": "VueScaffold::Language"
             },
             "required": true,
             "sortable": true,
@@ -69,7 +69,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/permissions",
-              "model": "Permission"
+              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -81,7 +81,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -93,7 +93,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -108,7 +108,7 @@
           }
         },
         "includes": "language",
-        "model": "Translation",
+        "model": "VueScaffold::Translation",
         "route_key": "translations",
         "route_path": "/en/translations",
         "label": "Translations",
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.themes.dark"
+            "value": "activerecord.attributes.audit.children"
           },
           "value": {
             "style": null,
-            "value": "Dark"
+            "value": "Details"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.themes.dark",
+          "_label_": "en : activerecord.attributes.audit.children",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.themes.burgundy"
+            "value": "activerecord.attributes.audit.updated_at"
           },
           "value": {
             "style": null,
-            "value": "Burgundy"
+            "value": "Timestamp"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.themes.burgundy",
+          "_label_": "en : activerecord.attributes.audit.updated_at",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 381,
+        "total": 380,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,

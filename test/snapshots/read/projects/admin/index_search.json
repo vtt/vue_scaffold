@@ -210,7 +210,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/permissions",
-              "model": "Permission"
+              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -222,7 +222,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": true,
@@ -234,7 +234,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": true,

@@ -28,7 +28,7 @@
             "association": {
               "multiple": false,
               "route_path": "/en/groups",
-              "model": "Group"
+              "model": "VueScaffold::Group"
             },
             "required": true,
             "sortable": false,
@@ -155,7 +155,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/comments",
-              "model": "Comment"
+              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -167,7 +167,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -207,7 +207,7 @@
           ],
           "optional_columns": []
         },
-        "model": "Permission",
+        "model": "VueScaffold::Permission",
         "route_key": "permissions",
         "route_path": "/en/permissions/recycle_list",
         "label": "Recycle Bin (Permissions)",

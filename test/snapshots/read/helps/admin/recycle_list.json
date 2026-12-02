@@ -66,7 +66,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/helps",
-              "model": "Help"
+              "model": "VueScaffold::Help"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -120,7 +120,7 @@
             "association": {
               "multiple": true,
               "route_path": "/en/audits",
-              "model": "Audit"
+              "model": "VueScaffold::Audit"
             },
             "css_class": "vs-center",
             "sortable": false,
@@ -142,7 +142,7 @@
             "ui": "datetime"
           }
         },
-        "model": "Help",
+        "model": "VueScaffold::Help",
         "route_key": "helps",
         "route_path": "/en/helps/recycle_list",
         "label": "Recycle Bin (Helps)",

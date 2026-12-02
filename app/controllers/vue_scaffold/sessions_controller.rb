@@ -1,5 +1,5 @@
 class VueScaffold::SessionsController < VueScaffold::ApplicationController
-  scaffold_model 'Session'
+  scaffold_model 'VueScaffold::Session'
 
 
 
@@ -49,10 +49,10 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   def create
     respond_to do |format|
       format.json do
-        user = User.find_by(login: params[:login].to_s.downcase)
+        user = VueScaffold::User.find_by(login: params[:login].to_s.downcase)
         return (head :forbidden) unless user
         return (head :locked) if Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
-        Audit.set(ip_address: request.remote_ip.to_s, user_id: user.id, user_login: user.login)
+        VueScaffold::Audit.set(ip_address: request.remote_ip.to_s, user_id: user.id, user_login: user.login)
         if user.password_digest && user.try(:authenticate, params[:password].to_s)
           return (head :not_acceptable) unless user.enabled # 406
           if user.tokens['otp'].to_s.length > 0
@@ -79,8 +79,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
               user.timestamps['reset'] = Time.now.to_i
               user.tokens['otp_pending'] = ROTP::Base32.random if user.tokens['otp'].blank?
             end
-            Audit.disable { user.save(validate: false) }
-            Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: 'login_success')
+            VueScaffold::Audit.disable { user.save(validate: false) }
+            VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_success')
           end
           unless @reset_token
             # reset_session
@@ -106,8 +106,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
             user.counters['password_failures'] ||= 0
             user.counters['password_failures'] += 1
             user.timestamps['locked'] = Time.now.to_i if user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
-            Audit.disable { user.save(validate: false) }
-            Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts ? 'locked_password' : 'failed_password')
+            VueScaffold::Audit.disable { user.save(validate: false) }
+            VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts ? 'locked_password' : 'failed_password')
           end
           head :forbidden
         end
@@ -156,9 +156,9 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   def reset_password
     respond_to do |format|
       format.json do
-        user = User.find_by(enabled: true, login: params[:login].to_s.downcase, email: params[:email].to_s.downcase)
+        user = VueScaffold::User.find_by(enabled: true, login: params[:login].to_s.downcase, email: params[:email].to_s.downcase)
         return (head :not_acceptable) if user.nil?
-        Audit.set(user_id: user.id, user_login: user.login, ip_address: request.remote_ip.to_s)
+        VueScaffold::Audit.set(user_id: user.id, user_login: user.login, ip_address: request.remote_ip.to_s)
         params.key?(:reset_password_token) ? reset_password_with_token(user) : send_reset_password_token(user)
       end
       format.all { head :no_content }
@@ -175,8 +175,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
       user.tokens.delete('otp_pending')
       user.timestamps['reset'] = Time.now.to_i
       user.counters['reset_attempts'] = 0
-      Audit.disable { user.save(validate: false) }
-      Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: 'reset_password_attempt')
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_attempt')
       VueScaffold::SecurityMailer.password_reset_notice(Time.now.utc.to_s, user.email, user.login, user.tokens['reset'], request.referer, request.remote_ip.to_s, request.env["HTTP_USER_AGENT"], I18n.locale.to_s).deliver_now
     end
     render json: { password_minimum_length: VueScaffold::Security.password_minimum_length }, status: :ok
@@ -193,8 +193,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         user.tokens['reset'] = ''
         user.timestamps['reset_locked'] = Time.now.to_i
       end
-      Audit.disable { user.save(validate: false) }
-      Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: locked ? 'reset_locked' : 'reset_failed')
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'reset_locked' : 'reset_failed')
       return (head :not_acceptable)
     end
     otp_on = user.tokens['otp'].present?
@@ -221,8 +221,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     user.password = password
     user.timestamps['locked'] = 0
     user.tokens['reset'] = ''
-    Audit.disable { user.save(validate: false) }
-    Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: 'reset_password_success')
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_success')
     VueScaffold::SecurityMailer.password_update_notice(Time.now.utc.to_s, user.email, user.login, request.referer, request.remote_ip.to_s, request.env["HTTP_USER_AGENT"], I18n.locale.to_s).deliver_later
     reset_session
     session[:auth] = 'local'
@@ -239,7 +239,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   def pending_otp_secret(user)
     return user.tokens['otp_pending'] if user.tokens['otp_pending'].present?
     user.tokens['otp_pending'] = ROTP::Base32.random
-    Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.disable { user.save(validate: false) }
     user.tokens['otp_pending']
   end
 
@@ -251,8 +251,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     user.counters['otp_attempts'] = user.counters['otp_attempts'].to_i + 1
     locked = user.counters['otp_attempts'] >= VueScaffold::Security.lockout_attempts
     user.timestamps['locked'] = Time.now.to_i if locked
-    Audit.disable { user.save(validate: false) }
-    Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: locked ? 'locked_one_time_password' : 'failed_one_time_password')
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_one_time_password' : 'failed_one_time_password')
     false
   end
 
@@ -262,7 +262,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     at = ROTP::TOTP.new(secret.to_s, issuer: request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
     return false unless at
     user.timestamps['otp_used'] = at
-    Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.disable { user.save(validate: false) }
     true
   end
 
@@ -277,9 +277,9 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
       nil
     end
     return 'failed' unless claims.is_a?(Hash)
-    Audit.set(ip_address: request.remote_ip.to_s, operator: nil)
+    VueScaffold::Audit.set(ip_address: request.remote_ip.to_s, operator: nil)
     user = VueScaffold::SSO.user_for(claims, request)
-    return 'unknown' unless user.is_a?(::User)
+    return 'unknown' unless user.is_a?(VueScaffold::User)
     return 'disabled' unless user.enabled
     session[:auth] = 'sso'
     session[:user_id] = user.id
@@ -290,9 +290,9 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     user.ips['sso_history'] ||= []
     user.ips['sso_history'] << request.remote_ip.to_s unless user.ips['sso_history'].include?(request.remote_ip.to_s)
     user.counters['sso'] = user.counters['sso'].to_i + 1
-    Audit.disable { user.save(validate: false) }
-    Audit.set(operator: nil, ip_address: request.remote_ip.to_s, user_id: user.id, user_login: user.login)
-    Audit.generate(event: :security, item_type: 'User', item_id: user.id, message: 'login_sso')
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.set(operator: nil, ip_address: request.remote_ip.to_s, user_id: user.id, user_login: user.login)
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso')
     'ok'
   end
 end

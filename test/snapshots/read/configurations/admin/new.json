@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": null,
-      "model": "Configuration",
+      "model": "VueScaffold::Configuration",
       "path": "/en/configurations/new",
       "buttons": [
         {

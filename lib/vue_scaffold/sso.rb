@@ -90,13 +90,13 @@ module VueScaffold::SSO
   def default_user(claims)
     email = email_from(claims)
     return nil unless email
-    user = ::User.where('lower(email) = ?', email).first
+    user = VueScaffold::User.where('lower(email) = ?', email).first
     return user if user || !VueScaffold.config.sso_signup
-    ::Audit.set(operator: nil, message: 'new_user_sso')
+    VueScaffold::Audit.set(operator: nil, message: 'new_user_sso')
     login = email.split('@').first
     10.times do |retry_count|
       candidate = retry_count.zero? ? login : "#{login}_#{retry_count}"
-      user = ::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate)
+      user = VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate)
       return user if user.persisted?
     end
     nil

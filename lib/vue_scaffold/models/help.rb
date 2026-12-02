@@ -10,9 +10,9 @@ module VueScaffold::Models::Help
   included do
     scaffold :private, :auditing
 
-    belongs_to :parent, class_name: 'Help', required: false, inverse_of: :children
+    belongs_to :parent, class_name: 'VueScaffold::Help', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'Help', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Help', foreign_key: 'parent_id', inverse_of: :parent
 
     validates :name, presence: true, uniqueness: true
 
@@ -57,7 +57,7 @@ module VueScaffold::Models::Help
             css_class: 'vs-center',
             form_ui: :select,
             options: {
-              select: Membership::ROLES
+              select: VueScaffold::Membership::ROLES
             },
             search_ui: :select
           },
@@ -105,17 +105,17 @@ module VueScaffold::Models::Help
     def action_fetch
       @help = {}
       if params['id'] == '0'
-        helps = Help.unscoped.where.not(name: 'home')
+        helps = VueScaffold::Help.unscoped.where.not(name: 'home')
         helps = helps.where("content ILIKE ?", "%#{params['query'].to_s}%") if params['query'].to_s.length > 0
-        help = Help.find_by(name: 'home')
+        help = VueScaffold::Help.find_by(name: 'home')
         @help[:title] = help&.title.to_s
         @help[:content] = help&.content.to_s
-        @help[:items] = Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :role))
+        @help[:items] = VueScaffold::Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :role))
         respond(@help, :ok)
       else
-        help = Help.find_by(id: params['id'])
+        help = VueScaffold::Help.find_by(id: params['id'])
         return halt(:not_found) unless help
-        return halt(refusal_status) unless ([ help ] + Help.unscoped.where(id: help.ancestor_ids).to_a).all? { |h| h.accessible?(@user) }
+        return halt(refusal_status) unless ([ help ] + VueScaffold::Help.unscoped.where(id: help.ancestor_ids).to_a).all? { |h| h.accessible?(@user) }
         respond({ title: help.titles.reverse.join(' &#187; '), content: help.content.to_s, id: help.id, pids: { help.id => true }.merge(help.ancestor_ids.map {|x| [x, false]}.to_h) }, :ok)
       end
     end

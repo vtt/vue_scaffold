@@ -30,7 +30,7 @@ module VueScaffold::Models::Session
     # written at least every activity interval, so it is never this old.
     # Returns the number deleted. (VueScaffold::SessionsCleanupJob, daily.)
     def delete_expired!(now = Time.now)
-      immutable = ::User.unscoped.where(immutable: true).pluck(:id).map(&:to_s)
+      immutable = VueScaffold::User.unscoped.where(immutable: true).pluck(:id).map(&:to_s)
       expired = self.unscoped.where(updated_at: ...(now - VueScaffold::Security.expiry))
       expired = expired.where("data ->> 'user_id' IS NULL OR data ->> 'user_id' NOT IN (?)", immutable) if immutable.any?
       expired.delete_all
@@ -46,7 +46,7 @@ module VueScaffold::Models::Session
 
     def authorized_query(user, permission = 'read', options = {})
       return self.unscoped.where(session_id: self.current_session_ids) if permission.to_s == 'create'
-      return self.none unless user.is_a?(User)
+      return self.none unless user.is_a?(VueScaffold::User)
       user = user.simulated_user if user.simulated_user
       return self.none unless user.enabled
       return self.unscoped if user.admin?
@@ -95,7 +95,7 @@ module VueScaffold::Models::Session
   end
 
   def cache_key(timestamp = true, *args)
-    "#{super}/#{Session.current.try(:id)}"
+    "#{super}/#{VueScaffold::Session.current.try(:id)}"
   end
 
   def client

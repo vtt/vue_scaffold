@@ -62,7 +62,7 @@ module VueScaffold::Live
 
   # Tells users their permissions changed (navigation and views reload).
   def permissions_changed(user_ids)
-    ::User.unscoped.where(id: Array(user_ids).compact.uniq).find_each do |user|
+    VueScaffold::User.unscoped.where(id: Array(user_ids).compact.uniq).find_each do |user|
       VueScaffold::ScaffoldChannel.broadcast_to(user, { type: 'permissions' })
     end
   rescue StandardError => e

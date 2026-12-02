@@ -38,8 +38,8 @@ module VueScaffold::RequestContext
   end
 
   def current_user
-    @current_user ||= ::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
-    @current_user.simulated_user = ::User.find_by(id: session[:simulated_user_id]) if @current_user && session[:simulated_user_id]
+    @current_user ||= VueScaffold::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
+    @current_user.simulated_user = VueScaffold::User.find_by(id: session[:simulated_user_id]) if @current_user && session[:simulated_user_id]
     Thread.current[:current_user] = @current_user
   end
 

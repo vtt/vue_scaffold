@@ -15,8 +15,8 @@ class IpDisplayTest < ActiveSupport::TestCase
   end
 
   test 'the audit Location column: the place, else the IP, else empty' do
-    columns = Object.new.extend(Audit::ScaffoldColumns)
-    show = ->(attrs) { columns.audit_location_column(Audit.new(attrs), {})[:value] }
+    columns = Object.new.extend(VueScaffold::Audit::ScaffoldColumns)
+    show = ->(attrs) { columns.audit_location_column(VueScaffold::Audit.new(attrs), {})[:value] }
     assert_equal 'Vancouver, British Columbia (CA)', show.(location: 'Vancouver, British Columbia (CA)', ip_address: '1.2.3.4')
     assert_equal '192.168.1.5', show.(ip_address: '192.168.1.5')
     assert_equal '', show.(ip_address: '::1')

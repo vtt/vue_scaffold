@@ -8,14 +8,14 @@ class GroupRolesTest < ScaffoldTestCase
   setup do
     @team = data[:group]                      # "Projects: Apollo"
     @top = @team.parent                       # "Projects: Administrators"
-    @sub = Group.create!(name: 'Team: support', parent: @team, enabled: true)
+    @sub = VueScaffold::Group.create!(name: 'Team: support', parent: @team, enabled: true)
     @member = data.member
-    data[:membership].update!(role: Membership::MANAGER) # the member manages the team
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER) # the member manages the team
     @alice = person('alice')
     @bob = person('bob')
   end
 
-  def person(login) = User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
+  def person(login) = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
   def add_user(group, params) = scaffold(:post, "/en/groups/#{group.id}/add_user", params)
   def add_membership(group, user, role) = scaffold(:post, '/en/memberships', { group_id: group.id, user_id: user.id, role: role, enabled: true })
   def update_membership(m, params) = scaffold(:put, "/en/memberships/#{m.id}", params.merge(lock_version: m.reload.lock_version))
@@ -24,35 +24,35 @@ class GroupRolesTest < ScaffoldTestCase
   test 'a manager adds existing and new users to the group and its subgroups, as member or manager' do
     sign_in(@member)
     assert_equal 201, add_user(@team, { user_id: @alice.id }).status
-    assert_equal 201, add_user(@sub, { user_id: @bob.id, role: Membership::MANAGER }).status # a subgroup, as manager
-    assert_equal Membership::MANAGER, Membership.find_by!(group: @sub, user: @bob).role
+    assert_equal 201, add_user(@sub, { user_id: @bob.id, role: VueScaffold::Membership::MANAGER }).status # a subgroup, as manager
+    assert_equal VueScaffold::Membership::MANAGER, VueScaffold::Membership.find_by!(group: @sub, user: @bob).role
     assert_equal 201, add_user(@team, { login: 'carol', name: 'Carol', email: 'carol@example.org', password: GemData::PASSWORD, password_confirmation: GemData::PASSWORD, enabled: true }).status
-    assert Membership.joins(:user).exists?(group: @team, 'users.login': 'carol')     # a new user
+    assert VueScaffold::Membership.joins(:user).exists?(group: @team, 'users.login': 'carol')     # a new user
     assert_equal 403, add_user(@top, { user_id: @alice.id }).status                  # not a group they manage
     assert_equal [ 0, 1 ], offered_roles(scaffold(:get, "/en/groups/#{@team.id}/add_user"))
   end
 
   test 'a manager cannot make anyone an admin, nor touch admin memberships' do
     sign_in(@member)
-    assert_no_difference -> { User.count } do
-      assert_equal 403, add_user(@team, { login: 'dave', name: 'Dave', email: 'dave@example.org', password: GemData::PASSWORD, password_confirmation: GemData::PASSWORD, role: Membership::ADMIN }).status
+    assert_no_difference -> { VueScaffold::User.count } do
+      assert_equal 403, add_user(@team, { login: 'dave', name: 'Dave', email: 'dave@example.org', password: GemData::PASSWORD, password_confirmation: GemData::PASSWORD, role: VueScaffold::Membership::ADMIN }).status
     end
-    assert_equal 403, add_user(@team, { user_id: @alice.id, role: Membership::ADMIN }).status
-    assert_equal 403, add_membership(@team, @alice, Membership::ADMIN).status
-    assert_equal 201, add_membership(@team, @alice, Membership::MEMBER).status
-    alice = Membership.find_by!(group: @team, user: @alice)
-    assert_equal 403, update_membership(alice, { role: Membership::ADMIN }).status   # no promoting to admin
-    assert_equal 200, update_membership(alice, { role: Membership::MANAGER }).status
-    boss = Membership.create!(group: @team, user: @bob, role: Membership::ADMIN, enabled: true)
-    assert_equal 403, update_membership(boss, { role: Membership::MEMBER }).status   # no demoting an admin
+    assert_equal 403, add_user(@team, { user_id: @alice.id, role: VueScaffold::Membership::ADMIN }).status
+    assert_equal 403, add_membership(@team, @alice, VueScaffold::Membership::ADMIN).status
+    assert_equal 201, add_membership(@team, @alice, VueScaffold::Membership::MEMBER).status
+    alice = VueScaffold::Membership.find_by!(group: @team, user: @alice)
+    assert_equal 403, update_membership(alice, { role: VueScaffold::Membership::ADMIN }).status   # no promoting to admin
+    assert_equal 200, update_membership(alice, { role: VueScaffold::Membership::MANAGER }).status
+    boss = VueScaffold::Membership.create!(group: @team, user: @bob, role: VueScaffold::Membership::ADMIN, enabled: true)
+    assert_equal 403, update_membership(boss, { role: VueScaffold::Membership::MEMBER }).status   # no demoting an admin
     assert_equal 403, scaffold(:delete, "/en/memberships/#{boss.id}", { lock_version: boss.lock_version }).status
-    assert Membership.exists?(boss.id)
+    assert VueScaffold::Membership.exists?(boss.id)
     assert_equal [ 0, 1 ], offered_roles(scaffold(:get, '/en/memberships/new', { _refresh_: { group_id: { value: @team.id } } }))
   end
 
   test 'a manager moves memberships only between groups they manage' do
-    m = Membership.create!(group: @sub, user: @alice, enabled: true)
-    elsewhere = Membership.create!(group: @top, user: @bob, enabled: true)
+    m = VueScaffold::Membership.create!(group: @sub, user: @alice, enabled: true)
+    elsewhere = VueScaffold::Membership.create!(group: @top, user: @bob, enabled: true)
     sign_in(@member)
     assert_equal 403, update_membership(m, { group_id: @top.id }).status
     assert_equal 403, update_membership(elsewhere, { group_id: @team.id }).status
@@ -67,25 +67,25 @@ class GroupRolesTest < ScaffoldTestCase
     assert_equal 403, scaffold(:put, "/en/users/#{@alice.id}", { name: 'Changed', lock_version: @alice.lock_version }).status
     assert_equal 403, scaffold(:delete, "/en/users/#{@alice.id}", { lock_version: @alice.lock_version }).status
     assert_equal 200, scaffold(:get, '/en/users').status          # reads users, to add them
-    assert_not User.new.authorized_for?(@member, 'recycle')
+    assert_not VueScaffold::User.new.authorized_for?(@member, 'recycle')
   end
 
   test 'an admin creates subgroups, grants their permissions, gives any role and edits admin memberships' do
-    data[:membership].update!(role: Membership::ADMIN)
-    boss = Membership.create!(group: @team, user: @bob, role: Membership::ADMIN, enabled: true)
+    data[:membership].update!(role: VueScaffold::Membership::ADMIN)
+    boss = VueScaffold::Membership.create!(group: @team, user: @bob, role: VueScaffold::Membership::ADMIN, enabled: true)
     sign_in(@member)
     assert_equal 201, scaffold(:post, '/en/groups', { parent_id: @team.id, name: 'Team: new', enabled: true }).status
-    assert_equal 201, add_user(@team, { user_id: @alice.id, role: Membership::ADMIN }).status
-    assert_equal 200, update_membership(boss, { role: Membership::MEMBER }).status
+    assert_equal 201, add_user(@team, { user_id: @alice.id, role: VueScaffold::Membership::ADMIN }).status
+    assert_equal 200, update_membership(boss, { role: VueScaffold::Membership::MEMBER }).status
     assert_equal [ 0, 1, 2 ], offered_roles(scaffold(:get, "/en/groups/#{@team.id}/add_user"))
     assert_equal 200, scaffold(:put, "/en/users/#{person('loner').id}", { name: 'Loner', lock_version: 0 }).status # a user without groups
   end
 
   test 'a plain member manages nothing' do
-    data[:membership].update!(role: Membership::MEMBER)
+    data[:membership].update!(role: VueScaffold::Membership::MEMBER)
     sign_in(@member)
     assert_equal 403, add_user(@team, { user_id: @alice.id }).status
-    assert_equal 403, add_membership(@team, @alice, Membership::MEMBER).status
+    assert_equal 403, add_membership(@team, @alice, VueScaffold::Membership::MEMBER).status
   end
 end
 
@@ -97,22 +97,22 @@ class GroupUserEditingTest < ScaffoldTestCase
   setup do
     @team = data[:group]
     @top = @team.parent
-    @sub = Group.create!(name: 'Team: support', parent: @team, enabled: true)
-    @other = Group.create!(name: 'Elsewhere', enabled: true)
+    @sub = VueScaffold::Group.create!(name: 'Team: support', parent: @team, enabled: true)
+    @other = VueScaffold::Group.create!(name: 'Elsewhere', enabled: true)
     @operator = data.member
-    data[:membership].update!(role: Membership::MANAGER)
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER)
   end
 
   def person(login, *memberships)
-    user = User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
-    memberships.each { |group, role| Membership.create!(user: user, group: group, role: role, enabled: true) }
+    user = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true)
+    memberships.each { |group, role| VueScaffold::Membership.create!(user: user, group: group, role: role, enabled: true) }
     user
   end
 
   def edit(user, params) = scaffold(:put, "/en/users/#{user.id}", params.merge(lock_version: user.reload.lock_version)).status
 
   test 'a manager resets the password and edits the fields of members of the group and its subgroups' do
-    alice = person('alice', [ @sub, Membership::MEMBER ])
+    alice = person('alice', [ @sub, VueScaffold::Membership::MEMBER ])
     sign_in(@operator)
     assert_equal 200, edit(alice, { password: 'a brand new password', password_confirmation: 'a brand new password', email: 'alice@elsewhere.example' })
     assert alice.reload.authenticate('a brand new password')
@@ -124,22 +124,22 @@ class GroupUserEditingTest < ScaffoldTestCase
 
   test 'a manager edits other managers of their groups, but no group admin anywhere, no site admin, no outsider' do
     sign_in(@operator)
-    assert_equal 200, edit(person('mia', [ @team, Membership::MANAGER ]), { name: 'Mia' })
-    assert_equal 403, edit(person('ada', [ @sub, Membership::ADMIN ]), { name: 'Ada' })                              # a group admin here
-    assert_equal 403, edit(person('eve', [ @team, Membership::MEMBER ], [ @other, Membership::ADMIN ]), { name: 'Eve' }) # a group admin elsewhere
-    assert_equal 403, edit(person('max', [ @team, Membership::MEMBER ], [ @other, Membership::MANAGER ]), { name: 'Max' }) # manages a group they do not
-    assert_equal 403, edit(person('out', [ @other, Membership::MEMBER ]), { name: 'Out' })                            # not in their groups
-    site_admin = person('root', [ @team, Membership::MEMBER ]).tap { |u| u.update_columns(admin: true) }
+    assert_equal 200, edit(person('mia', [ @team, VueScaffold::Membership::MANAGER ]), { name: 'Mia' })
+    assert_equal 403, edit(person('ada', [ @sub, VueScaffold::Membership::ADMIN ]), { name: 'Ada' })                              # a group admin here
+    assert_equal 403, edit(person('eve', [ @team, VueScaffold::Membership::MEMBER ], [ @other, VueScaffold::Membership::ADMIN ]), { name: 'Eve' }) # a group admin elsewhere
+    assert_equal 403, edit(person('max', [ @team, VueScaffold::Membership::MEMBER ], [ @other, VueScaffold::Membership::MANAGER ]), { name: 'Max' }) # manages a group they do not
+    assert_equal 403, edit(person('out', [ @other, VueScaffold::Membership::MEMBER ]), { name: 'Out' })                            # not in their groups
+    site_admin = person('root', [ @team, VueScaffold::Membership::MEMBER ]).tap { |u| u.update_columns(admin: true) }
     assert_equal 403, edit(site_admin, { name: 'Root' })
     assert_equal 403, edit(data.admin, { name: 'Admin' })
-    assert_equal 403, scaffold(:delete, "/en/users/#{person('del', [ @team, Membership::MEMBER ]).id}").status # editing, not deleting
+    assert_equal 403, scaffold(:delete, "/en/users/#{person('del', [ @team, VueScaffold::Membership::MEMBER ]).id}").status # editing, not deleting
   end
 
   test 'two managers of a group: the one who is also a group admin elsewhere edits the other, not the other way round' do
-    group1 = Group.create!(name: 'Group 1', enabled: true)
-    group2 = Group.create!(name: 'Group 2', enabled: true)
-    user1 = person('user1', [ group1, Membership::MANAGER ])
-    user2 = person('user2', [ group1, Membership::MANAGER ], [ group2, Membership::ADMIN ])
+    group1 = VueScaffold::Group.create!(name: 'Group 1', enabled: true)
+    group2 = VueScaffold::Group.create!(name: 'Group 2', enabled: true)
+    user1 = person('user1', [ group1, VueScaffold::Membership::MANAGER ])
+    user2 = person('user2', [ group1, VueScaffold::Membership::MANAGER ], [ group2, VueScaffold::Membership::ADMIN ])
     sign_in(user1)
     assert_equal 403, edit(user2, { name: 'Changed by user1' })   # user2 is a group admin (of group2)
     reset!
@@ -157,17 +157,17 @@ class GroupUserEditingTest < ScaffoldTestCase
   end
 
   test 'a group admin edits group admins of the groups they administer, not of other groups' do
-    data[:membership].update!(role: Membership::ADMIN)
+    data[:membership].update!(role: VueScaffold::Membership::ADMIN)
     sign_in(@operator)
-    assert_equal 200, edit(person('ada', [ @sub, Membership::ADMIN ]), { name: 'Ada' })
-    assert_equal 403, edit(person('eve', [ @team, Membership::MEMBER ], [ @other, Membership::ADMIN ]), { name: 'Eve' })
+    assert_equal 200, edit(person('ada', [ @sub, VueScaffold::Membership::ADMIN ]), { name: 'Ada' })
+    assert_equal 403, edit(person('eve', [ @team, VueScaffold::Membership::MEMBER ], [ @other, VueScaffold::Membership::ADMIN ]), { name: 'Eve' })
     assert_equal 200, edit(person('loner'), { name: 'Loner' }) # without groups, as before
     assert_equal 403, edit(data.admin, { name: 'Admin' })
   end
 
   test 'a user cannot be made a site admin by a group manager or admin' do
-    data[:membership].update!(role: Membership::ADMIN)
-    alice = person('alice', [ @team, Membership::MEMBER ])
+    data[:membership].update!(role: VueScaffold::Membership::ADMIN)
+    alice = person('alice', [ @team, VueScaffold::Membership::MEMBER ])
     sign_in(@operator)
     edit(alice, { admin: true })
     assert_not alice.reload.admin
@@ -179,18 +179,18 @@ end
 class UserRoleTest < ScaffoldTestCase
   test 'the highest active role' do
     user = data.member
-    assert_equal Membership::MEMBER, user.role
-    data[:membership].update!(role: Membership::MANAGER)
-    assert_equal Membership::MANAGER, user.reload.role
-    Membership.create!(user: user, group: Group.create!(name: 'Off', enabled: false), role: Membership::ADMIN, enabled: true)
-    assert_equal Membership::MANAGER, user.reload.role # a disabled group does not count
+    assert_equal VueScaffold::Membership::MEMBER, user.role
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER)
+    assert_equal VueScaffold::Membership::MANAGER, user.reload.role
+    VueScaffold::Membership.create!(user: user, group: VueScaffold::Group.create!(name: 'Off', enabled: false), role: VueScaffold::Membership::ADMIN, enabled: true)
+    assert_equal VueScaffold::Membership::MANAGER, user.reload.role # a disabled group does not count
     data[:membership].update!(enabled: false)
-    assert_equal Membership::MEMBER, user.reload.role
+    assert_equal VueScaffold::Membership::MEMBER, user.reload.role
   end
 
   test 'menus and helps that need a role show to users with it' do
-    menu = Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: Membership::MANAGER, enabled: true, public: true)
-    help = Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', role: Membership::MANAGER)
+    menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: VueScaffold::Membership::MANAGER, enabled: true, public: true)
+    help = VueScaffold::Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', role: VueScaffold::Membership::MANAGER)
     user = data.member
     assert_not menu.accessible?(user)
     assert_not help.accessible?(user)
@@ -198,12 +198,12 @@ class UserRoleTest < ScaffoldTestCase
     titles = ->(items) { items.flat_map { |i| [ i['title'], *titles.(i['items'] || []) ] } }
     assert_not_includes titles.(scaffold(:get, '/en/helps/0/fetch').body['items']), 'For managers'
     assert_equal 403, scaffold(:get, "/en/helps/#{help.id}/fetch").status
-    data[:membership].update!(role: Membership::MANAGER)
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER)
     user.reload
     assert menu.accessible?(user)
     assert help.accessible?(user)
     assert_includes titles.(scaffold(:get, '/en/helps/0/fetch').body['items']), 'For managers'
     assert_equal 200, scaffold(:get, "/en/helps/#{help.id}/fetch").status
-    assert Help.new(role: Membership::ADMIN).accessible?(data.admin) # site admins see all
+    assert VueScaffold::Help.new(role: VueScaffold::Membership::ADMIN).accessible?(data.admin) # site admins see all
   end
 end

@@ -41,23 +41,23 @@ module VueScaffold::Menus
   # others. Returns the names of the menus it created or changed.
   def sync!
     # before the app has its Menu class (vue_scaffold:install not run yet) or its table (not migrated)
-    return [] unless 'Menu'.safe_constantize&.table_exists?
+    return [] unless 'VueScaffold::Menu'.safe_constantize&.table_exists?
     changed = []
     ordered(definitions).each do |definition|
-      parent_id = definition.parent && ::Menu.unscoped.where(name: definition.parent).pick(:id)
+      parent_id = definition.parent && VueScaffold::Menu.unscoped.where(name: definition.parent).pick(:id)
       # a parent neither declared nor created (yet): top level for now, so the
       # menu shows; it moves under the parent on the boot after it exists
       if definition.parent && parent_id.nil?
         Rails.logger.warn("vue_scaffold: menu #{definition.name}: parent #{definition.parent} does not exist, placed at the top level")
       end
-      menu = ::Menu.unscoped.find_by(name: definition.name)
+      menu = VueScaffold::Menu.unscoped.find_by(name: definition.name)
       if menu.nil?
-        ::Menu.create!(definition.attributes.merge(name: definition.name, link: definition.link, parent_id: parent_id))
+        VueScaffold::Menu.create!(definition.attributes.merge(name: definition.name, link: definition.link, parent_id: parent_id))
         changed << definition.name
       else
         updates = {}
         updates[:parent_id] = parent_id if menu.parent_id != parent_id
-        updates[:link] = definition.link if menu.target != ::Menu.new(link: definition.link).target
+        updates[:link] = definition.link if menu.target != VueScaffold::Menu.new(link: definition.link).target
         next if updates.empty?
         menu.update!(updates)
         changed << definition.name

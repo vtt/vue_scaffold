@@ -6,17 +6,17 @@ require 'test_helper'
 class ScaffoldReadTest < ScaffoldTestCase
   # path => GemData record key, or a lambda, for show/edit
   SCREENS = {
-    'audits' => ->(d) { Audit.unscoped.where(item_type: 'Project', item_id: d[:project].id).order(:created_at).first },
+    'audits' => ->(d) { VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: d[:project].id).order(:created_at).first },
     'comments' => :comment,
-    'configurations' => ->(_d) { Configuration.unscoped.order(:name).first },
+    'configurations' => ->(_d) { VueScaffold::Configuration.unscoped.order(:name).first },
     'groups' => :group,
-    'helps' => ->(_d) { Help.unscoped.find_or_create_by!(name: 'home') { |h| h.title = 'Help'; h.content = '<p>Welcome</p>' } },
-    'languages' => ->(_d) { Language.unscoped.order(:code).first },
+    'helps' => ->(_d) { VueScaffold::Help.unscoped.find_or_create_by!(name: 'home') { |h| h.title = 'Help'; h.content = '<p>Welcome</p>' } },
+    'languages' => ->(_d) { VueScaffold::Language.unscoped.order(:code).first },
     'memberships' => :membership,
-    'menus' => ->(_d) { Menu.unscoped.order(:label, :name).first },
+    'menus' => ->(_d) { VueScaffold::Menu.unscoped.order(:label, :name).first },
     'permissions' => ->(d) { d[:group].permissions.order(:name).first },
-    'sessions' => ->(_d) { Session.unscoped.order(:created_at).last },
-    'translations' => ->(_d) { Translation.unscoped.order(:key).first },
+    'sessions' => ->(_d) { VueScaffold::Session.unscoped.order(:created_at).last },
+    'translations' => ->(_d) { VueScaffold::Translation.unscoped.order(:key).first },
     'users' => ->(d) { d.admin },
     'projects' => :project,
     'tasks' => :task
@@ -29,7 +29,7 @@ class ScaffoldReadTest < ScaffoldTestCase
       test "#{path} read actions as #{role}" do
         record = record_key.is_a?(Proc) ? record_key.call(data) : data[record_key]
         sign_in(data.public_send(role))
-        record = Session.unscoped.order(:created_at).last if path == 'sessions' # the one signing in just made
+        record = VueScaffold::Session.unscoped.order(:created_at).last if path == 'sessions' # the one signing in just made
         base = "/en/#{path}"
         dir = "read/#{path}/#{role}"
 

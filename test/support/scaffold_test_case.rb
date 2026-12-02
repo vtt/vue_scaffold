@@ -44,10 +44,10 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
   def assert_scaffold_snapshot(name, result) = assert_snapshot(name, result.to_snapshot)
 
   # a user of the dummy app (not in any group)
-  def user(login, **attrs) = User.create!({ login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true }.merge(attrs))
+  def user(login, **attrs) = VueScaffold::User.create!({ login: login, name: login.capitalize, email: "#{login}@example.org", password: GemData::PASSWORD, enabled: true }.merge(attrs))
 
   # permissions changed in the database: the user's cached rules are stale
-  def bump(user) = User.where(id: user.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+  def bump(user) = VueScaffold::User.where(id: user.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
 
   private
 

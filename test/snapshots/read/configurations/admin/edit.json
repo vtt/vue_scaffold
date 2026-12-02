@@ -4,7 +4,7 @@
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
-      "model": "Configuration",
+      "model": "VueScaffold::Configuration",
       "path": "/en/configurations/<uuid:1>/edit",
       "buttons": [
         {
