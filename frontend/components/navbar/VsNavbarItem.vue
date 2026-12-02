@@ -82,7 +82,7 @@
 <style>
 @media screen and (min-width: 768px) {
   .vs-navbar-group {
-    background: linear-gradient(to bottom, var(--vs-theme-dark), var(--vs-theme));
+    background: linear-gradient(to bottom, var(--vs-theme-menu-top), var(--vs-theme-menu-bottom));
     box-shadow: 0px 2px 4px #666666;
     display: none;
     margin-top: 2.5em;
@@ -92,7 +92,7 @@
     min-width: 10em;
   }
   .vs-navbar-group > .vs-navbar-item:not(:last-child) {
-    border-bottom: 1px var(--vs-theme-dark) solid;
+    border-bottom: 1px var(--vs-theme-menu-border) solid;
   }
   .vs-navbar-item {
     display: flex;
@@ -125,7 +125,7 @@
     color: #FFE3B1;
   }
   .vs-navbar-group .vs-navbar-link:hover {
-    background: #638596;
+    background: var(--vs-theme-menu-hover);
   }
   .vs-navbar-start .vs-navbar-item-nesting .vs-navbar-item-nesting > a:after {
     content: '';

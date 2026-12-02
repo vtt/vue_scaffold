@@ -2469,6 +2469,10 @@ first paint the right colors; the install generator writes it.
   --vs-theme-nested-even-marked: #CDC8E3;
   --vs-theme-panel-odd: #E6E0C9;   /* nested views and panels, by depth */
   --vs-theme-panel-even: #DCD8EE;
+  --vs-theme-menu-top: #17837F;    /* the navbar's dropdown menus */
+  --vs-theme-menu-bottom: #2A9A95;
+  --vs-theme-menu-border: #0F5F5C;
+  --vs-theme-menu-hover: #4F7F7C;
 }
 ```
 

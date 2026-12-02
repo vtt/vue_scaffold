@@ -27,6 +27,10 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-nested-even-marked: #e5e5b7;
   --vs-theme-panel-odd: #daffcd;    /* nested views and panels, by depth (fuller than the stripes) */
   --vs-theme-panel-even: #ffffbb;
+  --vs-theme-menu-top: #1B6C97;     /* the navbar's dropdown menus */
+  --vs-theme-menu-bottom: #2183B8;
+  --vs-theme-menu-border: #1B6C97;  /* between their entries */
+  --vs-theme-menu-hover: #638596;   /* the entry under the mouse */
 }
 [data-vs-theme="gold"] {
   --vs-theme-dark: #A8841E;
@@ -46,6 +50,10 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-nested-even-marked: #C3CCE3;
   --vs-theme-panel-odd: #DCE6C6;    /* sage */
   --vs-theme-panel-even: #D6DDEE;   /* slate */
+  --vs-theme-menu-top: #C49E34;
+  --vs-theme-menu-bottom: #D6B552;
+  --vs-theme-menu-border: #B28E2C;
+  --vs-theme-menu-hover: #A8841E;
 }
 a { color: var(--vs-theme-link); }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vs-theme-link); } /* dropdown chevrons */
