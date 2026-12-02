@@ -10,6 +10,7 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
    defining these variables under its own [data-vs-theme="name"] and listing
    the name in config.themes. */
 :root {
+  --vs-list-top-background: #ffffff; /* a list's pinned title, search and sort bar (phones) */
   --vs-theme-dark: #1B6C97;         /* navbar, title bars: gradient top */
   --vs-theme: #2183B8;              /* gradient bottom */
   --vs-theme-accent: #3273dc;       /* links, focus outlines, active tabs, link/info buttons */
@@ -157,6 +158,7 @@ a { color: var(--vs-theme-link); }
 [data-vs-theme="dark"] {
   --vs-dark-page: #14171C;
   --vs-dark-surface: #1C2027;      /* windows, panels, dialogs, menus */
+  --vs-list-top-background: var(--vs-dark-surface);
   --vs-dark-raised: #242A32;       /* buttons, table rows */
   --vs-dark-input: #12151A;
   --vs-dark-text: #DDE2E8;

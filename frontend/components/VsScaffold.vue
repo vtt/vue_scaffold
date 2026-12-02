@@ -1,60 +1,83 @@
 <template>
   <div v-if="visible && scaffold" @mousedown="disable_double_click" @touchstart.stop="swipe_touchstart" @touchmove.stop="swipe_touchmove" @touchend.stop="swipe_touchend" class="vs-view" :class="vs_class" ref="scaffold">
-    <div v-if="notitle == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
-      <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
-      <span v-if="changes_pending" @click.stop="live_reload" class="tag is-warning is-light vs-changes-pending">{{ $i18n.translate('scaffold', 'texts.list_changed', 'List changed — click to refresh') }}</span>
-      <button class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
-      <button v-if="level > 0 && vs_window && vs_window.desktop && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
-      <button class="vs-close" v-if="level > 0 && !popped" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @contextmenu.prevent.stop="" @click="$emit('close', $event)"></button>
-    </div>
-    <div v-if="nocontrols == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-controls">
-      <div @dblclick.prevent.stop="" @contextmenu.stop="">
-        <div class="field has-addons">
-          <div v-if="'recycle' in scaffold.config" class="control">
-            <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin.visible }" class="button is-small fas fa-recycle"></button>
+    <!-- title, search, and the phone bar (select all, sort): pinned at the top of the
+         page's list on phones, so its menu stays at hand while the cards scroll -->
+    <div class="vs-list-top" :class="{ 'vs-list-top-pinned': level == 0 }">
+      <div v-if="notitle == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
+        <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
+        <span v-if="changes_pending" @click.stop="live_reload" class="tag is-warning is-light vs-changes-pending">{{ $i18n.translate('scaffold', 'texts.list_changed', 'List changed — click to refresh') }}</span>
+        <button class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
+        <button v-if="level > 0 && vs_window && vs_window.desktop && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
+        <button class="vs-close" v-if="level > 0 && !popped" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @contextmenu.prevent.stop="" @click="$emit('close', $event)"></button>
+      </div>
+      <div v-if="nocontrols == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-controls">
+        <div @dblclick.prevent.stop="" @contextmenu.stop="">
+          <div class="field has-addons">
+            <div v-if="'recycle' in scaffold.config" class="control">
+              <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin.visible }" class="button is-small fas fa-recycle"></button>
+            </div>
+            <div v-if="false" class="control">
+              <button @click="config.visible = !config.visible" class="button is-small fas fa-user-cog"></button>
+            </div>
+            <div v-if="scaffold.config.search.text.length > 0" class="control has-icons-left has-icons-right vs-search-text">
+              <input v-model="searching.text" @input="search_debounce" :placeholder="$i18n.translate('scaffold', 'texts.text_search', 'Text search')" type="text" class="input is-small">
+              <span @click="search_text_reset(true, $event)" :class="searching.text.length == 0 ? '' : 'vs-icon-event'" class="icon is-small is-left">
+                <i class="fas" :class="(searching.text.length == 0) ? 'fa-search' : 'fa-arrow-left'" :style="{ color: (searching.text.length == 0) ? '#dbdbdb' : '#4a4a4a' }"></i>
+              </span>
+              <span @click="toggle_search" class="vs-icon-event icon is-small is-right">
+                <i class="fas" :class="searching.visible ? 'fa-chevron-up' : ' fa-chevron-down'"></i>
+              </span>
+            </div>
           </div>
-          <div v-if="false" class="control">
-            <button @click="config.visible = !config.visible" class="button is-small fas fa-user-cog"></button>
-          </div>
-          <div v-if="scaffold.config.search.text.length > 0" class="control has-icons-left has-icons-right vs-search-text">
-            <input v-model="searching.text" @input="search_debounce" :placeholder="$i18n.translate('scaffold', 'texts.text_search', 'Text search')" type="text" class="input is-small">
-            <span @click="search_text_reset(true, $event)" :class="searching.text.length == 0 ? '' : 'vs-icon-event'" class="icon is-small is-left">
-              <i class="fas" :class="(searching.text.length == 0) ? 'fa-search' : 'fa-arrow-left'" :style="{ color: (searching.text.length == 0) ? '#dbdbdb' : '#4a4a4a' }"></i>
-            </span>
-            <span @click="toggle_search" class="vs-icon-event icon is-small is-right">
-              <i class="fas" :class="searching.visible ? 'fa-chevron-up' : ' fa-chevron-down'"></i>
-            </span>
+        </div>
+        <div @dblclick.prevent.stop="" @contextmenu.stop="" class="vs-pagination vs-pagination-top">
+          <div class="field has-addons">
+            <div class="control">
+              <button class="button is-small fas fa-fast-backward" :disabled="scaffold.pagination.page <= 1" @click="goto(0, $event)"></button>
+            </div>
+            <div class="control">
+              <button class="button is-small fas fa-backward" :disabled="scaffold.pagination.page <= 1" @click="goto(scaffold.pagination.page - 1, $event)"></button>
+            </div>
+            <div v-if="$util.shared.screen.width > 550" class="control">
+              <div :class="pagination_page_options.length == 1 ? 'disabled' : ''" class="select is-small">
+                <select :disabled="pagination_page_options.length == 1" v-model.number="scaffold.pagination.page" @change="goto(scaffold.pagination.page, $event)">
+                  <option :selected="option.value == scaffold.pagination.page" :value="option.value" v-for="option in pagination_page_options" :key="option.value">{{ option.text }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="control">
+              <button class="button is-small fas fa-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(scaffold.pagination.page + 1, $event)"></button>
+            </div>
+            <div class="control">
+              <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
+            </div>
+            <div v-if="$util.shared.screen.width > 550" class="control">
+              <div class="select is-small">
+                <select class="vs-pagination-size" v-model.number="scaffold.pagination.size" @change="goto(scaffold.pagination.page, $event)">
+                  <option v-for="option in pagination_size_options" :key="option">{{ option }}</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-      <div @dblclick.prevent.stop="" @contextmenu.stop="" class="vs-pagination vs-pagination-top">
-        <div class="field has-addons">
-          <div class="control">
-            <button class="button is-small fas fa-fast-backward" :disabled="scaffold.pagination.page <= 1" @click="goto(0, $event)"></button>
+      <div v-if="scaffold.items.length > 0" class="vs-mobile-bar">
+        <label v-if="scaffold.config.actions.mark.enabled" class="vs-mobile-markall">
+          <input :indeterminate.prop="markall_indeterminate_state" :checked="markall_checked_state" @click="mark_all" type="checkbox">
+          {{ $i18n.translate('scaffold', 'texts.select_all', 'Select all') }}
+        </label>
+        <span v-else></span>
+        <div v-if="sortable_columns.length > 0" class="vs-mobile-sort">
+          <a class="vs-sort-menu-link" :title="$i18n.translate('scaffold', 'sorting.menu', 'Sort...')" @click.prevent.stop="sort_contextmenu($event)">{{ $i18n.translate('scaffold', 'texts.sort_by', 'Sort by') }}<span v-if="sort_keys.length > 1" class="vs-sort-more">(+{{ sort_keys.length - 1 }})</span><i class="fas fa-caret-down"></i></a>
+          <div class="select is-small">
+            <select :value="current_sort.col" @change="sort_by($event.target.value, 'sort-down', $event)">
+              <option v-if="!sortable_columns.includes(current_sort.col)" :value="current_sort.col" disabled>{{ (scaffold.config.columns[current_sort.col] || {}).label || '-' }}</option>
+              <option v-for="col in sortable_columns" :value="col" :key="'sort_' + col">{{ scaffold.config.columns[col].label }}</option>
+            </select>
           </div>
-          <div class="control">
-            <button class="button is-small fas fa-backward" :disabled="scaffold.pagination.page <= 1" @click="goto(scaffold.pagination.page - 1, $event)"></button>
-          </div>
-          <div v-if="$util.shared.screen.width > 550" class="control">
-            <div :class="pagination_page_options.length == 1 ? 'disabled' : ''" class="select is-small">
-              <select :disabled="pagination_page_options.length == 1" v-model.number="scaffold.pagination.page" @change="goto(scaffold.pagination.page, $event)">
-                <option :selected="option.value == scaffold.pagination.page" :value="option.value" v-for="option in pagination_page_options" :key="option.value">{{ option.text }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="control">
-            <button class="button is-small fas fa-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(scaffold.pagination.page + 1, $event)"></button>
-          </div>
-          <div class="control">
-            <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
-          </div>
-          <div v-if="$util.shared.screen.width > 550" class="control">
-            <div class="select is-small">
-              <select class="vs-pagination-size" v-model.number="scaffold.pagination.size" @change="goto(scaffold.pagination.page, $event)">
-                <option v-for="option in pagination_size_options" :key="option">{{ option }}</option>
-              </select>
-            </div>
-          </div>
+          <button class="button is-small" :disabled="!current_sort.col" :title="current_sort.dir == 'sort-up' ? 'Z-A' : 'A-Z'" @click="sort_by(current_sort.col, current_sort.dir == 'sort-up' ? 'sort-down' : 'sort-up', $event)">
+            <i class="fas" :class="current_sort.dir == 'sort-up' ? 'fa-sort-amount-down' : 'fa-sort-amount-down-alt'"></i>
+          </button>
         </div>
       </div>
     </div>
@@ -174,25 +197,6 @@
       </div>
       <div v-if="config.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-config">
         Config
-      </div>
-    </div>
-    <div v-if="scaffold.items.length > 0" class="vs-mobile-bar">
-      <label v-if="scaffold.config.actions.mark.enabled" class="vs-mobile-markall">
-        <input :indeterminate.prop="markall_indeterminate_state" :checked="markall_checked_state" @click="mark_all" type="checkbox">
-        {{ $i18n.translate('scaffold', 'texts.select_all', 'Select all') }}
-      </label>
-      <span v-else></span>
-      <div v-if="sortable_columns.length > 0" class="vs-mobile-sort">
-        <a class="vs-sort-menu-link" :title="$i18n.translate('scaffold', 'sorting.menu', 'Sort...')" @click.prevent.stop="sort_contextmenu($event)">{{ $i18n.translate('scaffold', 'texts.sort_by', 'Sort by') }}<span v-if="sort_keys.length > 1" class="vs-sort-more">(+{{ sort_keys.length - 1 }})</span><i class="fas fa-caret-down"></i></a>
-        <div class="select is-small">
-          <select :value="current_sort.col" @change="sort_by($event.target.value, 'sort-down', $event)">
-            <option v-if="!sortable_columns.includes(current_sort.col)" :value="current_sort.col" disabled>{{ (scaffold.config.columns[current_sort.col] || {}).label || '-' }}</option>
-            <option v-for="col in sortable_columns" :value="col" :key="'sort_' + col">{{ scaffold.config.columns[col].label }}</option>
-          </select>
-        </div>
-        <button class="button is-small" :disabled="!current_sort.col" :title="current_sort.dir == 'sort-up' ? 'Z-A' : 'A-Z'" @click="sort_by(current_sort.col, current_sort.dir == 'sort-up' ? 'sort-down' : 'sort-up', $event)">
-          <i class="fas" :class="current_sort.dir == 'sort-up' ? 'fa-sort-amount-down' : 'fa-sort-amount-down-alt'"></i>
-        </button>
       </div>
     </div>
     <div class="vs-table-container">
@@ -1534,7 +1538,8 @@
   display: flex;
   align-items: center;
 }
-.vs-view > .vs-header > h2 {
+.vs-view > .vs-header > h2,
+.vs-view > .vs-list-top > .vs-header > h2 {
   margin: 0 0 0.25em 0;
 }
 th .vs-dimmed {
@@ -1731,6 +1736,15 @@ td.vs-row-menu {
   .vs-table-container > table > thead {
     display: none;
   }
+  .vs-list-top-pinned {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: -5px -5px 0;
+    padding: 5px 5px 1px;
+    background: var(--vs-list-top-background);
+    box-shadow: 0 3px 3px -3px rgba(0, 0, 0, 0.35);
+  }
   .vs-mobile-bar {
     display: flex;
     align-items: center;
@@ -1894,9 +1908,9 @@ td.vs-row-menu {
     padding-left: 0;
     padding-right: 0;
   }
-  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-header,
-  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-controls,
-  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-mobile-bar {
+  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-list-top > .vs-header,
+  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-list-top > .vs-controls,
+  .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-list-top > .vs-mobile-bar {
     padding-left: 0.45rem;
   }
   .vs-table-container > table > tbody > tr.vs-scaffold > td > .vs-view > .vs-table-container > table > tbody > tr.vs-row {
