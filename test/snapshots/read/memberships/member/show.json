@@ -48,20 +48,6 @@
           }
         },
         {
-          "column": "status",
-          "label": "Status",
-          "value": "Normal",
-          "ui": "string",
-          "options": {
-            "select": {
-              "0": "Normal",
-              "1": "Pending",
-              "2": "Rejected"
-            },
-            "readonly": true
-          }
-        },
-        {
           "column": "enabled",
           "label": "Enabled",
           "value": true,

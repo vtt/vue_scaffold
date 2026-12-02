@@ -1,8 +1,5 @@
 # Security notices to users (login, password reset, password change).
 class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
-  def group_join_request(locale, email, *groups)
-  end
-
   def login_notice(time, email, login, referer, ip, agent, locale)
     @locale = locale
     @login = login

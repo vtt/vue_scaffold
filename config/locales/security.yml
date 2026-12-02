@@ -8,7 +8,6 @@ en:
   security:
     actions:
       add_user: Add user
-      join_group: Request to join group
       login: Sign in
       logout: Logout
       reset_api_token: Reset API token
@@ -52,8 +51,6 @@ en:
     texts:
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
-      group_join_title: Request to join group
-      group_join_text: You will be notified by email once your request has been processed.
       immutable: Disable changes (eg. for 'oldstudent' user)
       login_disabled: Account disabled!
       login_failed: Invalid login or password
@@ -82,12 +79,6 @@ en:
       sso_unknown: No account uses this login.
       update_password: Update new password
       update_password_help: New password has been updated.
-  selects:
-    membership:
-      :status:
-        :normal: Normal
-        :pending: Pending
-        :rejected: Rejected
 vi:
   security:
     actions:

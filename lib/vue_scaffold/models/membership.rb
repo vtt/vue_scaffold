@@ -115,10 +115,10 @@ module VueScaffold::Models::Membership
           columns: [ :group, :user, :role, :enabled ]
         },
         list: {
-          columns: [ :group, :user, :role, :status, :enabled ]
+          columns: [ :group, :user, :role, :enabled ]
         },
         show: {
-          columns: [ :id, :group, :user, :role, :status, :enabled ]
+          columns: [ :id, :group, :user, :role, :enabled ]
         },
         columns: {
           role: {
@@ -131,14 +131,6 @@ module VueScaffold::Models::Membership
             search_ui: :select
           },
           group: { search_sql: 'groups.name', sort_sql: 'groups.name' },
-          status: {
-            css_class: 'vs-center',
-            form_ui: :select,
-            options: {
-              select: { 0 => :normal, 1 => :pending, 2 => :rejected }
-            },
-            search_ui: :select
-          },
           user: { search_sql: 'users.name || users.login', sort_sql: 'users.name' },
         },
         search: {

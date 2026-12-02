@@ -9,7 +9,6 @@
             "group",
             "user",
             "role",
-            "status",
             "enabled",
             "audits",
             "updated_by",
@@ -47,22 +46,6 @@
             "required": true,
             "sortable": false,
             "options": {}
-          },
-          "status": {
-            "css_class": "vs-center",
-            "options": {
-              "select": {
-                "0": "Normal",
-                "1": "Pending",
-                "2": "Rejected"
-              }
-            },
-            "search_ui": "select",
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "label": "Status",
-            "ui": "select"
           },
           "user": {
             "label": "User",
@@ -144,7 +127,6 @@
           "optional_columns": [],
           "columns": [
             "role",
-            "status",
             "enabled",
             "updated_at",
             "deleted_at"

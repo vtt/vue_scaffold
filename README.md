@@ -2835,7 +2835,7 @@ module.
 | --- | --- |
 | `VueScaffold::User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account whose sessions never expire), `force_password_change`, tokens |
 | `VueScaffold::Group` | a tree of groups (`parent_id`) |
-| `VueScaffold::Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin), approval status |
+| `VueScaffold::Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin) |
 | `VueScaffold::Permission` | group grants (see Authorization) |
 | `VueScaffold::Session` | logins: IP address, user agent, last activity |
 | `VueScaffold::Audit` | the audit trail and recycle bin |

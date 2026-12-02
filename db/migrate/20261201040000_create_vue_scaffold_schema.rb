@@ -59,12 +59,11 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.uuid :user_id, null: false
       t.boolean :enabled, null: false, default: true
       t.integer :role, null: false, default: 0
-      t.integer :status, null: false, default: 0
       t.jsonb :data, null: false, default: {}
       t.integer :lock_version, default: 0
       t.timestamps null: false
     end
-    indexes :memberships, :created_at, :enabled, :group_id, :role, :status, :updated_at, :user_id
+    indexes :memberships, :created_at, :enabled, :group_id, :role, :updated_at, :user_id
     indexes :memberships, [ :group_id, :user_id ], unique: true
     references :memberships, :group_id, :groups
     references :memberships, :user_id, :users
