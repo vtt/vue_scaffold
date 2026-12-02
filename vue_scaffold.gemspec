@@ -18,11 +18,12 @@ Gem::Specification.new do |spec|
   spec.files       = Dir['{app,config,db,lib,frontend}/**/*', 'package.json', 'README.md', 'MIT-LICENSE']
   spec.required_ruby_version = '>= 3.3' # SecureRandom.uuid_v7 (audit ids)
 
-  spec.add_dependency 'rails', '>= 8.1'
-  spec.add_dependency 'activerecord-import'
-  spec.add_dependency 'activerecord-session_store' # sessions in admin.sessions (the socket reads them)
-  spec.add_dependency 'bcrypt', '~> 3.1'   # has_secure_password
-  spec.add_dependency 'jwt'                # single sign-on id tokens
-  spec.add_dependency 'rotp'               # one-time login codes
+  # Lower bounds: the versions the test suite runs on (vite_rails: 3.0); upper: the next major.
+  spec.add_dependency 'rails', '>= 8.1', '< 9'
+  spec.add_dependency 'activerecord-import', '~> 3.0'         # bulk inserts (audit entries, translations)
+  spec.add_dependency 'activerecord-session_store', '~> 2.3'  # sessions in admin.sessions (the socket reads them)
+  spec.add_dependency 'bcrypt', '~> 3.1'                      # has_secure_password
+  spec.add_dependency 'jwt', '~> 3.3'                         # single sign-on id tokens (JWKS)
+  spec.add_dependency 'rotp', '~> 6.4'                        # one-time login codes
   spec.add_dependency 'vite_rails', '~> 3.0'
 end
