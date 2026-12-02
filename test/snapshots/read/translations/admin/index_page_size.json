@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 377",
+  "status_text": "Displaying translations 1-2 of 380",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.themes.blue"
+            "value": "scaffold.themes.burgundy"
           },
           "value": {
             "style": null,
-            "value": "Blue"
+            "value": "Burgundy"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.themes.blue",
+          "_label_": "en : scaffold.themes.burgundy",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.themes.default"
+            "value": "scaffold.themes.forest"
           },
           "value": {
             "style": null,
-            "value": "Site default"
+            "value": "Forest"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.themes.default",
+          "_label_": "en : scaffold.themes.forest",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 377,
+        "total": 380,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": null,
