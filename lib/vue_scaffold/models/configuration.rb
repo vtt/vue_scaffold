@@ -22,6 +22,8 @@ module VueScaffold::Models::Configuration
     'session_lockout_attempts' => { category: 'integer', default: 10, description: 'Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).' },
     'session_lockout_expiry' => { category: 'integer', default: 5, description: 'Minutes a locked login stays locked (1-120).' },
     'session_password_minimum_length' => { category: 'integer', default: 8, description: 'Fewest characters a password may have (5-72).' },
+    'session_reset_password_enabled' => { category: 'boolean', default: true,
+                                          description: 'Users may reset a forgotten password with a code sent to their email (true), or not (false: the login dialog offers no reset and reset requests are refused, e.g. a site signing in by single sign-on only). Open pages follow a change at once.' },
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: 'Minutes a password reset code stays valid (5-120).' },
     'session_timeout' => { category: 'integer', default: 120, description: 'Minutes without activity before a user is signed out (5-480).' },
     'site_theme' => { category: 'string', default: 'blue',
@@ -56,10 +58,12 @@ module VueScaffold::Models::Configuration
   # Settings the browser uses, with their defaults: sent with the page
   # (vs-settings meta tag) and pushed to open pages when they change. Only
   # these leave the server.
-  CLIENT_SETTINGS = { 'panel_popout' => true, 'site_theme' => 'blue' }.freeze
+  CLIENT_SETTINGS = { 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue' }.freeze
 
   def self.client_settings
-    { 'panel_popout' => VueScaffold::Configuration.boolean('panel_popout', true), 'site_theme' => VueScaffold.site_theme }
+    { 'panel_popout' => VueScaffold::Configuration.boolean('panel_popout', true),
+      'session_reset_password_enabled' => VueScaffold::Security.reset_password_enabled?,
+      'site_theme' => VueScaffold.site_theme }
   end
   TRUE_VALUES = %w[1 on t true yes].freeze
   FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze

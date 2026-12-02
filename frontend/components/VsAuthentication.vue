@@ -45,7 +45,7 @@
       <footer class="modal-card-foot">
         <button v-if="timeout.visible" @click="extend_session" class="button is-link">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
         <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="message"></span>
-        <a v-if="message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password')" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
+        <a v-if="reset_enabled && (message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password'))" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
         <span v-else-if="reset_password == 0 && !timeout.visible && sso.url"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect">{{ $i18n.translate('security', 'texts.sso_connect', sso.label || 'Connect with single sign-on') }}</a></span>
       </footer>
     </div>
@@ -156,6 +156,12 @@
         }
         return Promise.reject(error);
       });
+    },
+    computed: {
+      // resetting a forgotten password (the session_reset_password_enabled setting)
+      reset_enabled: function() {
+        return this.$util.shared.settings.session_reset_password_enabled !== false;
+      }
     },
     data: function () {
       return {
@@ -274,6 +280,10 @@
           if (this.timeout.title) document.title = this.timeout.title;
         }).catch((error) => {});
       },
+      // password reset turned off since the dialog opened (session_reset_password_enabled): its message
+      reset_refused: function(error) {
+        return error && error.response && error.response.status == 403 ? this.$i18n.translate('security', 'texts.reset_password_disabled', 'Password reset is turned off. Please ask an administrator.') : null;
+      },
       password_reset1: function(e) {
         if (!this.urls.reset_password) return;
         this.$http.indicator = e;
@@ -289,7 +299,7 @@
           this.message = this.$i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)');
           this.check_inputs();
         }).catch((error) => {
-          this.message = this.$i18n.translate('security', 'texts.reset_password_failed', 'Invalid login or email address');
+          this.message = this.reset_refused(error) || this.$i18n.translate('security', 'texts.reset_password_failed', 'Invalid login or email address');
         });
       },
       password_reset2: function(e) {
@@ -311,7 +321,9 @@
           this.message = '';
           this.$nextTick(() => { this.$refs.new_password.focus() });
         }).catch((error) => {
-          if (error.response.status == 408) {
+          if (this.reset_refused(error)) {
+            this.message = this.reset_refused(error);
+          } else if (error.response && error.response.status == 408) {
             this.message = this.$i18n.translate('security', 'texts.reset_password_token_expired', 'Reset password token expired. Please try again.');
           } else {
             this.message = this.$i18n.translate('security', 'texts.reset_password_token_failed', 'Invalid reset password token');

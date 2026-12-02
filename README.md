@@ -2016,7 +2016,8 @@ the widgets stack.
   while (`session_lockout_attempts`, `session_lockout_expiry`).
 - **Password reset:** after a failed login the dialog offers "Reset your
   password". The user gives their login and email, and a token is emailed
-  (valid `session_reset_password_expiry` minutes). Entering it lets them set
+  (valid `session_reset_password_expiry` minutes; turned off with
+  `session_reset_password_enabled`). Entering it lets them set
   a new password, which signs them in and emails a notice. A token guessed
   wrong `session_lockout_attempts` times stops working; a new one can be
   asked for after `session_lockout_expiry`.
@@ -2060,7 +2061,7 @@ The gem creates its own settings (the ones in the table below) with their
 category, default and description on the first request, and describes any of
 them that have no description. It never changes a value someone set. Call
 `VueScaffold::Models::Configuration.seed!` in `db/seeds.rb` to have them in a
-fresh database straight away. Settings the browser uses (`panel_popout`) come
+fresh database straight away. Settings the browser uses (`panel_popout`, `session_reset_password_enabled`) come
 with the page and are pushed to open pages when they change. No other setting
 is sent to the browser.
 
@@ -2079,6 +2080,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `session_expiry` | maximum session age |
 | `session_lockout_attempts`, `session_lockout_expiry` | failed logins before a lockout, and its duration |
 | `session_password_minimum_length` | password policy |
+| `session_reset_password_enabled` | `true` (default): users may reset a forgotten password by email; `false`: the login dialog offers no reset and reset requests are refused (e.g. a site signing in by single sign-on only) |
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |

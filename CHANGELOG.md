@@ -40,6 +40,8 @@ The first release.
   drawn with one `vue_scaffold do ... end` block, which also mounts the
   WebSocket at `config.cable_path` (`/admin/ws`); the client reads it from
   the page.
+- **Turning off password reset.** The `session_reset_password_enabled`
+  setting hides the login dialog's reset link and refuses reset requests.
 - **Array columns** (PostgreSQL arrays) get a list editor in forms, one
   field per item, reordered by dragging (mouse or touch), and show as tags.
 - **Sorting by several columns on touch screens.** A sort menu (the phone

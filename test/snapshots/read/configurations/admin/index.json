@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying configurations 1-11 of 11",
+  "status_text": "Displaying configurations 1-12 of 12",
   "body": {
     "_scaffold_": {
       "config": {
@@ -541,6 +541,62 @@
           "id": "<uuid:6>",
           "name": {
             "style": null,
+            "value": "session_reset_password_enabled"
+          },
+          "category": {
+            "style": null,
+            "value": "boolean"
+          },
+          "description": {
+            "style": null,
+            "value": "Users may reset a forgotten password with a code sent to their email (true), or not (false: the login dialog offers no reset and reset requests are refused, e.g. a site signing in by single sign-on only). Open pages follow a change at once."
+          },
+          "value": {
+            "style": null,
+            "value": "true"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "session_reset_password_enabled",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "name": {
+            "style": null,
             "value": "session_password_minimum_length"
           },
           "category": {
@@ -594,7 +650,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:7>",
+          "id": "<uuid:8>",
           "name": {
             "style": null,
             "value": "session_lockout_expiry"
@@ -650,7 +706,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:8>",
+          "id": "<uuid:9>",
           "name": {
             "style": null,
             "value": "session_lockout_attempts"
@@ -706,7 +762,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:9>",
+          "id": "<uuid:10>",
           "name": {
             "style": null,
             "value": "session_expiry"
@@ -762,7 +818,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:10>",
+          "id": "<uuid:11>",
           "name": {
             "style": null,
             "value": "serialization_encryption_key"
@@ -818,7 +874,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:11>",
+          "id": "<uuid:12>",
           "name": {
             "style": null,
             "value": "panel_popout"
@@ -878,7 +934,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 11,
+        "total": 12,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

@@ -38,6 +38,18 @@ class PasswordResetTest < ScaffoldTestCase
 
   # --- password reset ---
 
+  test 'turned off (session_reset_password_enabled): no code is sent, none is taken, and the page knows' do
+    token = request_token
+    VueScaffold::Configuration.unscoped.find_by!(name: 'session_reset_password_enabled').update!(value: 'false')
+    ActionMailer::Base.deliveries.clear
+    assert_equal 403, reset
+    assert_equal 'Password reset is turned off. Please ask an administrator.', JSON.parse(response.body)['message']
+    assert_empty ActionMailer::Base.deliveries
+    assert_equal 403, reset(reset_password_token: token, password: NEW_PASSWORD) # a code sent before: not taken either
+    assert_equal 200, login # the password is unchanged
+    assert_equal false, VueScaffold::Models::Configuration.client_settings['session_reset_password_enabled'] # the dialog hides its reset link
+  end
+
   test 'a reset: the token is emailed, checked, and sets a new password that signs the user in' do
     token = request_token
     assert_equal 200, reset(reset_password_token: token) # the dialog checks the token first

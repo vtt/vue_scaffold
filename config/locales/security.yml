@@ -59,6 +59,7 @@ en:
       reset_api_token_warning: This will create and return a new API token. The old one will no longer working.
       reset_password: Reset your password
       reset_password_disabled: Password reset is temporarily disabled. Please try again later.
+      reset_password_disabled: Password reset is turned off. Please ask an administrator.
       reset_password_failed: Invalid login or email address
       reset_password_help: Reset password token has been sent to the given email address. (don't forget to check the SPAM folder)
       reset_password_token_expired: Reset password token expired. Please try again.
