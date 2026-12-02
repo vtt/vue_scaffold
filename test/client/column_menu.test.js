@@ -9,14 +9,14 @@ vi.mock('../../frontend/components/VsEditor.vue', () => ({ default: { name: 'vs-
 vi.mock('../../frontend/components/inputs/VsInputOTP.vue', () => ({ default: { name: 'vs-input-otp', render: () => null } }))
 
 const { visible_columns, hidden_columns } = VsScaffold.computed
-const { column_contextmenu, save_hidden_columns } = VsScaffold.methods
+const { column_contextmenu, column_menu_items, save_hidden_columns } = VsScaffold.methods
 
 function list({ hidden = [], route_path = '/en/projects', answer } = {}) {
   const columns = { name: { label: 'Name' }, budget: { label: 'Budget' }, tasks: { label: 'Tasks' } }
   const vm = reactive({
     vsid: 'list-1',
     scaffold: { config: { route_path, columns, list: { columns: [ 'name', 'budget', 'tasks' ] } }, nesting: null, preferences: { hidden_columns: hidden } },
-    contextmenu: { show: vi.fn() },
+    contextmenu: { items: [], show: vi.fn(function (x, y, items) { this.items = items }) },
     $util: { clear_selection: () => {} },
     $i18n: { translate: (scope, key, fallback) => fallback },
     $http: vi.fn(answer || ((options) => Promise.resolve({ data: { _preferences_: { hidden_columns: options.data.hidden_columns } } })))
@@ -24,6 +24,7 @@ function list({ hidden = [], route_path = '/en/projects', answer } = {}) {
   Object.defineProperty(vm, 'hidden_columns', { get: () => hidden_columns.call(vm) })
   Object.defineProperty(vm, 'visible_columns', { get: () => visible_columns.call(vm) })
   vm.save_hidden_columns = (h) => save_hidden_columns.call(vm, h)
+  vm.column_menu_items = (c) => column_menu_items.call(vm, c)
   const menu = (col = 'budget') => {
     column_contextmenu.call(vm, col, { clientX: 1, clientY: 2 })
     return vm.contextmenu.show.mock.calls.at(-1)[2]
@@ -44,6 +45,19 @@ describe('VsScaffold column menu', () => {
     menu('budget')[1].perform()
     expect(vm.visible_columns).toEqual([ 'name', 'tasks' ])
     expect(vm.$http).toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT', url: '/en/projects/preferences', data: { hidden_columns: [ 'budget' ] } }))
+  })
+
+  it('a column toggle keeps the menu open, its checkmarks updated, for more', () => {
+    const { vm, menu } = list()
+    const items = menu('budget')
+    const tasks = items.find((i) => i.label == 'Tasks')
+    expect(tasks.keep_open).toBe(true)
+    tasks.perform()
+    vm.contextmenu.items.find((i) => i.label == 'Name').perform()
+    expect(vm.visible_columns).toEqual([ 'budget' ])
+    expect(vm.contextmenu.items.slice(4).map((i) => i.icon)).toEqual([ 'fa-square', 'fa-check-square', 'fa-square' ])
+    expect(vm.contextmenu.items.find((i) => i.label == 'Budget').disabled).toBe(true) // the last one stays
+    expect(vm.$http.mock.calls.map((c) => c[0].data.hidden_columns)).toEqual([ [ 'tasks' ], [ 'tasks', 'name' ] ])
   })
 
   it('keeps one column: the last cannot be hidden', () => {

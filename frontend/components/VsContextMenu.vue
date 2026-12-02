@@ -79,7 +79,7 @@
           this.$refs[item.name + '_file'][0].click();
         } else if (item.perform) {
           item.perform();
-          this.$emit('close');
+          if (!item.keep_open) this.$emit('close'); // keep_open: a toggle; the menu stays until a click outside it
         } else if (item.action) {
           let options = { method: item.action.method, url: item.action.url.replace(':id', item.action.id || 0), headers: { 'vs-id': this.vsid } };
           if (item.action.params) options[item.action.method.toLowerCase() == 'get' ? 'params' : 'data'] = item.action.params;

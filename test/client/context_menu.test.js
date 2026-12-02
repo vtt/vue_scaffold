@@ -61,6 +61,15 @@ describe('VsContextMenu', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
+  it('stays open after a toggle (keep_open), and ignores a disabled item', async () => {
+    const perform = vi.fn()
+    const { wrapper, item } = setup([ { label: 'Budget', keep_open: true, perform }, { label: 'Name', disabled: true, perform } ])
+    await item('Budget').trigger('click')
+    await item('Name').trigger('click')
+    expect(perform).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
   it('asks before an action marked confirm, and sends it only when confirmed', async () => {
     const { $http, $dialog, item } = setup([
       { label: 'Delete', action: { method: 'DELETE', url: '/en/projects/:id', id: 7, confirm: true, confirm_text: 'Delete Big project?' } }
