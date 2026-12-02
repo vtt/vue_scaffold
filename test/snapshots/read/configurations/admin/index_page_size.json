@@ -273,7 +273,7 @@
           },
           "value": {
             "style": null,
-            "value": "webmaster@profile.local"
+            "value": "webmaster@www.example.com"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
           },
           "value": {
             "style": null,
-            "value": "profile.local"
+            "value": "www.example.com"
           },
           "permissions": {
             "style": null,

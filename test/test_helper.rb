@@ -21,4 +21,11 @@ VueScaffold::Translations.to_database
 VueScaffold::Translations.from_database
 VueScaffold::Translations::CACHE['init'] = true
 VueScaffold::Models::Configuration.seed!(force: true)
+# site_host defaults to this machine's name (hostname -f) and site_email to
+# webmaster@ it: the same host on every machine, so snapshots match on CI
+# (written as seeded: no audit entry, no new lock version)
+VueScaffold::Configuration.unscoped.find_by!(name: 'site_host').update_columns(value: 'www.example.com')
+VueScaffold::Configuration.unscoped.find_by!(name: 'site_email').update_columns(value: 'webmaster@www.example.com')
+Rails.application.config.action_mailer.default_url_options = { host: 'www.example.com' }
+VueScaffold.config.cache.clear
 VueScaffold::Menus.sync! # the declared menus (the host's boot does this; the test database is new)
