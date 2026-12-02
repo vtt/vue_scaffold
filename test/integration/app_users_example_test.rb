@@ -16,10 +16,11 @@ class AppUsersExampleTest < ActiveSupport::TestCase
   ADD_COLUMNS = BLOCKS.find { |b| b.include?('class AddPhoneToUsers') }
   CONCERN = BLOCKS.find { |b| b.start_with?('# app/models/concerns/user_extensions.rb') }
   PREPARE = BLOCKS.select { |b| b.start_with?('Rails.application.config.to_prepare') }
+  ALIAS = BLOCKS.find { |b| b.include?("config.alias_user = 'User'") && !b.include?('UserExtensions') }
 
   test 'the README code blocks are found' do
-    assert MOVE && ADD_COLUMNS && CONCERN
-    assert_equal 2, PREPARE.size
+    assert MOVE && ADD_COLUMNS && CONCERN && ALIAS
+    assert_equal 1, PREPARE.size
   end
 
   test 'existing users move into admin.users, then the app extends VueScaffold::User' do
@@ -98,9 +99,12 @@ class AppUsersExampleTest < ActiveSupport::TestCase
       end
     RUBY
     Object.class_eval(CONCERN)
-    PREPARE.last.sub('Rails.application.config.to_prepare do', 'begin').then { |code| Object.class_eval(code) }
+    check(!Object.const_defined?(:User, false), 'no alias before alias_user is set')
+    PREPARE.first.sub('Rails.application.config.to_prepare do', 'begin').then { |code| Object.class_eval(code) }
 
     check(User.equal?(VueScaffold::User), 'User is the alias')
+    VueScaffold.apply_user_alias! # what the engine does after a reload
+    check(User.equal?(VueScaffold::User), 'alias applied again')
     jane = User.find_by!(login: 'jane')
     jane.update!(department: Department.create!(name: 'Sales'), phone: '+1 555 0199')
     check(jane.reload.display_name == 'Jane Doe (Sales)', 'concern method')
@@ -116,5 +120,30 @@ class AppUsersExampleTest < ActiveSupport::TestCase
 
   def check(condition, message)
     raise "failed: #{message}" unless condition
+  end
+end
+
+# config.alias_user's checks, without defining a constant that stays.
+class AliasUserTest < ActiveSupport::TestCase
+  teardown do
+    VueScaffold.config.alias_user = nil
+    Object.send(:remove_const, :VsAliasProbe) if Object.const_defined?(:VsAliasProbe, false)
+  end
+
+  test 'defines the name, keeps it on a second call, and refuses a class of the app' do
+    VueScaffold.config.alias_user = 'VsAliasProbe'
+    VueScaffold.apply_user_alias!
+    assert_same VueScaffold::User, VsAliasProbe
+    VueScaffold.apply_user_alias!
+    assert_same VueScaffold::User, VsAliasProbe
+    Object.send(:remove_const, :VsAliasProbe)
+    Object.const_set(:VsAliasProbe, Class.new)
+    error = assert_raises(ArgumentError) { VueScaffold.apply_user_alias! }
+    assert_match(/already defined by the app/, error.message)
+  end
+
+  test 'a name that is not a top-level constant is refused' do
+    VueScaffold.config.alias_user = 'Admin::User'
+    assert_raises(ArgumentError) { VueScaffold.apply_user_alias! }
   end
 end

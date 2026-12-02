@@ -51,7 +51,30 @@ module VueScaffold
 
   class << self
     def config = (@config ||= Config.new)
-    def configure = yield(config)
+    def configure
+      yield(config)
+      apply_user_alias! if @code_ready
+    end
+
+    # Points config.alias_user (e.g. 'User') at VueScaffold::User. Called by
+    # the engine's to_prepare, once the gem's models can load (not while
+    # initializers run) and after each reload, which makes a new
+    # VueScaffold::User; then by every configure after that.
+    def apply_user_alias!
+      @code_ready = true
+      name = config.alias_user.to_s
+      return if name.empty?
+      raise ArgumentError, "config.alias_user must be a top-level constant name, not #{name.inspect}" unless name.match?(/\A[A-Z]\w*\z/)
+      if Object.const_defined?(name, false)
+        current = Object.const_get(name, false)
+        return if current.equal?(VueScaffold::User)
+        unless current.is_a?(Class) && current.name == 'VueScaffold::User' # the class before a reload
+          raise ArgumentError, "config.alias_user: #{name} is already defined by the app (#{current.inspect}); remove it or choose another name"
+        end
+        Object.send(:remove_const, name)
+      end
+      Object.const_set(name, VueScaffold::User)
+    end
 
     # True when an authorization query grants nothing (built from .none).
     # null_relation? is internal Rails API; the host's test suite pins it.

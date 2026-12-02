@@ -8,6 +8,8 @@ module VueScaffold
 
     # model paths hold model classes: rebuild them when code reloads
     config.to_prepare { VueScaffold::Paths.reset!; VueScaffold::Model.clear_configs } # code reloaded: configs rebuilt
+    # config.alias_user ('User' = VueScaffold::User): now the models can load
+    config.to_prepare { VueScaffold.apply_user_alias! }
 
     # the gem's migration (db/migrate) runs with the host's db:migrate
     initializer 'vue_scaffold.migrations' do |app|

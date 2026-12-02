@@ -2013,20 +2013,21 @@ tables linked.
 ### The `User` shorthand
 
 To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
-alias it in `config/initializers/vue_scaffold.rb`:
+set `alias_user` in `config/initializers/vue_scaffold.rb`:
 
 ```ruby
-Rails.application.config.to_prepare do
-  Object.send(:remove_const, :User) if Object.const_defined?(:User, false)
-  Object.const_set(:User, VueScaffold::User)
+VueScaffold.configure do |config|
+  config.alias_user = 'User'
 end
 ```
 
-It has to be in `to_prepare`: the gem's models aren't loaded yet while
-initializers run, and in development each code reload makes a new
-`VueScaffold::User`, which the alias has to follow. A plain
-`User = VueScaffold::User` line fails at boot with `uninitialized constant`.
-Don't keep an `app/models/user.rb` of your own alongside it.
+The gem defines `User = VueScaffold::User` once the app's code can load, and
+again after every reload in development (each reload makes a new
+`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
+initializer fails at boot with `uninitialized constant`, because the gem's
+models can't load while initializers run. If the app still has a `User` of
+its own (an `app/models/user.rb`), the gem stops with an error rather than
+replace it. Delete that file once its code has moved (see below).
 
 The alias is only a second name. Stored types stay `VueScaffold::User` (audit
 entries, comments, polymorphic columns), and the screen, its URL (`/users`)
@@ -2059,7 +2060,7 @@ end
 ```
 
 Its own associations, validations, callbacks and methods go in a concern,
-included from the same `to_prepare` block. Override `vs_config` there to show
+included from a `to_prepare` block (the one the initializer already has). Override `vs_config` there to show
 the new columns on the Users screen. Call `super` and add to what the gem
 defines rather than replacing it:
 
@@ -2091,8 +2092,9 @@ end
 
 ```ruby
 Rails.application.config.to_prepare do
-  Object.send(:remove_const, :User) if Object.const_defined?(:User, false)
-  Object.const_set(:User, VueScaffold::User)
+  VueScaffold.configure do |config|
+    config.alias_user = 'User'
+  end
   VueScaffold::User.include UserExtensions
 end
 ```
@@ -2780,6 +2782,7 @@ VueScaffold.configure do |config|
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
   config.themes = %w[blue gold graphite forest burgundy] # color themes users choose from (see Color themes)
+  config.alias_user = 'User'                    # User as a name for VueScaffold::User (see An app with its own users)
   config.status_report = ->(controller, format) { 'OK' }   # GET /?stat: a status text for monitoring
   config.dashboard { |d| ... }                  # see Dashboard
 end

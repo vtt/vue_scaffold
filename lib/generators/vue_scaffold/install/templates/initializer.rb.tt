@@ -32,11 +32,10 @@ Rails.application.config.to_prepare do
       end
       d.scaffold 'Recent activity', model: 'VueScaffold::Audit'
     end
-  end
 
-  # `User` as a short name for VueScaffold::User in the app's code
-  # (associations still say class_name: 'VueScaffold::User'); see the README's
-  # "An app with its own users".
-  # Object.send(:remove_const, :User) if Object.const_defined?(:User, false)
-  # Object.const_set(:User, VueScaffold::User)
+    # `User` as a short name for VueScaffold::User in the app's code
+    # (associations still say class_name: 'VueScaffold::User'); see the
+    # README's "An app with its own users".
+    # config.alias_user = 'User'
+  end
 end
