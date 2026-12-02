@@ -168,6 +168,9 @@
 .vs-navbar-toggle {
   display: none;
 }
+.vs-navbar-link > .icon {
+  margin-right: 4px; /* room between a menu's icon and its label */
+}
 @media screen and (max-width: 768px) {
   .vs-navbar-item-nesting {
     display: flex;
