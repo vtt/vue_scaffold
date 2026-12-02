@@ -111,8 +111,8 @@
     flex: 1 1;
     padding: 0.5em;
     position: relative;
-    color:#fefefe;
-    text-shadow: 1px 1px 3px #000;
+    color: var(--vs-theme-on);
+    text-shadow: var(--vs-theme-on-shadow);
   }
   .vs-navbar-start .vs-navbar-group .vs-navbar-link {
     padding: 0.5em 1.5em 0.5em 0.5em;
@@ -122,7 +122,7 @@
     justify-content: flex-end;
   }
   .vs-navbar-link:hover {
-    color: #FFE3B1;
+    color: var(--vs-theme-on-hover);
   }
   .vs-navbar-group .vs-navbar-link:hover {
     background: var(--vs-theme-menu-hover);
@@ -134,7 +134,7 @@
     top: 1em;
   	width: 0;
   	height: 0;
-  	border-left: 0.3em #fefefe solid;
+  	border-left: 0.3em var(--vs-theme-on) solid;
   	border-top: 0.3em dashed transparent;
   	border-right: none;
   	border-bottom: 0.3em dashed transparent;
@@ -146,7 +146,7 @@
     top: 1em;
   	width: 0;
   	height: 0;
-  	border-right: 0.3em #fefefe solid;
+  	border-right: 0.3em var(--vs-theme-on) solid;
   	border-top: 0.3em dashed transparent;
   	border-left: none;
   	border-bottom: 0.3em dashed transparent;

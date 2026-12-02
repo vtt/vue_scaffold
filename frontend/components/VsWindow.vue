@@ -258,7 +258,7 @@
 .vs-window-bar {
   align-items: center;
   background: linear-gradient(to bottom, var(--vs-theme-dark), var(--vs-theme));
-  color: #fff;
+  color: var(--vs-theme-on);
   cursor: move;
   display: flex;
   flex: 0 0 auto;
@@ -279,7 +279,7 @@
   background: transparent;
   border: none;
   border-radius: 3px;
-  color: #fff;
+  color: var(--vs-theme-on);
   cursor: pointer;
   height: 1.75em;
   width: 1.9em;
@@ -293,6 +293,7 @@
 }
 .vs-window-button.vs-window-close:hover {
   background-color: #c0392b;
+  color: #fff;
 }
 .vs-window-body {
   flex: 1 1 auto;

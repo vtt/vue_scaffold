@@ -2473,6 +2473,10 @@ first paint the right colors; the install generator writes it.
   --vs-theme-menu-bottom: #2A9A95;
   --vs-theme-menu-border: #0F5F5C;
   --vs-theme-menu-hover: #4F7F7C;
+  --vs-theme-on: #FFFFFF;          /* text and icons on the navbar, its menus and title bars */
+  --vs-theme-on-shadow: 1px 1px 3px #000;
+  --vs-theme-on-hover: #D6F5F2;    /* a navbar link under the mouse */
+  --vs-theme-phone-menu: #E8F5F3;  /* the navbar's menu on phones */
 }
 ```
 

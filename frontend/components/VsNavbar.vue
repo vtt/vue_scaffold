@@ -117,8 +117,8 @@
 .vs-navbar-control:hover,
 .vs-navbar-control:focus {
   padding: 0.5rem 2px;
-  color:#fefefe;
-  text-shadow: 1px 1px 3px #000;
+  color: var(--vs-theme-on);
+  text-shadow: var(--vs-theme-on-shadow);
 }
 .vs-navbar-burger {
   padding: 0.5rem !important;
@@ -165,7 +165,7 @@
     max-height: 75vh;
     overflow-y: auto;
     padding: 0.5em;
-    background-color: aliceblue;
+    background-color: var(--vs-theme-phone-menu);
     border: 1px solid #ccc;
     box-shadow: 0 5px 3px -2px #888
   }
