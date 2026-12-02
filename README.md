@@ -55,8 +55,7 @@ write for a standard screen.
 25. [Platform models reference](#platform-models-reference)
 26. [Rake tasks](#rake-tasks)
 27. [Testing your app](#testing-your-app)
-28. [Upgrading](#upgrading)
-29. [Troubleshooting](#troubleshooting)
+28. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -2785,27 +2784,6 @@ SNAPSHOT_UPDATE=1 bin/test test/integration/scaffold_read_test.rb test/integrati
 
 Tests of how an app uses the gem (its models, screens and data) belong in
 the app.
-
-## Upgrading
-
-**The gem's models moved into its namespace** (`VueScaffold::User`, ...,
-export format version 3). An app that defined `User`, `Group`, ... including
-`VueScaffold::Models::*` removes those twelve files (or keeps its own
-`User` for its own table) and refers to the gem's classes by their full
-names. Existing data stores the plain names; rename them once in a data
-migration:
-
-```ruby
-class NamespaceVueScaffoldTypes < ActiveRecord::Migration[8.1]
-  def up = VueScaffold.namespace_stored_types!   # type columns, menu links, deleted rows in the recycle bin
-  def down = raise(ActiveRecord::IrreversibleMigration)
-end
-```
-
-Export files of version 2 still import: their plain names are read as the
-gem's classes.
-
----
 
 ## Troubleshooting
 

@@ -32,9 +32,6 @@ require 'zlib'
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
   VERSION = 3
-  # Version 2 files (before the gem's models were namespaced) name them
-  # plainly ("User", "Comment"): read as VueScaffold::User, ...
-  LEGACY_VERSIONS = [ 2 ].freeze
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
   SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze
 
@@ -184,9 +181,7 @@ module VueScaffold::Serialization
       data = Zlib.gunzip(data) if data.start_with?("\x1F\x8B".b)
       document = JSON.parse(data.force_encoding('UTF-8')) rescue raise(Error, I18n.t('serialization.json_invalid'))
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
-      raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION || LEGACY_VERSIONS.include?(document['version'])
-      legacy = document['version'] != VERSION
-      document['model'] = VueScaffold.namespaced_type(document['model']) if legacy
+      raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
       raise Error, I18n.t('serialization.model_mismatch', model: model.model_name.human) unless document['model'] == model.name
       records = document['records']
       if document['encrypted']
@@ -199,22 +194,7 @@ module VueScaffold::Serialization
         end
       end
       raise Error, I18n.t('serialization.json_invalid') unless records.is_a?(Array)
-      legacy ? upgrade_legacy_names(records) : records
-    end
-
-    # A version 2 file's records: references ("_ref_") and polymorphic type
-    # columns (*_type) naming the gem's models plainly get their namespace.
-    def upgrade_legacy_names(value)
-      case value
-      when Array then value.map { |v| upgrade_legacy_names(v) }
-      when Hash
-        value.to_h do |key, v|
-          if (key == '_ref_' || key.to_s.end_with?('_type')) && v.is_a?(String) then [ key, VueScaffold.namespaced_type(v) ]
-          else [ key, upgrade_legacy_names(v) ]
-          end
-        end
-      else value
-      end
+      records
     end
 
     def import_record(model, hash, link)

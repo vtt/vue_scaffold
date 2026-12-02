@@ -17,10 +17,6 @@ module VueScaffold
   # every change is seen, even several within one second.
   AUTHORIZATION_CACHE_BUMP = 'authorization_cache_key = COALESCE(authorization_cache_key, 0) + 1'.freeze
 
-  # The gem's models by their plain names (VueScaffold::<name>; before they
-  # were namespaced, data stored them plainly: see namespace_stored_types!)
-  PLATFORM_MODELS = %w[User Group Membership Permission Session Audit Comment Configuration Language Translation Menu Help].freeze
-
   # Models with their own authorized_query rules instead of Permission records.
   NON_PERMISSIBLES = %w[User Group Membership Permission Session Audit Comment].map { |name| "VueScaffold::#{name}" }.freeze
 
@@ -112,38 +108,6 @@ module VueScaffold
 
     # The theme a page shows: the user's own, else the site's.
     def theme_for(user) = user_theme(user) || site_theme
-
-    # A stored type naming a gem model plainly ("User", or a menu link
-    # "Configuration#clear_cache"), with its namespace; others as they are.
-    def namespaced_type(name)
-      base, action = name.to_s.split('#', 2)
-      return name unless PLATFORM_MODELS.include?(base)
-      [ "VueScaffold::#{base}", action ].compact.join('#')
-    end
-
-    # Existing data from before the gem's models were namespaced: renames the
-    # plain names stored in type columns (audits, permissions, comments, the
-    # rows kept in deleted records' audit entries) and menu links. Run once,
-    # from a data migration. Returns { 'table.column' => rows changed }.
-    def namespace_stored_types!
-      connection = ActiveRecord::Base.connection
-      names = PLATFORM_MODELS.map { |n| connection.quote(n) }.join(', ')
-      prefix = connection.quote('VueScaffold::')
-      table = ->(name) { connection.quote_table_name("#{SCHEMA}.#{name}") }
-      counts = {}
-      { 'audits' => 'item_type', 'permissions' => 'item_type', 'comments' => 'commentable_type' }.each do |name, column|
-        counts["#{name}.#{column}"] = connection.update("UPDATE #{table.(name)} SET #{column} = #{prefix} || #{column} WHERE #{column} IN (#{names})")
-      end
-      counts['menus.link'] = connection.update("UPDATE #{table.('menus')} SET link = #{prefix} || link WHERE split_part(link, '#', 1) IN (#{names})")
-      # deleted records' rows, as the recycle bin re-inserts them
-      { 'Permission' => 'item_type', 'Comment' => 'commentable_type' }.each do |model, column|
-        counts["audits.data.#{column}"] = connection.update(<<~SQL)
-          UPDATE #{table.('audits')} SET data = jsonb_set(data, '{attributes,#{column}}', to_jsonb(#{prefix} || (data -> 'attributes' ->> '#{column}')))
-          WHERE item_type = 'VueScaffold::#{model}' AND (data -> 'attributes' ->> '#{column}') IN (#{names})
-        SQL
-      end
-      counts
-    end
 
     # A model class its name leads back to (a constant): not a class built at
     # runtime, which can't be addressed by name or marshaled into a cache.

@@ -176,21 +176,7 @@ class SerializationTest < ScaffoldTestCase
 
   test 'a file for another model, or not an export, is refused' do
     sign_in(data.admin)
-    assert_match(/another kind/, import('/en/projects/deserialize', { format: 'vue_scaffold', version: 2, model: 'Task', records: [] })['_message_']['text'])
+    assert_match(/another kind/, import('/en/projects/deserialize', { format: 'vue_scaffold', version: 3, model: 'Task', records: [] })['_message_']['text'])
     assert_match(/Not an export/, import('/en/projects/deserialize', 'hello')['_message_']['text'])
-  end
-
-  test 'a version 2 file (plain names for the gem models) still imports' do
-    reply = VueScaffold::Comment.create!(user: data.admin, commentable: data[:comment], text: 'a reply')
-    sign_in(data.admin)
-    document = export("/en/projects/#{project.id}/serialize")
-    plain = ->(text) { text.gsub('"VueScaffold::User"', '"User"').gsub('"VueScaffold::Comment"', '"Comment"') }
-    legacy = JSON.parse(plain.call(JSON.generate(document.merge('version' => 2))))
-    assert_includes JSON.generate(legacy), '"_ref_":"User"'
-    VueScaffold::Audit.disable { VueScaffold::Comment.where(id: reply.id).delete_all }
-    body = import('/en/projects/deserialize', legacy)
-    assert_equal 'is-success', body['_message_']['css_class'], body['_message_']['text']
-    restored = VueScaffold::Comment.find(reply.id)
-    assert_equal [ data[:comment], data.admin ], [ restored.commentable, restored.user ] # "Comment" and "User" read as the gem's
   end
 end
