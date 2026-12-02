@@ -301,6 +301,12 @@ module VueScaffold
             # arrays are searched as their values joined by spaces
             config['columns'][k]['search_sql'] ||= (v.array ? "array_to_string(#{model.table_name}.#{k}, ' ')" : "#{model.table_name}.#{k}")
             config['columns'][k]['sortable'] = true unless config['columns'][k].key?('sortable')
+            if v.array && !config['columns'][k].key?('form_ui')
+              # a list editor (one field per item), searched as text
+              config['columns'][k]['form_ui'] = :array
+              config['columns'][k]['search_ui'] ||= :string
+              (config['columns'][k]['options'] ||= {})['array_of'] ||= %i[integer bigint].include?(v.type) ? 'integer' : (%i[float decimal].include?(v.type) ? 'decimal' : 'string')
+            end
             unless config['columns'][k].key?('form_ui')
               config['columns'][k]['form_ui'] = case v.type
               when :float, :decimal

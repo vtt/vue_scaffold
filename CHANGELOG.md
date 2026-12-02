@@ -40,6 +40,8 @@ The first release.
   drawn with one `vue_scaffold do ... end` block, which also mounts the
   WebSocket at `config.cable_path` (`/admin/ws`); the client reads it from
   the page.
+- **Array columns** (PostgreSQL arrays) get a list editor in forms, one
+  field per item, and show as tags.
 - **Sorting by several columns on touch screens.** A sort menu (the phone
   sort bar's Sort by, or Sort... in the list's menu) orders several columns,
   each A-Z or Z-A, like Shift+click on desktop.

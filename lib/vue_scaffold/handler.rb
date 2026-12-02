@@ -372,7 +372,7 @@ module VueScaffold
         next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'create', k)
         authorized_params << k
       end
-      authorized_params = params.permit(authorized_params)
+      authorized_params = permitted_params(authorized_params)
       record = @model.new(authorized_params)
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
@@ -442,7 +442,7 @@ module VueScaffold
           next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
           authorized_params << k
         end
-        update_data = params.permit(authorized_params)
+        update_data = permitted_params(authorized_params)
         begin
           @record.assign_attributes(update_data)
           # post-change authorization check
@@ -479,7 +479,7 @@ module VueScaffold
           next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
           authorized_params << k
         end
-        batch_update_data = params.permit(authorized_params)
+        batch_update_data = permitted_params(authorized_params)
         errors = []
         count = 0
         params['_batch_'].each do |hash|
@@ -787,6 +787,21 @@ module VueScaffold
     end
 
     private
+
+    # The values of these columns, permitted. An array column takes a list
+    # (the form's list editor); blank items are dropped and a single string
+    # is a list of one, so a value never reaches the database as text it
+    # would read as an array literal.
+    def permitted_params(keys)
+      arrays, scalars = keys.partition { |k| @model.columns_hash[k.to_s].try(:array) }
+      arrays.each do |k|
+        value = params[k]
+        next if value.nil?
+        value = value.strip.empty? ? [] : [ value ] if value.is_a?(String)
+        params[k] = Array(value).map { |v| v.is_a?(String) ? v.strip : v }.reject { |v| v.nil? || v == '' }
+      end
+      params.permit(*scalars, arrays.to_h { |k| [ k, [] ] })
+    end
 
     # What a form's field refreshes send back besides the values (a select
     # depending on another field): the nesting it was opened in, which

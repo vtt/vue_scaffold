@@ -147,12 +147,13 @@
             "required": true,
             "sortable": true,
             "search_ui": "string",
-            "label": "Labels",
             "options": {
+              "array_of": "string",
               "placeholder": "",
               "array": true
             },
-            "ui": "string"
+            "label": "Labels",
+            "ui": "array"
           },
           "updated_at": {
             "array": false,

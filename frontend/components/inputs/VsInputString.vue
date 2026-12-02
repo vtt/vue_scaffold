@@ -83,10 +83,6 @@
       }
     },
     methods: {
-      arrayminus: function(e) {
-      },
-      arrayplus: function(e) {
-      },
       blur: function(e) {
         this.$emit('blur', e);
       },

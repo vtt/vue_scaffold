@@ -3,6 +3,7 @@
 </template>
 
 <script>
+  import VsInputArray from './inputs/VsInputArray.vue'
   import VsInputCheckbox from './inputs/VsInputCheckbox.vue'
   import VsInputDatetime from './inputs/VsInputDatetime.vue'
   import VsInputDecimal from './inputs/VsInputDecimal.vue'
@@ -17,6 +18,7 @@
   export default {
     emits: ['batching', 'blur', 'enter', 'input', 'update:modelValue', 'validation'],
     components: {
+      'vs-input-array': VsInputArray,
       'vs-input-boolean': VsInputCheckbox,
       'vs-input-checkbox': VsInputCheckbox,
       'vs-input-datetime': VsInputDatetime,

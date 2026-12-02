@@ -103,8 +103,9 @@
           "column": "labels",
           "label": "Labels",
           "value": [],
-          "ui": "string",
+          "ui": "array",
           "options": {
+            "array_of": "string",
             "placeholder": "",
             "array": true,
             "description": null,

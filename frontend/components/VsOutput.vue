@@ -3,6 +3,7 @@
 </template>
 
 <script>
+  import VsOutputArray from './outputs/VsOutputArray.vue'
   import VsOutputCheckbox from './outputs/VsOutputCheckbox.vue'
   import VsOutputCheckboxMultiple from './outputs/VsOutputCheckboxMultiple.vue'
   import VsOutputDatetime from './outputs/VsOutputDatetime.vue'
@@ -12,6 +13,7 @@
   import VsOutputString from './outputs/VsOutputString.vue'
   export default {
     components: {
+      'vs-output-array': VsOutputArray,
       'vs-output-checkbox': VsOutputCheckbox,
       'vs-output-checkbox-multiple': VsOutputCheckboxMultiple,
       'vs-output-datetime': VsOutputDatetime,

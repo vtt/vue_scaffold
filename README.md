@@ -619,6 +619,12 @@ columns: {
 | `:select` | a choice list (default for `belongs_to`) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
+| `:array` | a list, one field per item with − to remove it and + (or Enter) to add one (default for PostgreSQL array columns; number fields for integer and decimal arrays) |
+
+An array column is saved as the list of its items, blank ones dropped (a
+single string sent by an API client is a list of one). Lists and the
+Properties view show the items as tags; the column is searched as text, its
+items joined by spaces.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates get ranges, and strings get

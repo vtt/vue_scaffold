@@ -18,6 +18,7 @@ en:
       menu: Columns...
       show_all: Show all columns
     buttons:
+      add: Add
       cancel: Cancel
       close: Close
       create: Create
@@ -28,6 +29,7 @@ en:
       minimize: Minimize
       ok: OK
       popout: Pop out
+      remove: Remove
       reset: Reset
       restore: Restore
       save: Save

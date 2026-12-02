@@ -106,8 +106,9 @@
           "value": [
             "urgent"
           ],
-          "ui": "string",
+          "ui": "array",
           "options": {
+            "array_of": "string",
             "placeholder": "",
             "array": true,
             "description": null,
