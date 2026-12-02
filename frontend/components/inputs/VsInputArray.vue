@@ -1,7 +1,8 @@
 <template>
   <!-- An array column (PostgreSQL array): one field per item, − to remove
-       one, + (or Enter in an item) to add one. Its value is the list of
-       items; blank ones are dropped when saved. -->
+       one, + (or Enter in an item) to add one, its grip dragged to move it
+       (mouse or touch). Its value is the list of items; blank ones are
+       dropped when saved. -->
   <div class="field is-horizontal vs-input-array">
     <div class="field-label is-normal">
       <label class="label">{{ label }}</label>
@@ -19,7 +20,11 @@
           </div>
         </div>
         <div class="control is-expanded">
-          <div v-for="(item, index) in items" :key="index" class="field has-addons vs-input-array-item">
+          <div v-for="(item, index) in items" :key="index" :class="{ 'is-dragging': dragging == index }" class="field has-addons vs-input-array-item">
+            <div v-if="items.length > 1 && !disabled" class="control">
+              <span class="button vs-input-array-handle" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')"
+                    @pointerdown.prevent="drag_start(index, $event)" @pointermove="drag_move" @pointerup="drag_end" @pointercancel="drag_end"><i class="fas fa-grip-vertical"></i></span>
+            </div>
             <div class="control is-expanded">
               <input @input="change(index, $event.target.value)" @keydown.enter.prevent="add(index + 1)" @blur="blur" :value="item" :type="number ? 'number' : 'text'" :step="options.array_of == 'decimal' ? 'any' : null"
                      :class="css_class" :disabled="disabled" :placeholder="options.placeholder" class="input" :ref="'item_' + index">
@@ -46,6 +51,7 @@
     data: function () {
       return {
         batched: '',
+        dragging: null, // the index of the item being dragged
         items: (this.value || []).map((v) => v == null ? '' : String(v))
       }
     },
@@ -97,6 +103,31 @@
         this.items.splice(index, 1);
         this.emit();
       },
+      // Dragging an item by its grip: it moves past each neighbour whose
+      // middle the pointer crosses; the new order goes out when let go.
+      drag_start: function(index, e) {
+        if (this.disabled) return;
+        this.dragging = index;
+        this.dragged = false;
+        if (e.currentTarget && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); // moves reach the grip outside it
+      },
+      drag_move: function(e) {
+        if (this.dragging == null) return;
+        const rows = Array.from(this.$el.querySelectorAll('.vs-input-array-item'));
+        let target = rows.findIndex((row) => { const r = row.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+        if (target < 0) target = rows.length - 1;
+        else if (target > this.dragging) target--; // above that row's middle, below the dragged one: just before it
+        if (target == this.dragging) return;
+        const [ item ] = this.items.splice(this.dragging, 1);
+        this.items.splice(target, 0, item);
+        this.dragging = target;
+        this.dragged = true;
+      },
+      drag_end: function() {
+        if (this.dragging == null) return;
+        this.dragging = null;
+        if (this.dragged) this.emit();
+      },
       blur: function(e) {
         this.$emit('blur', e);
       },
@@ -111,6 +142,19 @@
 /* (form fields in a field body have no bottom margin otherwise) */
 .vs-input-array .field-body .field.vs-input-array-item {
   margin-bottom: 0.4rem;
+}
+.vs-input-array-handle {
+  cursor: grab;
+  touch-action: none; /* a drag on a touch screen moves the item, not the page */
+  color: #888;
+  padding-left: 0.6em;
+  padding-right: 0.6em;
+}
+.vs-input-array-item.is-dragging .vs-input-array-handle {
+  cursor: grabbing;
+}
+.vs-input-array-item.is-dragging .input {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 .vs-input-array-add > span {
   margin-left: 0.35em;

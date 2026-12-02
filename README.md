@@ -619,7 +619,7 @@ columns: {
 | `:select` | a choice list (default for `belongs_to`) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
-| `:array` | a list, one field per item with − to remove it and + (or Enter) to add one (default for PostgreSQL array columns; number fields for integer and decimal arrays) |
+| `:array` | a list, one field per item with − to remove it, + (or Enter) to add one, and a grip to drag it to another place (mouse or touch) (default for PostgreSQL array columns; number fields for integer and decimal arrays) |
 
 An array column is saved as the list of its items, blank ones dropped (a
 single string sent by an API client is a list of one). Lists and the

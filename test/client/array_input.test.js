@@ -48,6 +48,29 @@ describe('VsInputArray', () => {
     expect(w.find('.vs-input-array-item input').attributes('disabled')).toBeUndefined()
   })
 
+  it('drags an item by its grip to another place, sending the order when let go', async () => {
+    const w = editor({ value: [ 'a', 'b', 'c', 'd' ] })
+    // rows 40px high, one under the other (as a browser lays them out)
+    w.findAll('.vs-input-array-item').forEach((row, i) => { row.element.getBoundingClientRect = () => ({ top: i * 40, height: 40 }) })
+    const grip = w.findAll('.vs-input-array-handle')[0]
+    await grip.trigger('pointerdown', { pointerId: 1 })
+    await grip.trigger('pointermove', { clientY: 45 })   // not yet past the middle of b (60)
+    expect(items(w)).toEqual([ 'a', 'b', 'c', 'd' ])
+    await grip.trigger('pointermove', { clientY: 65 })   // past it
+    expect(items(w)).toEqual([ 'b', 'a', 'c', 'd' ])
+    await grip.trigger('pointermove', { clientY: 150 })  // past the middle of d (140)
+    expect(items(w)).toEqual([ 'b', 'c', 'd', 'a' ])
+    expect(w.emitted('input')).toBeUndefined()           // not until let go
+    await grip.trigger('pointermove', { clientY: 5 })    // back to the top
+    await grip.trigger('pointerup')
+    expect(sent(w)).toEqual([ 'a', 'b', 'c', 'd' ])
+  })
+
+  it('has no grips with one item, or while disabled', () => {
+    expect(editor({ value: [ 'a' ] }).findAll('.vs-input-array-handle')).toHaveLength(0)
+    expect(editor({ value: [ 'a', 'b' ], options: { disabled: true } }).findAll('.vs-input-array-handle')).toHaveLength(0)
+  })
+
   it('shows a value changed from outside', async () => {
     const w = editor({ value: [ 'a' ] })
     await w.setProps({ value: [ 'b', 'c' ] })
