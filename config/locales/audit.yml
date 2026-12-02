@@ -28,10 +28,10 @@ en:
       security: security
       updated: updated
     messages:
-      failed_api: Failed API token
+      failed_api: Wrong API token
       failed_one_time_password: Failed one-time-password
       failed_password: Failed password
-      locked_api: Too many failed API token - temporary locked
+      locked_api: 'Too many wrong API tokens: API use locked for a while'
       locked_one_time_password: Too many failed one-time-password - temporary locked
       locked_password: Too many failed password - temporary locked
       login_success: Login sucessful

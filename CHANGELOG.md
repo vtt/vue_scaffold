@@ -40,6 +40,9 @@ The first release.
   drawn with one `vue_scaffold do ... end` block, which also mounts the
   WebSocket at `config.cable_path` (`/admin/ws`); the client reads it from
   the page.
+- **API sign-in with API tokens** (`VueScaffold::ApiAuthentication`) for an
+  app's API controllers: the login and token in headers, an operator name in
+  the audit trail, wrong tokens audited and locking the login for API use.
 - **Turning off password reset.** The `session_reset_password_enabled`
   setting hides the login dialog's reset link and refuses reset requests.
 - **Array columns** (PostgreSQL arrays) get a list editor in forms, one

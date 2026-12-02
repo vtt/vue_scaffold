@@ -26,6 +26,7 @@ module VueScaffold
   autoload :Handler, 'vue_scaffold/handler'
   autoload :Columns, 'vue_scaffold/columns'
   autoload :Controller, 'vue_scaffold/controller'
+  autoload :ApiAuthentication, 'vue_scaffold/api_authentication'
   autoload :Authorizable, 'vue_scaffold/authorizable'
   autoload :Auditable, 'vue_scaffold/auditable'
   autoload :Commentable, 'vue_scaffold/commentable'

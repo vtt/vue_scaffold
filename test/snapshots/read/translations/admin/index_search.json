@@ -1494,7 +1494,7 @@
           },
           "value": {
             "style": null,
-            "value": "Failed API token"
+            "value": "Wrong API token"
           },
           "permissions": {
             "style": null,

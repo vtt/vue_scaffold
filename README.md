@@ -2045,7 +2045,26 @@ the widgets stack.
   schedules it by its `CRON`; with another scheduler, enqueue it daily or
   run `bin/rails vue_scaffold:sessions:cleanup`.
 - **API tokens:** a user's API token is reset from the Users screen (Security
-  menu).
+  menu; shown once). The app's API signs requests in with it by including
+  `VueScaffold::ApiAuthentication`:
+
+  ```ruby
+  class Api::V1::BaseController < ActionController::API
+    include VueScaffold::ApiAuthentication
+
+    def index
+      render json: Project.authorized_query(current_api_user).pluck(:name)
+    end
+  end
+  ```
+
+  Each request sends `Token-Login` and `Token-Key` headers, and optionally
+  `Token-Operator` (who uses the token: the audit trail shows
+  `login (operator)` with the API path). `current_api_user` is the user.
+  Wrong tokens are audited ("Wrong API token") and, after
+  `session_lockout_attempts` of them, lock the login for API use (not for
+  signing in on the site) for `session_lockout_expiry`. Refused requests
+  answer 403.
 - **Emails:** login, password reset and password change notices are sent
   through `config.parent_mailer`.
 
