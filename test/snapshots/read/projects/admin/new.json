@@ -6,6 +6,7 @@
       "id": null,
       "model": "Project",
       "path": "/en/projects/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

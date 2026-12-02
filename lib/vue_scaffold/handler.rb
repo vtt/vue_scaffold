@@ -350,7 +350,7 @@ module VueScaffold
         end
       end
       @status = I18n.t('scaffold.status.creating', label: @model.model_name.human.downcase)
-      @json['_panel_'] = { id: nil, model: @model.name, path: @path, buttons: buttons, components: get_form_components(record, 'create', opt), label: "#{I18n.t('scaffold.actions.create')} (#{@model.model_name.human})", groups: @config['create']['groups'] }
+      @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, components: get_form_components(record, 'create', opt), label: "#{I18n.t('scaffold.actions.create')} (#{@model.model_name.human})", groups: @config['create']['groups'] }
       respond(@json, :ok)
     end
 
@@ -402,7 +402,7 @@ module VueScaffold
         end
         components = get_form_components(@record, 'update')
         @status = I18n.t('scaffold.status.editting', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
-        @json['_panel_'] = { id: @record.id, model: @model.name, path: @path, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human})", components: components, groups: @config['update']['groups'] }
+        @json['_panel_'] = { id: @record.id, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human})", components: components, groups: @config['update']['groups'] }
         @json['_panel_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
       elsif params['_batch_']
         buttons = [
@@ -417,7 +417,7 @@ module VueScaffold
           end
         end
         @status = "#{I18n.t('scaffold.batch.label')}: #{I18n.t('scaffold.status.editting', label: @model.model_name.human.downcase)}"
-        @json['_panel_'] = { id: nil, model: @model.name, path: @path, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true), groups: @config['update']['groups'], batch: true }
+        @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true), groups: @config['update']['groups'], batch: true }
       end
       respond(@json, :ok)
     end
@@ -787,6 +787,11 @@ module VueScaffold
     end
 
     private
+
+    # What a form's field refreshes send back besides the values (a select
+    # depending on another field): the nesting it was opened in, which
+    # authorization may need (a new note is allowed in a record's notes).
+    def form_refresh_params = @nesting ? { '_nesting_' => @nesting } : {}
 
     def sort_tie_breakers = @model.vs_sort_tie_breakers
 

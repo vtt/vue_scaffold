@@ -6,6 +6,7 @@
       "id": "<uuid:1>",
       "model": "Project",
       "path": "/en/projects/<uuid:1>/edit",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Update",

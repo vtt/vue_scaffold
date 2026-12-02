@@ -70,7 +70,8 @@
               comp.options['is_loading'] = true;
             }
           }
-          let params = { '_refresh_': data };
+          // the form's own parameters too (the nesting it was opened in)
+          let params = Object.assign({}, this.container.refresh_params, { '_refresh_': data });
           if (this.container.batch) params['_batch_'] = true;
           this.$axios({
             url: this.container.path,
@@ -79,7 +80,10 @@
             for (let comp of result.data['_panel_'].components) {
               if (dependencies.indexOf(comp.column) >= 0) Object.assign(components[comp.column], comp);
             }
-          }).catch((error) => {});
+          }).catch((error) => {
+            // refused or failed: the fields stop waiting (the error shows as for any request)
+            for (const comp of Object.values(components)) comp.options['is_loading'] = false;
+          });
         }
       },
       validate: function(result) {

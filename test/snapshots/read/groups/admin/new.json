@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::Group",
       "path": "/en/groups/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

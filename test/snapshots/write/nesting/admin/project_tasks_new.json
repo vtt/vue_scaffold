@@ -6,6 +6,13 @@
       "id": null,
       "model": "Task",
       "path": "/en/tasks/new",
+      "refresh_params": {
+        "_nesting_": {
+          "parent": "Project",
+          "parent_id": "<uuid:1>",
+          "association": "tasks"
+        }
+      },
       "buttons": [
         {
           "label": "Create",

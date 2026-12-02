@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::Help",
       "path": "/en/helps/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

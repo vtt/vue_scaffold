@@ -6,6 +6,7 @@
       "id": "<uuid:1>",
       "model": "VueScaffold::Help",
       "path": "/en/helps/<uuid:1>/edit",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Update",

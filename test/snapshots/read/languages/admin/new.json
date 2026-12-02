@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::Language",
       "path": "/en/languages/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

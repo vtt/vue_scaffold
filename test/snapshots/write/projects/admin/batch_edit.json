@@ -6,6 +6,7 @@
       "id": null,
       "model": "Project",
       "path": "/en/projects/0/edit",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Update",

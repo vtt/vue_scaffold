@@ -6,6 +6,7 @@
       "id": null,
       "model": "Task",
       "path": "/en/tasks/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

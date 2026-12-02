@@ -37,6 +37,23 @@ class NotesTest < ScaffoldTestCase
     assert_equal [ project, data.member ], [ note.commentable, note.user ] # the author is whoever is signed in
   end
 
+  test "a new note's form refreshes its record list for the type chosen, in the nesting it was opened in" do
+    # Users > a user's Comments > New: picking a Commentable type asks for its records
+    sign_in(data.admin)
+    user_comments = { parent: 'VueScaffold::User', parent_id: data.admin.id, association: 'comments' }
+    form = scaffold(:get, '/en/comments/new', { _nesting_: user_comments })
+    assert_equal 200, form.status
+    refresh_params = form.body.dig('_panel_', 'refresh_params')
+    assert_equal({ '_nesting_' => user_comments.stringify_keys }, refresh_params)
+    refresh = refresh_params.merge('_refresh_' => { commentable_type: { value: 'Project' }, commentable_id: { value: nil }, text: { value: nil } }.to_json)
+    result = scaffold(:get, '/en/comments/new', refresh)
+    assert_equal 200, result.status
+    records = result.body.dig('_panel_', 'components').find { |c| c['column'] == 'commentable' }
+    assert_equal [ 'Apollo', 'Gemini' ], records.dig('options', 'select').map(&:last).sort
+    assert_equal false, records.dig('options', 'is_loading')
+    assert_equal 403, scaffold(:get, '/en/comments/new', { _refresh_: refresh['_refresh_'] }).status # without it: refused
+  end
+
   test 'the Comments screen itself offers no New: notes are added on their record' do
     sign_in(data.admin)
     assert_not scaffold(:get, '/en/comments').body.dig('_scaffold_', 'config', 'actions').key?('create')

@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::Session",
       "path": "/en/sessions/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

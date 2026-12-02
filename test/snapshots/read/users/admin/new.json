@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::User",
       "path": "/en/users/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",

@@ -6,6 +6,7 @@
       "id": "<uuid:1>",
       "model": "Task",
       "path": "/en/tasks/<uuid:1>/edit",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Update",

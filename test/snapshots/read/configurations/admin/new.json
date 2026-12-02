@@ -6,6 +6,7 @@
       "id": null,
       "model": "VueScaffold::Configuration",
       "path": "/en/configurations/new",
+      "refresh_params": {},
       "buttons": [
         {
           "label": "Create",
