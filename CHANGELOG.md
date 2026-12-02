@@ -45,8 +45,9 @@ The first release.
 - **Sorting by several columns on touch screens.** A sort menu (the phone
   sort bar's Sort by, or Sort... in the list's menu) orders several columns,
   each A-Z or Z-A, like Shift+click on desktop.
-- **Hiding list columns.** Each user can hide list columns from the column
-  header's context menu, kept in their preferences per model.
+- **Hiding and ordering list columns.** Each user can hide list columns and
+  drag them into their own order from the Columns menu, kept in their
+  preferences per model.
 - **Comments** on any record.
 - **Export and import** of records with their associations, optionally
   encrypted.

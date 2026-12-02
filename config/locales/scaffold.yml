@@ -13,6 +13,7 @@ en:
       nullify: Nullify
       update: Update
     columns:
+      default_order: Default order
       hide: Hide this column
       label: Columns
       menu: Columns...

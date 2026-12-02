@@ -20,6 +20,21 @@ class ColumnPreferencesTest < ScaffoldTestCase
     assert_nil data.admin.reload.data.dig('preferences', 'Project')
   end
 
+  def order(*columns) = scaffold(:put, '/en/projects/preferences', { column_order: columns })
+
+  test 'a user orders the columns; the screen\'s own order (or none) clears it' do
+    sign_in(data.admin)
+    hide('budget')
+    result = order('tasks', 'name', 'nope', 'tasks') # repeats and columns not in the list dropped
+    assert_equal({ 'hidden_columns' => %w[budget], 'column_order' => %w[tasks name] }, result.body['_preferences_']) # hidden kept
+    assert_equal %w[tasks name], data.admin.reload.data.dig('preferences', 'Project', 'column_order')
+    assert_equal %w[tasks name], scaffold(:get, '/en/projects').body.dig('_scaffold_', 'preferences', 'column_order')
+    assert_equal({ 'hidden_columns' => %w[budget] }, order('name', 'budget').body['_preferences_']) # the screen's order
+    order('tasks')
+    assert_equal({ 'hidden_columns' => %w[budget] }, order.body['_preferences_'])
+    assert_equal({ 'column_order' => nil }, { 'column_order' => hide.body['_preferences_']['column_order'] })
+  end
+
   test 'one column always stays' do
     sign_in(data.admin)
     columns = scaffold(:get, '/en/projects').body.dig('_scaffold_', 'config', 'list', 'columns')

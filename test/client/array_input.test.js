@@ -6,6 +6,9 @@ import { createGlobals } from '../../frontend/globals'
 import VsInputArray from '../../frontend/components/inputs/VsInputArray.vue'
 import VsOutputArray from '../../frontend/components/outputs/VsOutputArray.vue'
 
+// the moves and release of a drag reach the window (wherever the pointer goes)
+const pointer = async (type, clientY = 0) => { const e = new Event(type); e.clientY = clientY; window.dispatchEvent(e); await Promise.resolve() }
+
 const { $util, $i18n } = createGlobals()
 const global = { config: { globalProperties: { $util, $i18n } } }
 const editor = (props) => mount(VsInputArray, { props: { label: 'Labels', column: 'labels', options: { array_of: 'string' }, ...props }, global, attachTo: document.body })
@@ -54,15 +57,15 @@ describe('VsInputArray', () => {
     w.findAll('.vs-input-array-item').forEach((row, i) => { row.element.getBoundingClientRect = () => ({ top: i * 40, height: 40 }) })
     const grip = w.findAll('.vs-input-array-handle')[0]
     await grip.trigger('pointerdown', { pointerId: 1 })
-    await grip.trigger('pointermove', { clientY: 45 })   // not yet past the middle of b (60)
+    await pointer('pointermove', 45)   // not yet past the middle of b (60)
     expect(items(w)).toEqual([ 'a', 'b', 'c', 'd' ])
-    await grip.trigger('pointermove', { clientY: 65 })   // past it
+    await pointer('pointermove', 65)   // past it
     expect(items(w)).toEqual([ 'b', 'a', 'c', 'd' ])
-    await grip.trigger('pointermove', { clientY: 150 })  // past the middle of d (140)
+    await pointer('pointermove', 150)  // past the middle of d (140)
     expect(items(w)).toEqual([ 'b', 'c', 'd', 'a' ])
     expect(w.emitted('input')).toBeUndefined()           // not until let go
-    await grip.trigger('pointermove', { clientY: 5 })    // back to the top
-    await grip.trigger('pointerup')
+    await pointer('pointermove', 5)    // back to the top
+    await pointer('pointerup')
     expect(sent(w)).toEqual([ 'a', 'b', 'c', 'd' ])
   })
 

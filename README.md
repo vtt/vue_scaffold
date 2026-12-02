@@ -565,8 +565,10 @@ Permissible models get a `permissions` column in the list (hide it with
 header, or **Columns...** in the list's menu (on phones, where there are no
 headers, and on iPhones and iPads, which have no long-press menu), opens a
 Columns menu: hide that column, tick any list column on or off (the menu
-stays open), or show them all again. One column always stays. The choice is kept per
-model in the user's preferences (`data.preferences.<Model>.hidden_columns`;
+stays open), show them all again, or drag a column by its grip to another
+place (mouse or touch; **Default order** goes back). One column always stays. The choice is kept per
+model in the user's preferences (`data.preferences.<Model>.hidden_columns`
+and `column_order`;
 a visitor's in the session), without an audit entry, and is sent with every
 list of that model as `preferences`. It's saved by
 `PUT /<model path>/preferences` over the socket. An admin simulating a user

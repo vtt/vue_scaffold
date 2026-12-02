@@ -6,6 +6,9 @@ import { reactive } from 'vue'
 import VsContextMenu from '../../frontend/components/VsContextMenu.vue'
 import { createGlobals } from '../../frontend/globals'
 
+// the moves and release of a drag reach the window (wherever the pointer goes)
+const pointer = async (type, clientY = 0) => { const e = new Event(type); e.clientY = clientY; window.dispatchEvent(e); await Promise.resolve() }
+
 function setup(items, answers = []) {
   const { $dialog, $i18n } = createGlobals()
   $dialog.data = reactive({})
@@ -67,6 +70,29 @@ describe('VsContextMenu', () => {
     await item('Budget').trigger('click')
     await item('Name').trigger('click')
     expect(perform).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('moves items of a drag group by their grip, within the group, and passes the new order on when let go', async () => {
+    const reorder = vi.fn()
+    const { wrapper } = setup([
+      { label: 'Show all columns', perform: vi.fn() },
+      { label: 'Name', drag: 'columns', key: 'name', reorder },
+      { label: 'Budget', drag: 'columns', key: 'budget', reorder },
+      { label: 'Tasks', drag: 'columns', key: 'tasks', reorder }
+    ])
+    // rows 30px high, one under the other
+    wrapper.findAll('a.dropdown-item').forEach((a, i) => { a.element.getBoundingClientRect = () => ({ top: i * 30, height: 30 }) })
+    expect(wrapper.findAll('.vs-contextmenu-grip')).toHaveLength(3)
+    const grip = wrapper.findAll('.vs-contextmenu-grip')[0] // Name
+    await grip.trigger('pointerdown', { pointerId: 1 })
+    await pointer('pointermove', 100)     // below Tasks
+    await pointer('pointermove', 1)       // above all: still not before the group's start
+    await pointer('pointermove', 80)      // past the middle of Budget (75): between Budget and Tasks
+    await pointer('pointermove', 110)     // past the middle of Tasks (105)
+    expect(reorder).not.toHaveBeenCalled()
+    await pointer('pointerup')
+    expect(reorder).toHaveBeenCalledWith([ 'budget', 'tasks', 'name' ])
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 

@@ -23,7 +23,7 @@
           <div v-for="(item, index) in items" :key="index" :class="{ 'is-dragging': dragging == index }" class="field has-addons vs-input-array-item">
             <div v-if="items.length > 1 && !disabled" class="control">
               <span class="button vs-input-array-handle" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')"
-                    @pointerdown.prevent="drag_start(index, $event)" @pointermove="drag_move" @pointerup="drag_end" @pointercancel="drag_end"><i class="fas fa-grip-vertical"></i></span>
+                    @pointerdown.prevent="drag_start(index, $event)"><i class="fas fa-grip-vertical"></i></span>
             </div>
             <div class="control is-expanded">
               <input @input="change(index, $event.target.value)" @keydown.enter.prevent="add(index + 1)" @blur="blur" :value="item" :type="number ? 'number' : 'text'" :step="options.array_of == 'decimal' ? 'any' : null"
@@ -86,6 +86,9 @@
         return validating;
       }
     },
+    beforeUnmount: function() {
+      this.drag_end();
+    },
     methods: {
       emit: function() {
         this.$emit('input', this.items.slice());
@@ -109,7 +112,9 @@
         if (this.disabled) return;
         this.dragging = index;
         this.dragged = false;
-        if (e.currentTarget && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); // moves reach the grip outside it
+        // the pointer's moves and release, wherever it goes (not only over the grip)
+        this.drag_listeners = { pointermove: (ev) => this.drag_move(ev), pointerup: () => this.drag_end(), pointercancel: () => this.drag_end() };
+        for (const [ type, fn ] of Object.entries(this.drag_listeners)) window.addEventListener(type, fn);
       },
       drag_move: function(e) {
         if (this.dragging == null) return;
@@ -124,6 +129,8 @@
         this.dragged = true;
       },
       drag_end: function() {
+        for (const [ type, fn ] of Object.entries(this.drag_listeners || {})) window.removeEventListener(type, fn);
+        this.drag_listeners = null;
         if (this.dragging == null) return;
         this.dragging = null;
         if (this.dragged) this.emit();

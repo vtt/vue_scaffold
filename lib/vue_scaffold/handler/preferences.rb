@@ -1,7 +1,8 @@
 module VueScaffold
   class Handler
     # A person's display preferences for one scaffold, kept per model: the
-    # list columns they hid from the column header's context menu. A user's
+    # list columns they hid and the order they dragged them into, from the
+    # Columns menu. A user's
     # are in their record (data.preferences.<Model>), a visitor's in the
     # session. Saved without an audit entry or a new lock version, like the
     # theme: a display choice, not a change to the user. The person signed in
@@ -11,10 +12,17 @@ module VueScaffold
         return halt(:method_not_allowed) unless @verb == 'PUT'
         return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'read')
         columns = filter_list_config['list']['columns'] # those this person sees
-        hidden = Array(params['hidden_columns']).map(&:to_s).uniq & columns
-        return halt(:bad_request) if hidden.size >= columns.size # one column stays
-        preferences = scaffold_preferences.merge('hidden_columns' => hidden)
-        preferences.delete('hidden_columns') if hidden.empty?
+        preferences = scaffold_preferences
+        if params.key?('hidden_columns')
+          hidden = Array(params['hidden_columns']).map(&:to_s).uniq & columns
+          return halt(:bad_request) if hidden.size >= columns.size # one column stays
+          hidden.empty? ? preferences.delete('hidden_columns') : preferences['hidden_columns'] = hidden
+        end
+        if params.key?('column_order') # the order they dragged the columns into (none: the screen's)
+          order = Array(params['column_order']).map(&:to_s).uniq & columns
+          order = [] if order == columns.first(order.size) # the screen's own order
+          order.empty? ? preferences.delete('column_order') : preferences['column_order'] = order
+        end
         save_scaffold_preferences(preferences)
         @json['_preferences_'] = preferences
         respond(@json, :ok)

@@ -656,17 +656,19 @@
         }
         return params;
       },
+      // the list's columns in the person's order (the Columns menu), the
+      // nesting parent's column left out
+      ordered_columns: function() {
+        const list_columns = this.scaffold.config.list.columns.filter((col) =>
+          !(this.scaffold.nesting && this.scaffold.config.columns[col].association && this.scaffold.nesting.parent == this.scaffold.config.columns[col].association.model && !this.scaffold.config.columns[col].show_nested_column));
+        const order = (this.scaffold.preferences && this.scaffold.preferences.column_order) || [];
+        if (order.length == 0) return list_columns;
+        return order.filter((col) => list_columns.includes(col)).concat(list_columns.filter((col) => !order.includes(col))); // columns added since: after them
+      },
       visible_columns: function() {
-        // order columns based on user preferences
-        var list_columns = [];
-        for (let col of this.scaffold.config.list.columns) {
-          // hide nested column
-          if (this.scaffold.nesting && this.scaffold.config.columns[col].association && this.scaffold.nesting.parent == this.scaffold.config.columns[col].association.model && !this.scaffold.config.columns[col].show_nested_column) continue;
-          list_columns.push(col);
-        }
         // less the columns the person hid (one always stays)
-        const shown = list_columns.filter((col) => !this.hidden_columns.includes(col));
-        return shown.length > 0 ? shown : list_columns;
+        const shown = this.ordered_columns.filter((col) => !this.hidden_columns.includes(col));
+        return shown.length > 0 ? shown : this.ordered_columns;
       },
       hidden_columns: function() {
         return (this.scaffold.preferences && this.scaffold.preferences.hidden_columns) || [];
@@ -1135,7 +1137,8 @@
       },
       // The column header's context menu (also "Columns..." in the list's
       // menu, col null): hide this column, show or hide any list column (the
-      // menu stays open for more), or show them all again. Kept in the person's preferences for this model
+      // menu stays open for more), show them all again, drag a column to
+      // another place, or go back to the default order. Kept in the person's preferences for this model
       // (Handler::Preferences).
       column_contextmenu: function(col, e) {
         this.$util.clear_selection();
@@ -1153,24 +1156,35 @@
         const items = [ { header: t('columns.label', 'Columns'), background: '#666' } ];
         if (col) items.push({ label: t('columns.hide', 'Hide this column'), icon: 'fa-eye-slash', disabled: !shown.includes(col) || shown.length <= 1, perform: () => this.save_hidden_columns(hidden.concat([ col ])) });
         if (hidden.length > 0) items.push({ label: t('columns.show_all', 'Show all columns'), icon: 'fa-undo', perform: () => this.save_hidden_columns([]) });
+        const ordered = !!(this.scaffold.preferences && (this.scaffold.preferences.column_order || []).length);
+        if (ordered) items.push({ label: t('columns.default_order', 'Default order'), icon: 'fa-sort-amount-down-alt', keep_open: true, perform: () => { this.save_column_order([]); this.contextmenu.items = this.column_menu_items(col); } });
         items.push({ divider: true });
-        for (const c of this.scaffold.config.list.columns) {
+        // each column: ticked when shown; dragged by its grip to another place
+        const reorder = (keys) => { this.save_column_order(keys); this.contextmenu.items = this.column_menu_items(col); };
+        for (const c of this.ordered_columns) {
           if (!columns[c]) continue;
           const visible = shown.includes(c);
-          if (!visible && !hidden.includes(c)) continue; // left out of this list (the nesting parent's column)
           const list = visible ? hidden.concat([ c ]) : hidden.filter((h) => h != c);
-          items.push({ label: columns[c].label, icon: visible ? 'fa-check-square' : 'fa-square', icon_style: visible ? 'fas' : 'far', disabled: visible && shown.length <= 1, keep_open: true, perform: toggle(list) });
+          items.push({ label: columns[c].label, icon: visible ? 'fa-check-square' : 'fa-square', icon_style: visible ? 'fas' : 'far', disabled: visible && shown.length <= 1, keep_open: true, perform: toggle(list), drag: 'columns', key: c, reorder: reorder });
         }
         return items;
       },
+      save_column_order: function(order) {
+        this.save_preferences({ column_order: order });
+      },
       save_hidden_columns: function(hidden) {
+        this.save_preferences({ hidden_columns: hidden });
+      },
+      // the person's list preferences for this model (Handler::Preferences):
+      // shown at once, kept by the server, taken back if it refuses
+      save_preferences: function(changes) {
         const before = this.scaffold.preferences;
-        this.scaffold.preferences = Object.assign({}, before, { hidden_columns: hidden }); // at once; the server keeps it
+        this.scaffold.preferences = Object.assign({}, before, changes);
         this.$http({
           method: 'PUT',
           url: this.scaffold.config.route_path.replace(/\/recycle_list$/, '') + '/preferences',
           headers: { 'vs-id': this.vsid },
-          data: { hidden_columns: hidden }
+          data: changes
         }).then((response) => {
           if (response.data && response.data._preferences_) this.scaffold.preferences = response.data._preferences_;
         }).catch((error) => { this.scaffold.preferences = before; });

@@ -2,7 +2,9 @@
   <nav v-if="data.visible" @blur="$emit('close')" ref="contextmenu" :style="{ top: data.y + 'px', left: data.x + 'px'}" class="vs-contextmenu dropdown-content noselection" tabindex="-1">
     <template v-for="(item,index) in data.items" :key="'item_' + index">
       <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header">{{ item.header }}</div>
-      <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" class="dropdown-item">
+      <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" :class="{ 'is-dragging': dragging == index }" class="dropdown-item" :ref="'item_' + index">
+        <span v-if="item.drag" class="vs-contextmenu-grip" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')"
+              @pointerdown.prevent.stop="drag_start(index, $event)" @click.prevent.stop=""><i class="fas fa-grip-vertical"></i></span>
         <span v-if="item.badge" class="vs-contextmenu-badge">{{ item.badge }}</span>
         <span v-if="item.icon" class="icon is-small">
           <i :class="[ item.icon, item.icon_style || 'fas' ]"></i>
@@ -30,7 +32,46 @@
       // Columns... from the list's menu): placed and focused anew
       'data.shown': function() { this.place(); }
     },
+    data: function() {
+      return { dragging: null }
+    },
+    beforeUnmount: function() {
+      this.drag_end();
+    },
     methods: {
+      // Items of a drag group (item.drag, e.g. the Columns menu's columns)
+      // move by their grip, past each neighbour of the group whose middle
+      // the pointer crosses; when let go, the group's keys in their new
+      // order go to item.reorder(keys). The menu stays open.
+      drag_start: function(index, e) {
+        this.dragging = index;
+        this.dragged = false;
+        // the pointer's moves and release, wherever it goes (not only over the grip)
+        this.drag_listeners = { pointermove: (ev) => this.drag_move(ev), pointerup: () => this.drag_end(), pointercancel: () => this.drag_end() };
+        for (const [ type, fn ] of Object.entries(this.drag_listeners)) window.addEventListener(type, fn);
+      },
+      drag_move: function(e) {
+        if (this.dragging == null) return;
+        const items = this.data.items;
+        const group = items[this.dragging].drag;
+        const indexes = items.map((item, i) => i).filter((i) => items[i].drag === group);
+        let target = indexes.find((i) => { const el = (this.$refs['item_' + i] || [])[0]; const r = el && el.getBoundingClientRect(); return r && e.clientY < r.top + r.height / 2; });
+        if (target === undefined) target = indexes[indexes.length - 1];
+        else if (target > this.dragging) target = indexes[indexes.indexOf(target) - 1]; // just before that one
+        if (target == this.dragging) return;
+        const [ item ] = items.splice(this.dragging, 1);
+        items.splice(target, 0, item);
+        this.dragging = target;
+        this.dragged = true;
+      },
+      drag_end: function() {
+        for (const [ type, fn ] of Object.entries(this.drag_listeners || {})) window.removeEventListener(type, fn);
+        this.drag_listeners = null;
+        if (this.dragging == null) return;
+        const item = this.data.items[this.dragging];
+        this.dragging = null;
+        if (this.dragged && item.reorder) item.reorder(this.data.items.filter((i) => i.drag === item.drag).map((i) => i.key));
+      },
       // keeps the menu inside the window, and focuses it (it closes when it
       // loses focus)
       place: function() {
@@ -153,6 +194,20 @@
 }
 .vs-contextmenu-label {
   flex: 1 1 auto;
+}
+.vs-contextmenu-grip {
+  color: #999;
+  cursor: grab;
+  margin-right: 0.5em;
+  padding: 0 0.2em;
+  touch-action: none; /* a drag on a touch screen moves the item, not the menu */
+}
+.vs-contextmenu a.is-dragging {
+  background-color: var(--vs-theme-light, #eef4fc);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.vs-contextmenu a.is-dragging .vs-contextmenu-grip {
+  cursor: grabbing;
 }
 .vs-contextmenu-buttons {
   display: inline-flex;
