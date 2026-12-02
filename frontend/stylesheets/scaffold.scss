@@ -37,8 +37,8 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-phone-menu: aliceblue; /* the navbar's menu on phones */
 }
 [data-vs-theme="gold"] {
-  --vs-theme-dark: #A8841E;
-  --vs-theme: #CDA537;
+  --vs-theme-dark: #9A7816;
+  --vs-theme: #BC962A;
   --vs-theme-accent: #9A7412;
   --vs-theme-muted: #7D6C48;
   --vs-theme-light: #F4EAD0;
@@ -54,13 +54,13 @@ $fa-font-path: '@fortawesome/fontawesome-free/webfonts';
   --vs-theme-nested-even-marked: #C3CCE3;
   --vs-theme-panel-odd: #DCE6C6;    /* sage */
   --vs-theme-panel-even: #D6DDEE;   /* slate */
-  --vs-theme-menu-top: #C49E34;
-  --vs-theme-menu-bottom: #D6B552;
-  --vs-theme-menu-border: #B28E2C;
-  --vs-theme-menu-hover: #E8D08A;   /* cream */
-  --vs-theme-on: #2B1F04;           /* espresso: dark text reads on light gold */
-  --vs-theme-on-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-  --vs-theme-on-hover: #000;
+  --vs-theme-menu-top: #B08C28;
+  --vs-theme-menu-bottom: #C29D35;
+  --vs-theme-menu-border: #9A7816;
+  --vs-theme-menu-hover: #8C6A10;
+  --vs-theme-on: #ffffff;
+  --vs-theme-on-shadow: 1px 1px 3px #000;
+  --vs-theme-on-hover: #FFF0C8;
   --vs-theme-phone-menu: #FBF3DE;
 }
 a { color: var(--vs-theme-link); }
