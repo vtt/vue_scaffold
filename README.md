@@ -68,9 +68,9 @@ write for a standard screen.
 ```
  Browser (Vue 3 client)                         Rails app
  ─────────────────────                          ─────────────────────────────────────
- /projects  ── page load (HTTP) ─────────────▶  vue_scaffold_shell: the HTML shell
+ /admin/projects ─ page load (HTTP) ────────▶  the page shell (vue_scaffold)
             ── WebSocket /ws ────────────────▶  VueScaffold::ScaffoldChannel
-               { path: '/en/projects',               │  resolves the path to a model
+               { path: '/en/admin/projects',         │  resolves the path to a model
                  method: 'GET', params }             │  (VueScaffold::Paths)
                                                      ▼
                                                 VueScaffold::Handler
@@ -82,9 +82,10 @@ write for a standard screen.
             ◀── live signals ─────────────────  after_commit: "Project changed"
 ```
 
-- **Screens are addressed by model, not by routes.** `Project` lives at
-  `/projects`, and a namespaced `Billing::Invoice` at `/billing/invoices`. Records live at
-  `/projects/:id`. There is one catch-all route that serves the page shell;
+- **Screens are addressed by model, not by routes.** Under the mount path
+  (`/admin` by default), `Project` lives at `/admin/projects`, and a
+  namespaced `Billing::Invoice` at `/admin/billing/invoices`. Records live at
+  `/admin/projects/:id`. There is one catch-all route that serves the page shell;
   everything else travels over the socket.
 - **The socket is the session.** A user logs in over HTTP, and the browser
   then opens the WebSocket with its session cookie. Every command re-checks
@@ -270,17 +271,39 @@ end
 # config/routes.rb
 Rails.application.routes.draw do
   mount ActionCable.server => '/ws'
+  root 'pages#home'          # the site's root stays yours
 
-  scope '(:locale)', locale: /[a-z]{2}(-[A-Za-z]{2,4})?/ do
-    vue_scaffold_routes      # root (dashboard), login/logout, SSO, password reset, downloads
-    # ... your own HTTP-only routes (public pages, uploads) go here ...
-    vue_scaffold_shell       # keep last: the page shell for every scaffold URL
+  vue_scaffold do            # (/:locale)/admin/...: the locale, then the mount path
+    # ... your own HTTP routes for your screens (uploads) go here ...
   end
 end
 ```
 
-You do **not** add a route per model; `vue_scaffold_shell` covers every
-scaffolded model.
+`vue_scaffold` draws, under an optional locale and the mount path, the
+dashboard, login/logout, SSO, password reset and downloads, then the routes
+in the block, then the page shell for every scaffold URL. It has its own
+locale scope, so call it outside the app's `scope '(:locale)'`. You do **not** add
+a route per model: the shell covers every scaffolded model. Give the locales
+another pattern with `vue_scaffold(locale: /en|de|fr/) do ... end`.
+
+##### Mount path
+
+The gem's screens live under `/admin` by default, after the locale:
+`/en/admin/projects`, the dashboard at `/en/admin`, login at
+`/en/admin/sessions`. The locale is optional: `/admin/projects` uses the
+default locale (`I18n.default_locale`), and links leave it out for that
+locale. Change it in an
+initializer (routes read it when they're drawn, so not in `to_prepare`):
+
+```ruby
+# config/initializers/vue_scaffold.rb
+VueScaffold.config.mount_path = '/backoffice' # or '/' for the site's root
+```
+
+Links, menus, emails and the client follow it. Paths outside it are never
+the gem's, so the app's own pages and routes don't collide with model
+paths. Single sign-on comes back to `<mount path>/sessions/authorize`:
+register that redirect URI with the provider.
 
 #### 6. Layout and JavaScript entry point
 
@@ -1843,7 +1866,7 @@ end
 ```
 
 ```ruby
-# config/routes.rb, inside the locale scope, before vue_scaffold_shell
+# config/routes.rb, in the vue_scaffold block
 post 'projects/:id/import', to: 'projects#import'
 ```
 
@@ -2404,7 +2427,7 @@ Keycloak, Authentik and most other providers implement.
 back after they sign in):
 
 ```
-https://admin.example.com/sessions/authorize
+https://admin.example.com/admin/sessions/authorize
 ```
 
 **2. Keep the secret in your credentials** (`bin/rails credentials:edit`):
@@ -2430,7 +2453,7 @@ end
 That's all. The login dialog now shows **Connect with single sign-on**
 (change the text on the Translations screen, key `security.texts.sso_connect`).
 Nothing else is needed: no extra gem, and the routes come with
-`vue_scaffold_routes`.
+`vue_scaffold`.
 
 The issuer URL for some common providers:
 
@@ -2452,7 +2475,7 @@ or "OpenID configuration" URL: the issuer is that URL without
    sign-in (a random *state*, a *nonce* and a PKCE code verifier, kept in the
    session for ten minutes) and redirects to the provider.
 2. The user signs in at the provider, which sends the browser back to
-   `/sessions/authorize` with a one-time code.
+   `/admin/sessions/authorize` (under the mount path) with a one-time code.
 3. The server checks that the callback carries the state it started (so a
    link someone else sends you cannot sign you in as them, and a used link
    cannot be replayed), and exchanges the code for an ID token, proving the
@@ -2530,7 +2553,7 @@ With `sso_user` set, `sso_email_claim` and `sso_signup` aren't used.
 VueScaffold::SSO::OpenIDConnect.new(
   issuer: '...', client_id: '...', client_secret: '...',
   scope: 'openid email profile',   # the default; some providers offer only 'openid'
-  redirect_uri: ->(request) { "https://#{request.host}/sessions/authorize" }, # default: this host
+  redirect_uri: ->(request) { "https://#{request.host}/admin/sessions/authorize" }, # default: this host, under the mount path
   token_auth: :basic,              # :basic or :post: how the secret is sent (default: what the provider lists)
   params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
   leeway: 60                       # seconds of clock difference tolerated
@@ -2568,8 +2591,8 @@ class MySSO
     # exchange the code, verify what you got, return its claims
   end
 
-  # Optional: the redirect URI (default https://<host>/sessions/authorize).
-  def redirect_uri(request) = "https://#{request.host}/sessions/authorize"
+  # Optional: the redirect URI (default https://<host>/<mount path>/sessions/authorize).
+  def redirect_uri(request) = "https://#{request.host}/admin/sessions/authorize"
 end
 ```
 
@@ -2584,8 +2607,8 @@ and checked for you, and the token's expiry is checked. Its signature isn't
 
 - Signing out of the app doesn't sign the user out of the provider.
 - A user can have both a password and single sign-on.
-- `/sessions/authorize` is also reachable with a locale prefix
-  (`/en/sessions/authorize`). Register the one you use.
+- `/admin/sessions/authorize` (under the mount path) is also reachable with
+  a locale prefix (`/en/admin/sessions/authorize`). Register the one you use.
 - In tests, stub the provider's discovery document, keys and token endpoint
   (WebMock, for example), or set `config.sso` to a small fake object with the
   two methods above.

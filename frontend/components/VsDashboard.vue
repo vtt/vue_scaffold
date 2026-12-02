@@ -118,7 +118,7 @@
       },
       refresh: function(id) {
         this.$http.indicator = false;
-        this.$http({ url: '/' + this.$i18n.locale, params: { widget: id } }).catch(() => {});
+        this.$http({ url: this.$util.path('', this.$i18n.locale) || '/', params: { widget: id } }).catch(() => {});
       }
     }
   }

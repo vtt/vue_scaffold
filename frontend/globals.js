@@ -81,6 +81,13 @@ export function createGlobals() {
     test_email: function(email) {
       return /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/.test(String(email).toLowerCase());
     },
+    // a path of the gem's: the locale (when given), its mount path
+    // (config.mount_path, the vs-mount meta tag), then the rest:
+    // path('/helps/0/fetch', 'en') -> '/en/admin/helps/0/fetch'
+    path: function(rest, locale) {
+      const meta = document.querySelector('meta[name="vs-mount"]');
+      return (locale ? '/' + locale : '') + ((meta && meta.getAttribute('content')) || '') + (rest || '');
+    },
     clear_selection: function() {
       if (window.getSelection) window.getSelection().removeAllRanges();
       else if (document.selection) document.selection.empty();

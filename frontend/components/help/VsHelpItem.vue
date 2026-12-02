@@ -49,7 +49,7 @@
           shown = true;
           fetcher = this.$axios;
         }
-        fetcher('/helps/' + this.data.id + '/fetch').then((result) => {
+        fetcher(this.$util.path('/helps/' + this.data.id + '/fetch')).then((result) => {
           this.result = result.data;
           if (this.is_active || !shown) this.$emit('show', this.result, caret);
         }).catch((error) => {});

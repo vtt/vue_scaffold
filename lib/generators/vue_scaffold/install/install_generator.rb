@@ -66,16 +66,12 @@ module VueScaffold
 
       def setup_routes
         path = 'config/routes.rb'
-        return say_status(:identical, path, :blue) if read(path).include?('vue_scaffold_routes')
-        if read(path).match?(/^\s*root\b/)
-          say_status :warning, "#{path} has a root route; vue_scaffold_routes adds its own (the dashboard). Remove one of them.", :red
-        end
+        return say_status(:identical, path, :blue) if read(path).match?(/^\s*vue_scaffold\b/)
         route_block = <<~RUBY.indent(2)
           mount ActionCable.server => '/ws'
-          scope '(:locale)', locale: /[a-z]{2}(-[A-Za-z]{2,4})?/ do
-            vue_scaffold_routes # root (dashboard), login/logout, SSO, password reset, downloads
-            # your own HTTP-only routes (public pages, uploads) go here
-            vue_scaffold_shell  # keep last: the page shell for every scaffold URL
+          # the gem's screens under config.mount_path (/admin): dashboard, login/logout, SSO, password reset, downloads
+          vue_scaffold do
+            # your own HTTP routes for your screens (uploads) go here
           end
         RUBY
         inject_into_file path, route_block, after: /\.routes\.draw do\s*\n/

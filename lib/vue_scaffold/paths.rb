@@ -10,9 +10,11 @@
 #   any    /email/domains/:id/:action member action (recycle_show, add_user, ...)
 #   any    /email/domains/:action     collection action (recycle_list, ...)
 #
-# optionally behind a locale ("/en/email/domains"). "/" (or "/en") is the
-# root (the dashboard, Session#root). The socket dispatcher resolves commands
-# with it, and one catch-all route serves the page shell for these URLs.
+# below an optional locale and the mount path (config.mount_path, '/admin'
+# by default): "/en/admin/email/domains". The mount path itself (or
+# "/en/admin") is the root (the dashboard, Session#root). The socket
+# dispatcher resolves commands with it, and one catch-all route serves the
+# page shell for these URLs. Paths outside the mount path aren't the gem's.
 module VueScaffold::Paths
   # actions every scaffold has; which need a record and which must not
   MEMBER_ACTIONS = %w[show edit update destroy recycle_show recycle_recover recycle_expunge].freeze
@@ -31,14 +33,19 @@ module VueScaffold::Paths
     "#{prefix(locale)}/#{model.vs_path}/#{id}#{"/#{action}" if action}"
   end
 
-  def root(locale: I18n.locale) = (locale.present? ? "/#{locale}" : '/')
+  def root(locale: I18n.locale) = prefix(locale).presence || '/'
 
-  def prefix(locale) = (locale.present? ? "/#{locale}" : '')
+  def prefix(locale) = "#{"/#{locale}" if locale.present?}#{mount}"
+
+  def mount = VueScaffold.config.mount_path
 
   # The Target a request addresses, or nil (no such screen or action).
   def resolve(path, verb = 'GET')
     segments = path.to_s.split('?').first.to_s.split('/').reject(&:empty?)
     locale = segments.shift if segments.first && locale?(segments.first)
+    mounted = mount.split('/').reject(&:empty?)
+    return unless segments.first(mounted.size) == mounted
+    segments = segments.drop(mounted.size)
     verb = verb.to_s.upcase
     return root_target(locale) if segments.empty?
     model, rest = model_at(segments)

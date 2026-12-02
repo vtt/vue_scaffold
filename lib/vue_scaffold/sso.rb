@@ -4,7 +4,7 @@ require 'net/http'
 #
 # The login dialog opens GET /sessions/sso in a popup. That starts an attempt
 # (state, nonce and a PKCE code verifier kept in the session) and redirects to
-# the provider; the provider sends the browser back to /sessions/authorize,
+# the provider; the provider sends the browser back to <mount>/sessions/authorize,
 # where the attempt is taken from the session (once, within EXPIRY) and the
 # state must match, so a callback link from someone else cannot sign you in.
 # The provider turns the code into verified claims, a user is found for them
@@ -40,11 +40,14 @@ module VueScaffold::SSO
   end
 
   # Where the provider sends the browser back: the provider's redirect_uri
-  # when it has one, else /sessions/authorize on this host.
+  # when it has one, else <mount path>/sessions/authorize on this host.
   def redirect_uri(request)
     sso = VueScaffold.config.sso
-    sso.respond_to?(:redirect_uri) ? sso.redirect_uri(request) : "#{request.base_url}/sessions/authorize"
+    sso.respond_to?(:redirect_uri) ? sso.redirect_uri(request) : default_redirect_uri(request)
   end
+
+  # sessions/authorize under the mount path: https://<host>/admin/sessions/authorize
+  def default_redirect_uri(request) = "#{request.base_url}#{VueScaffold.config.mount_path}/sessions/authorize"
 
   def begin!(session, request, prompt: nil)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
@@ -130,7 +133,7 @@ module VueScaffold::SSO
     attr_reader :issuer, :client_id, :scope
 
     # scope: the claims asked for ("email" for matching users by email).
-    # redirect_uri: string, or ->(request) { ... }; default /sessions/authorize.
+    # redirect_uri: string, or ->(request) { ... }; default <mount path>/sessions/authorize.
     # token_auth: :basic or :post (client secret in the Authorization header
     # or the form); default from the discovery document. params: extra
     # authorization parameters (e.g. { hd: 'example.org' } for Google).
@@ -148,7 +151,7 @@ module VueScaffold::SSO
 
     def redirect_uri(request)
       case @redirect_uri
-      when nil then "#{request.base_url}/sessions/authorize"
+      when nil then VueScaffold::SSO.default_redirect_uri(request)
       when Proc then @redirect_uri.call(request)
       else @redirect_uri.to_s
       end

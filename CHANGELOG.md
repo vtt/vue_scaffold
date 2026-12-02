@@ -34,6 +34,10 @@ The first release.
   audited associations, can be recovered, and any earlier version of a record
   can be restored, with a preview and a lock check. Columns declared in
   `secrets:` are never written to the trail.
+- **Mount path.** The gem's screens, login and page shell live under
+  `config.mount_path` (`/admin` by default, after the optional locale:
+  `/en/admin/projects`), leaving the site's root to the app. Routes are
+  drawn with one `vue_scaffold do ... end` block.
 - **Hiding list columns.** Each user can hide list columns from the column
   header's context menu, kept in their preferences per model.
 - **Comments** on any record.

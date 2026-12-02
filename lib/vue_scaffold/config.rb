@@ -64,6 +64,17 @@ module VueScaffold
     # to_prepare, and each configure after it), again after every reload.
     # Associations still need class_name: 'VueScaffold::User'.
     attr_accessor :alias_user
+    # Where the gem's screens live, '/admin' by default ('/en/admin/projects';
+    # the dashboard at '/admin'), leaving the site's root to the app. '/'
+    # puts them at the root. Read when routes are drawn: set it in an
+    # initializer, not in to_prepare (README: Mount path).
+    attr_writer :mount_path
+
+    # The mount path normalized: '/admin', or '' at the root.
+    def mount_path
+      path = @mount_path.to_s.strip.gsub(%r{/+}, '/').delete_suffix('/')
+      path.empty? || path.start_with?('/') ? path : "/#{path}"
+    end
 
     def initialize
       @cache = VueScaffold::MemoryCache.new
@@ -83,6 +94,7 @@ module VueScaffold
       @sync_menus = true
       @permissions = []
       @themes = %w[blue gold graphite forest burgundy dark]
+      @mount_path = '/admin'
     end
 
     def logger

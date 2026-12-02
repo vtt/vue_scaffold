@@ -4,16 +4,34 @@
 # remain only for what HTTP must do: login/logout, SSO, password reset,
 # downloads, uploads and links in emails.
 #
+# Everything is drawn under an optional locale and config.mount_path
+# ('/admin' by default), leaving the rest of the site to the app. It has its
+# own locale scope: call it outside the app's.
+#
 #   Rails.application.routes.draw do
-#     scope '(:locale)', locale: /.../ do
-#       vue_scaffold_routes            # root, sessions, downloads, ...
-#       # the host's HTTP-only routes (uploads, public pages)
-#       vue_scaffold_shell             # last: the page shell for scaffold URLs
-#     end
+#     mount ActionCable.server => '/ws'
+#     root 'pages#home'                  # the app's own
+#     vue_scaffold do                    # (/:locale)/admin/...: root, sessions, downloads, ...
+#       post 'projects/:id/import', to: 'projects#import'  # the app's HTTP routes for its screens (uploads)
+#     end                                # last in the block: the page shell for scaffold URLs
 #   end
 module VueScaffold::Routes
+  LOCALE = /[a-z]{2}(-[A-Za-z]{2,4})?/
+
+  def vue_scaffold(locale: LOCALE, &block)
+    scope '(:locale)', locale: locale do
+      draw = lambda do
+        vue_scaffold_routes
+        yield if block
+        vue_scaffold_shell
+      end
+      mount = VueScaffold.config.mount_path
+      mount.empty? ? draw.call : scope(mount, &draw)
+    end
+  end
+
   def vue_scaffold_routes
-    root 'vue_scaffold/sessions#root'
+    get '/', to: 'vue_scaffold/sessions#root', as: :vue_scaffold_root # the dashboard
     resources :sessions, controller: 'vue_scaffold/sessions', only: %i[create destroy] do
       get 'sso', on: :collection
       get 'authorize', on: :collection

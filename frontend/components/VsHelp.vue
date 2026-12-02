@@ -67,7 +67,7 @@
     },
     methods: {
       refresh: function(query, e) {
-        let url = '/' + this.$i18n.locale + '/helps/0/fetch';
+        let url = this.$util.path('/helps/0/fetch', this.$i18n.locale);
         if (query && query.length > 0) url = url + '?query=' + query;
         if (this.home.title) this.title = this.home.title;
         if (this.home.content) this.content = this.home.content;

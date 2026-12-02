@@ -1,3 +1,7 @@
+# Where the gem's screens live (default '/admin'; '/' for the site's root).
+# Read when routes are drawn, so set here rather than in to_prepare.
+# VueScaffold.config.mount_path = '/admin'
+
 # VueScaffold settings. App classes are reloadable, so configure after boot
 # (and again on every reload in development).
 Rails.application.config.to_prepare do
@@ -14,7 +18,8 @@ Rails.application.config.to_prepare do
     # config.ip2location = ->(ip) { IpLocation.lookup(ip) }
 
     # Single sign-on with any OpenID Connect provider (README: Single sign-on).
-    # Register https://<your host>/sessions/authorize as the redirect URI.
+    # Register https://<your host>/admin/sessions/authorize as the redirect URI
+    # (the mount path, then sessions/authorize).
     # config.sso = VueScaffold::SSO::OpenIDConnect.new(
     #   issuer: 'https://login.example.com',
     #   client_id: Rails.application.credentials.dig(:sso, :client_id),

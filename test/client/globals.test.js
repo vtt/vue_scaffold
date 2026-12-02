@@ -87,3 +87,14 @@ describe('$util', () => {
     vi.useRealTimers()
   })
 })
+
+describe('$util.path', () => {
+  it("puts the locale, then the gem's mount path (the vs-mount meta tag) before a path", () => {
+    const { $util } = createGlobals()
+    document.head.innerHTML = ''
+    expect($util.path('/helps/0/fetch', 'en')).toBe('/en/helps/0/fetch')
+    document.head.innerHTML = '<meta name="vs-mount" content="/admin">'
+    expect($util.path('/helps/0/fetch', 'en')).toBe('/en/admin/helps/0/fetch')
+    expect($util.path('/helps/1/fetch')).toBe('/admin/helps/1/fetch')
+  })
+})
