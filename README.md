@@ -1985,6 +1985,7 @@ Configuration.find_by(name: 'limits').typed_value
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows on desktop; `false`: in their row (see The Vue client) |
+| `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
 
 ---
 
