@@ -190,6 +190,7 @@ a { color: var(--vs-theme-link); }
   --vs-theme-phone-menu: #1C2027;
   --vs-theme-close: #3A4450;
   --vs-theme-close-hover: #4B5766;
+  --vs-theme-button: #2F5F8F;      /* primary buttons (Update, Search): deeper than the link color */
   color-scheme: dark;              /* native scrollbars, date pickers, checkboxes */
 }
 [data-vs-theme="dark"] body,
@@ -239,6 +240,11 @@ a { color: var(--vs-theme-link); }
 [data-vs-theme="dark"] .tabs ul { border-bottom-color: var(--vs-dark-border); }
 [data-vs-theme="dark"] .message-body, [data-vs-theme="dark"] .notification { background-color: var(--vs-dark-raised); color: var(--vs-dark-text); }
 [data-vs-theme="dark"] hr { background-color: var(--vs-dark-border); }
+/* danger, success and warning buttons: muted for dark */
+[data-vs-theme="dark"] .button.is-danger, [data-vs-theme="dark"] .button.is-danger:hover, [data-vs-theme="dark"] .button.is-danger:focus { background-color: #A23B4A; border-color: transparent; color: #fff; }
+[data-vs-theme="dark"] .button.is-success, [data-vs-theme="dark"] .button.is-success:hover, [data-vs-theme="dark"] .button.is-success:focus { background-color: #2F7A4F; border-color: transparent; color: #fff; }
+[data-vs-theme="dark"] .button.is-warning, [data-vs-theme="dark"] .button.is-warning:hover, [data-vs-theme="dark"] .button.is-warning:focus { background-color: #9A7616; border-color: transparent; color: #fff; }
+[data-vs-theme="dark"] .button.is-danger:hover, [data-vs-theme="dark"] .button.is-success:hover, [data-vs-theme="dark"] .button.is-warning:hover { filter: brightness(1.12); }
 [data-vs-theme="dark"] .vs-background { opacity: 0.03; }  /* the background image, faint on dark */
 [data-vs-theme="dark"] .vs-actions-button, [data-vs-theme="dark"] .vs-actions-button > i { color: var(--vs-dark-muted); }
 /* help: the topic list, and its background image faint on dark */
@@ -270,7 +276,7 @@ a { color: var(--vs-theme-link); }
 [data-vs-theme="dark"] div:hover::-webkit-scrollbar-thumb { background-color: #4A525C; }
 .button.is-link, .button.is-link:hover, .button.is-link:focus, .button.is-link.is-hovered,
 .button.is-info, .button.is-info:hover, .button.is-info:focus, .button.is-info.is-hovered {
-  background-color: var(--vs-theme-accent);
+  background-color: var(--vs-theme-button, var(--vs-theme-accent)); /* primary buttons: the accent, unless a theme sets its own */
   border-color: transparent;
   color: #fff;
 }
