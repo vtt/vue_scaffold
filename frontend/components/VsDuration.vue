@@ -23,17 +23,12 @@
     emits: ['update:modelValue'],
     props: ['disabled', 'options', 'modelValue'],
     created: function() {
-      // translate value into hour, minute, second
-      if (this.value) {
-        let parts = this.value.toString().split(':');
-        if (parts.length == 3) {
-          this.hour = Number.parseInt(parts[0]);
-          if (isNaN(this.hour)) this.hour = 0;
-          this.minute = Number.parseInt(parts[1]);
-          if (isNaN(this.minute)) this.minute = 0;
-          this.second = Number.parseInt(parts[2]);
-          if (isNaN(this.second)) this.second = 0;
-        }
+      this.parse(this.value);
+    },
+    watch: {
+      // changed from outside (the search's Reset): show it
+      modelValue: function(value) {
+        if (value !== this.formatted()) this.parse(value);
       }
     },
     data: function () {
@@ -47,8 +42,17 @@
       value: function() { return this.modelValue },
     },
     methods: {
+      // "h:m:s" into hours, minutes and seconds (anything else: all 0)
+      parse: function(value) {
+        const parts = value == null ? [] : value.toString().split(':');
+        const number = (part) => { const n = Number.parseInt(part); return isNaN(n) ? 0 : n };
+        [ this.hour, this.minute, this.second ] = parts.length == 3 ? parts.map(number) : [ 0, 0, 0 ];
+      },
+      formatted: function() {
+        return this.hour + ':' + this.minute + ':' + this.second;
+      },
       emit_value: function() {
-        this.$emit('update:modelValue', this.hour + ':' + this.minute + ':' + this.second);
+        this.$emit('update:modelValue', this.formatted());
       },
       filter: function(input, e) {
         let max = (input == 'hour' ? 999 : 59);

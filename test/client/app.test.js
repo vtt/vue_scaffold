@@ -103,6 +103,15 @@ describe('App', () => {
       expect(globals.$i18n.locale).toBe('de')
     })
 
+    it('opens a dialog the server sends (_dialog_, e.g. the profile form) and the request succeeds', async () => {
+      const { wrapper, globals, adapter } = setup()
+      const form = { label: 'Update (Administrator)', components: [], buttons: [ { label: 'Update', primary: true } ] }
+      adapter.mockImplementation(ok({ _dialog_: form }))
+      const response = await globals.$http.get('/en/users/profile')
+      expect(response.data._dialog_).toEqual(form)
+      expect(wrapper.vm.dialog).toMatchObject({ label: 'Update (Administrator)', visible: true })
+    })
+
     it('stamps requests with the translations version and a no-cache parameter', async () => {
       const { globals, adapter } = setup()
       globals.$i18n.data.cache_key = 't7'

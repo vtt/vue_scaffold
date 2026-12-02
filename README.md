@@ -580,7 +580,9 @@ columns: {
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates get ranges, and strings get
 contains/starts with/.... Set `search_ui: :select` with `options: { select: ... }`
-to search by a fixed list.
+to search by a fixed list. Set `search_ui: :duration` on an integer column that
+holds seconds (a run time, a call length) to search it with hours, minutes and
+seconds boxes: `1:30:00` finds 5400.
 
 **Common `options`:**
 

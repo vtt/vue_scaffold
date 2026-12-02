@@ -21,6 +21,23 @@ class SearchTest < ScaffoldTestCase
     assert_equal 'number', Project.vs_normalized_config['columns']['budget']['search_ui'].to_s
   end
 
+  test 'a duration column (seconds) searches by hours:minutes:seconds' do
+    declared = Project.vs_config.deep_stringify_keys.deep_merge('columns' => { 'budget' => { 'search_ui' => 'duration' } })
+    Project.singleton_class.alias_method(:original_vs_config, :vs_config)
+    Project.define_singleton_method(:vs_config) { declared }
+    VueScaffold::Model.clear_configs
+    data[:project].update!(budget: 5400)        # 1:30:00
+    data[:other_project].update!(budget: 9000)  # 2:30:00
+    assert_equal [ data[:project].id ], ids('/en/projects', columns: { budget: condition('between', '1:0:0', '2:0:0') })
+    assert_equal [ data[:other_project].id ], ids('/en/projects', columns: { budget: condition('gt', '1:30:0') })
+    assert_equal [ data[:project].id ], ids('/en/projects', columns: { budget: condition('eq', '5400') }) # seconds work too
+    assert_equal ids('/en/projects').sort, ids('/en/projects', columns: { budget: condition('gt', '1:x:0') }).sort # not a duration: no condition
+  ensure
+    Project.singleton_class.alias_method(:vs_config, :original_vs_config)
+    Project.singleton_class.remove_method(:original_vs_config)
+    VueScaffold::Model.clear_configs
+  end
+
   test 'dates search as dates' do
     data[:project].update!(starts_on: Date.new(2026, 3, 1))
     assert_equal [ data[:project].id ], ids('/en/projects', columns: { starts_on: condition('eq', '2026-03-01') })

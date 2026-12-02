@@ -85,13 +85,8 @@
         if (response.headers['vs-locale']) this.$i18n.locale = response.headers['vs-locale'];
         if (response.headers['vs-status']) this.status.set(true, response.headers['vs-status'], response.headers['vs-user'], new Date() - parseInt(response.headers['vs-xhr']));
         // dialog
-        if (response.data['_dialog_']) {
-          this.$dialog.show(response.data['_dialog_']).then((result) => {
-            this.dialog.visible = false;
-          }).catch((result) => {
-            this.dialog.visible = false;
-          });
-        }
+        // a dialog the server sends (e.g. the profile form); it closes itself (@close)
+        if (response.data['_dialog_']) this.$dialog.show(response.data['_dialog_']);
         // message dialog
         if (response.data['_message_']) {
           this.$dialog.alert(response.data._message_.label, response.data._message_.text, response.data._message_.css_class);

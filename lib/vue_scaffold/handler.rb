@@ -882,16 +882,28 @@ module VueScaffold
     def search_value?(ui, value)
       return false if value.empty?
       case ui
-      when 'number', 'duration' then Float(value, exception: false).present?
+      when 'number' then Float(value, exception: false).present?
+      when 'duration' then duration_seconds(value).present?
       when 'date' then (Date.iso8601(value) rescue nil).present?
       when 'datetime', 'time' then (Time.zone.parse(value) rescue nil).present?
       else true
       end
     end
 
+    # A duration search (search_ui: :duration, on a column of seconds): the
+    # client's "h:m:s", or a number of seconds; nil when neither.
+    def duration_seconds(value)
+      return Float(value, exception: false) unless value.include?(':')
+      parts = value.split(':')
+      return nil unless parts.size == 3 && parts.all? { |part| part.match?(/\A\d+\z/) }
+      hours, minutes, seconds = parts.map(&:to_i)
+      hours * 3600 + minutes * 60 + seconds
+    end
+
     # date-time inputs have minute precision: an upper bound is the end of
     # its minute
     def search_value(ui, value, upper: false)
+      return duration_seconds(value) if ui == 'duration'
       return value unless ui == 'datetime'
       time = Time.zone.parse(value)
       upper ? time.end_of_minute : time

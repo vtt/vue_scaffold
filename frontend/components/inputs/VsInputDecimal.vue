@@ -72,8 +72,9 @@
         else {
           var value = this.value;
           if (typeof value != 'number') value = parseFloat(this.value);
-          if (this.options.minimum && value < this.options.minimum) validating = false;
-          if (this.options.maximum && value > this.options.maximum) validating = false;
+          // 0 is a limit too
+          if (this.options.minimum != null && value < this.options.minimum) validating = false;
+          if (this.options.maximum != null && value > this.options.maximum) validating = false;
         }
         this.$emit('validation', validating);
         return validating;

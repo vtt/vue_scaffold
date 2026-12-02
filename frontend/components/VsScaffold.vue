@@ -94,7 +94,7 @@
                           <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="value">{{ label }}</option>
                         </select>
                       </div>
-                      <vs-number v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1" spinner="true"></vs-number>
+                      <vs-duration v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
                       <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                       <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                       <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
@@ -143,7 +143,7 @@
                             <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="'search_select_option_' + value">{{ label }}</option>
                           </select>
                         </div>
-                        <vs-number v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1" spinner="true"></vs-number>
+                        <vs-duration v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
                         <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                         <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                         <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
@@ -308,7 +308,6 @@
 <script>
   import VsContextMenu from './VsContextMenu.vue'
   import VsDuration from './VsDuration.vue'
-  import VsNumber from './VsNumber.vue'
   import VsInput from './VsInput.vue'
   import VsOutput from './VsOutput.vue'
   import VsPanel from './VsPanel.vue'
@@ -331,7 +330,6 @@
     components: {
       'vs-contextmenu': VsContextMenu,
       'vs-duration': VsDuration,
-      'vs-number': VsNumber,
       'vs-input': VsInput,
       'vs-output': VsOutput,
       'vs-panel': VsPanel,

@@ -69,8 +69,10 @@
       validated: function() {
         var validations = [];
         if (this.options.input) validations.push(false);
-        if (this.options.mininum) validations.push(parseInt(this.value) >= this.options.minimum);
-        if (this.options.maximum) validations.push(parseInt(this.value) <= this.options.maximum);
+        // limits apply to a number typed in (an empty field is the required check's); 0 is a limit too
+        const number = parseInt(this.value);
+        if (this.options.minimum != null && !isNaN(number)) validations.push(number >= this.options.minimum);
+        if (this.options.maximum != null && !isNaN(number)) validations.push(number <= this.options.maximum);
         var validated = true;
         for (var i=0; i < validations.length; i++) if (!validations[i]) validated = false;
         if (this.options.batch && this.batched != 'update') validated = true;

@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import { createGlobals } from '../../frontend/globals'
 import VsInputString from '../../frontend/components/inputs/VsInputString.vue'
 import VsInputDecimal from '../../frontend/components/inputs/VsInputDecimal.vue'
+import VsInputInteger from '../../frontend/components/inputs/VsInputInteger.vue'
 import VsInputPassword from '../../frontend/components/inputs/VsInputPassword.vue'
 import VsDuration from '../../frontend/components/VsDuration.vue'
 
@@ -58,9 +59,34 @@ describe('VsInputDecimal', () => {
     expect(valid(wrapper)).toBe(false)
   })
 
+  it('a limit of 0 counts', async () => {
+    const wrapper = field(VsInputDecimal, { value: -0.5, options: { minimum: 0 } })
+    expect(valid(wrapper)).toBe(false)
+    await wrapper.setProps({ value: 0 })
+    expect(valid(wrapper)).toBe(true)
+  })
+
   it('uses a validation function when the column gives one', () => {
     const even = field(VsInputDecimal, { value: 3, options: { validation: (v) => v % 2 === 0 } })
     expect(valid(even)).toBe(false)
+  })
+})
+
+describe('VsInputInteger', () => {
+  it('checks the minimum and maximum, a limit of 0 included', async () => {
+    const wrapper = field(VsInputInteger, { value: 5, options: { minimum: 1, maximum: 10 } })
+    expect(valid(wrapper)).toBe(true)
+    await wrapper.setProps({ value: 0 })
+    expect(valid(wrapper)).toBe(false)
+    await wrapper.setProps({ value: '11' })
+    expect(valid(wrapper)).toBe(false)
+
+    const zero = field(VsInputInteger, { value: -1, options: { minimum: 0 } })
+    expect(valid(zero)).toBe(false)
+  })
+
+  it('leaves an empty field to the required check', () => {
+    expect(valid(field(VsInputInteger, { value: '', options: { minimum: 1 } }))).toBe(true)
   })
 })
 
@@ -128,6 +154,14 @@ describe('VsDuration', () => {
     hours.element.value = '2x'
     await hours.trigger('input', { data: 'x' })
     expect(hours.element.value).toBe('0') // the letter is taken back
+  })
+
+  it('shows a value changed from outside (the search form\'s Reset)', async () => {
+    const wrapper = mount(VsDuration, { props: { modelValue: '1:30:0' } })
+    await wrapper.setProps({ modelValue: '' })
+    expect(boxes(wrapper)).toEqual([ '0', '0', '0' ])
+    await wrapper.setProps({ modelValue: '2:5:7' })
+    expect(boxes(wrapper)).toEqual([ '2', '5', '7' ])
   })
 
   it('spins up and down within range', async () => {
