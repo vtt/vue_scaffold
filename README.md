@@ -1963,17 +1963,13 @@ fresh database straight away. Settings the browser uses (`panel_popout`) come
 with the page and are pushed to open pages when they change. No other setting
 is sent to the browser.
 
-Read settings in code with the helper for their category. Any other setting
-(an app's own) is created the first time it's read, with the default and that
-category:
+Read settings in code with the helper for their category:
 
 ```ruby
 Configuration.boolean('panel_popout', true)      # true / false
 Configuration.int('session_timeout', 120)        # Integer
-Configuration.float('spam_ratio', 0.5)           # Float
-Configuration.json('limits', { 'daily' => 10 })  # Hash or Array
-Configuration['site_title', 'My site']           # String (category from the default's type)
-Configuration.find_by(name: 'limits').typed_value
+Configuration['site_email']                      # String
+Configuration.find_by(name: 'session_timeout').typed_value
 ```
 
 | Setting | Meaning |
