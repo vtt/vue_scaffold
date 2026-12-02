@@ -15,7 +15,7 @@ module VueScaffold::Models::Configuration
   # settings are created when its code first reads them.
   SETTINGS = {
     'panel_popout' => { category: 'boolean', default: true,
-                        description: 'Nested lists and forms open in pop-out windows on desktop screens (true), or inside their row (false). Open pages follow a change at once.' },
+                        description: 'Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.' },
     'serialization_encryption_key' => { category: 'string', default: '',
                                         description: 'Key that encrypts sensitive fields in exports. An import needs the key the file was exported with.' },
     'session_expiry' => { category: 'integer', default: 720, description: 'Minutes a session lasts at most (60-1440).' },

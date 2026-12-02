@@ -2061,7 +2061,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `session_password_minimum_length` | password policy |
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_email`, `site_host` | sender address and host used in emails |
-| `panel_popout` | `true` (default): nested lists and forms open in pop-out windows on desktop; `false`: in their row (see The Vue client) |
+| `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
 | `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
 
@@ -2817,8 +2817,8 @@ then replaces it, so any column can be first, and tapping a default
 column flips its direction. The list re-sorts at each change, and the menu stays
 open.
 
-Pop-out windows: on desktops (1024 pixels wide or more) nested lists and forms
-(a row's list, show, edit, new) open in windows, and restore puts one back
+Pop-out windows: nested lists and forms (a row's list, show, edit, new)
+open in windows, and restore puts one back
 into its row. With the Configuration setting `panel_popout` set to `false`
 they open in their row instead. A change reaches open pages at once. Either way, every
 nested form and nested list in a row has a pop-out button next to its close
@@ -2844,11 +2844,11 @@ three buttons:
 Windows belong to the list they came from. Going to another screen closes
 them.
 
-On screens narrower than 1024 pixels (phones, tablets), nested lists and
-forms open in their row, and the pop-out button (next to the list's menu and
-close buttons) opens one in a window that fills the area between the navbar
-and the status bar, with the same three buttons and nothing to drag or
-resize. A list in it keeps its title, search and sort bar pinned at the top
+On screens narrower than 1024 pixels (phones, tablets), a window fills the
+area between the navbar and the status bar, with the same buttons and
+nothing to drag or resize, and the list's menu (⋮) at the left of its title
+bar. With `panel_popout` set to `false`, the pop-out button next to a
+nested list's menu and close buttons opens one there. A list in it keeps its title, search and sort bar pinned at the top
 while its rows scroll, like the page's own list; a list left in its row
 scrolls along with the page. When the screen gets narrower, open windows
 fill the area; wider again, they become windows of their own size.

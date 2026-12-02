@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 384",
+  "status_text": "Displaying translations 1-2 of 385",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,6 +242,58 @@
           },
           "key": {
             "style": null,
+            "value": "scaffold.buttons.menu"
+          },
+          "value": {
+            "style": null,
+            "value": "Menu"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : scaffold.buttons.menu",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
             "value": "scaffold.sorting.default_note"
           },
           "value": {
@@ -285,65 +337,13 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
-        },
-        {
-          "id": "<uuid:2>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.sorting.default"
-          },
-          "value": {
-            "style": null,
-            "value": "Default sorting"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.sorting.default",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 384,
+        "total": 385,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

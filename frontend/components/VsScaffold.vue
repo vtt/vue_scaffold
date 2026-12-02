@@ -4,10 +4,10 @@
          page's list (or of its pop-out window) on phones, so its menu stays at hand
          while the cards scroll; a list docked in a row scrolls along with it -->
     <div class="vs-list-top" :class="{ 'vs-list-top-pinned': level == 0 || popped }">
-      <div v-if="notitle == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
+      <div v-if="notitle == false && !(popped && Object.keys(marks).length == 0 && !changes_pending)" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
         <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
         <span v-if="changes_pending" @click.stop="live_reload" class="tag is-warning is-light vs-changes-pending">{{ $i18n.translate('scaffold', 'texts.list_changed', 'List changed — click to refresh') }}</span>
-        <button class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
+        <button v-if="!popped" class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
         <button v-if="level > 0 && vs_window && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
         <button class="vs-close" v-if="level > 0 && !popped" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @contextmenu.prevent.stop="" @click="$emit('close', $event)"></button>
       </div>
@@ -428,6 +428,10 @@
         immediate: true,
         handler: function(title) { if (this.vs_window) this.vs_window.title = title; }
       },
+      vs_window: {
+        immediate: true,
+        handler: function(win) { if (win) win.menu = (e) => this.row_contextmenu(null, e); } // the list's ⋮ in its window's title bar
+      },
       data: function (value) {
         this.windows = []; // another list: its windows go
         this.refresh();
@@ -442,6 +446,7 @@
       }
     },
     unmounted: function() {
+      if (this.vs_window) this.vs_window.menu = null;
       this.$http.interceptors.response.eject(this.interceptor);
       window.removeEventListener('vs:signal', this.live_listener);
       if (this.live_unwatch) this.live_unwatch();
@@ -753,9 +758,9 @@
         return !!w;
       },
       // config panel_popout (Configuration): nested lists and forms open in
-      // windows, on screens wide enough for them
+      // windows (on phones and tablets, filling the screen) or in their row
       popout_default: function() {
-        return this.$util.shared.settings.panel_popout !== false && window.innerWidth >= 1024;
+        return this.$util.shared.settings.panel_popout !== false;
       },
       // a nested list or form, opened in a window
       nest_open: function(kind, item, data) {

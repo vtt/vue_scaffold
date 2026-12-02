@@ -5,6 +5,7 @@
   <Teleport defer :to="popped ? '#vs-windows' : to">
     <div v-show="!(win.popped && win.minimized)" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box">
       <div v-if="win.popped" class="vs-window-bar" @pointerdown="drag_start" @dblclick="restore">
+        <button v-if="win.menu" class="vs-window-button vs-window-menu" :title="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" @pointerdown.stop="" @click.stop="win.menu($event)"><i class="fas fa-ellipsis-v"></i></button>
         <span class="vs-window-title" :title="full_title">{{ full_title }}</span>
         <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.minimize', 'Minimize')" @pointerdown.stop="" @click="minimize"><i class="fas fa-window-minimize"></i></button>
         <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :disabled="!restorable" @pointerdown.stop="" @click="restore"><i class="fas fa-window-restore"></i></button>
@@ -48,7 +49,8 @@
     },
     data: function() {
       return {
-        win: { popped: this.popped, minimized: false, title: '', desktop: false, popout: () => { if (!this.popped) this.$emit('popout'); } },
+        // title and menu (the list's ⋮, at the left of the title bar): set by the content
+        win: { popped: this.popped, minimized: false, title: '', menu: null, desktop: false, popout: () => { if (!this.popped) this.$emit('popout'); } },
         x: 0, y: 0, width: 0, height: null, z: 0,
         moving: null,
         auto_height: true // follows its content's height until resized by hand
@@ -283,6 +285,10 @@
   padding: 0.2rem 0.25rem 0.2rem 0.6rem;
   touch-action: none;
   user-select: none;
+}
+.vs-window-menu {
+  flex: 0 0 auto;
+  margin-left: -0.35rem; /* the bar's padding: at its left edge */
 }
 .vs-window-title {
   flex: 1 1 auto;

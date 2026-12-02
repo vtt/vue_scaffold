@@ -2,7 +2,7 @@
 // content's height up to the area's, keeping a size set by hand, and filling
 // the area on a narrow screen. jsdom lays nothing out, so the tests set
 // the sizes the browser would measure.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { reactive, nextTick } from 'vue'
 import VsWindow from '../../frontend/components/VsWindow.vue'
@@ -56,6 +56,19 @@ describe('VsWindow', () => {
       expect(wrapper.emitted('popout')).toHaveLength(1)
       wrapper.unmount()
     }
+  })
+
+  it("shows the list's menu (⋮) at the left of its title bar", async () => {
+    const { wrapper, vm } = setup({ screen: 390 })
+    const menu = vi.fn()
+    vm.win.menu = menu
+    await popOut(wrapper)
+    const buttons = Array.from(document.querySelectorAll('#vs-windows .vs-window-bar > *'))
+    expect(buttons[0].classList).toContain('vs-window-menu')
+    expect(buttons[1].classList).toContain('vs-window-title')
+    buttons[0].click()
+    expect(menu).toHaveBeenCalledOnce()
+    wrapper.unmount()
   })
 
   it('on a narrow screen (a phone) fills the area, with nothing to drag or resize', async () => {
