@@ -1995,9 +1995,9 @@ the widgets stack.
 - **Single sign-on:** any OpenID Connect provider, configured in a few
   lines. See [Single sign-on](#single-sign-on).
 - **Sessions:** each login is a `Session` record, listed on the Sessions
-  screen. Users see their own sessions and those of the members of their
-  groups and subgroups (not immutable users'), read only: they can log out
-  only the session they're using. Admins see and log out any session.
+  screen. Users in at least one group see every session, read only: they
+  can log out only the session they're using (users in no group see only
+  that one). Admins see and log out any session.
   Logging out, deleting a session or disabling a user closes that
   user's open WebSockets immediately. Idle sessions time out.
   `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer

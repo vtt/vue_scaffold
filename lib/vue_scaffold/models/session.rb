@@ -52,16 +52,9 @@ module VueScaffold::Models::Session
       return self.unscoped if user.admin?
       own = self.unscoped.where(session_id: self.current_session_ids)
       return own if permission.to_s != 'read' || user.immutable
-      # reading (only): also the user's other sessions and those of the users
-      # they can read, the members of their groups and subgroups (as Users
-      # does), except immutable users
-      members = <<~SQL.squish
-        select memberships.user_id::text from admin.memberships memberships
-        join admin.users users on users.id = memberships.user_id and users.enabled = true and users.immutable = false
-        where memberships.enabled = true and memberships.group_id in (?)
-      SQL
-      own.or(self.unscoped.where("data ->> 'user_id' = ?", user.id.to_s))
-         .or(self.unscoped.where("data ->> 'user_id' in (#{members})", user.group_ids(true)))
+      # reading (only): a user in at least one group sees every session;
+      # one in none, only the one they're using
+      user.group_ids.any? ? self.unscoped : own
     end
 
     def create_authorized_for?(user, record = nil, options ={})
