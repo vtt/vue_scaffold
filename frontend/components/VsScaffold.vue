@@ -1500,15 +1500,18 @@ table tr > td.vs-center {
 .vs-mark input[type=checkbox]:disabled {
   opacity: 0.75;
 }
+/* in rem: one size everywhere (a button's em is the browser's button font
+   size, not the text around it); the pop-out button (.vs-popout) matches */
 .vs-close {
   background-color: #40a71b;
   border: none;
   cursor: pointer;
-  height: 1.65em;
-  width: 1.65em;
+  height: 1.65rem;
+  width: 1.65rem;
+  padding: 0;
   position: absolute;
-  top: 0.5em;
-  right: 0.5em;
+  top: 0.5rem;
+  right: 0.5rem;
   outline: 0;
   display: inline-block;
 }

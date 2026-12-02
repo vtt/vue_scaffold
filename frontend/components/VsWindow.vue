@@ -342,18 +342,21 @@ body.vs-window-moving * {
 .vs-taskbar-item:hover {
   background-color: var(--vs-theme-light-hover);
 }
+/* the same size as the close button (.vs-close) everywhere: in rem, not
+   the size of the text around it (a window, a docked row, a title) */
 .vs-popout {
   background-color: #40a71b;
   border: none;
   color: #fff;
   cursor: pointer;
-  font-size: 0.75em;
-  height: 2.2em;
+  font-size: 0.8rem;  /* the icon */
+  height: 1.65rem;
   outline: 0;
+  padding: 0;
   position: absolute;
-  right: 3.55em; /* left of the close button */
-  top: 0.67em;
-  width: 2.2em;
+  right: 2.5rem;      /* left of the close button */
+  top: 0.5rem;
+  width: 1.65rem;
 }
 .vs-popout:hover {
   background-color: #2d840e;
