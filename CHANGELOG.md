@@ -40,6 +40,9 @@ The first release.
   drawn with one `vue_scaffold do ... end` block, which also mounts the
   WebSocket at `config.cable_path` (`/admin/ws`); the client reads it from
   the page.
+- **Sorting by several columns on touch screens.** A sort menu (the phone
+  sort bar's Sort by, or Sort... in the list's menu) orders several columns,
+  each A-Z or Z-A, like Shift+click on desktop.
 - **Hiding list columns.** Each user can hide list columns from the column
   header's context menu, kept in their preferences per model.
 - **Comments** on any record.

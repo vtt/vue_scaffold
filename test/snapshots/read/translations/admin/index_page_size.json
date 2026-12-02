@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 378",
+  "status_text": "Displaying translations 1-2 of 383",
   "body": {
     "_scaffold_": {
       "config": {
@@ -242,11 +242,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.columns.menu"
+            "value": "scaffold.sorting.default"
           },
           "value": {
             "style": null,
-            "value": "Columns..."
+            "value": "Default sorting"
           },
           "permissions": {
             "style": null,
@@ -277,7 +277,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.columns.menu",
+          "_label_": "en : scaffold.sorting.default",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -294,11 +294,11 @@
           },
           "key": {
             "style": null,
-            "value": "scaffold.columns.hide"
+            "value": "scaffold.sorting.label"
           },
           "value": {
             "style": null,
-            "value": "Hide this column"
+            "value": "Sort"
           },
           "permissions": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : scaffold.columns.hide",
+          "_label_": "en : scaffold.sorting.label",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 378,
+        "total": 383,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

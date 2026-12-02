@@ -80,6 +80,12 @@ en:
       lte: "<="
       not_contains: Not contains
       not_equals: Not equals
+    sorting:
+      default: Default sorting
+      label: Sort
+      menu: Sort...
+      move_down: Move down
+      move_up: Move up
     status:
       created: Created %{label}
       creating: Ready form to create %{label}

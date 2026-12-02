@@ -3,10 +3,14 @@
     <template v-for="(item,index) in data.items" :key="'item_' + index">
       <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header">{{ item.header }}</div>
       <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" class="dropdown-item">
+        <span v-if="item.badge" class="vs-contextmenu-badge">{{ item.badge }}</span>
         <span v-if="item.icon" class="icon is-small">
           <i :class="[ item.icon, item.icon_style || 'fas' ]"></i>
         </span>
-        <span>{{ item.label }}</span>
+        <span class="vs-contextmenu-label">{{ item.label }}</span>
+        <span v-if="item.buttons" class="vs-contextmenu-buttons"><!-- no focus: the menu closes when it loses focus -->
+          <button v-for="(button, b) in item.buttons" :key="'button_' + b" type="button" tabindex="-1" class="button is-small is-white" :title="button.title" :disabled="button.disabled || null" @mousedown.prevent="" @click.prevent.stop="button.perform()"><i class="fas" :class="button.icon"></i></button>
+        </span>
         <input v-if="item.upload" type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
         <input v-else-if="item.upload_multiple" multiple type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
       </a>
@@ -19,20 +23,29 @@
     emits: ['close'],
     props: [ 'data', 'vsid' ],
     mounted: function() {
-      this.$nextTick(() => {
-        let top = 0;
-        let left = 0;
-        if (this.data.y + this.$refs.contextmenu.offsetHeight > document.documentElement.clientHeight) top = this.data.y - this.$refs.contextmenu.offsetHeight;
-        else top = this.data.y;
-        if (this.data.x + this.$refs.contextmenu.offsetWidth > document.documentElement.clientWidth) left = this.data.x - this.$refs.contextmenu.offsetWidth;
-        else left = this.data.x;
-        if (this.$refs.contextmenu.offsetWidth / document.documentElement.clientWidth >= 0.75 || left < 0) left = (document.documentElement.clientWidth / 2) - (this.$refs.contextmenu.offsetWidth / 2);
-        this.data.x = left;
-        this.data.y = top;
-        this.$refs.contextmenu.focus();
-      });
+      this.place();
+    },
+    watch: {
+      // shown again while still open (one menu opening another, e.g.
+      // Columns... from the list's menu): placed and focused anew
+      'data.shown': function() { this.place(); }
     },
     methods: {
+      // keeps the menu inside the window, and focuses it (it closes when it
+      // loses focus)
+      place: function() {
+        this.$nextTick(() => {
+          const menu = this.$refs.contextmenu;
+          if (!menu) return;
+          const width = document.documentElement.clientWidth, height = document.documentElement.clientHeight;
+          let top = this.data.y + menu.offsetHeight > height ? this.data.y - menu.offsetHeight : this.data.y;
+          let left = this.data.x + menu.offsetWidth > width ? this.data.x - menu.offsetWidth : this.data.x;
+          if (menu.offsetWidth / width >= 0.75 || left < 0) left = (width / 2) - (menu.offsetWidth / 2);
+          this.data.x = left;
+          this.data.y = Math.max(top, 0);
+          menu.focus();
+        });
+      },
       fileupload: function(item, e) {
         let form_data = new FormData();
         if (item.upload_multiple) {
@@ -120,6 +133,35 @@
 .vs-contextmenu a[disabled] {
   cursor: default;
   opacity: 0.5;
+}
+/* a menu item's place in an order (the sort menu), and its own small
+   buttons (move up/down) that act without closing the menu */
+.vs-contextmenu-badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 0.35em;
+  border-radius: 1em;
+  background: var(--vs-theme, #3273dc);
+  color: var(--vs-theme-on, #fff);
+  font-size: 0.75em;
+  line-height: 1.4em;
+  text-align: center;
+}
+.vs-contextmenu a.dropdown-item {
+  display: flex;
+  align-items: center;
+}
+.vs-contextmenu-label {
+  flex: 1 1 auto;
+}
+.vs-contextmenu-buttons {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 0.75em;
+}
+.vs-contextmenu-buttons .button {
+  height: auto;
+  padding: 0.15em 0.5em;
 }
 .vs-contextmenu {
   box-shadow: 5px 5px 3px -2px #888 !important;

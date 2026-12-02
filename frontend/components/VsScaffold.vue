@@ -183,7 +183,7 @@
       </label>
       <span v-else></span>
       <div v-if="sortable_columns.length > 0" class="vs-mobile-sort">
-        <span>{{ $i18n.translate('scaffold', 'texts.sort_by', 'Sort by') }}</span>
+        <a class="vs-sort-menu-link" :title="$i18n.translate('scaffold', 'sorting.menu', 'Sort...')" @click.prevent.stop="sort_contextmenu($event)">{{ $i18n.translate('scaffold', 'texts.sort_by', 'Sort by') }}<span v-if="sort_keys.length > 1" class="vs-sort-more">(+{{ sort_keys.length - 1 }})</span><i class="fas fa-caret-down"></i></a>
         <div class="select is-small">
           <select :value="current_sort.col" @change="sort_by($event.target.value, 'sort-down', $event)">
             <option v-if="!sortable_columns.includes(current_sort.col)" :value="current_sort.col" disabled>{{ (scaffold.config.columns[current_sort.col] || {}).label || '-' }}</option>
@@ -380,7 +380,9 @@
             this.visible = true;
             this.x = x;
             this.y = y;
+            this.shown = (this.shown || 0) + 1; // VsContextMenu places itself again
           },
+          shown: 0,
           on_close: null,
           items: [],
           target: null,
@@ -676,6 +678,13 @@
       },
       sortable_columns: function() {
         return this.visible_columns.filter((col) => this.scaffold.config.columns[col].sortable);
+      },
+      // every sort key in order: [ [ col, 'sort-down' (A-Z) | 'sort-up' (Z-A) ], ... ]
+      sort_keys: function() {
+        const sorting = this.scaffold.sorting || {};
+        const order = sorting['_order_'] || Object.keys(sorting).filter((k) => k[0] != '_');
+        return order.filter((col) => [ 'sort-down', 'sort-up' ].includes(sorting[col]) && this.scaffold.config.columns[col])
+                    .map((col) => [ col, sorting[col] ]);
       },
       // the first sort key and its direction ('sort-down' ascending, 'sort-up' descending)
       current_sort: function() {
@@ -1088,11 +1097,14 @@
           }
         }
         if (!row && this.scaffold.config.list.columns.length > 1) {
-          // the Columns menu, also where there are no headers to right-click
-          // (phones) or no long-press menu (iOS); opened once this one closes
+          // the Columns and Sort menus, also where there are no headers to
+          // right-click (phones) or no long-press menu (iOS) or Shift key;
+          // opened once this one closes
           const at = { clientX: e.clientX, clientY: e.clientY };
           menus.push({ divider: true });
           menus.push({ label: this.$i18n.translate('scaffold', 'columns.menu', 'Columns...'), icon: 'fa-columns', perform: () => this.$nextTick(() => this.column_contextmenu(null, at)) });
+          // several sort keys without Shift+click (touch screens)
+          if (this.sortable_columns.length > 0) menus.push({ label: this.$i18n.translate('scaffold', 'sorting.menu', 'Sort...'), icon: 'fa-sort-amount-down-alt', perform: () => this.$nextTick(() => this.sort_contextmenu(at)) });
         }
         this.contextmenu.show(e.clientX, e.clientY, menus, row, () => { if (row) row._highlight_ = false });
         this.$util.clear_selection();
@@ -1246,9 +1258,61 @@
         this.sorting[col] = direction == 'sort-down' ? 1 : 2;
         this.sort_request(e);
       },
+      // The sort menu ("Sort by" on phones, "Sort..." in the list's menu):
+      // several columns, each A-Z or Z-A, in order. Tapping a column cycles
+      // it A-Z, Z-A, off; the arrows move it up or down the order. The list
+      // re-sorts at each change and the menu stays open.
+      sort_contextmenu: function(e) {
+        this.$util.clear_selection();
+        this.contextmenu.show(e.clientX, e.clientY, this.sort_menu_items(), null, null);
+      },
+      sort_menu_items: function() {
+        const t = (key, fallback) => this.$i18n.translate('scaffold', key, fallback);
+        const columns = this.scaffold.config.columns;
+        const keys = this.sort_keys;
+        // shown at once, then again from the server's answer (no keys: the
+        // screen's default order, which the server sends back)
+        const redraw = () => { if (this.contextmenu.visible && this.contextmenu.items[0] && this.contextmenu.items[0].sort_menu) this.contextmenu.items = this.sort_menu_items(); };
+        const apply = (list) => () => { this.set_sort_keys(list).then(redraw); redraw(); };
+        const direction = (dir) => dir == 'sort-up' ? 'Z-A' : 'A-Z';
+        const items = [ { header: t('sorting.label', 'Sort'), background: '#666', sort_menu: true } ];
+        items.push({ label: t('sorting.default', 'Default sorting'), icon: 'fa-undo', disabled: keys.length == 0 || !!(this.scaffold.sorting || {})._default_, keep_open: true, perform: apply([]) });
+        items.push({ divider: true });
+        keys.forEach(([ col, dir ], i) => {
+          const others = keys.filter((_, j) => j != i);
+          const swap = (j) => { const list = keys.slice(); [ list[i], list[j] ] = [ list[j], list[i] ]; return list; };
+          items.push({
+            label: columns[col].label + ' (' + direction(dir) + ')',
+            badge: i + 1,
+            icon: dir == 'sort-up' ? 'fa-caret-up' : 'fa-caret-down', // as the column headers show it
+            keep_open: true,
+            perform: apply(dir == 'sort-down' ? keys.map((k, j) => j == i ? [ col, 'sort-up' ] : k) : others),
+            buttons: [
+              { icon: 'fa-arrow-up', title: t('sorting.move_up', 'Move up'), disabled: i == 0, perform: apply(i > 0 ? swap(i - 1) : keys) },
+              { icon: 'fa-arrow-down', title: t('sorting.move_down', 'Move down'), disabled: i == keys.length - 1, perform: apply(i < keys.length - 1 ? swap(i + 1) : keys) }
+            ]
+          });
+        });
+        const unsorted = this.sortable_columns.filter((col) => !keys.some(([ c ]) => c == col));
+        if (keys.length > 0 && unsorted.length > 0) items.push({ divider: true });
+        for (const col of unsorted) {
+          items.push({ label: columns[col].label, icon: 'fa-sort', keep_open: true, perform: apply(keys.concat([ [ col, 'sort-down' ] ])) });
+        }
+        return items;
+      },
+      set_sort_keys: function(keys) {
+        const sorting = { '_order_': keys.map(([ col ]) => col) };
+        this.sorting = {};
+        for (const [ col, dir ] of keys) {
+          sorting[col] = dir;
+          this.sorting[col] = dir == 'sort-down' ? 1 : 2; // where a header click cycles on from
+        }
+        this.scaffold.sorting = sorting;
+        return this.sort_request();
+      },
       sort_request: function(e) {
         this.$http.indicator = e;
-        this.$http({
+        return this.$http({
           url: this.scaffold.config.route_path,
           headers: { 'vs-id': this.vsid },
           params: {
@@ -1683,6 +1747,17 @@ td.vs-row-menu {
     gap: 0.35rem;
     font-size: 0.9rem;
     min-width: 0;
+  }
+  .vs-sort-menu-link {
+    white-space: nowrap;
+    text-decoration: underline dotted;
+  }
+  .vs-sort-menu-link > .fas {
+    margin-left: 0.25em;
+  }
+  .vs-sort-more {
+    margin-left: 0.2em;
+    font-weight: bold;
   }
   .vs-mobile-sort > span {
     white-space: nowrap;

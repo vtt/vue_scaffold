@@ -2802,10 +2802,17 @@ Inside components, the globals `$http` (axios over the socket), `$i18n`,
 Keyboard and touch:
 
 - right-click or double-click a row for its menu; long-press on touch screens;
+- click a column header to sort by it, Shift+click to add it to the sort;
 - `Ctrl/Cmd+S` saves an open form;
 - the form's buttons stay in view while scrolling.
 
-On phones, lists become cards showing every list column, with a sort bar.
+On phones, lists become cards showing every list column, with a sort bar:
+a column and a direction for quick sorting. Its **Sort by** opens the sort
+menu (also **Sort...** in the list's menu, on every screen): several
+columns, each A-Z or Z-A. Tapping a column cycles it A-Z, Z-A, off; its
+arrows move it up or down the order; **Default sorting** goes back to the
+model's `sorting:`. The list re-sorts at each change, and the menu stays
+open.
 
 Pop-out windows (desktop, 1024 pixels wide or more): nested lists and forms
 (a row's list, show, edit, new) open in windows, and restore puts one back
