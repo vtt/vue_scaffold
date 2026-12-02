@@ -76,6 +76,17 @@ class MountPathTest < ScaffoldTestCase
     VueScaffold.config.mount_path = '/admin'
   end
 
+  test 'a menu linking vue_scaffold_root_path opens the dashboard under the mount path; a literal / stays the site\'s' do
+    home = VueScaffold::Menu.new(name: 'home', link: 'vue_scaffold_root_path')
+    assert_equal '/admin', home.url
+    assert_equal '/de/admin', I18n.with_locale(:de) { home.url } if I18n.available_locales.include?(:de)
+    assert_equal '/', VueScaffold::Menu.new(name: 'site', link: '/').url
+    VueScaffold.config.mount_path = '/'
+    assert_equal '/', home.url
+  ensure
+    VueScaffold.config.mount_path = '/admin'
+  end
+
   test 'single sign-on comes back to sessions/authorize under the mount path' do
     request = Struct.new(:base_url).new('https://example.org')
     assert_equal 'https://example.org/admin/sessions/authorize', VueScaffold::SSO.default_redirect_uri(request)

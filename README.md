@@ -1926,6 +1926,11 @@ icons and everything else stay as admins edited them. Menus created by hand
 are never touched. A menu whose parent doesn't exist yet goes to the top
 level and moves under its parent at a later boot.
 
+A menu's `link` names a model (`'Email::Domain'`), a model's collection
+action (`'VueScaffold::Configuration#clear_cache'`), `'vue_scaffold_root_path'`
+for the dashboard (under the mount path, so a Home entry follows
+`config.mount_path`), or a literal URL such as `'/'` (the app's own pages).
+
 Other attributes: `i18n` (translated label), `display` (0, the default:
 open the screen; 2: open the link in a new browser tab), `history`, `public`
 (visible without login), `role`, `link_confirm`, `link_method`, `enabled`.

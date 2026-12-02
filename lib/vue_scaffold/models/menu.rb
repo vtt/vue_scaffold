@@ -75,7 +75,7 @@ module VueScaffold::Models::Menu
           children: { show_nested_column: true },
           display: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Menu::DISPLAYS }, search_ui: :select },
           icon: { css_class: 'vs-tight' },
-          link: { description: 'A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache) or a URL' },
+          link: { description: 'A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL' },
           name: { css_class: 'vs-tight' },
           order: { css_class: 'vs-center' },
           role: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Membership::ROLES }, search_ui: :select }
@@ -91,7 +91,9 @@ module VueScaffold::Models::Menu
   # literal URL. A link names
   #   'Email::Domain'               the model's scaffold (its list)
   #   'Configuration#clear_cache'   a collection action of the model
-  #   '/', '/en/page', 'https://..' a literal URL
+  #   'vue_scaffold_root_path'     the gem's dashboard, under the mount path
+  #                                 (config.mount_path: '/admin', '/de/admin')
+  #   '/', '/en/page', 'https://..' a literal URL (the app's own pages)
   # Route helper names used before ('email_domains_path',
   # 'clear_cache_configurations_path') are still understood.
   def target
@@ -123,10 +125,14 @@ module VueScaffold::Models::Menu
     self.public || self.authorized_for?(user)
   end
 
+  ROOT_LINK = 'vue_scaffold_root_path'.freeze
+
   def url
+    locale = (I18n.locale == I18n.default_locale ? nil : I18n.locale)
+    return VueScaffold::Paths.root(locale: locale) if self.link.to_s.strip == ROOT_LINK
     model, action = target
     return self.link unless model
-    model.vs_collection_path(action, locale: (I18n.locale == I18n.default_locale ? nil : I18n.locale))
+    model.vs_collection_path(action, locale: locale)
   end
 
   def to_label
