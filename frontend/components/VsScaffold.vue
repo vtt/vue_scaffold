@@ -1,13 +1,14 @@
 <template>
   <div v-if="visible && scaffold" @mousedown="disable_double_click" @touchstart.stop="swipe_touchstart" @touchmove.stop="swipe_touchmove" @touchend.stop="swipe_touchend" class="vs-view" :class="vs_class" ref="scaffold">
     <!-- title, search, and the phone bar (select all, sort): pinned at the top of the
-         page's list on phones, so its menu stays at hand while the cards scroll -->
-    <div class="vs-list-top" :class="{ 'vs-list-top-pinned': level == 0 }">
+         page's list (or of its pop-out window) on phones, so its menu stays at hand
+         while the cards scroll; a list docked in a row scrolls along with it -->
+    <div class="vs-list-top" :class="{ 'vs-list-top-pinned': level == 0 || popped }">
       <div v-if="notitle == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
         <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
         <span v-if="changes_pending" @click.stop="live_reload" class="tag is-warning is-light vs-changes-pending">{{ $i18n.translate('scaffold', 'texts.list_changed', 'List changed — click to refresh') }}</span>
         <button class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
-        <button v-if="level > 0 && vs_window && vs_window.desktop && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
+        <button v-if="level > 0 && vs_window && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
         <button class="vs-close" v-if="level > 0 && !popped" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @contextmenu.prevent.stop="" @click="$emit('close', $event)"></button>
       </div>
       <div v-if="nocontrols == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-controls">
@@ -1705,6 +1706,16 @@ td.vs-row-menu {
   }
   .vs-actions-button {
     display: inline-block;
+  }
+  /* the pop-out and close buttons line up after the menu button instead of
+     sitting over it */
+  .vs-header > .vs-popout,
+  .vs-header > .vs-close {
+    position: relative;
+    top: auto;
+    right: auto;
+    flex: 0 0 auto;
+    margin-left: 0.4rem;
   }
   th.vs-row-menu,
   td.vs-row-menu {

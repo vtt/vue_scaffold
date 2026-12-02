@@ -1,6 +1,6 @@
 // Pop-out windows (VsWindow): opening at the content's size, following the
-// content's height up to the area's, keeping a size set by hand, and going
-// back to the row on a narrow screen. jsdom lays nothing out, so the tests set
+// content's height up to the area's, keeping a size set by hand, and filling
+// the area on a narrow screen. jsdom lays nothing out, so the tests set
 // the sizes the browser would measure.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -49,15 +49,25 @@ describe('VsWindow', () => {
   beforeEach(() => { ResizeObserver.instances.length = 0 })
   afterEach(() => { document.body.innerHTML = '' })
 
-  it('pops out only on a desktop-wide screen', async () => {
-    const desktop = setup()
-    desktop.vm.win.popout()
-    expect(desktop.wrapper.emitted('popout')).toHaveLength(1)
-    desktop.wrapper.unmount()
+  it('pops out on any screen', async () => {
+    for (const screen of [ 1920, 390 ]) {
+      const { wrapper, vm } = setup({ screen })
+      vm.win.popout()
+      expect(wrapper.emitted('popout')).toHaveLength(1)
+      wrapper.unmount()
+    }
+  })
 
-    const phone = setup({ screen: 800 })
-    phone.vm.win.popout()
-    expect(phone.wrapper.emitted('popout')).toBeUndefined()
+  it('on a narrow screen (a phone) fills the area, with nothing to drag or resize', async () => {
+    const { wrapper, vm } = setup({ screen: 390 })
+    await popOut(wrapper)
+    expect([ vm.x, vm.y, vm.width, vm.height ]).toEqual([ 0, 0, AREA.width, AREA.height ])
+    const box = document.querySelector('#vs-windows .vs-window')
+    expect(box.classList).toContain('vs-window-full')
+    expect(document.querySelector('#vs-windows .vs-window-resize')).toBeNull()
+    vm.drag_start({ button: 0, preventDefault: () => {}, clientX: 5, clientY: 5 })
+    expect(vm.moving).toBeNull()
+    wrapper.unmount()
   })
 
   it('opens at its content size (at least 640 wide), in the middle of the area, titled with its record', async () => {
@@ -127,12 +137,17 @@ describe('VsWindow', () => {
     expect(vm.win.minimized).toBe(false)
   })
 
-  it('asks to go back to its row when the screen gets narrow', async () => {
+  it('fills the area when the screen gets narrow, and is a window of its own size again when wide', async () => {
     const { wrapper, vm, shared } = setup()
     await popOut(wrapper)
     shared.screen.width = 900
     await nextTick()
-    expect(wrapper.emitted('restore')).toHaveLength(1)
+    expect(wrapper.emitted('restore')).toBeUndefined()
     expect(vm.win.desktop).toBe(false)
+    expect([ vm.x, vm.y, vm.width, vm.height ]).toEqual([ 0, 0, AREA.width, AREA.height ])
+    shared.screen.width = 1920
+    await nextTick(); await nextTick(); await nextTick()
+    expect(vm.width).toBe(640)
+    wrapper.unmount()
   })
 })

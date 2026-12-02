@@ -2,7 +2,7 @@
   <div class="vs-panel-view" @dblclick.stop="" @contextmenu.stop="" @keydown="keydown">
     <div v-if="!popped" class="vs-panel-header">
       <h2 class="title is-4">{{ data.label }}</h2>
-      <button v-if="vs_window && vs_window.desktop" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @click="vs_window.popout()"></button>
+      <button v-if="vs_window && !vs_window.popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @click="vs_window.popout()"></button>
       <button class="vs-close" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @click="$emit('close')"></button>
     </div>
     <div v-if="data.conflict" class="notification is-warning is-light vs-panel-conflict">{{ $i18n.translate('scaffold', 'texts.record_changed', 'This record was changed by someone else since you opened it. Close and reopen it to see the latest version.') }}</div>

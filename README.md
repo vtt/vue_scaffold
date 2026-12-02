@@ -2817,7 +2817,7 @@ then replaces it, so any column can be first, and tapping a default
 column flips its direction. The list re-sorts at each change, and the menu stays
 open.
 
-Pop-out windows (desktop, 1024 pixels wide or more): nested lists and forms
+Pop-out windows: on desktops (1024 pixels wide or more) nested lists and forms
 (a row's list, show, edit, new) open in windows, and restore puts one back
 into its row. With the Configuration setting `panel_popout` set to `false`
 they open in their row instead. A change reaches open pages at once. Either way, every
@@ -2842,8 +2842,16 @@ three buttons:
 - close: the same as closing it in the list.
 
 Windows belong to the list they came from. Going to another screen closes
-them. When the screen gets narrower than 1024 pixels, open windows go back
-into their rows.
+them.
+
+On screens narrower than 1024 pixels (phones, tablets), nested lists and
+forms open in their row, and the pop-out button (next to the list's menu and
+close buttons) opens one in a window that fills the area between the navbar
+and the status bar, with the same three buttons and nothing to drag or
+resize. A list in it keeps its title, search and sort bar pinned at the top
+while its rows scroll, like the page's own list; a list left in its row
+scrolls along with the page. When the screen gets narrower, open windows
+fill the area; wider again, they become windows of their own size.
 
 ---
 

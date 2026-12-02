@@ -3,7 +3,7 @@
        them keeps the same content (no remount): a form keeps what was typed,
        a list its page. -->
   <Teleport defer :to="popped ? '#vs-windows' : to">
-    <div v-show="!(win.popped && win.minimized)" :class="win.popped ? 'vs-window' : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box">
+    <div v-show="!(win.popped && win.minimized)" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box">
       <div v-if="win.popped" class="vs-window-bar" @pointerdown="drag_start" @dblclick="restore">
         <span class="vs-window-title" :title="full_title">{{ full_title }}</span>
         <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.minimize', 'Minimize')" @pointerdown.stop="" @click="minimize"><i class="fas fa-window-minimize"></i></button>
@@ -11,7 +11,7 @@
         <button class="vs-window-button vs-window-close" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @pointerdown.stop="" @click="$emit('close')"><i class="fas fa-times"></i></button>
       </div>
       <div :class="{ 'vs-window-body': win.popped }" ref="body"><slot></slot></div>
-      <div v-if="win.popped" class="vs-window-resize" @pointerdown.stop="resize_start"></div>
+      <div v-if="win.popped && win.desktop" class="vs-window-resize" @pointerdown.stop="resize_start"></div>
     </div>
   </Teleport>
   <Teleport v-if="win.popped && win.minimized" to="#vs-taskbar">
@@ -22,9 +22,11 @@
 <script>
   // A nested panel or list, docked in its row or popped out into a window:
   // moved and resized freely within the area between the navbar and the status
-  // bar (so neither is covered), minimized to the status bar, put back.
-  // Desktop only. The parent list decides where it is (`popped`, on 'popout'
-  // and 'restore'). The content (VsPanel, VsScaffold) injects `vs_window` for
+  // bar (so neither is covered), minimized to the status bar, put back. On
+  // narrower screens (phones, tablets) a popped window fills that area, and
+  // a list in it keeps its title, search and sort bar pinned while its rows
+  // scroll. The parent list decides where it is (`popped`, on 'popout' and
+  // 'restore'). The content (VsPanel, VsScaffold) injects `vs_window` for
   // its pop-out button and sets the window title on it.
   const DESKTOP_WIDTH = 1024;
   const MIN = { width: 320, height: 200 };
@@ -46,7 +48,7 @@
     },
     data: function() {
       return {
-        win: { popped: this.popped, minimized: false, title: '', desktop: false, popout: () => { if (this.win.desktop && !this.popped) this.$emit('popout'); } },
+        win: { popped: this.popped, minimized: false, title: '', desktop: false, popout: () => { if (!this.popped) this.$emit('popout'); } },
         x: 0, y: 0, width: 0, height: null, z: 0,
         moving: null,
         auto_height: true // follows its content's height until resized by hand
@@ -78,9 +80,11 @@
       screen_width: {
         immediate: true,
         handler: function(width) {
+          const was = this.win.desktop;
           this.win.desktop = width >= DESKTOP_WIDTH;
           if (!this.win.popped) return;
-          if (!this.win.desktop && this.restorable) this.restore();
+          if (!this.win.desktop) this.fill();
+          else if (was === false) this.open(); // from filling the area to a window of its own size
           else this.fit();
         }
       }
@@ -111,9 +115,10 @@
       open: function() {
         const layer = document.getElementById('vs-windows');
         if (!this.area_observer && layer) { // the area shrinks when a line of minimized windows appears
-          this.area_observer = new ResizeObserver(() => { if (this.popped && this.width != null) this.fit(); });
+          this.area_observer = new ResizeObserver(() => { if (this.popped && this.width != null) this.win.desktop ? this.fit() : this.fill(); });
           this.area_observer.observe(layer);
         }
+        if (!this.win.desktop) return this.fill();
         this.width = null;
         this.height = null;
         this.auto_height = true;
@@ -145,7 +150,7 @@
         Array.from(this.$refs.body.children).forEach((child) => this.content_observer.observe(child));
       },
       fit_content: function() {
-        if (!this.popped || this.win.minimized || !this.auto_height || this.moving || this.height == null || !this.$refs.box || !this.$refs.body) return;
+        if (!this.win.desktop || !this.popped || this.win.minimized || !this.auto_height || this.moving || this.height == null || !this.$refs.box || !this.$refs.body) return;
         const body = this.$refs.body;
         const content = Array.from(body.children).reduce((sum, child) => sum + child.offsetHeight, 0);
         if (content == 0) return; // hidden
@@ -176,7 +181,19 @@
       unminimize: function() {
         this.win.minimized = false;
         this.raise();
-        this.$nextTick(this.fit);
+        this.$nextTick(() => this.win.desktop ? this.fit() : this.fill());
+      },
+      // narrower screens: the whole area between the navbar and the status bar
+      fill: function() {
+        const area = this.area();
+        this.drag_end();
+        this.auto_height = false;
+        this.x = 0;
+        this.y = 0;
+        this.width = area.width;
+        this.height = area.height;
+        this.win.minimized = this.win.minimized && this.popped;
+        this.raise();
       },
       raise: function() {
         if (this.z != top_z) this.z = ++top_z;
@@ -192,7 +209,7 @@
         this.y = this.clamp(this.y, 0, Math.max(0, area.height - height));
       },
       drag_start: function(e) {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || !this.win.desktop) return;
         this.start_moving(e, 'move');
       },
       resize_start: function(e) {
@@ -294,6 +311,20 @@
 .vs-window-button.vs-window-close:hover {
   background-color: #c0392b;
   color: #fff;
+}
+/* narrower screens: filling the area, no frame to drag or resize */
+.vs-window.vs-window-full {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.vs-window-full .vs-window-bar {
+  cursor: default;
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+}
+.vs-window-full .vs-window-button {
+  height: 2.2em;
+  width: 2.4em;
 }
 .vs-window-body {
   flex: 1 1 auto;
