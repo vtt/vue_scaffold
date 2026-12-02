@@ -65,9 +65,6 @@
       }
     },
     computed: {
-      css_class: function() {
-        // return 'input ' + ((this.validated && !this.options.error) || this.options.disabled ? 'is-success' : 'is-danger');
-      },
       validated: function() {
         var validating = true;
         if (this.options.validated) validating = this.options.validated;

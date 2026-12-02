@@ -22,7 +22,6 @@ en:
     events:
       created: created
       deleted: deleted
-      details: Details
       expunged: expunged
       recovered: recovered
       restored: restored
@@ -47,7 +46,6 @@ en:
     texts:
       confirm_expunge: Are you sure you want to expunge '%{label}'?
       confirm_expunge_all: Are you sure you want to empty the Recycle Bin?
-      confirm_restore: Are you sure you want to restore '%{label}'?
       deleted_at: Deleted at
       deleted_by: Deleted by
       expunged: Expunged %{label}

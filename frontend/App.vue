@@ -69,7 +69,6 @@
       this.screen.height = window.innerHeight;
       this.$util.shared.screen = this.screen;
       this.$dialog.data = this.dialog;
-      // this.$cable.connect();
       this.$http.interceptors.request.use((config) => {
         if (config.method == 'get' && !('params' in config)) config.params = {};
         if (config.params) config.params['_xhr_'] = new Date().getTime();        

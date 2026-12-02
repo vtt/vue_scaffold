@@ -17,9 +17,6 @@
             <div v-if="'recycle' in scaffold.config" class="control">
               <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin.visible }" class="button is-small fas fa-recycle"></button>
             </div>
-            <div v-if="false" class="control">
-              <button @click="config.visible = !config.visible" class="button is-small fas fa-user-cog"></button>
-            </div>
             <div v-if="scaffold.config.search.text.length > 0" class="control has-icons-left has-icons-right vs-search-text">
               <input v-model="searching.text" @input="search_debounce" :placeholder="$i18n.translate('scaffold', 'texts.text_search', 'Text search')" type="text" class="input is-small">
               <span @click="search_text_reset(true, $event)" :class="searching.text.length == 0 ? '' : 'vs-icon-event'" class="icon is-small is-left">
@@ -196,9 +193,6 @@
       <div v-if="recyclebin.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-recyclebin vs-view">
         <vs-scaffold @refresh="refresh(false)" @close="recyclebin.visible = false" :level="level + 1" :data="recyclebin.scaffold"></vs-scaffold>
       </div>
-      <div v-if="config.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-config">
-        Config
-      </div>
     </div>
     <div class="vs-table-container">
       <table @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
@@ -373,10 +367,6 @@
         windows: [], // nested panels and lists popped out: { kind: 'panel' | 'scaffold', data, item_id }
         vsid: null,
         channel: null,
-        config: {
-          visible: false,
-          data: {}
-        },
         contextmenu: {
           show: function(x, y, items, target, on_close) {
             this.on_close = on_close;
@@ -1051,7 +1041,6 @@
       },
       row_contextmenu: function(row, e) {
         if (this.contextmenu.on_close) this.contextmenu.on_close();
-        // if (row == null && this.panel) return;
         var marks = Object.values(this.marks);
         if (row) row._highlight_ = true;
         var types = { batch: [], collection: [], member: [], security: [] };
@@ -1401,7 +1390,6 @@
       },
       tooltip_stop: function(e) {
         clearTimeout(this.tooltip.timer);
-        // if (e.clientX == this.tooltip.x && e.clientY == this.tooltip.y) return;
         this.tooltip.fetch = false;
         this.tooltip.text = null;
         this.tooltip.components = null;
@@ -1453,7 +1441,6 @@
 .vs-table-header > div:last-child {
   border-bottom: 1px solid #ccc;
 }
-.vs-config,
 .vs-search,
 .vs-recyclebin {
   border: 1px solid #ccc;

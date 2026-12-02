@@ -13,7 +13,6 @@
   import VsInputSelect from './inputs/VsInputSelect.vue'
   import VsInputString from './inputs/VsInputString.vue'
   import VsInputText from './inputs/VsInputText.vue'
-  // import VsInputCKEditor from './inputs/VsInputCKEditor.vue'
   import VsInputEditor from './inputs/VsInputEditor.vue'
   export default {
     emits: ['batching', 'blur', 'enter', 'input', 'update:modelValue', 'validation'],
@@ -29,7 +28,6 @@
       'vs-input-select': VsInputSelect,
       'vs-input-string': VsInputString,
       'vs-input-text': VsInputText,
-      // 'vs-input-editor': VsInputCKEditor
       'vs-input-editor': VsInputEditor
     },
     props: [ 'container', 'label', 'column', 'options', 'modelValue', 'ui' ],
@@ -59,10 +57,8 @@
         var changed = (v != this.value);
         this.$emit('update:modelValue', v); this.$emit('input', v);
         if (!changed) return;
-        // this.options.error = null;
         if (Array.isArray(this.options.dependencies)) {
           var data = {};
-          // data[this.options.column || this.column] = { value: v };
           var components = {};
           var dependencies = this.options.dependencies;
           for (let comp of this.container.components) {

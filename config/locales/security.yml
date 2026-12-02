@@ -24,9 +24,6 @@ en:
       new_user: "- New User -"
       one_time_password: One time password
       password: Password
-      password_confirmation: Password confirmation
-      password_new: New password
-      recovery_email: Recovery email address
       reset_password_token: Reset password token
     mailers:
       notice_agent: Agent
@@ -44,14 +41,12 @@ en:
       admin: Admin
       manager: Manager
       member: Member
-      supervisor: Supervisor
     status:
       added_user: Added user '%{user_label}' to group '%{group_label}'
       api_token: Reset new API token for user '%{login}'
     texts:
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
-      immutable: Disable changes (eg. for 'oldstudent' user)
       login_disabled: Account disabled!
       login_failed: Invalid login or password
       login_failed_otp: Invalid one time password
@@ -78,7 +73,6 @@ en:
       sso_noconsent: Unable to connect without consent!
       sso_unknown: No account uses this login.
       update_password: Update new password
-      update_password_help: New password has been updated.
 vi:
   security:
     actions:
@@ -88,9 +82,6 @@ vi:
       login: Đăng nhập
       one_time_password: Mật khẩu OTP
       password: Mật khẩu
-      password_confirmation: Xác nhận mật khẩu
-      password_new: Mật khẩu mới
-      recovery_email: Khôi phục địa chỉ email
     texts:
       login_disabled: Đăng nhập không cho phép
       login_failed: Đăng nhập hoặc mật khẩu không đúng

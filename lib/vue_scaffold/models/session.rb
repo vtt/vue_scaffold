@@ -18,8 +18,6 @@ module VueScaffold::Models::Session
     def vs_http_actions = %w[create authorize reset_password]
     def vs_http_only?(action, id = nil) = super || (action == 'destroy' && id.to_s == '0')
 
-    # default_scope { order(Arel.sql("data ->'login' asc, updated_at desc")) }
-
     def current
       Thread.current[:current_session]
     end

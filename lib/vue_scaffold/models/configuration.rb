@@ -75,16 +75,6 @@ module VueScaffold::Models::Configuration
     end
   end
 
-  # The category a stored value looks like (for settings from before categories).
-  def self.category_of(value)
-    text = value.to_s.strip
-    return 'boolean' if %w[true false].include?(text.downcase)
-    return 'integer' if text.match?(/\A-?\d+\z/)
-    return 'float' if text.match?(/\A-?\d+\.\d+\z/)
-    return 'json' if text.start_with?('{', '[') && (JSON.parse(text) rescue nil)
-    'string'
-  end
-
   # The value in its standard form for the category, or raises ArgumentError.
   def self.normalize(category, value)
     text = value.to_s.strip

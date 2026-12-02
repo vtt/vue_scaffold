@@ -366,7 +366,6 @@ module VueScaffold::Models::User
         ]
         @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: get_form_components(@record, 'update') }
         @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
-        # @status = I18n.t('scaffold.status.editting', label: @model.model_name.singular, detail: @record.to_label)
       end
       respond(@json, :ok)
     end

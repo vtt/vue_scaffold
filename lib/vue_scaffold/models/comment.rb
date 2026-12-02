@@ -154,10 +154,6 @@ module VueScaffold::Models::Comment
     node
   end
 
-  def checksum
-    Digest::MD5.hexdigest(self.attributes.to_s)
-  end
-
   def to_label
     self.text.try(:truncate, 30)
   end

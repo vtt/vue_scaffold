@@ -256,6 +256,18 @@ class ApplicationController < ActionController::Base
 end
 ```
 
+`VueScaffold::OriginCheck` lets POST, PUT and DELETE requests through only
+from pages of this site (the browser's `Origin` or `Sec-Fetch-Site` header);
+trust other origins with `config.allowed_origins`. A controller that takes
+such requests from other programs (an API, a webhook) leaves the check out
+with `skip_origin_check`, which takes the options of `skip_before_action`:
+
+```ruby
+class Api::V1::BaseController < ApplicationController
+  skip_origin_check            # or: skip_origin_check only: :create
+end
+```
+
 ```ruby
 # app/channels/application_cable/connection.rb
 module ApplicationCable
@@ -2876,6 +2888,8 @@ VueScaffold.configure do |config|
   config.sso_email_claim = 'email'              # the claim that matches users (or a list, first present)
   config.sso_signup = false                     # create users for unknown emails at single sign-on
   config.sso_user = ->(claims, request) { }     # your own rule: the user to sign in, or nil
+  config.mount_path = '/admin'                  # where the gem's screens live (see Mount path; set outside to_prepare)
+  config.cable_path = '/admin/ws'               # where the client's WebSocket connects (default: <mount path>/ws)
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen

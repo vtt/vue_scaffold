@@ -22,18 +22,14 @@ en:
       cancel: Cancel
       close: Close
       create: Create
-      delete: Delete
-      delete_all: Delete all
       hide: Hide
       menu: Menu
       minimize: Minimize
       move: Drag to move
-      ok: OK
       popout: Pop out
       remove: Remove
       reset: Reset
       restore: Restore
-      save: Save
       search: Search
       show: Show
       update: Update
@@ -112,21 +108,17 @@ en:
       list_changed: List changed — click to refresh
       record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.
       advanced_search: Advanced search
-      blacklist: Blacklist
       confirmation: Confirmation
-      details: Details
-      failed: Failed
+      error: Error
       "false": "False"
       further_options: Further options
       general: General
       help: Help
       loading: loading...
-      locale: Locale
       notes: Notes # the column of the comments on a record (:commenting); Comments is the model
       nothing: Nothing
       profile: Profile
       recyclebin: Recycle Bin
-      response_time: Response time
       security: Security
       select_all: Select all
       selected: selected
@@ -134,9 +126,7 @@ en:
       sort_by: Sort by
       skip_error: "Skipping '%{label}': %{reason}"
       stale_record: Record value was modified
-      success: Success
       text_search: Text search
-      timestamp: Timestamp
       "true": "True"
     view:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
