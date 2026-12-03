@@ -56,9 +56,9 @@
         },
         "list": {
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "enabled",
             "memberships",
@@ -73,9 +73,9 @@
         "search": {
           "optional_columns": [],
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "enabled",
             "updated_at"
@@ -235,10 +235,6 @@
       "items": [
         {
           "id": "<uuid:1>",
-          "picture": {
-            "style": null,
-            "value": null
-          },
           "login": {
             "style": null,
             "value": "member"
@@ -246,6 +242,10 @@
           "name": {
             "style": null,
             "value": "Member"
+          },
+          "picture": {
+            "style": null,
+            "value": null
           },
           "email": {
             "style": null,

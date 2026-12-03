@@ -130,9 +130,9 @@
         },
         "list": {
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "admin",
             "enabled",
@@ -150,9 +150,9 @@
             "immutable"
           ],
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "admin",
             "enabled",
@@ -341,10 +341,6 @@
       "items": [
         {
           "id": "<uuid:1>",
-          "picture": {
-            "style": null,
-            "value": null
-          },
           "login": {
             "style": null,
             "value": "admin"
@@ -352,6 +348,10 @@
           "name": {
             "style": null,
             "value": "Admin"
+          },
+          "picture": {
+            "style": null,
+            "value": null
           },
           "email": {
             "style": null,
@@ -417,10 +417,6 @@
         },
         {
           "id": "<uuid:2>",
-          "picture": {
-            "style": null,
-            "value": null
-          },
           "login": {
             "style": null,
             "value": "member"
@@ -428,6 +424,10 @@
           "name": {
             "style": null,
             "value": "Member"
+          },
+          "picture": {
+            "style": null,
+            "value": null
           },
           "email": {
             "style": null,

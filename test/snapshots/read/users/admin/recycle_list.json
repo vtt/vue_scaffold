@@ -64,9 +64,9 @@
         },
         "list": {
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "admin",
             "enabled",
@@ -85,9 +85,9 @@
             "immutable"
           ],
           "columns": [
-            "picture",
             "login",
             "name",
+            "picture",
             "email",
             "admin",
             "enabled",

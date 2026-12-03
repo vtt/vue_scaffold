@@ -175,13 +175,13 @@ module VueScaffold::Models::User
         },
         list: {
           # immutable users: their login in red (user_login_column), no column of its own
-          columns: [ :picture, :login, :name, :email, :admin, :enabled, :memberships, :permissions, :comments ]
+          columns: [ :login, :name, :picture, :email, :admin, :enabled, :memberships, :permissions, :comments ]
         },
         # Immutable: no list column, still searched (Further options; site
         # admins only, like the field)
         search: { optional_columns: [ :immutable ] },
         show: {
-          columns: [:id, :picture, :login, :name, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :login, :name, :picture, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
