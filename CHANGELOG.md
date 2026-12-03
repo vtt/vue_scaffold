@@ -45,6 +45,9 @@ The first release.
   the audit trail, wrong tokens audited and locking the login for API use.
 - **Turning off password reset.** The `session_reset_password_enabled`
   setting hides the login dialog's reset link and refuses reset requests.
+- **Dates and times** use the browser's own pickers in forms (date, time,
+  or date and time by column type); date-times are picked, shown and
+  searched in the user's local time, dates and times of day never shifted.
 - **Array columns** (PostgreSQL arrays) get a list editor in forms, one
   field per item, reordered by dragging (mouse or touch), and show as tags.
 - **Sorting by several columns on touch screens.** A sort menu (the phone

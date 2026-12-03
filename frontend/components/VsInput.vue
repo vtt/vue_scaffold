@@ -6,6 +6,9 @@
   import VsInputArray from './inputs/VsInputArray.vue'
   import VsInputCheckbox from './inputs/VsInputCheckbox.vue'
   import VsInputDatetime from './inputs/VsInputDatetime.vue'
+  // the same input for a date or a time column (its picker and value)
+  const VsInputDate = { extends: VsInputDatetime, kind: 'date' }
+  const VsInputTime = { extends: VsInputDatetime, kind: 'time' }
   import VsInputDecimal from './inputs/VsInputDecimal.vue'
   import VsInputInteger from './inputs/VsInputInteger.vue'
   import VsInputOTP from './inputs/VsInputOTP.vue'
@@ -20,7 +23,9 @@
       'vs-input-array': VsInputArray,
       'vs-input-boolean': VsInputCheckbox,
       'vs-input-checkbox': VsInputCheckbox,
+      'vs-input-date': VsInputDate,
       'vs-input-datetime': VsInputDatetime,
+      'vs-input-time': VsInputTime,
       'vs-input-decimal': VsInputDecimal,
       'vs-input-integer': VsInputInteger,
       'vs-input-otp': VsInputOTP,

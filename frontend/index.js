@@ -14,6 +14,7 @@ import { createApp } from 'vue'
 import { createConsumer } from '@rails/actioncable'
 import { cablePathFromPage, createCableTransport, legacyParamsSerializer } from './transport'
 import { createGlobals, focusDirective } from './globals'
+import { browserTimeZone } from './datetime'
 import App from './App.vue'
 import './stylesheets/scaffold.scss'
 
@@ -34,6 +35,8 @@ export function createVueScaffold({ cablePath = cablePathFromPage(), actions = {
     client.defaults.headers.common['Accept'] = 'application/json';
     client.defaults.headers.common['Content-Type'] = 'application/json';
     client.defaults.headers.common['Cache-Control'] = 'no-cache';
+    const time_zone = browserTimeZone(); // the server reads date-time search values in it
+    if (time_zone) client.defaults.headers.common['vs-time-zone'] = time_zone;
     globals[name] = client;
   }
   const app = createApp(App);

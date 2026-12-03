@@ -28,9 +28,9 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
 
   def as(user) = (reset!; sign_in(user))
 
-  def scaffold(method, path, params = {})
+  def scaffold(method, path, params = {}, time_zone: nil)
     record = VueScaffold::Cable.session_record(cookies[VueScaffold::Cable.session_key])
-    dispatch(record, method, path, params)
+    dispatch(record, method, path, params, time_zone: time_zone)
   end
 
   # A visitor who is not signed in: a session without a user.
@@ -51,10 +51,10 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
 
   private
 
-  def dispatch(record, method, path, params)
+  def dispatch(record, method, path, params, time_zone: nil)
     params = params.to_h { |k, v| [ k.to_s, k.to_s.match?(/\A_(searching|sorting|pagination|nesting|refresh)_\z/) && !v.is_a?(String) ? v.to_json : v ] }
     result = VueScaffold::Cable::Dispatcher.new(session_record: record, ip: request&.remote_ip || '192.0.2.7', base_url: 'http://www.example.com', client: nil)
-                                         .call(path: path, verb: method.to_s.upcase, params: params)
+                                         .call(path: path, verb: method.to_s.upcase, params: params, time_zone: time_zone)
     Result.new(status: result.status, status_text: result.status_text, body: result.json.nil? ? nil : JSON.parse(result.json.to_json))
   end
 end

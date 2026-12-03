@@ -907,7 +907,8 @@ module VueScaffold
       when 'number' then Float(value, exception: false).present?
       when 'duration' then duration_seconds(value).present?
       when 'date' then (Date.iso8601(value) rescue nil).present?
-      when 'datetime', 'time' then (Time.zone.parse(value) rescue nil).present?
+      when 'datetime' then (search_time_zone.parse(value) rescue nil).present?
+      when 'time' then value.match?(/\A\d{1,2}:\d{2}(:\d{2})?\z/)
       else true
       end
     end
@@ -923,12 +924,16 @@ module VueScaffold
     end
 
     # date-time inputs have minute precision: an upper bound is the end of
-    # its minute
+    # its minute. They hold the user's local time: read in the browser's
+    # time zone (else the app's), compared as the moment it is.
     def search_value(ui, value, upper: false)
       return duration_seconds(value) if ui == 'duration'
+      return (upper && value.size <= 5 ? "#{value}:59" : value) if ui == 'time' # hh:mm, to the end of its minute
       return value unless ui == 'datetime'
-      time = Time.zone.parse(value)
+      time = search_time_zone.parse(value)
       upper ? time.end_of_minute : time
     end
+
+    def search_time_zone = VueScaffold::RequestContext.time_zone || Time.zone
   end
 end

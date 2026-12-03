@@ -183,7 +183,8 @@ export function createCableTransport(consumer, { channel = 'VueScaffold::Scaffol
     const headers = config.headers || {}
     return { action: 'request', path: url.pathname, method: (config.method || 'get').toUpperCase(), params,
              navbar_cache_key: headers['vs-navbar-cache-key'], i18n_cache_key: headers['vs-i18n-cache-key'],
-             view: headers['vs-id'] } // the screen sending it: its changes' signals carry it
+             view: headers['vs-id'], // the screen sending it: its changes' signals carry it
+             time_zone: headers['vs-time-zone'] } // the browser's: date-time search values are read in it
   }
 
   function httpRequest(config) {

@@ -313,7 +313,9 @@ module VueScaffold
                 :decimal
               when :integer, :bigint
                 :integer
-              when :date, :datetime, :time, :timestamp
+              when :date then :date # each its own picker (VsInputDatetime)
+              when :time then :time
+              when :datetime, :timestamp
                 :datetime
               when :boolean
                 :checkbox
@@ -442,7 +444,7 @@ module VueScaffold
             col_params['options'] ||= {}
             col_params['ui'] ||= col_params['form_ui']
             col_params['css_class'] ||= 'vs-center' if col_params['ui'].to_s == 'checkbox'
-            col_params['css_class'] ||= 'vs-datetime' if col_params['ui'].to_s == 'datetime'
+            col_params['css_class'] ||= 'vs-datetime' if %w[date datetime time].include?(col_params['ui'].to_s) # narrow, centred
             col_params['options']['placeholder'] ||= I18n.t("#{model.model_name.i18n_key}.#{col}", scope: [ :placeholders ], default: '') if [:string, :text].include?(col_params['type'])
             if col_params['options'].key?('select')
               col_params['options']['select'].each do |k,v|

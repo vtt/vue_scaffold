@@ -21,6 +21,7 @@ en:
     buttons:
       add: Add
       cancel: Cancel
+      clear: Clear
       close: Close
       create: Create
       hide: Hide

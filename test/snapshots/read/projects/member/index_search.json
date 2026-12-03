@@ -91,10 +91,10 @@
             "array": false,
             "required": false,
             "sortable": true,
-            "search_ui": "datetime",
+            "search_ui": "date",
             "label": "Starts on",
             "options": {},
-            "ui": "datetime",
+            "ui": "date",
             "css_class": "vs-datetime"
           },
           "active": {

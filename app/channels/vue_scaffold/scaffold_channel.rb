@@ -42,7 +42,7 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     connection.touch_activity!
     result = dispatcher.call(path: data['path'].to_s, verb: data['method'] || 'GET', params: data['params'] || {},
                              navbar_cache_key: data['navbar_cache_key'], i18n_cache_key: data['i18n_cache_key'], origin: @origin,
-                             view: data['view'])
+                             view: data['view'], time_zone: data['time_zone'])
     transmit({ id: data['id'], status: result.status, status_text: result.status_text, json: result.json, headers: result.headers || {} })
     connection.close(reason: 'unauthorized', reconnect: false) if result.status == 401
   rescue StandardError => e

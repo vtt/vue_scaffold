@@ -637,7 +637,7 @@ columns: {
 | `:text` | multi-line text |
 | `:editor` | rich text (Tiptap): headings, lists, links, tables, images, code, YouTube |
 | `:integer`, `:decimal` | numbers |
-| `:datetime` | date/time picker (dates, times and timestamps) |
+| `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type. A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
 | `:checkbox` | booleans |
 | `:select` | a choice list (default for `belongs_to`) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
@@ -650,8 +650,9 @@ Properties view show the items as tags; the column is searched as text, its
 items joined by spaces.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
-number operators (=, >, between, ...), dates get ranges, and strings get
-contains/starts with/.... Set `search_ui: :select` with `options: { select: ... }`
+number operators (=, >, between, ...), dates and times get ranges, and
+strings get contains/starts with/.... A date-time searched for is the user's
+local time: the browser sends its time zone with each request. Set `search_ui: :select` with `options: { select: ... }`
 to search by a fixed list. Set `search_ui: :duration` on an integer column that
 holds seconds (a run time, a call length) to search it with hours, minutes and
 seconds boxes: `1:30:00` finds 5400.

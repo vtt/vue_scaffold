@@ -20,7 +20,12 @@ module VueScaffold::RequestContext
   # visitor). Code outside requests (console, jobs) is not restricted.
   def self.active? = !!Thread.current[:vs_request]
 
-  def self.with_request_data(ip:, session:, user: nil)
+  # The browser's time zone (IANA name, e.g. America/Chicago), when it sent
+  # one: date-time search values are read in it. Nil: the app's Time.zone.
+  def self.time_zone = Thread.current[:vs_time_zone]
+
+  def self.with_request_data(ip:, session:, user: nil, time_zone: nil)
+    Thread.current[:vs_time_zone] = (ActiveSupport::TimeZone[time_zone.to_s] if time_zone.present?)
     Thread.current[:audit_data] = { ip_address: ip.to_s }
     Thread.current[:current_session] = session
     Thread.current[:current_user] = user
@@ -35,6 +40,7 @@ module VueScaffold::RequestContext
     Thread.current[:current_user] = nil
     Thread.current[:vs_request] = nil
     Thread.current[:request_cache] = nil
+    Thread.current[:vs_time_zone] = nil
   end
 
   def current_user
@@ -53,7 +59,7 @@ module VueScaffold::RequestContext
     session[:ip_address] = request.remote_ip.to_s
     session[:client] = request.env["HTTP_USER_AGENT"]
     session[:url] = "#{request.base_url}#{request.path}"
-    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session) do
+    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session, time_zone: request.headers['vs-time-zone']) do
       # changes made here: from the session (no socket), by the screen in vs-id
       VueScaffold::Live.with_origin(nil, request.headers['vs-id'], &block)
     end

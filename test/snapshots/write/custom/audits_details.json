@@ -45,7 +45,7 @@
         "column": "starts_on",
         "label": "Starts on",
         "value": null,
-        "ui": "datetime",
+        "ui": "date",
         "options": {
           "readonly": true
         }

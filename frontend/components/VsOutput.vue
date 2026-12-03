@@ -7,6 +7,8 @@
   import VsOutputCheckbox from './outputs/VsOutputCheckbox.vue'
   import VsOutputCheckboxMultiple from './outputs/VsOutputCheckboxMultiple.vue'
   import VsOutputDatetime from './outputs/VsOutputDatetime.vue'
+  const VsOutputDate = { extends: VsOutputDatetime, kind: 'date' }
+  const VsOutputTime = { extends: VsOutputDatetime, kind: 'time' }
   import VsOutputDuration from './outputs/VsOutputDuration.vue'
   import VsOutputDecimal from './outputs/VsOutputDecimal.vue'
   import VsOutputSelect from './outputs/VsOutputSelect.vue'
@@ -16,7 +18,9 @@
       'vs-output-array': VsOutputArray,
       'vs-output-checkbox': VsOutputCheckbox,
       'vs-output-checkbox-multiple': VsOutputCheckboxMultiple,
+      'vs-output-date': VsOutputDate,
       'vs-output-datetime': VsOutputDatetime,
+      'vs-output-time': VsOutputTime,
       'vs-output-decimal': VsOutputDecimal,
       'vs-output-duration': VsOutputDuration,
       'vs-output-select': VsOutputSelect,
