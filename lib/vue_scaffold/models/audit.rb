@@ -242,7 +242,7 @@ module VueScaffold::Models::Audit
     def vs_config
       {
         menu: [
-          { name: 'maintenance', label: 'Maintenance', icon: 'fa-tools', order: 8000 },
+          { name: 'maintenance', i18n: 'menu.maintenance', label: 'Maintenance', icon: 'fa-tools', order: 8000 },
           { name: 'maintenance.audits', parent: 'maintenance', i18n: 'activerecord.models.audit,2', label: 'Audits', icon: 'fa-feather', order: 100 }
         ],
         actions: {

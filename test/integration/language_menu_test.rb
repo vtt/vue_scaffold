@@ -43,6 +43,27 @@ class LanguageMenuTest < ScaffoldTestCase
     assert_response :ok
   end
 
+  test "the navigation menu is in the page's language" do
+    VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: true)
+    VueScaffold::Language.set_available_locales
+    VueScaffold::Menus.sync! # (keys declared since the menus were made)
+    sign_in(data.admin)
+    labels = ->(locale) do
+      VueScaffold.config.cache.clear
+      walk = ->(items) { items.flat_map { |i| [ i['label'] ] + walk.(i['items'] || []) } }
+      walk.(scaffold(:get, "/#{locale}/projects").body.dig('_navbar_', 'start'))
+    end
+    vi = labels.('vi')
+    assert_includes vi, 'Bảo mật'
+    assert_includes vi, 'Bảo trì'
+    assert_includes vi, 'Người dùng'
+    assert_includes vi, 'Tải xuống tệp YAML'
+    en = labels.('en')
+    assert_includes en, 'Security'
+    assert_includes en, 'Users'
+    assert_includes en, 'Download YAML file'
+  end
+
   test 'a disabled language is not offered' do
     sign_in(data.admin)
     VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: false)

@@ -24,6 +24,16 @@ class MenusSyncTest < ActiveSupport::TestCase
     assert_equal 'Project', projects.link
   end
 
+  test 'a translation key declared since is filled in; one someone set stays' do
+    users = menu('security.users')
+    users.update!(i18n: nil) # (declared after the menu was created)
+    assert_equal [ 'security.users' ], VueScaffold::Menus.sync!
+    assert_equal 'activerecord.models.user,2', users.reload.i18n
+    users.update!(i18n: 'our.own.key')
+    assert_equal [], VueScaffold::Menus.sync!
+    assert_equal 'our.own.key', users.reload.i18n
+  end
+
   test 'a deleted menu comes back with its children' do
     menu('work').destroy!
     assert_not VueScaffold::Menu.unscoped.exists?(name: 'work.tasks')

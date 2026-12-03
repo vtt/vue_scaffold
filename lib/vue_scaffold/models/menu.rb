@@ -38,7 +38,7 @@ module VueScaffold::Models::Menu
             count = count.to_i rescue 0
             i18n_options = { default: menu.label }
             i18n_options[:count] = count if count > 0
-            label = I18n.t(i18n_key, i18n_options) rescue menu.label
+            label = I18n.t(i18n_key, **i18n_options) rescue menu.label # (options as keywords: a positional hash raises, and every label stayed in English)
           end
           item = { label: label, enabled: enabled, nohistory: !menu.history, display: menu.display, icon: menu.icon, url: menu.url }
           item[:items] = nested[0] if nested[1]

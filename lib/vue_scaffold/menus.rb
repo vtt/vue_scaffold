@@ -60,6 +60,8 @@ module VueScaffold::Menus
         updates = {}
         updates[:parent_id] = parent_id if menu.parent_id != parent_id
         updates[:link] = definition.link if menu.target != VueScaffold::Menu.new(link: definition.link).target
+        # a translation key declared since: filled in (one someone set stays)
+        updates[:i18n] = definition.attributes[:i18n] if menu.i18n.blank? && definition.attributes[:i18n].present?
         next if updates.empty?
         menu.update!(updates)
         changed << definition.name

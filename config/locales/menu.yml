@@ -22,8 +22,9 @@ en:
     display:
       external: External
       internal: Internal
-    download: Download
+    download: Download YAML file
     i18n: Internationalization
+    maintenance: Maintenance
     system: System
 vi:
   activerecord:
@@ -47,6 +48,7 @@ vi:
     display:
       external: Bên ngoài
       internal: Bên trong
-    download: Tải xuống
+    download: Tải xuống tệp YAML
     i18n: Đa ngôn ngữ
+    maintenance: Bảo trì
     system: Hệ thống

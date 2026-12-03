@@ -69,7 +69,7 @@ module VueScaffold::Models::Session
     def vs_config
       {
         menu: [
-          { name: 'security', label: 'Security', icon: 'fa-lock', order: 7000 },
+          { name: 'security', i18n: 'scaffold.texts.security', label: 'Security', icon: 'fa-lock', order: 7000 },
           { name: 'security.sessions', parent: 'security', i18n: 'activerecord.models.session,2', label: 'Sessions', icon: 'fa-desktop', order: 500 }
         ],
         actions: { create: false, update: false, mark: false, delete: { label: :'security.actions.logout', icon: 'fa-sign-out-alt' } },
