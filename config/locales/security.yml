@@ -48,6 +48,7 @@ en:
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
       login_disabled: Account disabled!
+      immutable: "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock."
       login_failed: Invalid login or password
       login_failed_otp: Invalid one time password
       login_locked: Too many failed attempts.<br>Account locked for 5 minutes!

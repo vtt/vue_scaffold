@@ -99,7 +99,7 @@ module VueScaffold::Models::Comment
       return super unless permission.to_s == 'create'
       return true if user.nil? # a visitor: only on public models (the record decides)
       user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
-      user.is_a?(VueScaffold::User) && user.enabled && !user.immutable # the record decides (instance authorized_for?)
+      user.is_a?(VueScaffold::User) && user.enabled # the record decides (instance authorized_for?): its comment permission
     end
 
     def nested_comment_ids(ids)

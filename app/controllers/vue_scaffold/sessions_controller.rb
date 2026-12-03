@@ -158,7 +158,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
       format.json do
         # turned off (session_reset_password_enabled): neither a code is sent nor one taken
         return render(json: { message: I18n.t('security.texts.reset_password_disabled') }, status: :forbidden) unless VueScaffold::Security.reset_password_enabled?
-        user = VueScaffold::User.find_by(enabled: true, login: params[:login].to_s.downcase, email: params[:email].to_s.downcase)
+        # an immutable user (changed by site admins only) resets nothing: answered as no such user
+        user = VueScaffold::User.find_by(enabled: true, immutable: false, login: params[:login].to_s.downcase, email: params[:email].to_s.downcase)
         return (head :not_acceptable) if user.nil?
         VueScaffold::Audit.set(user_id: user.id, user_login: user.login, ip_address: request.remote_ip.to_s)
         params.key?(:reset_password_token) ? reset_password_with_token(user) : send_reset_password_token(user)

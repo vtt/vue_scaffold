@@ -47,6 +47,7 @@
               "password",
               "password_confirmation",
               "admin",
+              "immutable",
               "enabled",
               "force_password_change"
             ],
@@ -149,6 +150,20 @@
           "validated": true
         },
         {
+          "label": "Immutable",
+          "column": "immutable",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
+            "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
           "label": "Enabled",
           "column": "enabled",
           "value": true,
@@ -195,7 +210,8 @@
             "password",
             "password_confirmation",
             "force_password_change",
-            "admin"
+            "admin",
+            "immutable"
           ]
         }
       ],

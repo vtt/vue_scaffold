@@ -108,7 +108,8 @@ module VueScaffold::Authorizable
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
     return true if user.admin?
-    return false if user.immutable && permission.to_s != 'read' # immutable users can only read (if joined groups with permissions) but cannot do anything else
+    # an immutable user holds what its groups grant, like any user (only site
+    # admins put it in groups, and only they change the user itself)
     # Moving a record to another parent is creating it under that parent.
     return false if permission.to_s == 'update' && parent_change_pending? && !placement_authorized_for?(user, 'create')
     # special case for 'create' permission

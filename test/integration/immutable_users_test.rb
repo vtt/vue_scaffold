@@ -1,0 +1,81 @@
+require 'test_helper'
+
+# Immutable users (service accounts): only site admins see, change, delete or
+# make them, or add them to groups. They can't reset their password, and
+# their sessions never time out or lock.
+class ImmutableUsersTest < ScaffoldTestCase
+  setup do
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER) # the member manages the team
+    @kiosk = user('kiosk', immutable: true)
+    VueScaffold::Membership.create!(user: @kiosk, group: data[:group], enabled: true) # in the manager's own group
+  end
+
+  def logins(result) = items(result).map { |i| i.dig('login', 'value') }
+  def form_columns(path) = scaffold(:get, path).body.dig('_panel_', 'components').map { |c| c['column'] }
+
+  test 'a site admin sees the Immutable field, makes an immutable user, and changes one' do
+    sign_in(data.admin)
+    assert_includes form_columns('/en/users/new'), 'immutable'
+    assert_includes form_columns("/en/users/#{@kiosk.id}/edit"), 'immutable'
+    assert_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'list', 'columns'), 'immutable'
+    result = scaffold(:post, '/en/users', { login: 'scanner', name: 'Scanner', email: 'scanner@example.org', password: 'scanner-pass-1', password_confirmation: 'scanner-pass-1', immutable: true, enabled: true })
+    assert_equal 201, result.status
+    assert VueScaffold::User.find_by!(login: 'scanner').immutable
+    assert_equal 200, scaffold(:put, "/en/users/#{@kiosk.id}", { name: 'Front desk', lock_version: @kiosk.reload.lock_version }).status
+    assert_equal 'Front desk', @kiosk.reload.name
+  end
+
+  test 'a group manager neither sees nor touches immutable users, nor the field' do
+    sign_in(data.member)
+    assert_not_includes logins(scaffold(:get, '/en/users')), 'kiosk'
+    assert_not_includes form_columns('/en/users/new'), 'immutable'
+    assert_not_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'list', 'columns'), 'immutable'
+    assert_includes [ 403, 404 ], scaffold(:put, "/en/users/#{@kiosk.id}", { name: 'Hacked', lock_version: @kiosk.lock_version }).status
+    assert_includes [ 403, 404 ], scaffold(:delete, "/en/users/#{@kiosk.id}").status
+    assert_equal 'Kiosk', @kiosk.reload.name
+    # not offered, and refused when asked for by id, to add to a group
+    form = scaffold(:get, "/en/groups/#{data[:group].id}/add_user").body
+    assert_not_includes form.dig('_panel_', 'components').find { |c| c['column'] == 'user' }.dig('options', 'select').values, 'kiosk'
+    other = VueScaffold::Group.create!(name: 'Sub', parent: data[:group], enabled: true)
+    assert_includes [ 401, 403 ], scaffold(:post, "/en/groups/#{other.id}/add_user", { user_id: @kiosk.id }).status
+    assert_not VueScaffold::Membership.exists?(user_id: @kiosk.id, group_id: other.id)
+    # nor made one: the field is ignored
+    scaffold(:post, '/en/users', { login: 'sneaky', name: 'Sneaky', email: 'sneaky@example.org', password: 'sneaky-pass-1', password_confirmation: 'sneaky-pass-1', immutable: true, enabled: true })
+    assert_equal false, VueScaffold::User.find_by(login: 'sneaky')&.immutable || false
+  end
+
+  test 'an immutable user cannot reset its password (answered as no such user)' do
+    ActionMailer::Base.deliveries.clear
+    post '/en/sessions/reset_password', params: { login: 'kiosk', email: 'kiosk@example.org' }, as: :json
+    assert_equal 406, response.status
+    assert_empty ActionMailer::Base.deliveries
+  end
+
+  test "its sessions are left out of other users' Sessions list" do
+    VueScaffold::Session.unscoped.create!(session_id: SecureRandom.hex(16), data: { 'user_id' => @kiosk.id.to_s, 'login' => 'kiosk' })
+    sign_in(data.member)
+    assert_not_includes logins(scaffold(:get, '/en/sessions', { _pagination_: { page: 1, size: 100 }.to_json })), 'kiosk'
+    reset!; sign_in(data.admin)
+    assert_includes logins(scaffold(:get, '/en/sessions', { _pagination_: { page: 1, size: 100 }.to_json })), 'kiosk'
+  end
+
+  test 'in a group, an immutable user holds what the group grants, like any user, but changes nothing about itself' do
+    project = data[:project]
+    data[:group].permissions.find_by!(name: 'update', item: project).update!(permissible_self: true) # the team edits Apollo itself
+    data[:group].permissions.create!(name: 'comment', item: project, permissible_self: true, permissible_descendants: false)
+    bump(@kiosk)
+    sign_in(@kiosk)
+    assert_includes items(scaffold(:get, '/en/projects')).map { |i| i.dig('name', 'value') }, 'Apollo'
+    assert_equal 200, scaffold(:put, "/en/projects/#{project.id}", { name: 'Apollo 2', lock_version: project.reload.lock_version }).status
+    assert_equal 'Apollo 2', project.reload.name
+    nesting = { parent: 'Project', parent_id: project.id, association: 'notes' }
+    assert_equal 201, scaffold(:post, '/en/comments', { _nesting_: nesting, text: 'Checked in', commentable_id: project.id, commentable_type: 'Project' }).status
+    assert_includes [ 403, 404 ], scaffold(:put, "/en/users/#{@kiosk.id}", { name: 'Me', lock_version: @kiosk.reload.lock_version }).status # not itself
+  end
+
+  test 'wrong passwords never lock an immutable user' do
+    (VueScaffold::Security.lockout_attempts + 2).times { post '/en/sessions', params: { login: 'kiosk', password: 'wrong' }, as: :json }
+    post '/en/sessions', params: { login: 'kiosk', password: GemData::PASSWORD }, as: :json
+    assert_equal 200, response.status
+  end
+end

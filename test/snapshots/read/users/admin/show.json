@@ -56,6 +56,15 @@
           }
         },
         {
+          "column": "immutable",
+          "label": "Immutable",
+          "value": false,
+          "ui": "checkbox",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
           "column": "enabled",
           "label": "Enabled",
           "value": true,

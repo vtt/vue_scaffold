@@ -576,11 +576,15 @@ module VueScaffold
         end
       end
       if @model.respond_to?(:authorized_column_for?)
-        # remove unauthorized columns
-        @config['list']['columns'].each do |col|
-          unless @model.authorized_column_for?(@user, 'read', col)
-            @list_config['list']['columns'].delete(col)
-          end
+        # remove unauthorized columns: from the list, the search (it could
+        # reveal their values) and the config sent
+        (@config['list']['columns'] | @config['search']['columns'].to_a | @config['search']['optional_columns'].to_a).each do |col|
+          next if @model.authorized_column_for?(@user, 'read', col)
+          @list_config['list']['columns'].delete(col)
+          @list_config['search']['columns']&.delete(col)
+          @list_config['search']['optional_columns']&.delete(col)
+          @list_config['search']['text']&.delete(col)
+          @list_config['columns'].delete(col)
         end
       end
       markable = false

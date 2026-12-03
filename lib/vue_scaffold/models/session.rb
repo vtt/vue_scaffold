@@ -50,9 +50,12 @@ module VueScaffold::Models::Session
       return self.unscoped if user.admin?
       own = self.unscoped.where(session_id: self.current_session_ids)
       return own if permission.to_s != 'read' || user.immutable
-      # reading (only): a user in at least one group sees every session;
-      # one in none, only the one they're using
-      user.group_ids.any? ? self.unscoped : own
+      # reading (only): a user in at least one group sees every session but
+      # immutable users' (only site admins see those users); one in no group,
+      # only the one they're using
+      return own unless user.group_ids.any?
+      immutable = VueScaffold::User.unscoped.where(immutable: true).select(Arel.sql('CAST(users.id AS text)'))
+      self.unscoped.where("data ->> 'user_id' IS NULL OR data ->> 'user_id' NOT IN (#{immutable.to_sql})").or(own)
     end
 
     def create_authorized_for?(user, record = nil, options ={})

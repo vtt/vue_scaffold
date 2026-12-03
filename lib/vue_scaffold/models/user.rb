@@ -163,23 +163,25 @@ module VueScaffold::Models::User
           columns: [ 'enabled' ]
         },
         create: {
-          columns: [ :login, :name, :email, :password, :password_confirmation, :admin, :enabled, :force_password_change ],
+          # admin and immutable: shown to (and taken from) site admins only (authorized_column_for?)
+          columns: [ :login, :name, :email, :password, :password_confirmation, :admin, :immutable, :enabled, :force_password_change ],
           groups: [
             { label: :'scaffold.texts.profile', columns: [ :login, :name, :email, :enabled ] },
-            { label: :'scaffold.texts.security', columns: [ :password, :password_confirmation, :force_password_change, :admin ] }
+            { label: :'scaffold.texts.security', columns: [ :password, :password_confirmation, :force_password_change, :admin, :immutable ] }
          ]
         },
         list: {
-          columns: [:login, :name, :email, :admin, :enabled, :memberships, :permissions, :comments ]
+          columns: [:login, :name, :email, :admin, :immutable, :enabled, :memberships, :permissions, :comments ]
         },
         show: {
-          columns: [:id, :login, :name, :email, :admin, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :login, :name, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
             options: { email: true }
           },
           login: { css_class: 'vs-tight '},
+          immutable: { description: :'security.texts.immutable' },
           password: { form_ui: :password },
           password_confirmation: {
             form_ui: :password,

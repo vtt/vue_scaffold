@@ -968,10 +968,18 @@ a signed-in user may then do is [Authorization](#authorization).
   passwords on again) at their next login.
 - **Single sign-on:** any OpenID Connect provider, configured in a few
   lines. See [Single sign-on](#single-sign-on).
+- **Immutable users:** service accounts (a kiosk, a shared screen) that only
+  site admins see and change. A site admin ticks **Immutable** on the Users
+  screen (the field shows only to site admins). Other users don't see them,
+  in Users, Memberships or Sessions, and can't edit, delete or add them to
+  groups; only site admins put them in groups. In their groups they hold
+  what the groups grant, like any user, but they can't change their own
+  account or reset its password, and their sessions never time out, expire
+  or lock.
 - **Sessions:** each login is a `Session` record, listed on the Sessions
-  screen. Users in at least one group see every session, read only: they
-  can log out only the session they're using (users in no group see only
-  that one). Admins see and log out any session.
+  screen. Users in at least one group see every session but immutable
+  users', read only: they can log out only the session they're using (users
+  in no group see only that one). Admins see and log out any session.
   Logging out, deleting a session or disabling a user closes that
   user's open WebSockets immediately. Idle sessions time out.
   `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
@@ -2987,7 +2995,7 @@ module.
 
 | Model | What it holds |
 | --- | --- |
-| `VueScaffold::User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account whose sessions never expire), `force_password_change`, tokens |
+| `VueScaffold::User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account only site admins see and change; see [Authentication](#authentication)), `force_password_change`, tokens |
 | `VueScaffold::Group` | a tree of groups (`parent_id`) |
 | `VueScaffold::Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin) |
 | `VueScaffold::Permission` | group grants (see Authorization) |
@@ -3005,10 +3013,10 @@ records:
 
 - group managers and admins can see users and manage their groups'
   memberships; group admins also manage subgroups, their permissions and
-  users;
+  users; immutable users are left out (site admins only);
 - members see the active users of their own groups;
-- users in at least one group see every session, read only (logging out only
-  their own); admins see and log out any;
+- users in at least one group see every session but immutable users', read
+  only (logging out only their own); admins see and log out any;
 - audits and comments follow what the user can read.
 
 ---

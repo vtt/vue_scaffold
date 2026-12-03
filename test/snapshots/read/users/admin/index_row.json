@@ -20,6 +20,10 @@
         "style": null,
         "value": true
       },
+      "immutable": {
+        "style": null,
+        "value": false
+      },
       "enabled": {
         "style": null,
         "value": true

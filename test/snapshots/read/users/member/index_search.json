@@ -94,16 +94,6 @@
             },
             "ui": "string"
           },
-          "admin": {
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "search_ui": "checkbox",
-            "label": "Admin",
-            "options": {},
-            "ui": "checkbox",
-            "css_class": "vs-center"
-          },
           "enabled": {
             "array": false,
             "required": true,
@@ -213,7 +203,6 @@
             "login",
             "name",
             "email",
-            "admin",
             "enabled",
             "updated_at"
           ],

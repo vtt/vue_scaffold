@@ -134,6 +134,7 @@
             "name",
             "email",
             "admin",
+            "immutable",
             "enabled",
             "memberships",
             "permissions",
@@ -168,6 +169,17 @@
               "placeholder": ""
             },
             "ui": "string"
+          },
+          "immutable": {
+            "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Immutable",
+            "options": {},
+            "ui": "checkbox",
+            "css_class": "vs-center"
           },
           "admin": {
             "array": false,
@@ -289,6 +301,7 @@
             "name",
             "email",
             "admin",
+            "immutable",
             "enabled",
             "updated_at"
           ],
@@ -320,6 +333,10 @@
           "admin": {
             "style": null,
             "value": true
+          },
+          "immutable": {
+            "style": null,
+            "value": false
           },
           "enabled": {
             "style": null,
@@ -390,6 +407,10 @@
             "value": "member@example.org"
           },
           "admin": {
+            "style": null,
+            "value": false
+          },
+          "immutable": {
             "style": null,
             "value": false
           },
