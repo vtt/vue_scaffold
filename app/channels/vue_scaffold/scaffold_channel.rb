@@ -60,7 +60,20 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     server_error(data, e)
   end
 
+  # A value as the log shows it: long strings (a file in base64) shortened.
+  def self.loggable(value)
+    case value
+    when Hash then value.transform_values { |v| loggable(v) }
+    when Array then value.map { |v| loggable(v) }
+    when String then value.length > 256 ? "#{value[0, 32]}... (#{value.length} characters)" : value
+    else value
+    end
+  end
+
   private
+
+  # Each command's log line (Action Cable logs its data): without files.
+  def action_signature(action, data) = super(action, self.class.loggable(data))
 
   # A failing command still gets an answer (500, as over HTTP), so the
   # client does not wait for it until it times out.

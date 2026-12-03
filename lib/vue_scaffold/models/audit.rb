@@ -220,7 +220,8 @@ module VueScaffold::Models::Audit
         assoc = model.reflections[col.to_s]
         assoc && assoc.macro == :belongs_to ? assoc.foreign_key.to_s : col.to_s
       end
-      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
+      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns +
+             VueScaffold::Attachments.columns(model).keys # the trail describes files, it does not keep them
       columns.uniq.select do |column|
         model.columns_hash.key?(column) && !skip.include?(column) &&
           !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(user, 'update', column))

@@ -269,6 +269,8 @@ module VueScaffold
         @pagination['text'] = I18n.t('scaffold.view.pagination')
         @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
       end
+      # the files stay in the database: their sizes come instead
+      @query = VueScaffold::Attachments.list_select(@query, @model, VueScaffold::Attachments.columns(@model).keys)
       @records = @query.to_a
       @query_ids = @records.map(&:id)
       items = []
@@ -326,6 +328,20 @@ module VueScaffold
       respond(@json, :ok)
     end
 
+    # A file column's file (AttachmentsController, over HTTP): the record's
+    # read permission and the column's, for a column the screens show.
+    def action_attachment
+      col = params['column'].to_s
+      return halt(:not_found) unless @record && VueScaffold::Attachments.column?(@model, col)
+      return halt(:not_found) unless %w[list show create update].any? { |k| (@config.dig(k, 'columns') || []).map(&:to_s).include?(col) }
+      return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
+      return unauthorized if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
+      data = VueScaffold::Attachments.bytes(@record, col)
+      return halt(:not_found) unless data
+      info = VueScaffold::Attachments.info(@record, col)
+      respond({ '_attachment_' => { 'data' => data, 'filename' => info['filename'], 'content_type' => info['content_type'] } }, :ok)
+    end
+
     def action_new
       return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'create')
       record = @model.new
@@ -345,7 +361,7 @@ module VueScaffold
       if params['_refresh_']
         hash = JSON.parse(params['_refresh_']) rescue {}
         hash.each do |k,v|
-          next unless record.respond_to?("#{k}=")
+          next unless record.respond_to?("#{k}=") && !VueScaffold::Attachments.column?(@model, k) && v.is_a?(Hash)
           record.send("#{k}=", v['value']) if v.key?('value')
           opt[:offset] = v['offset'] if v.key?('offset')
           opt[:search] = v['search'] if v.key?('search')
@@ -374,9 +390,11 @@ module VueScaffold
         next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'create', k)
         authorized_params << k
       end
-      authorized_params = permitted_params(authorized_params)
-      return format_refused(authorized_params) if format_errors(authorized_params).any?
+      uploads = file_uploads(authorized_params)
+      authorized_params = permitted_params(authorized_params - uploads.keys)
+      return format_refused(authorized_params) if format_errors(authorized_params, uploads, creating: true).any?
       record = @model.new(authorized_params)
+      uploads.each { |col, upload| VueScaffold::Attachments.assign(record, col, upload) }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
       if record.save
@@ -399,7 +417,7 @@ module VueScaffold
         if params['_refresh_']
           hash = JSON.parse(params['_refresh_']) rescue {}
           hash.each do |k,v|
-            next unless @record.respond_to?("#{k}=")
+            next unless @record.respond_to?("#{k}=") && !VueScaffold::Attachments.column?(@model, k) && v.is_a?(Hash)
             @record.send("#{k}=", v['value']) if v.key?('value')
           end
         end
@@ -445,10 +463,12 @@ module VueScaffold
           next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
           authorized_params << k
         end
-        update_data = permitted_params(authorized_params)
-        return format_refused(update_data) if format_errors(update_data).any?
+        uploads = file_uploads(authorized_params)
+        update_data = permitted_params(authorized_params - uploads.keys)
+        return format_refused(update_data) if format_errors(update_data, uploads).any?
         begin
           @record.assign_attributes(update_data)
+          uploads.each { |col, upload| VueScaffold::Attachments.assign(@record, col, upload) }
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
           return unauthorized if unreadable_parent?(@record)
@@ -632,6 +652,8 @@ module VueScaffold
           item[col] = send("#{@model.model_name.singular}_#{col}_column", record, @config['columns'][col])
         elsif respond_to?("#{col}_column")  # shared column value
           item[col] = send("#{col}_column", record, @config['columns'][col])
+        elsif @config['columns'][col]['form_ui'].to_s == 'file'
+          item[col] = { 'style' => nil, 'value' => VueScaffold::Attachments.info(record, col) }
         elsif @config['columns'][col].key?('association')
           if @config['columns'][col]['association']['multiple']
             value = @count_maps[col][record.id] || 0
@@ -694,6 +716,9 @@ module VueScaffold
             associated = @record.send(col)
             value = (associated.to_label if association_readable?(associated))
           end
+        elsif @config['columns'][col]['form_ui'].to_s == 'file'
+          ui = 'file'
+          value = VueScaffold::Attachments.info(@record, col)
         elsif ui.to_s == 'select'
           ui = 'string'
           value = options.key?('select') ? options['select'][@record[col].to_s] : @record.send(col)
@@ -789,6 +814,8 @@ module VueScaffold
             end
           end
           value = record[options['column']] rescue nil
+        elsif ui.to_s == 'file'
+          value = (VueScaffold::Attachments.info(record, col) if record) # never the file itself
         else
           value = record.send(col) rescue nil
         end
@@ -817,13 +844,26 @@ module VueScaffold
       'tel' => ->(v) { v.match?(/\A\+?[\d\s().\/-]{3,}\z/) }
     }.freeze
 
-    def format_errors(values)
+    def format_errors(values, uploads = {}, creating: false)
       @format_errors = values.to_h.each_with_object({}) do |(col, value), errors|
         options = @config.dig('columns', col.to_s, 'options') || {}
         format = options['format'] || %w[url color tel].find { |f| options[f] }
         next if format.nil? || value.blank? || !FORMAT_CHECKS.key?(format)
         errors[col.to_s] = [ I18n.t("scaffold.errors.formats.#{format}") ] unless FORMAT_CHECKS[format].call(value.to_s.strip)
       end
+      # files: too large, of a type not accepted, or missing where required
+      uploads.each do |col, upload|
+        message = VueScaffold::Attachments.refusal(@model, col, upload)
+        message ||= I18n.t('errors.messages.blank') if @config.dig('columns', col, 'required') && (upload == :remove || (creating && upload == :keep))
+        @format_errors[col] = [ message ] if message
+      end
+      @format_errors
+    end
+
+    # The file columns among these parameters, as uploads (VueScaffold::Attachments.upload)
+    def file_uploads(keys)
+      files = VueScaffold::Attachments.columns(@model)
+      keys.map(&:to_s).select { |k| files.key?(k) }.to_h { |k| [ k, VueScaffold::Attachments.upload(params[k]) ] }
     end
 
     def format_refused(_values)

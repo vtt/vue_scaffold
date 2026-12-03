@@ -43,6 +43,9 @@ module VueScaffold::Routes
     # export and import of Serializable models, at their paths (/projects/serialize_all, ...)
     match '*vs_path', to: 'vue_scaffold/serialization#perform', via: %i[get post], format: false,
                       constraints: ->(request) { VueScaffold::Routes.serialization_request?(request) }
+    # a file column's download (VueScaffold::Attachments), at the record's path: /projects/:id/attachment?column=...
+    get '*vs_path', to: 'vue_scaffold/attachments#show', format: false,
+                    constraints: ->(request) { VueScaffold::Paths.resolve(request.path, 'GET')&.action == 'attachment' }
   end
 
   def self.serialization_request?(request)

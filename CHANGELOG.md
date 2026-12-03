@@ -55,6 +55,12 @@ The first release.
 - **Dates and times** use the browser's own pickers in forms (date, time,
   or date and time by column type); date-times are picked, shown and
   searched in the user's local time, dates and times of day never shifted.
+- **Files in columns.** A `bytea` column, or a `text` column declared
+  `form_ui: :file` (base64), holds a file: chosen in forms (size and kind
+  checked, images previewed), listed by name and size without loading it,
+  downloaded over HTTP with the record's and column's read permission.
+  `<column>_filename` and `<column>_content_type` columns keep its name and
+  type. The audit trail describes files; the recycle bin brings them back.
 - **More column types.** Rails enums are selects of their keys (labels from
   translations). `interval` columns, and integer columns set to `form_ui:
   :duration`, are edited in hours, minutes and seconds and saved as seconds.

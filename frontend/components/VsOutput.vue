@@ -10,6 +10,7 @@
   const VsOutputDate = { extends: VsOutputDatetime, kind: 'date' }
   const VsOutputTime = { extends: VsOutputDatetime, kind: 'time' }
   import VsOutputDuration from './outputs/VsOutputDuration.vue'
+  import VsOutputFile from './outputs/VsOutputFile.vue'
   import VsOutputDecimal from './outputs/VsOutputDecimal.vue'
   import VsOutputSelect from './outputs/VsOutputSelect.vue'
   import VsOutputString from './outputs/VsOutputString.vue'
@@ -23,6 +24,7 @@
       'vs-output-time': VsOutputTime,
       'vs-output-decimal': VsOutputDecimal,
       'vs-output-duration': VsOutputDuration,
+      'vs-output-file': VsOutputFile,
       'vs-output-select': VsOutputSelect,
       'vs-output-string': VsOutputString
     },

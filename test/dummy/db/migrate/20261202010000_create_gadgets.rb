@@ -1,5 +1,5 @@
 # Gadgets: the column types with an input of their own (enums, durations,
-# network addresses, UUIDs, web addresses, phone numbers, colors).
+# network addresses, UUIDs, web addresses, phone numbers, colors, files).
 class CreateGadgets < ActiveRecord::Migration[8.1]
   def change
     uuidv7 = VueScaffold::AuditPartitions.uuidv7_sql(connection)
@@ -16,6 +16,10 @@ class CreateGadgets < ActiveRecord::Migration[8.1]
       t.string :website                          # options url
       t.string :phone                            # options tel
       t.string :color                            # options color
+      t.binary :contract                         # a file (bytea), its name and type kept beside it
+      t.string :contract_filename
+      t.string :contract_content_type
+      t.text :photo                              # a file in base64 (form_ui :file)
       t.integer :lock_version, null: false, default: 0
       t.timestamps
     end

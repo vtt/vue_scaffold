@@ -122,7 +122,7 @@ module VueScaffold
       def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s)
 
       # Built-in actions served over HTTP: export and import (files).
-      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : [])
+      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : [])
       def vs_serializable? = include?(VueScaffold::Serializable)
 
       # URLs of the model's actions, for configs and responses.
@@ -320,6 +320,11 @@ module VueScaffold
               config['columns'][k]['search_ui'] ||= :duration
               config['columns'][k]['search_sql'] = "EXTRACT(EPOCH FROM #{model.table_name}.#{k})" if config['columns'][k]['search_sql'] == "#{model.table_name}.#{k}"
             end
+            # a file: a bytea column, or a text column declared form_ui: :file (base64)
+            if !v.array && (config['columns'][k]['form_ui'].to_s == 'file' || (v.type == :binary && !config['columns'][k].key?('form_ui')))
+              config['columns'][k]['form_ui'] = :file
+              VueScaffold::Attachments.configure(model, k, v, config['columns'][k])
+            end
             # values with a format of their own: checked as typed and on save
             column_options.call['format'] ||= v.type.to_s if %i[inet cidr macaddr uuid].include?(v.type) && !v.array
             unless config['columns'][k].key?('form_ui')
@@ -359,6 +364,7 @@ module VueScaffold
                 :string
               end
             end
+            config['columns'][k].delete('search_ui') if config['columns'][k]['form_ui'].to_s == 'file'
           end
           # setup association columns information
           model.reflect_on_all_associations.each do |assoc|
@@ -385,12 +391,14 @@ module VueScaffold
             config['columns'][assoc.name.to_s]['options'] ||= {}
           end
 
+          # a file's name and type columns: kept by its uploads, not typed in
+          file_companions = config['columns'].values.flat_map { |c| c['form_ui'].to_s == 'file' ? (c['options'] || {}).values_at('filename_column', 'content_type_column') : [] }.compact
           # create action
           config['create'] ||= {}
           unless config['create'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col) || file_companions.include?(col)
               cols << col.to_sym if col_params.key?('form_ui')
             end
             config['create']['columns'] = cols
@@ -412,7 +420,7 @@ module VueScaffold
           unless config['list'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col) || file_companions.include?(col)
               cols << col.to_sym if col_params.key?('ui')
             end
             config['list']['columns'] = cols
@@ -440,6 +448,9 @@ module VueScaffold
               config['search']['text'] << col if config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql') && [:string, :text].include?(config['columns'][col.to_s]['type'])
             end
           end
+          # files are never searched
+          file_columns = config['columns'].filter_map { |col, data| col if data['form_ui'].to_s == 'file' }
+          %w[columns optional_columns text].each { |k| config['search'][k] = config['search'][k].reject { |c| file_columns.include?(c.to_s) } if config['search'][k].is_a?(Array) }
           # merging with configurations from the model's scaffold features
           config = self.vs_config_merge(config) rescue config
           config['create']['columns'] = config['create']['columns'].map(&:to_s).uniq
@@ -565,7 +576,7 @@ module VueScaffold
             unless config['batch'].key?('columns')
               cols = []
               config['update']['columns'].each do |col|
-                cols << col unless config['columns'][col]['unique'] || config['columns'][col].key?('association')
+                cols << col unless config['columns'][col]['unique'] || config['columns'][col].key?('association') || config['columns'][col]['form_ui'].to_s == 'file'
               end
               config['batch']['columns'] = cols
             end

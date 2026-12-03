@@ -40,7 +40,7 @@ module VueScaffold::Translations
 
   def check_missing(locale, key, options)
     scope = options['scope']
-    key = "#{scope.join('.')}.#{key}" if scope
+    key = "#{Array(scope).join('.')}.#{key}" if scope # (a scope may be one Symbol: :'number.human.storage_units')
     CACHE[locale.to_sym] ||= {}
     return if key.to_s.length == 0 || CACHE[locale.to_sym].key?(key.to_sym)
     CACHE[locale.to_sym][key.to_sym] = nil

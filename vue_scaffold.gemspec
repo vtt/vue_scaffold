@@ -24,6 +24,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'activerecord-import', '~> 3.0'         # bulk inserts (audit entries, translations)
   spec.add_dependency 'activerecord-session_store', '~> 2.3'  # sessions in admin.sessions (the socket reads them)
   spec.add_dependency 'bcrypt', '~> 3.1'                      # has_secure_password
+  spec.add_dependency 'marcel', '~> 1.0'                      # file types from their bytes (file columns)
   spec.add_dependency 'jwt', '~> 3.3'                         # single sign-on id tokens (JWKS)
   spec.add_dependency 'rotp', '~> 6.4'                        # one-time login codes
   spec.add_dependency 'vite_rails', '~> 3.0'

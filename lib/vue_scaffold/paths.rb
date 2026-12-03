@@ -17,7 +17,7 @@
 # page shell for these URLs. Paths outside the mount path aren't the gem's.
 module VueScaffold::Paths
   # actions every scaffold has; which need a record and which must not
-  MEMBER_ACTIONS = %w[show edit update destroy recycle_show recycle_recover recycle_expunge].freeze
+  MEMBER_ACTIONS = %w[show edit update destroy recycle_show recycle_recover recycle_expunge attachment].freeze
   COLLECTION_ACTIONS = %w[index new create preferences recycle_list recycle_expunge_all].freeze
   RECYCLING_ACTIONS = %w[recycle_list recycle_show recycle_recover recycle_expunge recycle_expunge_all].freeze
 

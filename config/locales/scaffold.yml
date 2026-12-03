@@ -21,9 +21,11 @@ en:
     buttons:
       add: Add
       cancel: Cancel
+      choose_file: Choose a file
       clear: Clear
       close: Close
       create: Create
+      download: Download
       hide: Hide
       menu: Menu
       minimize: Minimize
@@ -57,6 +59,10 @@ en:
       connection_body: The connection to the server cannot be reached at the moment.  Please check your Internet connection or try again later.
       delete: DELETE ERROR
       file_upload_title: File upload error
+      files:
+        invalid: The file did not arrive whole; choose it again
+        not_accepted: 'Not a file of the kind it takes (%{accept})'
+        too_large: 'The file is too large (at most %{size})'
       formats:
         cidr: Not a network address (e.g. 192.168.1.0/24, with no host bits)
         color: Not a color (e.g. #1a2b3c)
@@ -115,6 +121,9 @@ en:
       graphite: Graphite
       label: Theme
     texts:
+      file_chosen: To be saved
+      file_removed: To be removed when saved
+      no_file: No file
       list_changed: List changed — click to refresh
       record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.
       advanced_search: Advanced search

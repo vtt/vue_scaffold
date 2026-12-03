@@ -147,7 +147,7 @@ module VueScaffold
           page = @query.to_a
           @count_maps = recycle_counts(@config['list']['columns'], page.map(&:id), page.map(&:item_id))
           page.each do |audit|
-            record = @model.new(audit.data['attributes'])
+            record = @model.new(VueScaffold::Attachments.restore_attributes(@model, audit.data['attributes']))
             recoverable = record.valid? # before the column hooks, which may change the record they're given
             item = get_recycle_list_column_values(record, audit)
             item['id'] = audit.id
@@ -258,7 +258,7 @@ module VueScaffold
       def action_recycle_show
         @audit = recycled_audits('recycle').find_by(id: params['id'])
         return halt(:not_found) unless @audit
-        @record = @model.new(@audit.data['attributes'])
+        @record = @model.new(VueScaffold::Attachments.restore_attributes(@model, @audit.data['attributes']))
         if @model.recycle_show_authorized_for?(@user, @record)
           if @model.respond_to?(:authorized_query)
             # remove unauthorized columns
@@ -289,7 +289,7 @@ module VueScaffold
       # The record a deleted-audit entry describes (columns that no longer
       # exist are ignored).
       def recycle_record(model, audit)
-        model.new((audit.data['attributes'] || {}).slice(*model.column_names))
+        model.new(VueScaffold::Attachments.restore_attributes(model, (audit.data['attributes'] || {}).slice(*model.column_names)))
       end
 
       # Re-inserts the record of `root` and the records deleted with it, in one
@@ -308,7 +308,7 @@ module VueScaffold
         ActiveRecord::Base.transaction(requires_new: true) do
           recycle_insert_order(by_model.keys).each do |model|
             list = by_model[model]
-            result = model.import(list.map { |e| (e.data['attributes'] || {}).slice(*model.column_names) }, on_duplicate_key_ignore: true, validate: false, timestamps: false)
+            result = model.import(list.map { |e| VueScaffold::Attachments.restore_attributes(model, (e.data['attributes'] || {}).slice(*model.column_names)) }, on_duplicate_key_ignore: true, validate: false, timestamps: false)
             if result.ids.count < list.count # an index conflict the validations did not see
               missing = list.find { |e| !result.ids.map(&:to_s).include?(e.item_id.to_s) }
               @recover_conflict = recycle_record(model, missing).to_label
@@ -417,6 +417,8 @@ module VueScaffold
             item[col] = send("#{@model.model_name.singular}_#{col}_column", record, @config['columns'][col])
           elsif respond_to?("#{col}_column")  # column helper value
               item[col] = send("#{col}_column", record, @config['columns'][col])
+          elsif @config['columns'][col]['form_ui'].to_s == 'file' # its name and size (no download: the record is gone)
+            item[col] = { 'style' => nil, 'value' => VueScaffold::Attachments.info(record, col) }
           elsif @config['columns'][col].key?('association') && !@config['columns'][col]['association']['multiple']
             item[col] = { 'style' => nil, 'value' => record.send(col).try(:to_label) }
           else
@@ -453,6 +455,9 @@ module VueScaffold
             else
               value = @record.send(col).try(:to_label)
             end
+          elsif @config['columns'][col]['form_ui'].to_s == 'file'
+            ui = 'file'
+            value = VueScaffold::Attachments.info(@record, col)
           elsif ui.to_s == 'select'
             ui = 'string'
             value = options.key?('select') ? options['select'][@record[col].to_s] : @record.send(col)

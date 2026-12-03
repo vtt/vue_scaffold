@@ -640,6 +640,7 @@ columns: {
 | `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type. A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
 | `:checkbox` | booleans |
 | `:select` | a choice list (default for `belongs_to` and Rails enums) |
+| `:file` | a file: its name (a download link), size and, for an image, a small preview; buttons to choose another and to remove it (default for `bytea` columns; set it on a `text` column to keep the file there in base64) |
 | `:duration` | hours, minutes and seconds boxes, for a number of seconds (default for `interval` columns; set it on an integer column that holds seconds) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
@@ -667,6 +668,40 @@ host bits like `10.0.0.5/8`). Three options do the same for string columns:
 browser's color picker, `#rrggbb`, shown with a swatch). A save with a value
 that does not fit is refused (406) with the messages by column, as
 validation errors are.
+
+**Files** are kept in the record's own row, in a `bytea` column (the bytes)
+or a `text` column declared `form_ui: :file` (base64): no storage service,
+no table of attachments.
+
+```ruby
+# t.binary :contract; t.string :contract_filename; t.string :contract_content_type; t.text :photo
+columns: {
+  contract: { options: { accept: '.pdf,image/*', max_size: 5.megabytes } },
+  photo: { form_ui: :file, options: { accept: 'image/*' } }
+}
+```
+
+- Columns named `<column>_filename` and `<column>_content_type`, when the
+  table has them, keep the file's name and type; each upload sets them, and
+  forms and lists leave them out. Other names: `options: { filename_column:,
+  content_type_column: }`. Without them the name is made from the record's
+  label and the type found from the file's bytes.
+- `max_size:` (bytes; default `config.attachment_max_size`, 10 MB) and
+  `accept:` (as the file input has it: `.pdf`, `image/png`, `image/*`) are
+  checked when a file is chosen and again on save (refused with 406 and a
+  message under the field). A form sends a new file over the WebSocket in
+  base64, a third larger than the file; a WebSocket message is at most 64 MB.
+- Lists show the file's name and size, read from the database without
+  loading the file. Downloads are HTTP:
+  `GET <record path>/attachment?column=contract`, with the record's read
+  permission and the column's. Only PNG, JPEG, GIF, WebP and AVIF images are
+  ever shown in the page (`&inline=1`, the form's preview); everything else
+  is a download, served sandboxed.
+- File columns are never searched, sorted or batch-edited.
+- The audit trail describes a file (size and SHA-256), not its content, so
+  a change to another column does not copy it again; restoring a version
+  leaves files as they are. A deleted record's entry keeps its files, so the
+  recycle bin brings them back. Exports carry `bytea` values in base64.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates and times get ranges, and

@@ -11,6 +11,7 @@
   const VsInputTime = { extends: VsInputDatetime, kind: 'time' }
   import VsInputDecimal from './inputs/VsInputDecimal.vue'
   import VsInputDuration from './inputs/VsInputDuration.vue'
+  import VsInputFile from './inputs/VsInputFile.vue'
   import VsInputInteger from './inputs/VsInputInteger.vue'
   import VsInputOTP from './inputs/VsInputOTP.vue'
   import VsInputPassword from './inputs/VsInputPassword.vue'
@@ -29,6 +30,7 @@
       'vs-input-time': VsInputTime,
       'vs-input-decimal': VsInputDecimal,
       'vs-input-duration': VsInputDuration,
+      'vs-input-file': VsInputFile,
       'vs-input-integer': VsInputInteger,
       'vs-input-otp': VsInputOTP,
       'vs-input-password': VsInputPassword,
@@ -69,7 +71,8 @@
           var components = {};
           var dependencies = this.options.dependencies;
           for (let comp of this.container.components) {
-            data[comp.options.column || comp.column] = { value: comp.value };
+            // a chosen file stays here: refreshes never carry it
+            data[comp.options.column || comp.column] = { value: comp.ui == 'file' ? null : comp.value };
             if (dependencies.indexOf(comp.column) >= 0) {
               components[comp.column] = comp;
               comp.options['is_loading'] = true;
