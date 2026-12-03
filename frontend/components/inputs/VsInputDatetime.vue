@@ -3,27 +3,27 @@
        (frontend/datetime.js: date-times in local time, dates and times
        unshifted). VsInputDate and VsInputTime are this with another kind. -->
   <div v-if="options.vertical" class="field vs-input-datetime-vertical">
-    <label class="label">{{ label }}</label>
+    <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <span v-if="options.readonly">{{ shown }}</span>
     <div v-else class="field has-addons">
       <div class="control is-expanded">
-        <input @input="input" @blur="blur" @keyup.enter="enter" :class="css_class" :disabled="disabled" :value="text" :type="input_type" :step="step" class="input" ref="input">
+        <input @input="input" @blur="blur" @keyup.enter="enter" :class="css_class" :disabled="disabled" :value="text" :type="input_type" :step="step" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input">
       </div>
       <div v-if="clearable" class="control">
-        <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :disabled="disabled || value == null" @click="clear"><i class="fas fa-times"></i></button>
+        <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :aria-label="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :disabled="disabled || value == null" @click="clear"><i class="fas fa-times"></i></button>
       </div>
     </div>
   </div>
   <div v-else class="field is-horizontal vs-input-datetime">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly" class="vs-input-datetime-readonly">{{ shown }}</span>
       <div v-else :class="{ 'is-grouped': options.batch }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -33,22 +33,24 @@
         <div class="control">
           <div class="field has-addons">
             <div class="control">
-              <input @input="input" @blur="blur" @keyup.enter="enter" :class="css_class" :disabled="disabled" :value="text" :type="input_type" :step="step" class="input" ref="input">
+              <input @input="input" @blur="blur" @keyup.enter="enter" :class="css_class" :disabled="disabled" :value="text" :type="input_type" :step="step" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input">
             </div>
             <div v-if="clearable" class="control">
-              <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :disabled="disabled || value == null" @click="clear"><i class="fas fa-times"></i></button>
+              <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :aria-label="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" :disabled="disabled || value == null" @click="clear"><i class="fas fa-times"></i></button>
             </div>
           </div>
         </div>
-        <div :class="{ 'has-text-danger': options.error }" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{ 'has-text-danger': options.error }" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { toInput, fromInput, display } from '../../datetime'
 
   export default {
+    mixins: [ fieldA11y ],
     kind: 'datetime', // 'date' (VsInputDate), 'time' (VsInputTime)
     emits: [ 'batching', 'blur', 'enter', 'input', 'validation' ],
     props: [ 'container', 'column', 'label', 'options', 'value' ],

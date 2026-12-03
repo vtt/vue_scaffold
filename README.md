@@ -56,14 +56,15 @@ write for a standard screen.
 20. [Dashboard](#dashboard)
 21. [Translations](#translations)
 22. [Live updates](#live-updates)
-23. [Color themes](#color-themes)
-24. [The Vue client](#the-vue-client)
-25. [Configuration reference](#configuration-reference)
-26. [Platform models reference](#platform-models-reference)
-27. [Rake tasks](#rake-tasks)
-28. [Testing your app](#testing-your-app)
-29. [Troubleshooting](#troubleshooting)
-30. [License](#license)
+23. [Accessibility](#accessibility)
+24. [Color themes](#color-themes)
+25. [The Vue client](#the-vue-client)
+26. [Configuration reference](#configuration-reference)
+27. [Platform models reference](#platform-models-reference)
+28. [Rake tasks](#rake-tasks)
+29. [Testing your app](#testing-your-app)
+30. [Troubleshooting](#troubleshooting)
+31. [License](#license)
 
 ---
 
@@ -2943,6 +2944,29 @@ works in one process with the `async` adapter. With several app servers, use
 a shared ActionCable adapter (Redis or Solid Cable).
 
 ---
+
+## Accessibility
+
+The screens work with a keyboard and a screen reader:
+
+- Every form field's label is tied to it (`<label for>`), and its help or
+  error line is read with it (`aria-describedby`); a field in error is
+  marked `aria-invalid`, a required one `aria-required`. Fields of several
+  parts (a range's from and to, a duration, an array's items, a file) are
+  groups named by their label, each part named too ("Ages: From", "Tags 2").
+- Selects open with Enter, Space or the arrow keys, move with the arrows,
+  pick with Enter and close with Escape (a combobox and its listbox).
+- An array's items move with their grip's arrow keys, as by dragging.
+- Context menus are menus: the arrows (Home, End) go from item to item,
+  Enter or Space choose one, Escape closes the menu.
+- Dialogs are modal: the focus moves into them and back when they close,
+  Tab stays inside, Escape closes them. Popped-out windows are named by
+  their title.
+- Icon-only buttons have names (Close, Remove, Minimize, ...).
+
+A column hook's custom input (`ui` of your own) takes the same care: give
+its control `:id="field_id"` with the gem's input mixin
+(`frontend/a11y.js`), or an `aria-label`.
 
 ## Color themes
 

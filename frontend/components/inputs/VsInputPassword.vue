@@ -1,9 +1,9 @@
 <template>
   <div v-if="options.readonly"></div>
   <div v-else-if="options.vertical" class="field vs-input-password-vertical">
-    <label class="label">{{ label }}</label>
+    <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <div :class="options.icon ? 'has-icons-left' : ''" class="control">
-      <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
       <span v-if="options.icon" class="icon is-small is-left">
         <i :class="options.icon" class="fas"></i>
       </span>
@@ -11,25 +11,27 @@
   </div>
   <div v-else class="field is-horizontal vs-input-password">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <div class="field">
         <div class="control">
           <div :class="options.icon ? 'has-icons-left' : ''" class="control">
-            <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
             <span v-if="options.icon" class="icon is-small is-left">
               <i :class="options.icon" class="fas"></i>
             </span>
           </div>
         </div>
-        <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   export default {
+    mixins: [ fieldA11y ],
     emits: ['batching', 'blur', 'enter', 'input', 'validation'],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {

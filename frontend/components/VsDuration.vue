@@ -1,19 +1,19 @@
 <template>
-  <div class="vs-duration buttons has-addons">
-    <input maxlength="3" class="button" type="text" :disabled="disabled" :value="hour" @input="filter('hour', $event)" @paste.prevent.stop="">
+  <div class="vs-duration buttons has-addons" role="group">
+    <input maxlength="3" class="button" type="text" :disabled="disabled" :value="hour" @input="filter('hour', $event)" @paste.prevent.stop="" inputmode="numeric" :aria-label="t('texts.hours', 'Hours')">
     <div class="vs-duration-spinner button is-static">
-      <button type="button" :disabled="disabled" @click="spin_up('hour', $event)" class="fas fa-caret-up"></button>
-      <button type="button" :disabled="disabled" @click="spin_down('hour', $event)" class="fas fa-caret-down"></button>
+      <button type="button" :disabled="disabled" @click="spin_up('hour', $event)" class="fas fa-caret-up" tabindex="-1" aria-hidden="true"></button>
+      <button type="button" :disabled="disabled" @click="spin_down('hour', $event)" class="fas fa-caret-down" tabindex="-1" aria-hidden="true"></button>
     </div>
-    <input maxlength="2" class="button" type="text" :disabled="disabled" :value="minute" @input="filter('minute', $event)">
+    <input maxlength="2" class="button" type="text" :disabled="disabled" :value="minute" @input="filter('minute', $event)" inputmode="numeric" :aria-label="t('texts.minutes', 'Minutes')">
     <div class="vs-duration-spinner button is-static">
-      <button type="button" :disabled="disabled" @click="spin_up('minute', $event)" class="fas fa-caret-up"></button>
-      <button type="button" :disabled="disabled" @click="spin_down('minute', $event)" class="fas fa-caret-down"></button>
+      <button type="button" :disabled="disabled" @click="spin_up('minute', $event)" class="fas fa-caret-up" tabindex="-1" aria-hidden="true"></button>
+      <button type="button" :disabled="disabled" @click="spin_down('minute', $event)" class="fas fa-caret-down" tabindex="-1" aria-hidden="true"></button>
     </div>
-    <input maxlength="2" class="button" type="text" :disabled="disabled" :value="second" @input="filter('second', $event)">
+    <input maxlength="2" class="button" type="text" :disabled="disabled" :value="second" @input="filter('second', $event)" inputmode="numeric" :aria-label="t('texts.seconds', 'Seconds')">
     <div class="vs-duration-spinner button is-static">
-      <button type="button" :disabled="disabled" @click="spin_up('second', $event)" class="fas fa-caret-up"></button>
-      <button type="button" :disabled="disabled" @click="spin_down('second', $event)" class="fas fa-caret-down"></button>
+      <button type="button" :disabled="disabled" @click="spin_up('second', $event)" class="fas fa-caret-up" tabindex="-1" aria-hidden="true"></button>
+      <button type="button" :disabled="disabled" @click="spin_down('second', $event)" class="fas fa-caret-down" tabindex="-1" aria-hidden="true"></button>
     </div>
   </div>
 </template>
@@ -42,6 +42,10 @@
       value: function() { return this.modelValue },
     },
     methods: {
+      // a word in the user's language (without translations: English)
+      t: function(key, fallback) {
+        return this.$i18n ? this.$i18n.translate('scaffold', key, fallback) : fallback;
+      },
       // "h:m:s" into hours, minutes and seconds (anything else: all 0)
       parse: function(value) {
         const parts = value == null ? [] : value.toString().split(':');

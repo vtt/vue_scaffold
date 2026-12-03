@@ -1,22 +1,23 @@
 <template>
-  <nav v-if="data.visible" @blur="$emit('close')" ref="contextmenu" :style="{ top: data.y + 'px', left: data.x + 'px'}" class="vs-contextmenu dropdown-content noselection" tabindex="-1">
+  <nav v-if="data.visible" @focusout="focusout" @keydown="key" ref="contextmenu" :style="{ top: data.y + 'px', left: data.x + 'px'}" class="vs-contextmenu dropdown-content noselection" tabindex="-1" role="menu">
     <template v-for="(item,index) in data.items" :key="'item_' + index">
-      <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header">{{ item.header }}</div>
-      <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" :class="{ 'is-dragging': dragging == index }" class="dropdown-item" :ref="'item_' + index">
-        <span v-if="item.drag" class="vs-contextmenu-grip" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')"
+      <div v-if="item.header" :style="{ backgroundColor: item.background, color: item.color }" class="vs-contextmenu-header" role="presentation">{{ item.header }}</div>
+      <a v-else-if="item.label" :disabled="item.disabled || null" @contextmenu.prevent.stop="" @click="click(item, $event)" :class="{ 'is-dragging': dragging == index }" class="dropdown-item" :ref="'item_' + index"
+         role="menuitem" tabindex="-1" :aria-disabled="item.disabled ? 'true' : null">
+        <span v-if="item.drag" class="vs-contextmenu-grip" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')" aria-hidden="true"
               @pointerdown.prevent.stop="drag_start(index, $event)" @click.prevent.stop=""><i class="fas fa-grip-vertical"></i></span>
         <span v-if="item.badge" class="vs-contextmenu-badge">{{ item.badge }}</span>
-        <span v-if="item.icon" class="icon is-small">
+        <span v-if="item.icon" class="icon is-small" aria-hidden="true">
           <i :class="[ item.icon, item.icon_style || 'fas' ]"></i>
         </span>
         <span class="vs-contextmenu-label">{{ item.label }}</span>
         <span v-if="item.buttons" class="vs-contextmenu-buttons"><!-- no focus: the menu closes when it loses focus -->
-          <button v-for="(button, b) in item.buttons" :key="'button_' + b" type="button" tabindex="-1" class="button is-small is-white" :title="button.title" :disabled="button.disabled || null" @mousedown.prevent="" @click.prevent.stop="button.perform()"><i class="fas" :class="button.icon"></i></button>
+          <button v-for="(button, b) in item.buttons" :key="'button_' + b" type="button" tabindex="-1" class="button is-small is-white" :title="button.title" :aria-label="button.title" :disabled="button.disabled || null" @mousedown.prevent="" @click.prevent.stop="button.perform()"><i class="fas" :class="button.icon"></i></button>
         </span>
         <input v-if="item.upload" type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
         <input v-else-if="item.upload_multiple" multiple type="file" @change="fileupload(item, $event)" :ref="item.name + '_file'">
       </a>
-      <hr v-else-if="item.divider" class="vs-contextmenu-hr" />
+      <hr v-else-if="item.divider" class="vs-contextmenu-hr" role="separator" />
     </template>
   </nav>
 </template>
@@ -72,8 +73,28 @@
         this.dragging = null;
         if (this.dragged && item.reorder) item.reorder(this.data.items.filter((i) => i.drag === item.drag).map((i) => i.key));
       },
-      // keeps the menu inside the window, and focuses it (it closes when it
-      // loses focus)
+      // it closes when the focus leaves it (not when it moves to one of its items)
+      focusout: function(e) {
+        const menu = this.$refs.contextmenu;
+        if (!e.relatedTarget || !menu || !menu.contains(e.relatedTarget)) this.$emit('close');
+      },
+      // the keyboard: the arrows (Home, End) go from item to item, Enter or
+      // Space choose one, Escape closes the menu
+      key: function(e) {
+        const menu = this.$refs.contextmenu;
+        if (!menu) return;
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"])'));
+        const at = items.indexOf(document.activeElement);
+        const go = (index) => { e.preventDefault(); if (items.length) items[(index + items.length) % items.length].focus(); };
+        if (e.key == 'ArrowDown') go(at + 1);
+        else if (e.key == 'ArrowUp') go(at < 0 ? items.length - 1 : at - 1);
+        else if (e.key == 'Home') go(0);
+        else if (e.key == 'End') go(items.length - 1);
+        else if ((e.key == 'Enter' || e.key == ' ') && at >= 0) { e.preventDefault(); items[at].click(); }
+        else if (e.key == 'Escape') { e.preventDefault(); this.$emit('close'); }
+      },
+      // keeps the menu inside the window, and focuses it (it closes when the
+      // focus leaves it)
       place: function() {
         this.$nextTick(() => {
           const menu = this.$refs.contextmenu;

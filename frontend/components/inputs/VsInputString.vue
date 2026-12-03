@@ -1,10 +1,10 @@
 <template>
   <div v-if="options.vertical" class="field vs-input-string-vertical">
-    <label class="label">{{ label }}</label>
+    <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <div :class="{ 'is-grouped': options.batch }" class="field">
       <div v-if="options.batch" class="control">
         <div class="select">
-          <select v-model="batched" @change="$emit('batching', batched)">
+          <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
             <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
             <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
             <option value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -13,7 +13,7 @@
       </div>
       <div :class="[options.icon ? 'has-icons-left' : '', options.required ? '' : 'has-icons-right']" class="control is-expanded">
         <label v-if="options.readonly">{{ value }}</label>
-        <input v-else @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" ref="input" :type="input_type">
+        <input v-else @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" :type="input_type">
         <span v-if="options.icon" class="icon is-small is-left">
           <i :class="options.icon" class="fas"></i>
         </span>
@@ -25,14 +25,14 @@
   </div>
   <div v-else class="field is-horizontal vs-input-string">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly" class="vs-input-string-readonly">{{ value }}</span>
       <div v-else :class="{ 'is-grouped': options.batch }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -41,7 +41,7 @@
         </div>
         <div class="control is-expanded">
           <div :class="[ options.icon ? 'has-icons-left' : '', options.required ? '' : 'has-icons-right']" class="control">
-            <input @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" ref="input" :type="input_type">
+            <input @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" :type="input_type">
             <span v-if="options.icon" class="icon is-small is-left">
               <i :class="options.icon" class="fas"></i>
             </span>
@@ -50,14 +50,16 @@
             </span>
           </div>
         </div>
-        <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { fits } from '../../formats'
   export default {
+    mixins: [ fieldA11y ],
     emits: ['batching', 'blur', 'enter', 'input', 'validation'],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {

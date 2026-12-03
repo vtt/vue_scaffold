@@ -7,51 +7,55 @@
        enum's values, or text (checked against its format and length). -->
   <div class="field is-horizontal vs-input-array">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly" class="vs-input-array-readonly">{{ shown }}</span>
       <div v-else :class="{ 'is-grouped': options.batch, 'vs-input-array-invalid': !validated }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
             </select>
           </div>
         </div>
-        <div class="control is-expanded">
+        <div class="control is-expanded" role="group" :aria-labelledby="field_id + '-label'" :aria-describedby="field_id + '-help'">
           <div v-for="(item, index) in items" :key="index" :class="{ 'is-dragging': dragging == index }" class="field has-addons vs-input-array-item">
             <div v-if="items.length > 1 && !disabled" class="control">
-              <span class="button vs-input-array-handle" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')"
-                    @pointerdown.prevent="drag_start(index, $event)"><i class="fas fa-grip-vertical"></i></span>
+              <span class="button vs-input-array-handle" :title="$i18n.translate('scaffold', 'buttons.move', 'Drag to move')" role="button" tabindex="0"
+                    :aria-label="$i18n.translate('scaffold', 'buttons.move_item', 'Move (arrow keys)') + ': ' + item_name(index)"
+                    @pointerdown.prevent="drag_start(index, $event)" @keydown.up.prevent="move(index, -1)" @keydown.down.prevent="move(index, 1)"><i class="fas fa-grip-vertical" aria-hidden="true"></i></span>
             </div>
             <div class="control is-expanded">
               <div v-if="kind == 'select'" :class="{ 'is-danger': !item_ok(item) }" class="select is-fullwidth">
-                <select @change="change(index, $event.target.value)" @blur="blur" :value="item" :disabled="disabled" :ref="'item_' + index">
+                <select @change="change(index, $event.target.value)" @blur="blur" :value="item" :disabled="disabled" :ref="'item_' + index"
+                        :id="index == 0 ? field_id : null" :aria-label="item_name(index)" :aria-invalid="item_ok(item) ? null : 'true'">
                   <option value=""></option>
                   <option v-for="choice in choices" :key="choice[0]" :value="choice[0]">{{ choice[1] }}</option>
                 </select>
               </div>
               <input v-else @input="change(index, $event.target.value)" @keydown.enter.prevent="add(index + 1)" @blur="blur" :value="item" :type="input_type"
                      :step="kind == 'decimal' ? (options.step || 'any') : null" :min="options.minimum ?? null" :max="options.maximum ?? null" :maxlength="options.maxlength || null"
-                     :class="[ css_class, { 'is-danger': !item_ok(item) } ]" :disabled="disabled" :placeholder="options.placeholder" class="input" :ref="'item_' + index">
+                     :class="[ css_class, { 'is-danger': !item_ok(item) } ]" :disabled="disabled" :placeholder="options.placeholder" class="input" :ref="'item_' + index"
+                     :id="index == 0 ? field_id : null" :aria-label="item_name(index)" :aria-invalid="item_ok(item) ? null : 'true'">
             </div>
             <div class="control">
-              <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.remove', 'Remove')" :disabled="disabled" @click="remove(index)"><i class="fas fa-minus"></i></button>
+              <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.remove', 'Remove')" :aria-label="$i18n.translate('scaffold', 'buttons.remove', 'Remove') + ': ' + item_name(index)" :disabled="disabled" @click="remove(index)"><i class="fas fa-minus" aria-hidden="true"></i></button>
             </div>
           </div>
           <button type="button" class="button is-small vs-input-array-add" :disabled="disabled" @click="add(items.length)">
             <i class="fas fa-plus"></i><span>{{ $i18n.translate('scaffold', 'buttons.add', 'Add') }}</span>
           </button>
         </div>
-        <div :class="{ 'has-text-danger': options.error }" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{ 'has-text-danger': options.error }" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { toInput, fromInput, display } from '../../datetime'
   import { fits } from '../../formats'
 
@@ -59,6 +63,7 @@
   const DATES = [ 'date', 'time', 'datetime' ];
 
   export default {
+    mixins: [ fieldA11y ],
     emits: [ 'batching', 'blur', 'enter', 'input', 'validation' ],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {
@@ -154,6 +159,22 @@
         this.items.splice(index, 0, '');
         this.emit();
         this.$nextTick(() => this.focus(index));
+      },
+      // "Tags 2": an item's name for a screen reader
+      item_name: function(index) {
+        return `${this.label} ${index + 1}`;
+      },
+      // the keyboard's way to move an item (its grip's arrow keys)
+      move: function(index, step) {
+        const to = index + step;
+        if (this.disabled || to < 0 || to >= this.items.length) return;
+        const [ item ] = this.items.splice(index, 1);
+        this.items.splice(to, 0, item);
+        this.emit();
+        this.$nextTick(() => {
+          const handles = this.$el.querySelectorAll('.vs-input-array-handle');
+          if (handles[to]) handles[to].focus();
+        });
       },
       remove: function(index) {
         this.items.splice(index, 1);

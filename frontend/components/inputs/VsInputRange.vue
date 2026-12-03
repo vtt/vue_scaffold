@@ -5,14 +5,14 @@
        date-times with decimals or times the end can be excluded. -->
   <div class="field is-horizontal vs-input-range">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly">{{ shown }}</span>
       <div v-else :class="{ 'is-grouped': options.batch }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -23,12 +23,14 @@
           <div :class="{ 'vs-input-range-wide': kind == 'datetime' }" class="field has-addons vs-input-range-bounds">
             <div class="control">
               <input @input="set('from', $event.target.value)" @blur="blur" :value="texts.from" :type="input_type" :step="step" :min="options.minimum ?? null" :max="options.maximum ?? null"
-                     :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_start', 'From')" class="input" ref="from">
+                     :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_start', 'From')" class="input" ref="from"
+                     :id="field_id" :aria-label="label + ': ' + $i18n.translate('scaffold', 'texts.range_start', 'From')" :aria-invalid="aria_invalid" :aria-describedby="field_id + '-help'">
             </div>
-            <div class="control vs-input-range-dash"><span class="button is-static">–</span></div>
+            <div class="control vs-input-range-dash" aria-hidden="true"><span class="button is-static">–</span></div>
             <div class="control">
               <input @input="set('to', $event.target.value)" @blur="blur" :value="texts.to" :type="input_type" :step="step" :min="options.minimum ?? null" :max="options.maximum ?? null"
-                     :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_end', 'To')" class="input" ref="to">
+                     :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_end', 'To')" class="input" ref="to"
+                     :aria-label="label + ': ' + $i18n.translate('scaffold', 'texts.range_end', 'To')" :aria-invalid="aria_invalid" :aria-describedby="field_id + '-help'">
             </div>
           </div>
           <label v-if="continuous" class="checkbox vs-input-range-exclusive">
@@ -36,16 +38,18 @@
             {{ $i18n.translate('scaffold', 'texts.range_exclude_end', 'End excluded') }}
           </label>
         </div>
-        <div :class="{ 'has-text-danger': problem || options.error }" class="help vs-description">{{ problem || options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{ 'has-text-danger': problem || options.error }" class="help vs-description">{{ problem || options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { toInput, fromInput } from '../../datetime'
   import { formatRange } from '../../ranges'
 
   export default {
+    mixins: [ fieldA11y ],
     emits: [ 'batching', 'blur', 'enter', 'input', 'validation' ],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {

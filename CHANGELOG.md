@@ -64,6 +64,11 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **Accessibility.** Labels tied to their fields, errors and help read with
+  them (`aria-describedby`, `aria-invalid`, `aria-required`), multi-part
+  fields as named groups; selects, context menus and dialogs usable from the
+  keyboard (arrows, Enter, Escape; modal dialogs keep the focus and give it
+  back); array items move with the arrow keys; icon-only buttons named.
 - **JSON editor.** A `json`/`jsonb` column listed in the config gets
   `form_ui: :json`: pretty-printed text checked as typed, parsed on save
   (invalid JSON refused), compact in lists, searched as its text. Still

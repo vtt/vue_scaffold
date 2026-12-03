@@ -1,10 +1,10 @@
 <template>
   <div v-if="options.vertical" class="field vs-input-editor-vertical">
-    <label class="label">{{ label }}</label>
+    <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <div :class="{ 'is-grouped': options.batch }" class="field">
       <div v-if="options.batch" class="control">
         <div class="select">
-          <select v-model="batched" @change="$emit('batching', batched)">
+          <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
             <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
             <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
             <option value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -19,14 +19,14 @@
   </div>
   <div v-else class="field is-horizontal vs-input-editor">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly" class="vs-input-editor-readonly">{{ value }}</span>
       <div v-else :class="{ 'is-grouped': options.batch }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -38,14 +38,16 @@
             <vs-editor @input="input" @validation="validation" :id="uuid" :value="value" :options="options" :disabled="options.disabled || (options.batch && batched != 'update')" ref="input"></vs-editor>
           </div>
         </div>
-        <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { defineAsyncComponent } from 'vue'
   export default {
+    mixins: [ fieldA11y ],
     emits: ['batching', 'blur', 'enter', 'input', 'validation'],
     components: {
       // loaded with the first form that needs it (kept out of the main bundle)

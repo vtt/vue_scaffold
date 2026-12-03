@@ -4,11 +4,11 @@
        remove it. A chosen file goes with the form when it is saved. -->
   <div class="field is-horizontal vs-input-file">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
-      <div class="field">
-        <div class="vs-input-file-current">
+      <div class="field" role="group" :aria-labelledby="field_id + '-label'" :aria-describedby="field_id + '-help'">
+        <div class="vs-input-file-current" aria-live="polite">
           <img v-if="preview" :src="preview" class="vs-input-file-preview" alt="">
           <template v-if="file">
             <a v-if="file.url && !file.data" :href="file.url" :title="$i18n.translate('scaffold', 'buttons.download', 'Download')"><i class="fas fa-paperclip"></i> {{ file.filename }}</a>
@@ -20,23 +20,25 @@
           <span v-if="removed" class="tag is-warning is-light">{{ $i18n.translate('scaffold', 'texts.file_removed', 'To be removed when saved') }}</span>
         </div>
         <div v-if="!options.readonly" class="buttons vs-input-file-buttons">
-          <input type="file" class="vs-input-file-picker" :accept="options.accept || null" :disabled="disabled" @change="choose" ref="input">
+          <input type="file" class="vs-input-file-picker" :accept="options.accept || null" :disabled="disabled" @change="choose" tabindex="-1" aria-hidden="true" ref="input">
           <button type="button" class="button is-small" :class="css_class" :disabled="disabled" @click="$refs.input.click()">
-            <i class="fas fa-upload"></i><span>{{ $i18n.translate('scaffold', 'buttons.choose_file', 'Choose a file') }}</span>
+            <i class="fas fa-upload" aria-hidden="true"></i><span>{{ $i18n.translate('scaffold', 'buttons.choose_file', 'Choose a file') }}</span>
           </button>
           <button v-if="!options.required" type="button" class="button is-small" :disabled="disabled || !file" @click="remove">
-            <i class="fas fa-times"></i><span>{{ $i18n.translate('scaffold', 'buttons.remove', 'Remove') }}</span>
+            <i class="fas fa-times" aria-hidden="true"></i><span>{{ $i18n.translate('scaffold', 'buttons.remove', 'Remove') }}</span>
           </button>
         </div>
-        <div :class="{ 'has-text-danger': problem || options.error }" class="help vs-description">{{ problem || options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{ 'has-text-danger': problem || options.error }" class="help vs-description">{{ problem || options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   import { formatSize, accepted, readFile, PREVIEWABLE } from '../../files'
 
   export default {
+    mixins: [ fieldA11y ],
     emits: [ 'batching', 'blur', 'enter', 'input', 'validation' ],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {

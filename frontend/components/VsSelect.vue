@@ -6,8 +6,10 @@
           <span v-if="options.icon" class="icon is-small is-left">
             <i :class="options.icon" class="fas"></i>
           </span>
-          <input @blur="blur('select', $event)" @focus="focus('select', $event)" @click="toggle" :value="selection_label" :disabled="ajax || disabled || options.readonly || options.is_loading" :class="css_class" class="input" type="text" ref="select" readonly>
-          <span class="icon is-small is-right">
+          <input @blur="blur('select', $event)" @focus="focus('select', $event)" @click="toggle" @keydown="key" :value="selection_label" :disabled="ajax || disabled || options.readonly || options.is_loading" :class="css_class" class="input" type="text" ref="select" readonly
+                 role="combobox" aria-haspopup="listbox" :aria-expanded="dropdown ? 'true' : 'false'" :aria-controls="list_id" :aria-activedescendant="dropdown && active != null ? list_id + '-' + active : null"
+                 :id="field_id || null" :aria-labelledby="labelled_by || null" :aria-describedby="described_by || null" :aria-invalid="validated ? null : 'true'" :aria-required="options.required ? 'true' : null">
+          <span class="icon is-small is-right" aria-hidden="true">
             <i @click="select(null, null)" :class="[ icon, show_clear && value ? 'vs-icon-event' : ''] " class="fas"></i>
           </span>
         </div>
@@ -16,10 +18,12 @@
     <div :style="{ width: options.width || '100%' }" class="dropdown-menu">
       <div class="dropdown-content" ref="dropdown">
         <div v-if="show_search" class="vs-select-searchbox">
-          <input v-model="search" @blur="blur('search', $event)" @focus="focus('search', $event)" @keyup="do_search" :placeholder="$i18n.translate('scaffold', 'select.search', 'Search')" class="input" ref="search">
+          <input v-model="search" @blur="blur('search', $event)" @focus="focus('search', $event)" @keyup="do_search" @keydown="key" :placeholder="$i18n.translate('scaffold', 'select.search', 'Search')"
+                 :aria-label="$i18n.translate('scaffold', 'select.search', 'Search')" :aria-controls="list_id" class="input" ref="search">
         </div>
-        <div class="vs-select-items">
-          <a :class="{ 'vs-select-selected': (item.value == value) }" v-for="(item,index) in sorted_items" @mousedown="select(item.value, index)" class="dropdown-item" :key="'item_' + index" :ref="'item_' + index">{{ item.label }}</a>
+        <div class="vs-select-items" role="listbox" :id="list_id">
+          <a :class="{ 'vs-select-selected': (item.value == value), 'is-active': index == active }" v-for="(item,index) in sorted_items" @mousedown="select(item.value, index)" class="dropdown-item" :key="'item_' + index" :ref="'item_' + index"
+             role="option" :id="list_id + '-' + index" :aria-selected="item.value == value ? 'true' : 'false'">{{ item.label }}</a>
           <span v-if="items.length == 0" class="dropdown-item">{{ $i18n.translate('scaffold', 'select.empty', 'No items found') }}</span>
         </div>
       </div>
@@ -30,7 +34,8 @@
 <script>
   export default {
     emits: ['blur', 'input', 'validation'],
-    props: ['disabled', 'options', 'value'],
+    // field_id, labelled_by, described_by: what ties it to its form field's label and help (VsInputSelect)
+    props: ['disabled', 'options', 'value', 'field_id', 'labelled_by', 'described_by'],
     created: function() {
       this.do_search = this.$util.debounce(() => {
         if (this.options.ajax) this.ajax_load();
@@ -54,6 +59,8 @@
         search: '',
         selection: {},
         selection_index: null,
+        active: null, // the item the arrow keys are on
+        list_id: 'vs-select-list-' + Math.random().toString(36).slice(2, 10),
         items: []
       }
     },
@@ -151,6 +158,38 @@
       focus: function(target, e) {
         this.focuses[target] = true;
         this.$refs[target].focus();
+      },
+      // the keyboard: Enter, Space or Alt+Down open it; the arrows move; Enter
+      // picks; Escape closes; Home and End go to the first and last item
+      key: function(e) {
+        const count = this.sorted_items.length;
+        if (!this.dropdown) {
+          if (e.key == 'Enter' || (e.key == ' ' && e.target === this.$refs.select) || e.key == 'ArrowDown' || e.key == 'ArrowUp') {
+            e.preventDefault();
+            this.toggle();
+            this.active = Math.max(0, this.sorted_items.findIndex((i) => i.value == this.value));
+          }
+          return;
+        }
+        const go = (index) => {
+          e.preventDefault();
+          if (count == 0) return;
+          this.active = Math.min(count - 1, Math.max(0, index));
+          this.$nextTick(() => { const el = this.$refs['item_' + this.active]; if (el && el[0]) el[0].scrollIntoView({ block: 'nearest' }); });
+        };
+        if (e.key == 'ArrowDown') go(this.active == null ? 0 : this.active + 1);
+        else if (e.key == 'ArrowUp') go(this.active == null ? count - 1 : this.active - 1);
+        else if (e.key == 'Home' && e.target === this.$refs.select) go(0);
+        else if (e.key == 'End' && e.target === this.$refs.select) go(count - 1);
+        else if (e.key == 'Enter') {
+          e.preventDefault();
+          if (this.active != null && this.sorted_items[this.active]) this.select(this.sorted_items[this.active].value, this.active);
+          this.$refs.select.focus();
+        } else if (e.key == 'Escape') {
+          e.preventDefault();
+          this.dropdown = false;
+          this.$refs.select.focus();
+        } else if (e.key == 'Tab') this.dropdown = false;
       },
       select: function(value, index) {
         this.selection_index = index;

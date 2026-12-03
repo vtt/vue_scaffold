@@ -3,20 +3,21 @@
        them keeps the same content (no remount): a form keeps what was typed,
        a list its page. -->
   <Teleport defer :to="popped ? '#vs-windows' : to">
-    <div v-show="!(win.popped && win.minimized)" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box">
+    <div v-show="!(win.popped && win.minimized)" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box"
+         :role="win.popped ? 'dialog' : null" :aria-label="win.popped ? full_title : null">
       <div v-if="win.popped" class="vs-window-bar" @pointerdown="drag_start" @dblclick="restore">
-        <button v-if="win.menu" class="vs-window-button vs-window-menu" :title="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" @pointerdown.stop="" @click.stop="win.menu($event)"><i class="fas fa-ellipsis-v"></i></button>
+        <button v-if="win.menu" class="vs-window-button vs-window-menu" :title="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" :aria-label="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" @pointerdown.stop="" @click.stop="win.menu($event)"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></button>
         <span class="vs-window-title" :title="full_title">{{ full_title }}</span>
-        <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.minimize', 'Minimize')" @pointerdown.stop="" @click="minimize"><i class="fas fa-window-minimize"></i></button>
-        <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :disabled="!restorable" @pointerdown.stop="" @click="restore"><i class="fas fa-window-restore"></i></button>
-        <button class="vs-window-button vs-window-close" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @pointerdown.stop="" @click="$emit('close')"><i class="fas fa-times"></i></button>
+        <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.minimize', 'Minimize')" :aria-label="$i18n.translate('scaffold', 'buttons.minimize', 'Minimize')" @pointerdown.stop="" @click="minimize"><i class="fas fa-window-minimize" aria-hidden="true"></i></button>
+        <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :aria-label="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :disabled="!restorable" @pointerdown.stop="" @click="restore"><i class="fas fa-window-restore" aria-hidden="true"></i></button>
+        <button class="vs-window-button vs-window-close" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" @pointerdown.stop="" @click="$emit('close')"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <div :class="{ 'vs-window-body': win.popped }" ref="body"><slot></slot></div>
       <div v-if="win.popped && win.desktop" class="vs-window-resize" @pointerdown.stop="resize_start"></div>
     </div>
   </Teleport>
   <Teleport v-if="win.popped && win.minimized" to="#vs-taskbar">
-    <a class="vs-taskbar-item" :title="full_title" @click="unminimize"><i class="fas fa-window-maximize"></i> {{ full_title }}</a>
+    <a class="vs-taskbar-item" :title="full_title" @click="unminimize" role="button" tabindex="0" @keydown.enter.prevent="unminimize" @keydown.space.prevent="unminimize"><i class="fas fa-window-maximize"></i> {{ full_title }}</a>
   </Teleport>
 </template>
 

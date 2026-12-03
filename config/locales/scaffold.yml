@@ -30,6 +30,7 @@ en:
       menu: Menu
       minimize: Minimize
       move: Drag to move
+      move_item: Move (arrow keys)
       popout: Pop out
       remove: Remove
       reset: Reset
@@ -152,6 +153,9 @@ en:
       label: Theme
     texts:
       file_chosen: To be saved
+      hours: Hours
+      minutes: Minutes
+      seconds: Seconds
       range_end: To
       range_exclude_end: End excluded
       range_exclusive: (end excluded)

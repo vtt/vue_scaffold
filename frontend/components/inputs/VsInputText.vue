@@ -1,10 +1,10 @@
 <template>
   <div v-if="options.vertical" class="field vs-input-text-vertical">
-    <label class="label">{{ label }}</label>
+    <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <div :class="{ 'is-grouped': options.batch }" class="field">
       <div v-if="options.batch" class="control">
         <div class="select">
-          <select v-model="batched" @change="$emit('batching', batched)">
+          <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
             <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
             <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
             <option value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -13,20 +13,20 @@
       </div>
       <div class="control is-expanded">
         <label v-if="options.readonly">{{ value }}</label>
-        <textarea v-else @blur="blur" @input="input" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" ref="input"></textarea>
+        <textarea v-else @blur="blur" @input="input" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input"></textarea>
       </div>
     </div>
   </div>
   <div v-else class="field is-horizontal vs-input-text">
     <div class="field-label is-normal">
-      <label class="label">{{ label }}</label>
+      <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     </div>
     <div class="field-body">
       <span v-if="options.readonly" class="vs-input-text-readonly">{{ value }}</span>
       <div v-else :class="{ 'is-grouped': options.batch }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
-            <select v-model="batched" @change="$emit('batching', batched)">
+            <select v-model="batched" @change="$emit('batching', batched)" :aria-label="$i18n.translate('scaffold', 'batch.label', 'Batch') + ': ' + label">
               <option value="">{{ $i18n.translate('scaffold', 'batch.ignore', 'Ignore') }}</option>
               <option value="update">{{ $i18n.translate('scaffold', 'batch.update', 'Update') }}</option>
               <option v-if="!options.required" value="nullify">{{ $i18n.translate('scaffold', 'batch.nullify', 'Nullify') }}</option>
@@ -35,16 +35,18 @@
         </div>
         <div class="control is-expanded">
           <div class="control">
-            <textarea @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" ref="input"></textarea>
+            <textarea @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input"></textarea>
           </div>
         </div>
-        <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
+        <div :id="field_id + '-help'" :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>
       </div>
     </div>
   </div>
 </template>
 <script>
+  import { fieldA11y } from '../../a11y'
   export default {
+    mixins: [ fieldA11y ],
     emits: ['batching', 'blur', 'enter', 'input', 'validation'],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
     data: function () {

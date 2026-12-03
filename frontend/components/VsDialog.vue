@@ -1,11 +1,11 @@
 <template>
-  <div class="vs-dialog modal is-active">
+  <div class="vs-dialog modal is-active" @keydown.esc.stop="escape" @keydown.tab="trap">
     <div class="modal-background"></div>
-    <div class="modal-card" :style="{ width: data.width }">
+    <div class="modal-card" :style="{ width: data.width }" role="dialog" aria-modal="true" :aria-labelledby="title_id" tabindex="-1" ref="card">
       <template v-if="data.components">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" v-html="data.label"></p>
-          <button @click="$emit('close')" class="delete"></button>
+          <p class="modal-card-title noselection" :id="title_id" v-html="data.label"></p>
+          <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
           <template v-for="(component,index) in data.components" :key="'component_' + index">
@@ -18,8 +18,8 @@
       </template>
       <template v-else-if="data.promise">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" v-html="data.label"></p>
-          <button @click="close" class="delete"></button>
+          <p class="modal-card-title noselection" :id="title_id" v-html="data.label"></p>
+          <button @click="close" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
           <slot>
@@ -32,12 +32,12 @@
       </template>
       <template v-else-if="data.text">
         <div class="modal-content">
-          <div class="message" :class="data.css_class">
+          <div class="message" :class="data.css_class" role="alertdialog" :aria-describedby="title_id + '-text'">
             <header class="message-header">
-              <p v-html="data.label"></p>
-              <button @click="$emit('close')" class="delete"></button>
+              <p :id="title_id" v-html="data.label"></p>
+              <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
             </header>
-            <div class="message-body" v-html="local_times(data.text)"></div>
+            <div class="message-body" :id="title_id + '-text'" v-html="local_times(data.text)"></div>
           </div>
         </div>
       </template>
@@ -59,10 +59,13 @@ import VsInput from './VsInput.vue'
       }
     },
     data: function () {
-      return {}
+      return {
+        title_id: 'vs-dialog-title-' + Math.random().toString(36).slice(2, 10),
+        returning: null // where the focus was: it goes back there on closing
+      }
     },
     unmounted: function() {
-      // document.documentElement.style.cssText = "overflow: auto";
+      if (this.returning && document.contains(this.returning)) this.returning.focus();
     },
     computed: {
       buttons: function() {
@@ -75,6 +78,25 @@ import VsInput from './VsInput.vue'
       }
     },
     methods: {
+      // what Tab moves between, inside the dialog
+      focusables: function() {
+        if (!this.$el || !this.$el.querySelectorAll) return [];
+        return Array.from(this.$el.querySelectorAll('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+          .filter((el) => !el.closest('[aria-hidden="true"]') && (!el.checkVisibility || el.checkVisibility()));
+      },
+      // Tab stays in the dialog (aria-modal): from the last back to the first
+      trap: function(e) {
+        const items = this.focusables();
+        if (items.length == 0) return;
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      },
+      // Escape closes it, as its × does
+      escape: function(e) {
+        if (this.data.promise) this.close(e);
+        else this.$emit('close');
+      },
       // <time datetime="..."> from the server (it doesn't know the browser's
       // time zone): shown in local time, as the lists show date-times
       local_times: function(text) {
@@ -152,7 +174,12 @@ import VsInput from './VsInput.vue'
       }
     },
     mounted: function() {
-      // document.documentElement.style.cssText = "overflow: hidden";
+      // the focus moves into the dialog: its first field or button
+      this.returning = document.activeElement;
+      this.$nextTick(() => {
+        const first = this.focusables()[0];
+        (first || this.$refs.card)?.focus();
+      });
     }
   }
 </script>
