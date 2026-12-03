@@ -74,17 +74,15 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     I18n.available_locales = locales
   end
 
-  test "an app's setting with no description shows the translation of its key (configuration.descriptions.<name>)" do
-    I18n.backend.store_translations(:en, configuration: { descriptions: { mail_host: 'Host name of the mail server.' } })
+  test "a setting with no description shows the translation of its key (configuration.descriptions.<name>: an app's own in its locale files)" do
     sign_in(data.admin)
-    setting = VueScaffold::Configuration.create!(name: 'mail_host', category: 'string', value: 'mx.example.org')
+    setting = VueScaffold::Configuration.find_by!(name: 'session_timeout')
+    setting.update_columns(description: nil) # (as an app's setting with a translation in its locale files)
     listed = items(scaffold(:get, '/en/configurations', { _pagination_: { page: 1, size: 100 } })).find { |i| i['id'] == setting.id }
-    assert_equal 'Host name of the mail server.', listed.dig('description', 'value')
+    assert_match(/\AMinutes without activity/, listed.dig('description', 'value'))
     field = scaffold(:get, "/en/configurations/#{setting.id}/edit").body.dig('_panel_', 'components').find { |c| c['column'] == 'description' }
-    assert_equal 200, scaffold(:put, "/en/configurations/#{setting.id}", { description: field['value'], lock_version: setting.lock_version }).status
+    assert_equal 200, scaffold(:put, "/en/configurations/#{setting.id}", { description: field['value'], lock_version: setting.reload.lock_version }).status
     assert_nil setting.reload.description # saved unchanged: still none, still translated
-  ensure
-    I18n.backend.reload!
   end
 end
 

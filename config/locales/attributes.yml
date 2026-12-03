@@ -1,0 +1,145 @@
+# Column names: those many models share (attributes.<column>, which Rails
+# also uses for an app's own models), then the gem's models' own
+# (activerecord.attributes.<model>.<column>). The English is what Rails
+# would show anyway; other languages translate it.
+---
+en:
+  attributes:
+    audits: Audits
+    children: Children
+    code: Code
+    content: Content
+    created_at: Created at
+    created_by: Created by
+    description: Description
+    email: Email
+    enabled: Enabled
+    group: Group
+    icon: Icon
+    id: Id
+    key: Key
+    label: Label
+    language: Language
+    login: Login
+    message: Message
+    name: Name
+    order: Order
+    parent: Parent
+    permissions: Permissions
+    public: Public
+    role: Role
+    text: Text
+    title: Title
+    updated_at: Updated at
+    updated_by: Updated by
+    user: User
+    value: Value
+    version: Version
+  activerecord:
+    attributes:
+      user:
+        admin: Admin
+        comments: Comments
+        force_password_change: Force password change
+        immutable: Immutable
+        memberships: Memberships
+        password: Password
+        password_confirmation: Password confirmation
+        picture: Picture
+      group:
+        memberships: Memberships
+      permission:
+        item: Item
+        item_type: Item type
+        permissible: Permissible
+      session:
+        client: Client
+        ip_address: IP address
+        url: Url
+      language:
+        english_name: English name
+        translations: Translations
+      menu:
+        display: Display
+        history: History
+        i18n: I18n
+        link: Link
+        link_confirm: Link confirm
+        link_method: Link method
+      comment:
+        commentable: Commentable
+      audit:
+        api: API
+        ip_address: IP address
+        item: Item
+        item_type: Item type
+vi:
+  attributes:
+    audits: Nhật ký thay đổi
+    children: Mục con
+    code: Mã
+    content: Nội dung
+    created_at: Ngày tạo
+    created_by: Người tạo
+    description: Mô tả
+    email: Email
+    enabled: Kích hoạt
+    group: Nhóm
+    icon: Biểu tượng
+    id: ID
+    key: Khóa
+    label: Nhãn
+    language: Ngôn ngữ
+    login: Tên đăng nhập
+    message: Thông điệp
+    name: Tên
+    order: Thứ tự
+    parent: Mục cha
+    permissions: Quyền
+    public: Công khai
+    role: Vai trò
+    text: Nội dung
+    title: Tiêu đề
+    updated_at: Ngày cập nhật
+    updated_by: Người cập nhật
+    user: Người dùng
+    value: Giá trị
+    version: Phiên bản
+  activerecord:
+    attributes:
+      user:
+        admin: Quản trị viên
+        comments: Bình luận
+        force_password_change: Buộc đổi mật khẩu
+        immutable: Cố định
+        memberships: Nhóm tham gia
+        password: Mật khẩu
+        password_confirmation: Xác nhận mật khẩu
+        picture: Ảnh
+      group:
+        memberships: Thành viên
+      permission:
+        item: Đối tượng
+        item_type: Loại đối tượng
+        permissible: Phạm vi
+      session:
+        client: Trình duyệt
+        ip_address: Địa chỉ IP
+        url: URL
+      language:
+        english_name: Tên tiếng Anh
+        translations: Bản dịch
+      menu:
+        display: Hiển thị
+        history: Lịch sử
+        i18n: Khóa dịch
+        link: Liên kết
+        link_confirm: Xác nhận liên kết
+        link_method: Phương thức liên kết
+      comment:
+        commentable: Đối tượng
+      audit:
+        api: API
+        ip_address: Địa chỉ IP
+        item: Đối tượng
+        item_type: Loại đối tượng

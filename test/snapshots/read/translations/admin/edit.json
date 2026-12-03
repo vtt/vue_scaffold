@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Ready form to edit translation 'en : activerecord.attributes.audit.children'",
+  "status_text": "Ready form to edit translation 'en : activerecord.attributes.audit.api'",
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
@@ -46,7 +46,7 @@
           "batched": null,
           "column": "key",
           "label": "Key",
-          "value": "activerecord.attributes.audit.children",
+          "value": "activerecord.attributes.audit.api",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -61,7 +61,7 @@
           "batched": null,
           "column": "value",
           "label": "Value",
-          "value": "Details",
+          "value": "API",
           "ui": "text",
           "options": {
             "placeholder": "",

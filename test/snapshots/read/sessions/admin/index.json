@@ -78,7 +78,7 @@
         "columns": {
           "ip_address": {
             "css_class": "vs-center",
-            "label": "Ip address",
+            "label": "IP address",
             "options": {},
             "ui": "string",
             "sortable": true
