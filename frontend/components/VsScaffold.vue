@@ -1765,6 +1765,9 @@ table tr > td.vs-center {
    rest (tables, not phone cards) */
 @media screen and (min-width: 769px) {
   table tr > th.vs-image, table tr > td.vs-image { width: 1px; white-space: nowrap }
+  /* the picture in the middle of its cell, across and down */
+  table tr > td.vs-image { text-align: center }
+  table tr > td.vs-image .vs-output-file-image { display: block; margin: 0 auto }
 }
 .vs-wrap { word-break: break-all }
 .vs-text-width { max-width: 175px }

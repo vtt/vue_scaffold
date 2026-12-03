@@ -48,7 +48,8 @@ columns: {
   size, a larger one is scaled down to fit (its proportions kept, never
   cropped).
   The column is only as wide as its pictures and its heading (label and
-  sort caret, always whole) need; the other columns share the rest.
+  sort caret, always whole) need, each picture in the middle of its cell;
+  the other columns share the rest.
   A record without a file, or whose file is not an image shown in the page,
   gets a "no image" picture (`placeholder: '/images/nobody.png'` for another).
   The list loads each picture whole (at most `max_size`, so keep it small
