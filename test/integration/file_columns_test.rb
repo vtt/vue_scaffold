@@ -22,8 +22,8 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ 'file', 'file' ], columns['contract'].values_at('form_ui', 'ui').map(&:to_s)
     assert_equal({ 'storage' => 'binary', 'max_size' => 1.megabyte, 'accept' => '.pdf,image/*' }, columns['contract']['options'].slice('storage', 'max_size', 'accept'))
     assert_equal [ 'base64', 10.megabytes ], columns['photo']['options'].values_at('storage', 'max_size')
-    assert_not columns['contract'].key?('search_sql')
-    assert_not_includes Gadget.vs_normalized_config.dig('search', 'columns').map(&:to_s), 'contract'
+    assert_equal 'file', columns['contract']['search_ui'].to_s # has a file, or none (TypedSearchTest)
+    assert_not_includes Gadget.vs_normalized_config.dig('search', 'text').map(&:to_s), 'photo' # never as text
     assert_not columns['photo']['sortable']
   end
 

@@ -112,12 +112,18 @@ en:
       equals: Equals
       gt: ">"
       gte: ">="
+      has_file: Has a file
+      has_item: Has item
       is_null: Is null
       is_not_null: Is not null
       lt: "<"
       lte: "<="
+      no_file: No file
       not_contains: Not contains
       not_equals: Not equals
+      not_has_item: Has no item
+      range_contains: Contains
+      range_overlaps: Overlaps
     sorting:
       default: Default sorting
       default_note: default

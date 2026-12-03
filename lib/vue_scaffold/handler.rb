@@ -175,7 +175,7 @@ module VueScaffold
             searched = search_joins(searched, k)
             enum = @model.defined_enums[k] if @model.respond_to?(:defined_enums)
             v = v.merge('value1' => enum[v['value1']].to_s) if enum&.key?(v['value1'].to_s) # an enum's key: the value stored
-            searched = search_condition(searched, search_sql_for(k), v, @config['columns'][k]['search_ui'].to_s)
+            searched = typed_search_condition(searched, k, v) || search_condition(searched, search_sql_for(k), v, @config['columns'][k]['search_ui'].to_s)
             searching = true
           end
         end
@@ -1167,6 +1167,54 @@ module VueScaffold
         operator = { 'eq' => '=', 'gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=' }[v['operator']]
         query.where("#{sql} #{operator} ?", search_value(ui, value1, upper: %w[gt lte].include?(v['operator'])))
       else query
+      end
+    end
+
+    # Searches of their own: a range (contains a value, overlaps a span), an
+    # array (has an item), a file (has one, or none); nil for the others.
+    def typed_search_condition(query, col, v)
+      ui = @config['columns'][col]['search_ui'].to_s
+      return nil unless %w[range array file].include?(ui) && @model.columns_hash.key?(col)
+      options = @config['columns'][col]['options'] || {}
+      column = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(col)}"
+      operator = v['operator'].to_s
+      return query.where("#{column} IS NULL") if operator == 'is_null'
+      return query.where("#{column} IS NOT NULL") if operator == 'is_not_null'
+      return query if ui == 'file'
+      value1, value2 = v['value1'].to_s, v['value2'].to_s
+      kind = ui == 'range' ? options['range_of'].to_s : options['array_of'].to_s
+      bound_ui = { 'integer' => 'number', 'decimal' => 'number', 'date' => 'date', 'datetime' => 'datetime' }[kind]
+      bound = ->(text, upper: false) { bound_ui ? search_value(bound_ui, text, upper: upper) : text }
+      valid = ->(text) { !bound_ui || search_value?(bound_ui, text) }
+      if ui == 'range'
+        subtype = { 'int4range' => 'integer', 'int8range' => 'bigint', 'numrange' => 'numeric', 'daterange' => 'date', 'tsrange' => 'timestamp', 'tstzrange' => 'timestamptz' }[@model.columns_hash[col].sql_type]
+        return query unless subtype
+        case operator
+        when 'range_contains'
+          return query unless valid.(value1)
+          return query.where("#{column} && #{@model.columns_hash[col].sql_type}(?::#{subtype}, ?::#{subtype}, '[]')", bound.(value1), bound.(value1, upper: true)) if kind == 'datetime' # (its minute)
+          query.where("#{column} @> ?::#{subtype}", bound.(value1))
+        when 'range_overlaps'
+          from = valid.(value1) && value1.present? ? bound.(value1) : nil
+          to = valid.(value2) && value2.present? ? bound.(value2, upper: true) : nil
+          return query if from.nil? && to.nil?
+          query.where("#{column} && #{@model.columns_hash[col].sql_type}(?::#{subtype}, ?::#{subtype}, '[]')", from, to)
+        else query
+        end
+      else # an array
+        case operator
+        when 'has_item'
+          return query unless value1.present? && valid.(value1)
+          if kind == 'datetime' # an item in that minute
+            query.where("EXISTS (SELECT 1 FROM unnest(#{column}) AS item WHERE item >= ? AND item <= ?)", bound.(value1), bound.(value1, upper: true))
+          else
+            query.where("? = ANY (#{column})", bound.(value1))
+          end
+        when 'not_has_item'
+          return query unless value1.present? && valid.(value1)
+          query.where("NOT (? = ANY (COALESCE(#{column}, '{}')))", bound.(value1))
+        else search_condition(query, search_sql_for(col), v, 'string') # contains, begins with, ...: its items as text
+        end
       end
     end
 

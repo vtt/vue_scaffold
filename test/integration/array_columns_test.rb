@@ -12,7 +12,7 @@ class ArrayColumnsTest < ScaffoldTestCase
     field = scaffold(:get, "/en/tasks/#{task.id}/edit").body.dig('_panel_', 'components').find { |c| c['column'] == 'labels' }
     assert_equal [ 'array', [ 'urgent' ], 'string' ], [ field['ui'], field['value'], field.dig('options', 'array_of') ]
     config = scaffold(:get, '/en/tasks').body.dig('_scaffold_', 'config', 'columns', 'labels')
-    assert_equal [ 'array', 'string' ], [ config['ui'], config['search_ui'] ] # list cells as tags; searched as text
+    assert_equal [ 'array', 'array' ], [ config['ui'], config['search_ui'] ] # list cells as tags; searched by item, or as text
   end
 
   test 'saves the list, without blank items' do

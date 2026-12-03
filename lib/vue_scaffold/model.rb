@@ -386,7 +386,7 @@ module VueScaffold
               # date or date-time picker, a select of an enum's values, text
               # with a format), searched as text
               config['columns'][k]['form_ui'] = :array
-              config['columns'][k]['search_ui'] ||= :string
+              config['columns'][k]['search_ui'] ||= :array # has an item; contains (its items as text)
               options = (config['columns'][k]['options'] ||= {})
               options['array_of'] ||= VueScaffold::Model.array_item_kind(type)
               if v.type == :enum
@@ -428,7 +428,7 @@ module VueScaffold
             if VueScaffold::Model::RANGE_TYPES.key?(v.type) && !v.array && !config['columns'][k].key?('form_ui')
               # a range: from and to (either open), of numbers, dates or date-times
               config['columns'][k]['form_ui'] = :range
-              config['columns'][k]['search_ui'] ||= :string # its text: [1,11)
+              config['columns'][k]['search_ui'] ||= :range # contains a value, overlaps a span
               column_options.call['range_of'] ||= VueScaffold::Model::RANGE_TYPES[v.type]
             end
             if %i[bit bit_varying].include?(v.type) && !v.array
@@ -483,7 +483,6 @@ module VueScaffold
                 :string
               end
             end
-            config['columns'][k].delete('search_ui') if config['columns'][k]['form_ui'].to_s == 'file'
           end
           # setup association columns information
           model.reflect_on_all_associations.each do |assoc|
@@ -567,9 +566,9 @@ module VueScaffold
               config['search']['text'] << col if config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql') && [:string, :text].include?(config['columns'][col.to_s]['type'])
             end
           end
-          # files are never searched
+          # files are searched by having one or not, never as text
           file_columns = config['columns'].filter_map { |col, data| col if data['form_ui'].to_s == 'file' }
-          %w[columns optional_columns text].each { |k| config['search'][k] = config['search'][k].reject { |c| file_columns.include?(c.to_s) } if config['search'][k].is_a?(Array) }
+          config['search']['text'] = config['search']['text'].reject { |c| file_columns.include?(c.to_s) } if config['search']['text'].is_a?(Array)
           # merging with configurations from the model's scaffold features
           config = self.vs_config_merge(config) rescue config
           config['create']['columns'] = config['create']['columns'].map(&:to_s).uniq

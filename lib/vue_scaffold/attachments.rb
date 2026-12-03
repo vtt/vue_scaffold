@@ -150,7 +150,7 @@ module VueScaffold::Attachments
     limit = VueScaffold.config.attachment_max_size.to_i
     options['max_size'] = [ (options['max_size'] || limit).to_i, limit ].min
     config['ui'] ||= :file
-    config.delete('search_sql') # not searched (nor in the text search)
+    config['search_ui'] = :file # has a file, or none (never as text)
     config['sortable'] = false
   end
 

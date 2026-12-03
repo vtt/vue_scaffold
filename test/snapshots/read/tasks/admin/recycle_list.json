@@ -138,7 +138,7 @@
             "array": true,
             "required": true,
             "sortable": true,
-            "search_ui": "string",
+            "search_ui": "array",
             "options": {
               "array_of": "string",
               "placeholder": "",

@@ -101,32 +101,32 @@
                     </div>
                   </div>
                   <div class="field is-grouped is-grouped-multiline">
-                    <div class="control">
-                      <div v-if="scaffold.config.columns[col].search_ui == 'checkbox'" class="select is-fullwidth">
+                    <div v-if="search_kind(col) != 'none'" class="control">
+                      <div v-if="search_kind(col) == 'checkbox'" class="select is-fullwidth">
                         <select v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0">
                           <option value="">{{ $i18n.translate('scaffold', 'select.placeholder', '- select -') }}</option>
                           <option value="true">{{ $i18n.translate('scaffold', 'texts.true', 'True') }}</option>
                           <option value="false">{{ $i18n.translate('scaffold', 'texts.false', 'False') }}</option>
                         </select>
                       </div>
-                      <div v-else-if="scaffold.config.columns[col].search_ui == 'select'" class="select is-fullwidth">
+                      <div v-else-if="search_kind(col) == 'select'" class="select is-fullwidth">
                         <select v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0">
                           <option value="">{{ $i18n.translate('scaffold', 'select.placeholder', '- select -') }}</option>
-                          <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="value">{{ label }}</option>
+                          <option v-for="choice in search_choices(col)" :value="choice[0]" :key="choice[0]">{{ choice[1] }}</option>
                         </select>
                       </div>
-                      <vs-duration v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                      <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="scaffold.config.columns[col].search_ui == 'number' ? 'number' : 'text'">
+                      <vs-duration v-else-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
+                      <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
+                      <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
+                      <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
+                      <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                     </div>
-                    <div v-if="searching.columns[col].operator == 'between'" class="control">
-                      <vs-duration v-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
-                      <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                      <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="scaffold.config.columns[col].search_ui == 'number' ? 'number' : 'text'">
+                    <div v-if="['between', 'range_overlaps'].includes(searching.columns[col].operator)" class="control">
+                      <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
+                      <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
+                      <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
+                      <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
+                      <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                     </div>
                   </div>
                 </div>
@@ -150,32 +150,32 @@
                       </div>
                     </div>
                     <div class="field is-grouped is-grouped-multiline">
-                      <div class="control">
-                        <div v-if="scaffold.config.columns[col].search_ui == 'checkbox'" class="select is-fullwidth">
+                      <div v-if="search_kind(col) != 'none'" class="control">
+                        <div v-if="search_kind(col) == 'checkbox'" class="select is-fullwidth">
                           <select v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0">
                             <option value="">{{ $i18n.translate('scaffold', 'select.placeholder', '- select -') }}</option>
                             <option value="true">{{ $i18n.translate('scaffold', 'texts.true', 'True') }}</option>
                             <option value="false">{{ $i18n.translate('scaffold', 'texts.false', 'False') }}</option>
                           </select>
                         </div>
-                        <div v-else-if="scaffold.config.columns[col].search_ui == 'select'" class="select is-fullwidth">
+                        <div v-else-if="search_kind(col) == 'select'" class="select is-fullwidth">
                           <select v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0">
                             <option value="">{{ $i18n.translate('scaffold', 'select.placeholder', '- select -') }}</option>
-                            <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="'search_select_option_' + value">{{ label }}</option>
+                            <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="'search_select_option_' + value">{{ choice[1] }}</option>
                           </select>
                         </div>
-                        <vs-duration v-else-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                        <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="scaffold.config.columns[col].search_ui == 'number' ? 'number' : 'text'">
+                        <vs-duration v-else-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
+                        <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
+                        <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
+                        <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
+                        <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                       </div>
-                      <div v-if="searching.columns[col].operator == 'between'" class="control">
-                        <vs-duration v-if="scaffold.config.columns[col].search_ui == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
-                        <input v-else-if="scaffold.config.columns[col].search_ui == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                        <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="scaffold.config.columns[col].search_ui == 'number' ? 'number' : 'text'">
+                      <div v-if="['between', 'range_overlaps'].includes(searching.columns[col].operator)" class="control">
+                        <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
+                        <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
+                        <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
+                        <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
+                        <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                       </div>
                     </div>
                   </div>
@@ -644,15 +644,17 @@
             value2 = null;
           }
           else if (search_col['value1'] == '') continue;
-          else if (this.scaffold.config.columns[col].search_ui == 'datetime') {
+          else if (this.search_kind(col) == 'datetime') {
             if (value1 && value1.length > 0) value1 = new Date(value1);
             if (value2 && value2.length > 0) value2 = new Date(value2);
           }
-          else if (this.scaffold.config.columns[col].search_ui == 'select') {
-            value1 = this.scaffold.config.columns[col].options.select[value1];
-            value2 = null;
+          else if (this.search_kind(col) == 'select') {
+            const choice = this.search_choices(col).find((c) => String(c[0]) == String(value1));
+            value1 = choice ? choice[1] : value1;
+            if (search_col['operator'] != 'range_overlaps') value2 = null;
           }
-          params.push({ label: this.scaffold.config.columns[col].label, operator: this.$i18n.translate('scaffold', 'search.' + search_col['operator']).toLowerCase(), value1: value1, value2: value2 });
+          const op = this.search_operators(col).find((o) => o.value == search_col['operator']); // (its label as the column offers it: "has a file")
+          params.push({ label: this.scaffold.config.columns[col].label, operator: (op ? op.label : this.$i18n.translate('scaffold', 'search.' + search_col['operator'], search_col['operator'])).toLowerCase(), value1: value1, value2: value2 });
         }
         return params;
       },
@@ -1115,7 +1117,7 @@
         const columns = {};
         for (const col in this.searching.columns) {
           const condition = Object.assign({}, this.searching.columns[col]);
-          if ((this.scaffold.config.columns[col] || {}).search_ui == 'datetime') {
+          if (this.search_kind(col) == 'datetime') {
             for (const key of [ 'value1', 'value2' ]) {
               const date = condition[key] ? new Date(condition[key]) : null;
               if (date && !isNaN(date)) condition[key] = date.toISOString();
@@ -1189,9 +1191,40 @@
           if (response.data && response.data._preferences_) this.scaffold.preferences = response.data._preferences_;
         }).catch((error) => { this.scaffold.preferences = before; });
       },
+      // the input a search value gets: a column's own (checkbox, select,
+      // number, date, ...), a range's bounds, an array's items (for Has item;
+      // text for Contains), none for a file
+      search_kind: function(col) {
+        const column = this.scaffold.config.columns[col] || {};
+        const options = column.options || {};
+        const operator = (this.searching.columns[col] || {}).operator;
+        const typed = { integer: 'number', decimal: 'number', date: 'date', datetime: 'datetime', time: 'time', select: 'select' };
+        if (column.search_ui == 'file') return 'none';
+        if (column.search_ui == 'range') return typed[options.range_of] || 'number';
+        if (column.search_ui == 'array') return [ 'has_item', 'not_has_item' ].includes(operator) ? (typed[options.array_of] || 'text') : 'text';
+        return column.search_ui;
+      },
+      // a select's choices as [ value, label ] (options.select: an object or pairs)
+      search_choices: function(col) {
+        const select = (this.scaffold.config.columns[col].options || {}).select || {};
+        return Array.isArray(select) ? select : Object.entries(select);
+      },
       search_operators: function(col) {
         var operators = [];
-        if (['checkbox', 'select'].indexOf(this.scaffold.config.columns[col].search_ui) >= 0) {
+        const ui = this.scaffold.config.columns[col].search_ui;
+        if (ui == 'file') { // has a file, or none
+          operators.push({ value: 'is_not_null', label: this.$i18n.translate('scaffold', 'search.has_file', 'Has a file') });
+          operators.push({ value: 'is_null', label: this.$i18n.translate('scaffold', 'search.no_file', 'No file') });
+          return operators;
+        } else if (ui == 'range') { // a value in it, a span it overlaps
+          operators.push({ value: 'range_contains', label: this.$i18n.translate('scaffold', 'search.range_contains', 'Contains') });
+          operators.push({ value: 'range_overlaps', label: this.$i18n.translate('scaffold', 'search.range_overlaps', 'Overlaps') });
+        } else if (ui == 'array') { // an item; or its items as text
+          operators.push({ value: 'has_item', label: this.$i18n.translate('scaffold', 'search.has_item', 'Has item') });
+          operators.push({ value: 'not_has_item', label: this.$i18n.translate('scaffold', 'search.not_has_item', 'Has no item') });
+          operators.push({ value: 'contains', label: this.$i18n.translate('scaffold', 'search.contains', 'Contains') });
+          operators.push({ value: 'not_contains', label: this.$i18n.translate('scaffold', 'search.not_contains', 'Not contains') });
+        } else if (['checkbox', 'select'].indexOf(this.scaffold.config.columns[col].search_ui) >= 0) {
           operators.push({ value: 'equals', label: this.$i18n.translate('scaffold', 'search.equals', 'Equals') });
           operators.push({ value: 'not_equals', label: this.$i18n.translate('scaffold', 'search.not_equals', 'Not equals') });
         } else if (['number', 'date', 'datetime', 'duration', 'time'].indexOf(this.scaffold.config.columns[col].search_ui) >= 0) {
