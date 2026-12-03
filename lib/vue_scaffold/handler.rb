@@ -328,18 +328,41 @@ module VueScaffold
       respond(@json, :ok)
     end
 
-    # A file column's file (AttachmentsController, over HTTP): the record's
-    # read permission and the column's, for a column the screens show.
+    # A file column's file, over HTTP (AttachmentsController): GET the file
+    # (the record's read permission and the column's), POST/PUT a new one
+    # (multipart "file", or { filename, data } in base64), DELETE it (the
+    # record's update permission and the column's). An optional lock_version
+    # guards against changes in between (409).
     def action_attachment
       col = params['column'].to_s
-      return halt(:not_found) unless @record && VueScaffold::Attachments.column?(@model, col)
-      return halt(:not_found) unless %w[list show create update].any? { |k| (@config.dig(k, 'columns') || []).map(&:to_s).include?(col) }
+      return halt(:not_found) unless @record && VueScaffold::Attachments.column?(@model, col) && !@model.vs_secret_columns.include?(col)
+      return attachment_change(col) unless @verb == 'GET'
       return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
       return unauthorized if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
       data = VueScaffold::Attachments.bytes(@record, col)
       return halt(:not_found) unless data
       info = VueScaffold::Attachments.info(@record, col)
       respond({ '_attachment_' => { 'data' => data, 'filename' => info['filename'], 'content_type' => info['content_type'] } }, :ok)
+    end
+
+    def attachment_change(col)
+      return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
+      return unauthorized if @model.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'update', col)
+      upload = @verb == 'DELETE' ? :remove : VueScaffold::Attachments.upload(params['file'])
+      upload = :missing if upload == :keep || (upload == :remove && @verb != 'DELETE') # an upload without a file
+      return format_refused(nil) if format_errors({}, { col => upload }).any?
+      if params['lock_version'].present? && @record.respond_to?(:lock_version) && @record.lock_version != params['lock_version'].to_i
+        return respond({ 'lock_version' => @record.lock_version, 'errors' => { col => [ I18n.t('scaffold.errors.files.changed') ] } }, :conflict)
+      end
+      VueScaffold::Attachments.assign(@record, col, upload)
+      return unauthorized if unreadable_parent?(@record)
+      if @record.save
+        respond({ 'column' => col, 'file' => VueScaffold::Attachments.info(@record, col), 'lock_version' => @record.try(:lock_version) }.compact, :ok)
+      else
+        respond({ 'errors' => @record.errors }, :not_acceptable)
+      end
+    rescue ActiveRecord::StaleObjectError
+      respond({ 'lock_version' => @record.reload.lock_version, 'errors' => { col => [ I18n.t('scaffold.errors.files.changed') ] } }, :conflict)
     end
 
     def action_new

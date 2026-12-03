@@ -719,11 +719,9 @@ columns: {
   message under the field). A form sends a new file over the WebSocket in
   base64, a third larger than the file; a WebSocket message is at most 64 MB.
 - Lists show the file's name and size, read from the database without
-  loading the file. Downloads are HTTP:
-  `GET <record path>/attachment?column=contract`, with the record's read
-  permission and the column's. Only PNG, JPEG, GIF, WebP and AVIF images are
-  ever shown in the page (`&inline=1`, the form's preview); everything else
-  is a download, served sandboxed.
+  loading the file. Downloads are HTTP (below). Only PNG, JPEG, GIF, WebP
+  and AVIF images are ever shown in the page (`&inline=1`, the form's
+  preview); everything else is a download, served sandboxed.
 - File columns are never searched, sorted or batch-edited.
 - The audit trail keeps `bytea` values in base64 (a file in a `text` column
   is base64 already) and `__vs_data__` with the row, so restoring a version
@@ -733,6 +731,56 @@ columns: {
 - Exports carry `bytea` in base64 and the files' entries of `__vs_data__`
   (nothing else of it). An import keeps them; `created_by`/`updated_by` are
   the importer's.
+
+**Files over HTTP, for the app's own pages and programs.** The same
+endpoint the gem's screens download from also uploads and removes, so an
+app with another front end, or plain Rails views, needs no controller,
+route or renderer of its own for a record's files:
+
+| Request at `<record path>/attachment?column=<column>` | Does |
+| --- | --- |
+| `GET` (`&inline=1`: an image, for `<img src>`) | the file |
+| `POST` or `PUT`, multipart `file` (or JSON `{ "file": { "filename", "data" } }`, data in base64) | puts a new file |
+| `DELETE` (or `POST` with `_method=delete`, from an HTML form) | removes it |
+
+- Signed in by the session (the site's own pages; state-changing requests
+  pass `VueScaffold::OriginCheck`) or by an [API token](#authentication)
+  (headers `Token-Login`, `Token-Key`, optional `Token-Operator`).
+- Checked like an edit: the record's `read` permission and the column's to
+  download; `update` to change. A change runs the size and type checks,
+  saves the record (audited, pushed to open screens) and answers JSON:
+  `200 { "column", "file": { "filename", "content_type", "size", "url" } | null, "lock_version" }`,
+  `406 { "errors": { "<column>": [ "..." ] } }`, `409` when a sent
+  `lock_version` is no longer the record's, or `403`/`404`.
+- A plain HTML form can send `redirect_to` (a path of this site): the answer
+  is a redirect there, with `flash[:alert]` holding the messages of a
+  refused change.
+- The record path is the scaffold's (`/admin/projects/<id>`). Helpers build
+  it: `VueScaffold::Attachments.url(record, :contract, inline: false)`, and
+  in views `vs_attachment_url(record, :contract)` and
+  `vs_attachment(record, :contract)` (`{ 'filename', 'content_type', 'size', 'url' }` or nil).
+
+```erb
+<% if (file = vs_attachment(@project, :contract)) %>
+  <%= link_to "#{file['filename']} (#{number_to_human_size(file['size'])})", vs_attachment_url(@project, :contract) %>
+<% end %>
+<%= form_with url: vs_attachment_url(@project, :contract), multipart: true do |f| %>
+  <%= f.file_field :file, accept: '.pdf' %>
+  <%= hidden_field_tag :redirect_to, project_path(@project) %>
+  <%= f.submit 'Upload' %>
+<% end %>
+```
+
+```sh
+curl -X POST -H "Token-Login: sync" -H "Token-Key: $TOKEN" \
+     -F file=@terms.pdf "https://example.org/admin/projects/$ID/attachment?column=contract"
+```
+
+In the app's own controllers (no permission checks: the app decides),
+`VueScaffold::Attachments.assign(record, :contract, params[:file])` puts an
+uploaded file (or `:remove`) in the record with its entry, to save after;
+`VueScaffold::Attachments.read(record, :contract)` gives
+`{ 'data', 'filename', 'content_type', 'size' }` for `send_data`.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates and times get ranges, and

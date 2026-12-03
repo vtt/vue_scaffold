@@ -24,4 +24,14 @@ module VueScaffold::ViewHelper
       tag.meta(name: 'vs-settings', content: VueScaffold::Models::Configuration.client_settings.to_json)
     ], "\n")
   end
+
+  # A file column's file for the app's own pages (VueScaffold::Attachments):
+  # where it is downloaded, uploaded to (POST, multipart "file") and removed
+  # (DELETE); inline: true for an image's <img src>.
+  #   <%= link_to vs_attachment(project, :contract)&.dig('filename'), vs_attachment_url(project, :contract) %>
+  #   <%= image_tag vs_attachment_url(project, :logo, inline: true) if vs_attachment(project, :logo) %>
+  def vs_attachment_url(record, column, inline: false) = VueScaffold::Attachments.url(record, column, inline: inline)
+
+  # Its name, type, size and URL ({ 'filename', 'content_type', 'size', 'url' }), or nil
+  def vs_attachment(record, column) = VueScaffold::Attachments.info(record, column.to_s)
 end

@@ -1,6 +1,6 @@
 # The dummy app's own tables: projects and their tasks, with a column of
 # every kind the scaffold handles (text, integer, date, date-time, boolean,
-# array) and a secret. A task may have no project (a model-wide grant places it).
+# array, a file) and a secret. A task may have no project (a model-wide grant places it).
 class CreateProjects < ActiveRecord::Migration[8.1]
   def change
     uuidv7 = VueScaffold::AuditPartitions.uuidv7_sql(connection)
@@ -11,6 +11,7 @@ class CreateProjects < ActiveRecord::Migration[8.1]
       t.date :starts_on
       t.boolean :active, null: false, default: true
       t.string :api_key # a secret: kept out of the audit trail
+      t.binary :brief   # a file, on no screen: the HTTP API's (AttachmentApiTest)
       t.integer :lock_version, null: false, default: 0
       t.timestamps
     end

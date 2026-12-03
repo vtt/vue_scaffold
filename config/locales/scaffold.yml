@@ -60,7 +60,9 @@ en:
       delete: DELETE ERROR
       file_upload_title: File upload error
       files:
+        changed: The record was changed in the meantime; reload it and try again
         invalid: The file did not arrive whole; choose it again
+        missing: No file was sent
         not_accepted: 'Not a file of the kind it takes (%{accept})'
         too_large: 'The file is too large (at most %{size})'
       formats:

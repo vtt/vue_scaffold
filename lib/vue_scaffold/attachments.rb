@@ -18,9 +18,14 @@
 #
 # Forms send a new file over the socket as { filename, content_type, data }
 # (data in base64), null to remove it; the value the form was given back
-# (no data) leaves it as it is. Files are downloaded over HTTP:
-# GET <record's path>/attachment?column=<column> (the record's read
-# permission and the column's).
+# (no data) leaves it as it is.
+#
+# Over HTTP, at the record's path (VueScaffold::AttachmentsController), for
+# the gem's screens and the app's own pages and programs alike:
+#   GET        <record path>/attachment?column=photo      the file (&inline=1: an image, in the page)
+#   POST|PUT   <record path>/attachment?column=photo      a new file (multipart "file")
+#   DELETE     <record path>/attachment?column=photo      no file
+# Signed in by the session, or an API token (Token-Login, Token-Key).
 #
 # Lists never load the files: their sizes come from the database. The audit
 # trail and exports keep bytea values in base64 (JSON has no bytes).
@@ -145,7 +150,23 @@ module VueScaffold::Attachments
     }.compact
   end
 
-  def url(record, col) = "#{record.class.vs_member_path('attachment', id: record.id)}?column=#{CGI.escape(col)}"
+  # Where the file is downloaded (and uploaded, removed) over HTTP:
+  #   VueScaffold::Attachments.url(project, :contract)                # /admin/projects/<id>/attachment?column=contract
+  #   VueScaffold::Attachments.url(project, :logo, inline: true)      # an image, for an <img src>
+  def url(record, col, inline: false, locale: I18n.locale)
+    "#{record.class.vs_member_path('attachment', id: record.id, locale: locale)}?column=#{CGI.escape(col.to_s)}#{'&inline=1' if inline}"
+  end
+
+  # The file of a record (no permission check: the app's own code):
+  # { 'data', 'filename', 'content_type', 'size' }, or nil
+  #   file = VueScaffold::Attachments.read(project, :contract)
+  #   send_data file['data'], filename: file['filename'], type: file['content_type']
+  def read(record, col)
+    col = col.to_s
+    data = bytes(record, col)
+    return nil unless data
+    info(record, col).slice('filename', 'content_type', 'size').merge('data' => data)
+  end
 
   # a name for a file kept without one
   def filename(record, col, content_type = nil)
@@ -156,10 +177,14 @@ module VueScaffold::Attachments
 
   def detect(data, name) = data ? Marcel::MimeType.for(StringIO.new(data), name: name) : nil
 
-  # An upload from a form's parameters: { 'filename', 'content_type', 'data' }
-  # (base64). :keep for the value the form was given (no data), :remove for
-  # null or ''.
+  # An upload: a form's { 'filename', 'content_type', 'data' } (base64), or
+  # a file of a multipart request (ActionDispatch::Http::UploadedFile).
+  # :keep for the value the form was given (no data), :remove for null or ''.
   def upload(value)
+    if value.respond_to?(:read) && value.respond_to?(:original_filename) # an uploaded file
+      value.rewind if value.respond_to?(:rewind)
+      return { 'filename' => File.basename(value.original_filename.to_s.tr('\\', '/')).first(255).presence, 'bytes' => value.read.to_s.b }
+    end
     value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
     return :remove if value.nil? || value == ''
     return :keep unless value.is_a?(Hash) && value.key?('data')
@@ -172,6 +197,7 @@ module VueScaffold::Attachments
   # The message for an upload that may not go in, or nil.
   def refusal(model, col, upload)
     return I18n.t('scaffold.errors.files.invalid') if upload == :invalid
+    return I18n.t('scaffold.errors.files.missing') if upload == :missing
     return nil unless upload.is_a?(Hash)
     settings = columns(model)[col]
     max = settings['max_size'].to_i
@@ -196,11 +222,14 @@ module VueScaffold::Attachments
     end
   end
 
-  # Puts a file (or its removal) in the record, and its entry in __vs_data__:
+  # Puts a file (or its removal) in the record, and its entry in __vs_data__
+  # (no checks: the app's own code; save the record after):
   #   VueScaffold::Attachments.assign(record, 'contract', { 'filename' => 'terms.pdf', 'bytes' => data })
+  #   VueScaffold::Attachments.assign(record, 'contract', params[:file])   # an uploaded file
   #   VueScaffold::Attachments.assign(record, 'contract', :remove)
   def assign(record, col, upload)
     col = col.to_s
+    upload = upload(upload) unless upload.is_a?(Symbol) || (upload.is_a?(Hash) && upload.key?('bytes'))
     settings = columns(record.class)[col]
     return if upload == :keep || settings.nil?
     if upload == :remove

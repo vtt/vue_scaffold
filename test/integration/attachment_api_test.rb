@@ -1,0 +1,107 @@
+require 'test_helper'
+
+# The HTTP API for file columns (VueScaffold::AttachmentsController), for an
+# app's own pages and programs: upload, download and remove a record's file
+# at <record path>/attachment?column=..., signed in by the session or an API
+# token, with the record's and the column's permissions (Project#brief: on
+# no screen of the gem's).
+class AttachmentApiTest < ScaffoldTestCase
+  PDF = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n".b
+  PNG = Base64.decode64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==').b
+
+  def project = data[:project]
+  def path(record = project) = VueScaffold::Attachments.url(record, :brief)
+  def last_update = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id, event: 'updated').order(:created_at).last
+  def pdf(name = 'brief.pdf') = Rack::Test::UploadedFile.new(StringIO.new(PDF), 'application/pdf', original_filename: name)
+
+  test 'uploads a file (multipart), downloads it, removes it: with the session' do
+    sign_in(data.admin)
+    post path, params: { file: pdf }
+    assert_response :ok
+    assert_equal({ 'column' => 'brief', 'file' => { 'filename' => 'brief.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize, 'url' => path },
+                   'lock_version' => project.reload.lock_version }, response.parsed_body)
+    assert_equal PDF, project.brief
+    assert_equal 'brief.pdf', project.__vs_data__.dig('files', 'brief', 'filename')
+    assert_equal PDF.bytesize, Base64.strict_decode64(last_update.data.dig('attributes', 'brief')).bytesize # audited like an edit
+    get path
+    assert_equal [ PDF, 'application/pdf' ], [ response.body.b, response.media_type ]
+    delete path
+    assert_response :ok
+    assert_nil response.parsed_body['file']
+    assert_nil project.reload.brief
+  end
+
+  test 'takes base64 JSON as the socket does, and PUT like POST' do
+    sign_in(data.admin)
+    put path, params: { file: { filename: 'dot.png', data: Base64.strict_encode64(PNG) } }, as: :json
+    assert_response :ok
+    assert_equal [ PNG, 'image/png' ], [ project.reload.brief, response.parsed_body.dig('file', 'content_type') ]
+  end
+
+  test "the record's and the column's permissions: read to download, update to change" do
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'brief.pdf', 'bytes' => PDF })
+    project.save!
+    sign_in(data.member) # reads Apollo; updates only what is below it
+    get path
+    assert_response :ok
+    post path, params: { file: pdf('other.pdf') }
+    assert_response :forbidden
+    delete path
+    assert_response :forbidden
+    assert_equal PDF, project.reload.brief
+    get path(data[:other_project]) # Gemini: not the member's
+    assert_response :forbidden
+    reset!
+    post path, params: { file: pdf } # signed out
+    assert_not_equal 200, response.status
+  end
+
+  test 'an API token signs a program in, without a session' do
+    data.admin.update_columns(tokens: { 'api' => 'k' * 50 })
+    post path, params: { file: pdf }, headers: { 'Token-Login' => 'admin', 'Token-Key' => 'k' * 50, 'Token-Operator' => 'uploader' }
+    assert_response :ok
+    assert_equal PDF, project.reload.brief
+    assert_equal [ 'admin (uploader)', path.split('?').first ], [ last_update.operator, last_update.api ]
+    get path, headers: { 'Token-Login' => 'admin', 'Token-Key' => 'k' * 50 }
+    assert_equal PDF, response.body.b
+    post path, params: { file: pdf }, headers: { 'Token-Login' => 'admin', 'Token-Key' => 'wrong' * 10 }
+    assert_response :forbidden
+  end
+
+  test 'refuses an upload without a file, and a change to a record changed since (lock_version)' do
+    sign_in(data.admin)
+    post path, params: {}
+    assert_equal [ 406, { 'brief' => [ 'No file was sent' ] } ], [ response.status, response.parsed_body['errors'] ]
+    post path, params: { file: pdf, lock_version: project.lock_version + 1 }
+    assert_response :conflict
+    assert_equal [ project.lock_version, [ 'The record was changed in the meantime; reload it and try again' ] ], response.parsed_body.values_at('lock_version', 'errors').then { |v, e| [ v, e['brief'] ] }
+    get "#{project.class.vs_member_path('attachment', id: project.id)}?column=name"
+    assert_response :not_found
+    get "#{project.class.vs_member_path('attachment', id: project.id)}?column=api_key" # not a file (and a secret)
+    assert_response :not_found
+  end
+
+  test 'a plain HTML form: _method=delete, and redirect_to a page of the site (flash[:alert] when refused)' do
+    sign_in(data.admin)
+    post path, params: { file: pdf, redirect_to: '/en/my/page' }
+    assert_redirected_to '/en/my/page'
+    assert_equal 303, response.status
+    post path, params: { _method: 'delete', redirect_to: '/en/my/page' }
+    assert_redirected_to '/en/my/page'
+    assert_nil project.reload.brief
+    post path, params: { redirect_to: '/en/my/page' }
+    assert_equal 'No file was sent', flash[:alert]
+    post path, params: { file: pdf, redirect_to: 'https://evil.example/' } # not a path of the site: JSON
+    assert_equal 200, response.status
+    assert_equal 'brief', response.parsed_body['column']
+  end
+
+  test "Ruby helpers for the app's own code and views" do
+    VueScaffold::Attachments.assign(project, :brief, pdf('plan.pdf')) # an uploaded file as it comes in params
+    project.save!
+    assert_equal({ 'filename' => 'plan.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize, 'data' => PDF }, VueScaffold::Attachments.read(project.reload, :brief))
+    view = ActionView::Base.empty
+    assert_equal "/en/projects/#{project.id}/attachment?column=brief&inline=1", view.vs_attachment_url(project, :brief, inline: true)
+    assert_equal 'plan.pdf', view.vs_attachment(project, :brief)['filename']
+  end
+end

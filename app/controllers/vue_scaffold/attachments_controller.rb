@@ -1,25 +1,41 @@
-# Downloads of file columns (VueScaffold::Attachments), over HTTP since they
-# move files:
+# File columns over HTTP (VueScaffold::Attachments), at the record's path:
 #
-#   GET /projects/:id/attachment?column=contract            a download
-#   GET /projects/:id/attachment?column=photo&inline=1      an image, shown in the page
+#   GET        /projects/:id/attachment?column=contract          the file, a download
+#   GET        /projects/:id/attachment?column=logo&inline=1     an image, shown in the page
+#   POST|PUT   /projects/:id/attachment?column=contract          a new file: multipart "file"
+#                                                                (or JSON { file: { filename, data } }, data in base64)
+#   DELETE     /projects/:id/attachment?column=contract          no file
 #
-# The command runs through VueScaffold::Handler like a socket command (the
-# session's user, or a visitor on a public model): the record's read
-# permission and the column's are checked there. Only common image types
-# are ever served inline; the rest are downloads, sandboxed, so a file never
-# runs as a page of the site.
+# The gem's screens use it, and so can the app's own pages and programs:
+# signed in by the session (from the site's own pages: VueScaffold::OriginCheck)
+# or by an API token (headers Token-Login, Token-Key: VueScaffold::ApiAuthentication).
+# The command runs through VueScaffold::Handler like a socket command: the
+# record's permissions and the column's are checked there (read to
+# download; update to change), and a change is audited and pushed to open
+# screens like an edit. Changes answer JSON:
+#
+#   200 { column, file: { filename, content_type, size, url } | null, lock_version }
+#   406 { errors: { contract: [ "The file is too large (at most 10 MB)" ] } }
+#   409 { lock_version, errors }    (lock_version sent, and the record changed since)
+#   403, 404
+#
+# A plain HTML form can send redirect_to (a path of this site): the answer
+# is then a redirect there, with flash[:alert] holding the messages of a
+# refused change. Only common image types are ever served inline; the rest
+# are downloads, sandboxed, so a file never runs as a page of the site.
 class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  include VueScaffold::ApiAuthentication::Token
+
+  # an API token, when the request sends one (other programs: no origin to
+  # check); inside the request's context (RequestContext starts it afresh),
+  # so the audit trail names the token's user
+  around_action :vs_authenticate_api_token, if: :vs_token_request?
+  skip_origin_check(if: :vs_token_request?) if respond_to?(:skip_origin_check)
+  skip_forgery_protection(if: :vs_token_request?) if respond_to?(:skip_forgery_protection)
 
   def show
-    target = VueScaffold::Paths.resolve(request.path, 'GET')
-    return head(:not_found) unless target&.action == 'attachment'
-    user = current_user.try(:simulated_user) || current_user
-    params[:id] = target.id
-    handler = VueScaffold::Handler.new(model: target.model, action: 'attachment', params: params, session: session, path: request.path,
-                                       verb: 'GET', user: user, current_user: current_user)
-    result = handler.prepare || handler.perform('attachment')
+    result = run('GET')
     file = result.json.is_a?(Hash) && result.json['_attachment_']
     return head(result.status == 200 ? :not_found : result.status) unless file
     inline = params[:inline].present? && VueScaffold::Attachments::INLINE_TYPES.include?(file['content_type'])
@@ -27,5 +43,40 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
     response.headers['Cache-Control'] = 'private, no-store'
     send_data file['data'], filename: file['filename'], type: inline ? file['content_type'] : (file['content_type'].presence || 'application/octet-stream'),
                             disposition: inline ? 'inline' : 'attachment'
+  end
+
+  def change
+    result = run(request.request_method)
+    if (target = local_redirect)
+      flash[:alert] = refusal_text(result) unless result.status == 200
+      return redirect_to(target, status: :see_other)
+    end
+    result.json ? render(json: result.json, status: result.status) : head(result.status)
+  end
+
+  private
+
+  def vs_token_request? = request.headers['Token-Login'].present?
+
+  def run(verb)
+    target = VueScaffold::Paths.resolve(request.path, verb)
+    return VueScaffold::Handler::Result.new(status: 404, json: nil) unless target&.action == 'attachment'
+    user = current_api_user || current_user.try(:simulated_user) || current_user
+    params[:id] = target.id
+    handler = VueScaffold::Handler.new(model: target.model, action: 'attachment', params: params, session: session, path: request.path,
+                                       verb: verb, user: user, current_user: current_api_user || current_user)
+    handler.prepare || handler.perform('attachment')
+  end
+
+  # redirect_to, when it is a path of this site
+  def local_redirect
+    path = params[:redirect_to].to_s
+    path if path.start_with?('/') && !path.start_with?('//') && !path.include?('\\')
+  end
+
+  def refusal_text(result)
+    errors = result.json.is_a?(Hash) && result.json['errors']
+    messages = errors.respond_to?(:values) ? errors.values.flatten : []
+    messages.presence&.join(', ') || I18n.t("scaffold.errors.#{result.status}_body", default: Rack::Utils::HTTP_STATUS_CODES[result.status].to_s)
   end
 end

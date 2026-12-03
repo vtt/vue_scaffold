@@ -64,6 +64,13 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **Files over HTTP.** `<record path>/attachment?column=` downloads (GET),
+  uploads (POST/PUT, multipart or base64 JSON) and removes (DELETE) a
+  record's file for the app's own pages and programs, signed in by the
+  session or an API token, with the record's and column's permissions,
+  audited like an edit; `redirect_to` for plain HTML forms. Helpers:
+  `Attachments.url`/`read`/`assign` (uploaded files too) and the view
+  helpers `vs_attachment_url`/`vs_attachment`.
 - **PostgreSQL types.** `timestamptz` is a date-time like `timestamp`;
   PostgreSQL enums are selects of their values; `money` is a decimal (2
   places, searched as a number); `citext` is text (in the text search too);

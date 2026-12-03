@@ -43,9 +43,12 @@ module VueScaffold::Routes
     # export and import of Serializable models, at their paths (/projects/serialize_all, ...)
     match '*vs_path', to: 'vue_scaffold/serialization#perform', via: %i[get post], format: false,
                       constraints: ->(request) { VueScaffold::Routes.serialization_request?(request) }
-    # a file column's download (VueScaffold::Attachments), at the record's path: /projects/:id/attachment?column=...
+    # file columns (VueScaffold::Attachments), at the record's path: /projects/:id/attachment?column=...
+    # GET downloads; POST/PUT upload, DELETE removes (also POST with _method=delete, from an HTML form)
     get '*vs_path', to: 'vue_scaffold/attachments#show', format: false,
                     constraints: ->(request) { VueScaffold::Paths.resolve(request.path, 'GET')&.action == 'attachment' }
+    match '*vs_path', to: 'vue_scaffold/attachments#change', via: %i[post put patch delete], format: false,
+                      constraints: ->(request) { VueScaffold::Paths.resolve(request.path, request.request_method)&.action == 'attachment' }
   end
 
   def self.serialization_request?(request)
