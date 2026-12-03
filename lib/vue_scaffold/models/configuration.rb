@@ -13,25 +13,30 @@ module VueScaffold::Models::Configuration
   # The gem's own settings: created with their category, default and
   # description when missing (seed!, on the first request). A host's own
   # settings are created when its code first reads them.
+  # (descriptions: translation keys, configuration.descriptions.<name>)
   SETTINGS = {
-    'panel_popout' => { category: 'boolean', default: true,
-                        description: 'Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.' },
-    'serialization_encryption_key' => { category: 'string', default: '',
-                                        description: 'Key that encrypts sensitive fields in exports. An import needs the key the file was exported with.' },
-    'session_expiry' => { category: 'integer', default: 720, description: 'Minutes a session lasts at most (60-1440).' },
-    'session_lockout_attempts' => { category: 'integer', default: 10, description: 'Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).' },
-    'session_lockout_expiry' => { category: 'integer', default: 5, description: 'Minutes a locked login stays locked (1-120).' },
-    'session_password_minimum_length' => { category: 'integer', default: 8, description: 'Fewest characters a password may have (5-72).' },
-    'session_reset_password_enabled' => { category: 'boolean', default: true,
-                                          description: 'Users may reset a forgotten password with a code sent to their email (true), or not (false: the login dialog offers no reset and reset requests are refused, e.g. a site signing in by single sign-on only). Open pages follow a change at once.' },
-    'session_reset_password_expiry' => { category: 'integer', default: 10, description: 'Minutes a password reset code stays valid (5-120).' },
-    'session_timeout' => { category: 'integer', default: 120, description: 'Minutes without activity before a user is signed out (5-480).' },
-    'site_theme' => { category: 'string', default: 'blue',
-                      description: 'Color theme for everyone who hasn\'t chosen their own in their user menu (blue, gold, graphite, forest, burgundy, dark, or one the app adds). Open pages follow a change at once.' },
-    'site_host' => { category: 'string', default: '', description: 'Host name used in links in emails (empty: this server\'s name).' }, # before site_email, which uses it
-    'site_email' => { category: 'string', default: '', description: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).' }
+    'panel_popout' => { category: 'boolean', default: true, description: :'configuration.descriptions.panel_popout' },
+    'serialization_encryption_key' => { category: 'string', default: '', description: :'configuration.descriptions.serialization_encryption_key' },
+    'session_expiry' => { category: 'integer', default: 720, description: :'configuration.descriptions.session_expiry' },
+    'session_lockout_attempts' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_lockout_attempts' },
+    'session_lockout_expiry' => { category: 'integer', default: 5, description: :'configuration.descriptions.session_lockout_expiry' },
+    'session_password_minimum_length' => { category: 'integer', default: 8, description: :'configuration.descriptions.session_password_minimum_length' },
+    'session_reset_password_enabled' => { category: 'boolean', default: true, description: :'configuration.descriptions.session_reset_password_enabled' },
+    'session_reset_password_expiry' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_reset_password_expiry' },
+    'session_timeout' => { category: 'integer', default: 120, description: :'configuration.descriptions.session_timeout' },
+    'site_theme' => { category: 'string', default: 'blue', description: :'configuration.descriptions.site_theme' },
+    'site_host' => { category: 'string', default: '', description: :'configuration.descriptions.site_host' }, # before site_email, which uses it
+    'site_email' => { category: 'string', default: '', description: :'configuration.descriptions.site_email' }
   }.freeze
-  DESCRIPTIONS = SETTINGS.transform_values { |s| s[:description] }.freeze
+  DESCRIPTIONS = SETTINGS.transform_values { |s| s[:description].to_s }.freeze
+
+  # A setting's description as people read it: a translation key
+  # (configuration.descriptions.<name>, what the gem stores for its own
+  # settings) in the current language, else the text someone wrote
+  def self.describe(text)
+    return text unless text.is_a?(String) && text.match?(/\Aconfiguration\.descriptions\.\w+\z/) # (nil: none)
+    I18n.t(text, default: text)
+  end
 
   # Creates the gem's settings that are missing, and describes those without
   # a description. Values someone set stay. Once per process (force: again).
@@ -42,10 +47,12 @@ module VueScaffold::Models::Configuration
     existing = VueScaffold::Configuration.unscoped.where(name: SETTINGS.keys).pluck(:name, :description).to_h
     VueScaffold::Audit.disable do
       SETTINGS.each do |name, setting|
+        key = setting[:description].to_s
         if !existing.key?(name)
-          VueScaffold::Configuration.create!(name: name, category: setting[:category], value: setting[:default].to_s, description: setting[:description])
-        elsif existing[name].blank?
-          VueScaffold::Configuration.unscoped.where(name: name).update_all(description: setting[:description])
+          VueScaffold::Configuration.create!(name: name, category: setting[:category], value: setting[:default].to_s, description: key)
+        elsif existing[name].blank? || existing[name] == I18n.t(key, locale: :en, default: nil)
+          # none, or the English text stored before descriptions were translated
+          VueScaffold::Configuration.unscoped.where(name: name).update_all(description: key)
         end
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
         next # created meanwhile by another process
@@ -120,6 +127,7 @@ module VueScaffold::Models::Configuration
     validate :value_fits_category
 
     before_validation :normalize_value
+    before_validation :keep_description_key
 
     before_save :apply_configuration
 
@@ -213,6 +221,21 @@ module VueScaffold::Models::Configuration
   # Form input for the value, from the category (the form is drawn again
   # when the category changes): a checkbox, a number, or text.
   module ScaffoldColumns
+    # The description in the current language (the gem's settings store a
+    # translation key), in the list, Properties and the form
+    def configuration_description_column(record, config)
+      { style: nil, value: VueScaffold::Models::Configuration.describe(record.description) }
+    end
+
+    def configuration_description_show_column(record, config)
+      VueScaffold::Models::Configuration.describe(record.description)
+    end
+
+    def configuration_description_form_column(record, config)
+      { 'ui' => (config['form_ui'] || config['ui'] || 'string').to_s, 'value' => VueScaffold::Models::Configuration.describe(record&.description),
+        'options' => config['options'] || {} }
+    end
+
     def configuration_value_form_column(record, config)
       value = record&.value
       case record&.category
@@ -229,6 +252,14 @@ module VueScaffold::Models::Configuration
   end
 
   private
+
+  # The form shows a translated description: saved unchanged, it stays the
+  # translation key (still translated for everyone); changed, the new text
+  def keep_description_key
+    was = description_in_database.to_s
+    return unless will_save_change_to_description? && was.match?(/\Aconfiguration\.descriptions\.\w+\z/)
+    self.description = was if description.to_s == VueScaffold::Models::Configuration.describe(was)
+  end
 
   def normalize_value
     self.category = 'string' if category.blank?

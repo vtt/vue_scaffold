@@ -17,6 +17,8 @@ en:
         other: Translations
   menu:
     clear_cache: Clear Cache
+    descriptions:
+      link: A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL
     display:
       external: External
       internal: Internal
@@ -40,6 +42,8 @@ vi:
         other: Bản dịch
   menu:
     clear_cache: Xóa bộ nhớ đệm
+    descriptions:
+      link: Một mô hình (Project), một hành động của mô hình (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (trang tổng quan) hoặc một URL
     display:
       external: Bên ngoài
       internal: Bên trong

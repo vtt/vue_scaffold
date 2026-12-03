@@ -75,7 +75,7 @@ module VueScaffold::Models::Menu
           children: { show_nested_column: true },
           display: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Menu::DISPLAYS }, search_ui: :select },
           icon: { css_class: 'vs-tight' },
-          link: { description: 'A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL' },
+          link: { description: :'menu.descriptions.link' },
           name: { css_class: 'vs-tight' },
           order: { css_class: 'vs-center' },
           role: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Membership::ROLES }, search_ui: :select }

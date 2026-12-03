@@ -9,6 +9,19 @@ en:
       configuration:
         category: Category
   configuration:
+    descriptions:
+      panel_popout: Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.
+      serialization_encryption_key: Key that encrypts sensitive fields in exports. An import needs the key the file was exported with.
+      session_expiry: Minutes a session lasts at most (60-1440).
+      session_lockout_attempts: Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).
+      session_lockout_expiry: Minutes a locked login stays locked (1-120).
+      session_password_minimum_length: Fewest characters a password may have (5-72).
+      session_reset_password_enabled: 'Users may reset a forgotten password with a code sent to their email (true), or not (false: the login dialog offers no reset and reset requests are refused, e.g. a site signing in by single sign-on only). Open pages follow a change at once.'
+      session_reset_password_expiry: Minutes a password reset code stays valid (5-120).
+      session_timeout: Minutes without activity before a user is signed out (5-480).
+      site_theme: Color theme for everyone who hasn't chosen their own in their user menu (blue, gold, graphite, forest, burgundy, dark, or one the app adds). Open pages follow a change at once.
+      site_host: 'Host name used in links in emails (empty: this server''s name).'
+      site_email: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).'
     categories:
       boolean: Boolean
       float: Float
@@ -27,6 +40,19 @@ vi:
       configuration:
         category: Loại
   configuration:
+    descriptions:
+      panel_popout: Danh sách và biểu mẫu lồng nhau mở trong cửa sổ riêng (true; đầy màn hình trên điện thoại và máy tính bảng), hoặc ngay trong dòng của chúng (false). Các trang đang mở áp dụng thay đổi ngay.
+      serialization_encryption_key: Khóa mã hóa các trường nhạy cảm khi xuất dữ liệu. Khi nhập cần đúng khóa đã dùng lúc xuất tệp.
+      session_expiry: Số phút tối đa của một phiên làm việc (60-1440).
+      session_lockout_attempts: Số lần đăng nhập, mã OTP hoặc mã đặt lại sai trước khi tài khoản bị khóa (3-10).
+      session_lockout_expiry: Số phút một tài khoản bị khóa (1-120).
+      session_password_minimum_length: Số ký tự tối thiểu của mật khẩu (5-72).
+      session_reset_password_enabled: 'Người dùng có thể đặt lại mật khẩu đã quên bằng mã gửi qua email (true), hoặc không (false: hộp thoại đăng nhập không có chức năng đặt lại và các yêu cầu đặt lại bị từ chối, ví dụ trang chỉ đăng nhập bằng SSO). Các trang đang mở áp dụng thay đổi ngay.'
+      session_reset_password_expiry: Số phút mã đặt lại mật khẩu còn hiệu lực (5-120).
+      session_timeout: Số phút không hoạt động trước khi người dùng bị đăng xuất (5-480).
+      site_theme: Giao diện màu cho những ai chưa tự chọn trong trình đơn người dùng (blue, gold, graphite, forest, burgundy, dark, hoặc giao diện mà ứng dụng bổ sung). Các trang đang mở áp dụng thay đổi ngay.
+      site_host: 'Tên máy chủ dùng trong các liên kết trong email (để trống: tên của máy chủ này).'
+      site_email: 'Địa chỉ người gửi của các email mà trang này gửi đi (để trống: webmaster@ site_host).'
     categories:
       boolean: Đúng/Sai
       float: Số thực

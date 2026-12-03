@@ -191,7 +191,7 @@
           "ui": "string",
           "options": {
             "placeholder": "",
-            "description": "A model (Email::Domain), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL",
+            "description": "A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL",
             "required": false,
             "error": null,
             "input": false

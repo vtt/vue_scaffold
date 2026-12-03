@@ -40,9 +40,30 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     VueScaffold::Configuration.boolean('panel_popout', true)
     VueScaffold::Configuration['made_up_setting', 'x']
     descriptions = VueScaffold::Configuration.unscoped.where(name: %w[session_timeout panel_popout made_up_setting]).pluck(:name, :description).to_h
-    assert_match(/Minutes without activity/, descriptions['session_timeout'])
-    assert_match(/pop-out windows/, descriptions['panel_popout'])
+    assert_equal 'configuration.descriptions.session_timeout', descriptions['session_timeout'] # a translation key
+    assert_match(/Minutes without activity/, VueScaffold::Models::Configuration.describe(descriptions['session_timeout']))
+    assert_match(/pop-out windows/, VueScaffold::Models::Configuration.describe(descriptions['panel_popout']))
     assert_nil descriptions['made_up_setting']
+  end
+
+  test "the gem's settings are described in the reader's language; a description someone wrote stays theirs" do
+    locales = I18n.available_locales
+    VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: true)
+    VueScaffold::Language.set_available_locales
+    sign_in(data.admin)
+    timeout = VueScaffold::Configuration.find_by!(name: 'session_timeout')
+    described = ->(locale) { items(scaffold(:get, "/#{locale}/configurations", { _pagination_: { page: 1, size: 100 } })).find { |i| i['id'] == timeout.id }.dig('description', 'value') }
+    assert_match(/\AMinutes without activity/, described.('en'))
+    assert_match(/\ASố phút không hoạt động/, described.('vi'))
+    field = scaffold(:get, "/vi/configurations/#{timeout.id}/edit").body.dig('_panel_', 'components').find { |c| c['column'] == 'description' }
+    assert_match(/\ASố phút/, field['value']) # the form shows it translated
+    assert_equal 200, scaffold(:put, "/vi/configurations/#{timeout.id}", { description: field['value'], value: '90', lock_version: timeout.lock_version }).status
+    assert_equal 'configuration.descriptions.session_timeout', timeout.reload.description # saved unchanged: still the key
+    assert_equal 200, scaffold(:put, "/en/configurations/#{timeout.id}", { description: 'Our own words', lock_version: timeout.lock_version }).status
+    assert_equal 'Our own words', timeout.reload.description
+    assert_equal 'Our own words', described.('vi')
+  ensure
+    I18n.available_locales = locales
   end
 end
 
@@ -58,7 +79,7 @@ class ConfigurationSeedTest < ActiveSupport::TestCase
     assert_equal SETTINGS.keys.sort, rows.keys.sort
     SETTINGS.each do |name, setting|
       assert_equal setting[:category], rows[name].category, name
-      assert_equal setting[:description], rows[name].description, name
+      assert_equal setting[:description].to_s, rows[name].description, name # its translation key
     end
     assert_equal '30', rows['session_timeout'].value # kept
     assert_equal %w[true 720 8], rows.values_at('panel_popout', 'session_expiry', 'session_password_minimum_length').map(&:value)
@@ -67,6 +88,15 @@ class ConfigurationSeedTest < ActiveSupport::TestCase
     assert_no_difference -> { VueScaffold::Configuration.count } do
       VueScaffold::Models::Configuration.seed!(force: true) # nothing more to do
     end
+  end
+
+  test 'a description stored in English before they were translated becomes the key; one someone wrote stays' do
+    VueScaffold::Models::Configuration.seed!(force: true)
+    VueScaffold::Configuration.unscoped.where(name: 'session_timeout').update_all(description: 'Minutes without activity before a user is signed out (5-480).')
+    VueScaffold::Configuration.unscoped.where(name: 'session_expiry').update_all(description: 'Our policy: one working day')
+    VueScaffold::Models::Configuration.seed!(force: true)
+    rows = VueScaffold::Configuration.unscoped.where(name: %w[session_timeout session_expiry]).pluck(:name, :description).to_h
+    assert_equal({ 'session_timeout' => 'configuration.descriptions.session_timeout', 'session_expiry' => 'Our policy: one working day' }, rows)
   end
 end
 
