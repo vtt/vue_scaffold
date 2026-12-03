@@ -821,10 +821,11 @@ module VueScaffold
     # The Notes column (scaffold :commenting) goes with the comment
     # permission: shown to users who may comment somewhere in the model
     # (site admins, a group granted comment, a public model, the model's own
-    # rules), not to everyone who may read its records.
+    # rules; on the gem's users, groups, ... whoever may update them), not to
+    # everyone who may read its records.
     def notes_hidden?
       return @notes_hidden unless @notes_hidden.nil?
-      @notes_hidden = @model.include?(VueScaffold::Commentable) && @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'comment')
+      @notes_hidden = @model.include?(VueScaffold::Commentable) && @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, VueScaffold.comment_permission(@model))
     end
 
     def sort_tie_breakers = @model.vs_sort_tie_breakers

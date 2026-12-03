@@ -1633,7 +1633,7 @@ The built-in names:
 | `recycle`, `recover`, `expunge` | the recycle bin: see deleted records, restore them, remove them for good |
 | `serialize` | export records with everything below them (see [Export and import](#export-and-import)) |
 | `deserialize` | import (restore) them |
-| `comment` | add comments to a record, and replies to its comments (see [Comments](#comments)) |
+| `comment` | add comments to a record, and replies to its comments (see [Comments](#comments)); on the gem's own users, groups, memberships and permissions, `update` decides instead |
 | `dashboard`, `help` | site-wide, for no model or record: see the dashboard (and its status report), and the help pages and Help button. Site admins hold both; nobody else until a group is given them |
 
 Say projects can be archived, and only some people may do it:
@@ -2081,8 +2081,10 @@ goes.
 each record, for users who may comment in that model: site admins, users
 whose groups hold the `comment` permission somewhere in it, everyone on a
 public model, or whoever the model's own rules allow. Others don't see the
-column (in lists or Properties). The gem's own models (users, groups,
-memberships, ...) take no permissions, so their Notes are for site admins.
+column (in lists or Properties). The gem's own users, groups, memberships
+and permissions take no permission records: there, whoever may update a
+record may comment on it (`VueScaffold.comment_permission(model)` says which
+permission a model asks).
 Clicking the count opens the record's comments, like any nested list (in a
 pop-out window, or under the row):
 

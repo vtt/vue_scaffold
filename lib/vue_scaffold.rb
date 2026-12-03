@@ -95,6 +95,16 @@ module VueScaffold
     def unruled_model?(model) = model.is_a?(Class) && model.respond_to?(:vs_unruled?) && model.vs_scaffolded? && model.vs_unruled?
 
     # A signed-in, enabled site admin (the user an admin simulates counts as that user).
+    # The permission commenting on a model's records asks: 'comment', except
+    # for the gem's own models that take no permission records
+    # (NON_PERMISSIBLES: users, groups, ...), where whoever may update a
+    # record may comment on it. (Comments themselves: replies follow the
+    # record at the top of the thread.)
+    def comment_permission(model)
+      name = model.try(:name).to_s
+      name != 'VueScaffold::Comment' && NON_PERMISSIBLES.include?(name) ? 'update' : 'comment'
+    end
+
     def admin_user?(user)
       user.is_a?(VueScaffold::User) && user.enabled && (user.simulated_user || user).admin?
     end

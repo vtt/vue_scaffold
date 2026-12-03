@@ -80,7 +80,7 @@ module VueScaffold::Models::Comment
     def create_authorized_for?(user, record = nil, options = {})
       parent = options[:nesting_parent]
       return false unless parent
-      parent.respond_to?(:authorized_for?) ? parent.authorized_for?(user, 'comment') : true # a public record: anyone, signed in or not
+      parent.respond_to?(:authorized_for?) ? parent.authorized_for?(user, VueScaffold.comment_permission(parent.class)) : true # a public record: anyone, signed in or not
     end
 
     # Authors edit and delete their own notes; others need update/delete on
@@ -168,7 +168,7 @@ module VueScaffold::Models::Comment
 
   def may_comment_on?(user, target)
     root = target.is_a?(VueScaffold::Comment) ? target.thread_root : target
-    root.respond_to?(:authorized_for?) ? root.authorized_for?(user, 'comment') : root.present?
+    root.respond_to?(:authorized_for?) ? root.authorized_for?(user, VueScaffold.comment_permission(root.class)) : root.present?
   end
 
   # List/show column values used by the scaffold (run inside VueScaffold::Handler).

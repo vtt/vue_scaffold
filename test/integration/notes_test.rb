@@ -70,6 +70,24 @@ class NotesTest < ScaffoldTestCase
     assert_equal 403, scaffold(:get, '/en/comments/new', { _refresh_: refresh['_refresh_'] }).status # without it: refused
   end
 
+  test "on the gem's own models (users, groups, ...) whoever may update a record may comment on it" do
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER) # the member manages the team: edits its users
+    teammate = user('teammate'); VueScaffold::Membership.create!(user: teammate, group: data[:group], enabled: true)
+    outsider = user('outsider')
+    bump(data.member)
+    sign_in(data.member)
+    assert_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'
+    on = ->(record) { { _nesting_: { parent: 'VueScaffold::User', parent_id: record.id, association: 'notes' }, text: 'Hi', commentable_id: record.id, commentable_type: 'VueScaffold::User' } }
+    assert teammate.authorized_for?(data.member, 'update')
+    assert_equal 201, scaffold(:post, '/en/comments', on.(teammate)).status
+    assert_not outsider.authorized_for?(data.member, 'update')
+    assert_includes [ 403, 404 ], scaffold(:post, '/en/comments', on.(outsider)).status
+    # a plain member updates no group: no Notes on Groups
+    data[:membership].update!(role: VueScaffold::Membership::MEMBER)
+    bump(data.member)
+    assert_not_includes scaffold(:get, '/en/groups').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'
+  end
+
   test 'the Comments screen itself offers no New: notes are added on their record' do
     sign_in(data.admin)
     assert_not scaffold(:get, '/en/comments').body.dig('_scaffold_', 'config', 'actions').key?('create')
