@@ -25,6 +25,11 @@
 # is then a redirect there, with flash[:alert] holding the messages of a
 # refused change. Only common image types are ever served inline; the rest
 # are downloads, sandboxed, so a file never runs as a page of the site.
+#
+# Downloads come from the disk cache (config.attachment_cache_path) once a
+# file is in it: authorized here, then sent by send_file, so by nginx when
+# Rails is set up for X-Accel-Redirect (docs/files.md). Its SHA-256 is the
+# ETag: a browser that has the file gets 304.
 class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
   include VueScaffold::ApiAuthentication::Token
@@ -50,7 +55,15 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
     response.headers['Cache-Control'] = 'private, no-store'
     type = inline ? file['content_type'] : (file['content_type'].presence || 'application/octet-stream')
     disposition = ActionDispatch::Http::ContentDisposition.format(disposition: inline ? 'inline' : 'attachment', filename: file['filename'])
-    if file['chunks'] # a large file, in pieces as they are read
+    if file['path'] # the disk cache: its digest the ETag (the browser asks again each time: still authorized)
+      etag = %("#{file['sha256']}")
+      response.headers['ETag'] = etag
+      response.headers.delete('Cache-Control')
+      response.cache_control.replace(no_cache: true, extras: [ 'private' ]) # (Rails writes "no-cache, private")
+      return head(:not_modified) if request.headers['If-None-Match'].to_s.split(/\s*,\s*/).include?(etag)
+      response.headers['X-Content-Type-Options'] = 'nosniff'
+      send_file file['path'], filename: file['filename'], type: type, disposition: inline ? 'inline' : 'attachment' # (X-Accel-Redirect: nginx sends it)
+    elsif file['chunks'] # a large file, in pieces as they are read
       response.headers['Content-Type'] = type
       response.headers['Content-Disposition'] = disposition
       response.headers['Content-Length'] = file['size'].to_s

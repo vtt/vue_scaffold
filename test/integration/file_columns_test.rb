@@ -32,8 +32,8 @@ class FileColumnsTest < ScaffoldTestCase
     gadget = Gadget.last
     assert_equal PDF, gadget.contract
     assert_equal Base64.strict_encode64(PNG), gadget.photo
-    assert_equal({ 'contract' => { 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize },
-                   'photo' => { 'filename' => 'me.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, entries(gadget))
+    assert_equal({ 'contract' => { 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize, 'sha256' => Digest::SHA256.hexdigest(PDF) },
+                   'photo' => { 'filename' => 'me.png', 'content_type' => 'image/png', 'size' => PNG.bytesize, 'sha256' => Digest::SHA256.hexdigest(PNG) } }, entries(gadget))
     assert_nil gadget.__vs_data__.dig('files', 'contract', 'link_secret') # made only for a public link
     VueScaffold::Attachments.url(gadget, :contract, public: true)
     assert_equal 22, gadget.reload.__vs_data__.dig('files', 'contract', 'link_secret').length # random, then kept
@@ -83,7 +83,7 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ PDF, 'Renamed' ], [ gadget.reload.contract, gadget.name ]
     assert_equal 200, update(gadget, contract: file('scan.png', PNG)).status
     assert_equal PNG, gadget.reload.contract
-    assert_equal({ 'filename' => 'scan.png', 'content_type' => 'image/png', 'size' => PNG.bytesize }, meta(gadget, 'contract'))
+    assert_equal({ 'filename' => 'scan.png', 'content_type' => 'image/png', 'size' => PNG.bytesize, 'sha256' => Digest::SHA256.hexdigest(PNG) }, meta(gadget, 'contract'))
     result = update(gadget, contract: nil)
     assert_equal 200, result.status
     assert_nil result.body.dig('item', 'contract', 'value')
@@ -100,7 +100,7 @@ class FileColumnsTest < ScaffoldTestCase
     badge = Badge.last
     assert_equal [ PNG, 'gold.png' ], [ badge.image, badge.__vs_data__.dig('files', 'image', 'filename') ]
     assert_equal [ 'files' ], badge.__vs_data__.keys # nothing else: not audited
-    assert_equal({ 'image' => { 'filename' => 'gold.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, entries(badge))
+    assert_equal({ 'image' => { 'filename' => 'gold.png', 'content_type' => 'image/png', 'size' => PNG.bytesize, 'sha256' => Digest::SHA256.hexdigest(PNG) } }, entries(badge))
   end
 
   test 'refuses a file too large, of a kind not taken, or not whole' do

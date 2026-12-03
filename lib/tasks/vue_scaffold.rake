@@ -71,3 +71,13 @@ end
   Rake::Task[name].enhance { Rake::Task['vue_scaffold:audit_columns'].reenable; Rake::Task['vue_scaffold:audit_columns'].invoke } if Rake::Task.task_defined?(name)
 end
 Rake::Task['db:seed'].enhance([ 'vue_scaffold:audit_columns' ]) if Rake::Task.task_defined?('db:seed')
+
+namespace :vue_scaffold do
+  namespace :files do
+    desc 'Remove files from the download cache written more than attachment_cache_days ago (DAYS= for another age)'
+    task prune: :environment do
+      days = ENV['DAYS'].presence&.to_f || VueScaffold.config.attachment_cache_days
+      puts "Removed #{VueScaffold::Attachments.prune_cache!(days)} cached files (older than #{days} days) from #{VueScaffold::Attachments.cache_dir || 'no cache'}"
+    end
+  end
+end

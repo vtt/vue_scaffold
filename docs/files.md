@@ -59,6 +59,56 @@ columns: {
   (`ALTER TABLE documents ALTER COLUMN body SET STORAGE EXTERNAL`, or
   `change_column :documents, :body, :binary` then that statement in a
   migration). A compressed value, and a file in base64, is read whole.
+- **Downloads come from a disk cache.** Each file is kept once on disk,
+  named by its SHA-256 (written to `__vs_data__` with the file), the first
+  time it is downloaded: later downloads read the record without its file
+  (one small query, for the permission checks, which run every time as
+  before), then the file is sent from disk. A file is cached only when its
+  bytes have the digest its entry names, so the cache never serves the
+  wrong file; a file without a digest (written by the app's own code
+  without `assign`) comes from the database. The digest is also the ETag:
+  a browser that has the file asks again (`Cache-Control: no-cache,
+  private`, so a user who lost access gets nothing) and gets 304.
+  - `config.attachment_cache_path`: the folder, by default
+    `tmp/cache/vue_scaffold_files` in the app (`nil`: no cache, every download
+    from the database). Symlinks are resolved: with Capistrano, `tmp/cache`
+    is a link to `shared/tmp/cache`, so every release uses the same cache
+    and the path nginx is given stays the same. Emptying it (`bin/rails
+    tmp:clear`, `Rails.cache.clear` on a file store in `tmp/cache`) costs
+    only reading files from the database again. It must never be served by
+    the web server itself: files are only sent after Rails has authorized
+    the download. Each app server has its own unless they share the folder.
+  - `config.attachment_cache_days` (90): `VueScaffold::AttachmentCacheCleanupJob`
+    (daily; Skiplock schedules it by its CRON, else enqueue it daily or run
+    `bin/rails vue_scaffold:files:prune`) removes files written longer ago;
+    one downloaded after is written again. Replaced and deleted files stay
+    until then.
+  - **nginx sends the bytes** with X-Accel-Redirect: Rails answers with the
+    headers only and nginx sends the file from an internal location
+    (ranges, so videos seek and downloads resume). In the app:
+    `config.action_dispatch.x_sendfile_header = 'X-Accel-Redirect'`; in
+    nginx, the folder's real path (`VueScaffold::Attachments.cache_dir`;
+    here a Capistrano deploy's shared folder):
+
+    ```nginx
+    location / {
+      proxy_set_header X-Accel-Mapping /home/deploy/production/shared/tmp/cache/vue_scaffold_files/=/_vs_files/;
+      # ... proxy_pass to the app
+    }
+    location /_vs_files/ {
+      internal;                 # never asked for by a browser
+      alias /home/deploy/production/shared/tmp/cache/vue_scaffold_files/;
+      default_type application/octet-stream;
+      add_header X-Content-Type-Options nosniff;
+      add_header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+    }
+    ```
+
+    nginx keeps the type, `Content-Disposition` and `Cache-Control` Rails
+    sent (validators it may make its own, answering 304 itself), not other
+    headers: hence the two `add_header`s. Apache
+    does the same with X-Sendfile (`x_sendfile_header = 'X-Sendfile'`).
+    Without either, Rails sends the file from disk itself.
 - File columns are searched by having one or not, by name (contains, is),
   by type (is, is not: image, PDF, document, spreadsheet, presentation,
   text, archive, audio, video) and by size (larger than, smaller than,

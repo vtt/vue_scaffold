@@ -77,9 +77,16 @@ module VueScaffold::Attachments
 
   # A file's entry as it comes back (a restore, an import): the record's own
   # link secret kept, if it has one, never the copy's
+  # Its digest and size are taken from the file itself, never the copy: an
+  # entry naming another file's digest would serve that file from the
+  # cache.
   def write_copied_meta(record, col, entry)
     current = meta(record, col)&.dig(LINK_SECRET).presence
-    entry = entry.except(LINK_SECRET).merge(LINK_SECRET => current).compact if entry.is_a?(Hash)
+    data = bytes(record, col.to_s)
+    entry = nil if data.nil?
+    if entry.is_a?(Hash)
+      entry = entry.except(LINK_SECRET, DIGEST, 'size').merge(LINK_SECRET => current, DIGEST => Digest::SHA256.hexdigest(data), 'size' => data.bytesize).compact
+    end
     write_meta(record, col, entry)
   end
 
@@ -88,6 +95,9 @@ module VueScaffold::Attachments
   # restores and imports never make one): a new secret ends every link
   # given out before.
   LINK_SECRET = 'link_secret'
+
+  # The file's SHA-256 (hex), written with it: its name in the disk cache
+  DIGEST = 'sha256'
 
   def new_link_secret = SecureRandom.urlsafe_base64(16)
 
@@ -341,13 +351,19 @@ module VueScaffold::Attachments
   end
 
   # A download of a record loaded without its files: { 'filename',
-  # 'content_type', 'size', and 'data' (the file) or 'chunks' (an Enumerator
-  # of its pieces, for a large uncompressed bytea) }, or nil (no file)
+  # 'content_type', 'size', and 'path' (the file in the disk cache, with
+  # 'sha256'), 'data' (the file) or 'chunks' (an Enumerator of its pieces,
+  # for a large uncompressed bytea) }, or nil (no file)
   def download(record, col)
     model = record.class
     size = size(record, col)
     return nil if size.nil?
     meta = meta(record, col) || {}
+    if (path = cached(model, record.id, col, meta[DIGEST]))
+      content_type = meta['content_type'].presence || detect(File.binread(path, 4096), nil)
+      return { 'path' => path.to_s, DIGEST => meta[DIGEST], 'size' => File.size(path), 'content_type' => content_type,
+               'filename' => meta['filename'].presence || filename(record, col, content_type) }
+    end
     lock = record.try(:lock_version) if model.locking_enabled?
     content_type = meta['content_type'].presence
     content_type ||= detect(fetch(model, record.id, col, length: 4096), nil) if columns(model).dig(col, 'storage') == 'binary'
@@ -372,6 +388,104 @@ module VueScaffold::Attachments
     end
     file.merge('content_type' => content_type, 'filename' => meta['filename'].presence || filename(record, col, content_type))
   end
+  # The disk cache (config.attachment_cache_path): each file once, at
+  # <folder>/ab/cd/<sha256>. A file comes from the database the first time
+  # it is downloaded and is kept only when its bytes have that digest, so a
+  # name in the cache always holds the file it names.
+  #
+  # The folder's real path, symlinks resolved: under Capistrano, tmp/cache
+  # links to shared/tmp/cache, so the path (and X-Accel-Mapping) stays the
+  # same from one release to the next.
+  def cache_dir
+    path = VueScaffold.config.attachment_cache_path
+    path = defined?(Rails) && Rails.root ? Rails.root.join('tmp', 'cache', 'vue_scaffold_files') : nil if path == :default
+    return nil if path.blank?
+    CACHE_DIRS[path.to_s] ||= begin
+      FileUtils.mkdir_p(path.to_s)
+      Pathname.new(File.realpath(path.to_s))
+    end
+  rescue SystemCallError => e
+    VueScaffold.config.logger&.warn("VueScaffold file cache: #{path}: #{e.message}")
+    nil
+  end
+  CACHE_DIRS = Concurrent::Map.new
+
+  def cache_path(digest)
+    dir = cache_dir
+    return nil unless dir && digest.to_s.match?(/\A\h{64}\z/)
+    digest = digest.downcase
+    dir.join(digest[0, 2], digest[2, 2], digest)
+  end
+
+  # The file's path in the cache, written there first if missing; nil when
+  # there is no cache, no digest, or the bytes do not match it (then the
+  # download comes from the database)
+  def cached(model, id, col, digest)
+    path = cache_path(digest) or return nil
+    return path if path.file?
+    write_cache(model, id, col, digest.downcase, path) ? path : nil
+  rescue SystemCallError, IOError => e
+    VueScaffold.config.logger&.warn("VueScaffold file cache: #{e.class}: #{e.message}")
+    nil
+  end
+
+  # Written to a file of its own, then renamed into place (a download at the
+  # same time never sees half a file); a large uncompressed bytea is read in
+  # pieces, so the server holds one piece
+  def write_cache(model, id, col, digest, path)
+    FileUtils.mkdir_p(path.dirname)
+    temp = path.dirname.join(".#{digest}.#{SecureRandom.hex(6)}.tmp")
+    sha = Digest::SHA256.new
+    File.open(temp, 'wb') do |out|
+      if columns(model).dig(col, 'storage') == 'binary' && !compressed?(model, id, col)
+        offset = 0
+        loop do
+          piece = fetch(model, id, col, offset: offset, length: STREAM_CHUNK)
+          break if piece.nil? || piece.empty?
+          out.write(piece)
+          sha << piece
+          offset += piece.bytesize
+          break if piece.bytesize < STREAM_CHUNK
+        end
+      else
+        data = fetch(model, id, col)
+        return false unless data
+        out.write(data)
+        sha << data
+      end
+    end
+    unless sha.hexdigest == digest
+      VueScaffold.config.logger&.warn("VueScaffold file cache: #{model.name} #{id} #{col}: the file's digest is not the one in __vs_data__, sent from the database")
+      return false
+    end
+    File.rename(temp, path)
+    true
+  ensure
+    FileUtils.rm_f(temp) if temp
+  end
+
+  # Removes cached files written more than days ago (and files left half
+  # written); a file still downloaded is written again. Returns the count.
+  #   VueScaffold::Attachments.prune_cache!          # config.attachment_cache_days
+  def prune_cache!(days = VueScaffold.config.attachment_cache_days)
+    dir = cache_dir
+    return 0 unless dir&.directory?
+    cutoff = Time.now - days.to_f.days
+    stale = Time.now - 1.day
+    count = 0
+    Dir.glob(dir.join('*', '*', '{*,.*.tmp}').to_s).each do |file|
+      name = File.basename(file)
+      next unless name.match?(/\A\h{64}\z/) || name.end_with?('.tmp')
+      mtime = File.mtime(file) rescue next
+      next unless mtime < (name.end_with?('.tmp') ? stale : cutoff)
+      File.delete(file) rescue next
+      count += 1
+    end
+    Dir.glob(dir.join('*', '*').to_s).each { |sub| Dir.rmdir(sub) rescue nil } # (only empty ones)
+    Dir.glob(dir.join('*').to_s).each { |sub| Dir.rmdir(sub) rescue nil }
+    count
+  end
+
   # { 'data', 'filename', 'content_type', 'size' }, or nil
   #   file = VueScaffold::Attachments.read(project, :contract)
   #   send_data file['data'], filename: file['filename'], type: file['content_type']
@@ -462,7 +576,8 @@ module VueScaffold::Attachments
     # links serve the new file); one is made only for a public link
     secret = meta(record, col)&.dig(LINK_SECRET).presence
     write_meta(record, col, { 'filename' => upload['filename'].presence || filename(record, col, detect(data, nil)),
-                              'content_type' => detect(data, upload['filename']), 'size' => data.bytesize, LINK_SECRET => secret }.compact)
+                              'content_type' => detect(data, upload['filename']), 'size' => data.bytesize,
+                              DIGEST => Digest::SHA256.hexdigest(data), LINK_SECRET => secret }.compact)
   end
 
   # Column values in JSON (the audit trail, exports): bytea in base64 (its

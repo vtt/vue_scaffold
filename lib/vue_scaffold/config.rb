@@ -63,6 +63,18 @@ module VueScaffold
     # column's options max_size: can only lower it). Files go over the socket in
     # base64, a third larger, and a WebSocket message is at most 64 MB.
     attr_accessor :attachment_max_size
+    # Downloads come from a disk cache of the files, each kept once under its
+    # SHA-256 (written when it is first downloaded): the database is read
+    # once, then Rails sends the file from disk, or nginx does
+    # (X-Accel-Redirect, docs/files.md). Rails authorizes every download as
+    # before; the folder must not be served by the web server. By default
+    # Rails.root/tmp/cache/vue_scaffold_files (a cache: wiped, it fills
+    # again); nil: from the database each time.
+    attr_accessor :attachment_cache_path
+    # Days a file stays in that cache, from when it was written
+    # (VueScaffold::AttachmentCacheCleanupJob, daily); a file downloaded later
+    # is written again. 90 by default.
+    attr_accessor :attachment_cache_days
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
     # (docs/authentication.md: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
@@ -113,6 +125,8 @@ module VueScaffold
       @permissions = []
       @themes = %w[blue gold graphite forest burgundy dark]
       @attachment_max_size = 10 * 1024 * 1024
+      @attachment_cache_path = :default
+      @attachment_cache_days = 90
       @mount_path = '/admin'
       @cable_path = nil
     end

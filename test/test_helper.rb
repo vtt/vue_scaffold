@@ -28,4 +28,7 @@ VueScaffold::Configuration.unscoped.find_by!(name: 'site_host').update_columns(v
 VueScaffold::Configuration.unscoped.find_by!(name: 'site_email').update_columns(value: 'webmaster@www.example.com')
 Rails.application.config.action_mailer.default_url_options = { host: 'www.example.com' }
 VueScaffold.config.cache.clear
+# downloads' disk cache: a folder of this run's (each file once, by digest)
+VueScaffold.config.attachment_cache_path = Dir.mktmpdir('vs_files')
+at_exit { FileUtils.rm_rf(VueScaffold.config.attachment_cache_path) if VueScaffold.config.attachment_cache_path.to_s.include?('vs_files') }
 VueScaffold::Menus.sync! # the declared menus (the host's boot does this; the test database is new)

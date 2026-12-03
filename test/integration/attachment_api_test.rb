@@ -236,7 +236,20 @@ class AttachmentApiTest < ScaffoldTestCase
     assert_equal :too_large, VueScaffold::Attachments.upload(big_file, max: 1024) # by its size, unread
   end
 
+  # the database path (no disk cache)
+  def without_file_cache
+    saved = VueScaffold.config.attachment_cache_path
+    VueScaffold.config.attachment_cache_path = nil
+    yield
+  ensure
+    VueScaffold.config.attachment_cache_path = saved
+  end
+
   test 'a large file streams in pieces, each read alone; a compressed one comes whole' do
+    without_file_cache { large_file_streams }
+  end
+
+  def large_file_streams
     sign_in(data.admin)
     big = SecureRandom.random_bytes(3 * 1024 * 1024 + 123) # random: PostgreSQL keeps it uncompressed
     VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'big.bin', 'bytes' => big })
@@ -255,6 +268,10 @@ class AttachmentApiTest < ScaffoldTestCase
   end
 
   test 'a file changed while it streams stops short, never a mix of two' do
+    without_file_cache { changed_while_streaming }
+  end
+
+  def changed_while_streaming
     big = SecureRandom.random_bytes(3 * 1024 * 1024)
     VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'big.bin', 'bytes' => big })
     project.save!
