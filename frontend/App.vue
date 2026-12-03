@@ -29,6 +29,7 @@
   import VsNavbar from './components/VsNavbar.vue'
   import VsScaffold from './components/VsScaffold.vue'
   import VsStatus from './components/VsStatus.vue'
+  import { localizedPath } from './locales'
   export default {
     components: {
       'vs-authentication': VsAuthentication,
@@ -152,6 +153,8 @@
         this.view = value;
       },
       navigate: function(data, e) {
+        // a language (the user menu): the same page in it, loaded afresh
+        if (data.locale) return window.location.assign(localizedPath(window.location.pathname, data.locale, data.locales) + window.location.search + window.location.hash);
         if (!data.url || data.url == '') return;
         if (data.display == 0) {
           this.$http.indicator = e;

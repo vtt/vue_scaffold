@@ -20,6 +20,13 @@ In addition, translations live in the database:
 `/admin/translations/download` (under the mount path) exports a language as a
 YAML file.
 
+**Choosing a language.** A page's language is the path's first segment
+(`/vi/admin/users`); without one, the browser's preferred language is used.
+Once two or more languages are enabled on the Languages screen, the user
+menu (the navbar's last entry) has a **Language** entry listing them by
+their own names, the current one ticked: choosing one opens the same page in
+it. The gem's own texts come in English and Vietnamese.
+
 **Model names, singular and plural.** Screen titles and messages ("Displaying
 projects 1-25 of 40", "Expunged 3 tasks") use `activerecord.models.<model>.one`
 and `.other`. Without them Rails would say "project" for any count; the gem

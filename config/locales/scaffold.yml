@@ -193,6 +193,7 @@ en:
       further_options: Further options
       general: General
       help: Help
+      language: Language
       loading: loading...
       notes: Notes # the column of the comments on a record (:commenting); Comments is the model
       nothing: Nothing
@@ -403,6 +404,7 @@ vi:
       further_options: Tùy chọn khác
       general: Chung
       help: Trợ giúp
+      language: Ngôn ngữ
       loading: đang tải...
       notes: Ghi chú
       nothing: Không có gì
