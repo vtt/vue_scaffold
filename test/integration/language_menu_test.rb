@@ -25,6 +25,24 @@ class LanguageMenuTest < ScaffoldTestCase
     assert_equal 'fa-check', language_menu('en')['items'].find { |i| i['locale'] == 'en' }['icon']
   end
 
+  test "a language chosen is kept in the user's preferences: pages without one in their path open in it" do
+    VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: true)
+    VueScaffold::Language.set_available_locales
+    sign_in(data.admin)
+    item = language_menu('en')['items'].find { |i| i['locale'] == 'vi' }
+    assert_equal '/en/users/language?code=vi', item['url']
+    assert_equal 200, scaffold(:get, '/en/users/language', { code: 'vi' }).status # (the client sends the url's query as params)
+    assert_equal 'vi', data.admin.reload.data.dig('preferences', 'locale')
+    get '/projects', headers: { 'Accept' => 'text/html', 'Accept-Language' => 'en' } # no locale in the path: theirs, not the browser's
+    assert_redirected_to '/vi/projects'
+    get '/en/projects', headers: { 'Accept' => 'text/html' } # one in the path wins
+    assert_response :ok
+    assert_equal 400, scaffold(:get, '/en/users/language', { code: 'xx' }).status # not a language here
+    reset!
+    get '/projects', headers: { 'Accept' => 'text/html', 'Accept-Language' => 'en' } # a visitor: the browser's
+    assert_response :ok
+  end
+
   test 'a disabled language is not offered' do
     sign_in(data.admin)
     VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: false)

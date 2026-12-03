@@ -11,12 +11,12 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
   test 'the page carries the client settings' do
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy' }, JSON.parse(meta.first['content']))
     end
     VueScaffold::Configuration.find_by!(name: 'panel_popout').update!(value: 'false') # seeded
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => false, 'session_reset_password_enabled' => true, 'site_theme' => 'blue' }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => false, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy' }, JSON.parse(meta.first['content']))
     end
   end
 
@@ -26,6 +26,14 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => true } }) { config.destroy! } # back to the default
     theme = VueScaffold::Configuration.find_by!(name: 'site_theme') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'site_theme' => 'gold' } }) { theme.update!(value: 'gold') }
+  end
+
+  test "the site's title: the app's name until set, pushed to open pages when it changes" do
+    assert_equal 'Dummy', VueScaffold.site_title # (the app's name)
+    setting = VueScaffold::Configuration.find_by!(name: 'site_title')
+    assert_broadcast_on(stream, { type: 'settings', settings: { 'site_title' => 'Acme Admin' } }) { setting.update!(value: 'Acme Admin') }
+    assert_equal 'Acme Admin', VueScaffold.site_title
+    assert_broadcast_on(stream, { type: 'settings', settings: { 'site_title' => 'Dummy' } }) { setting.update!(value: '') } # emptied: the app's name
   end
 
   test 'other settings are not pushed' do
@@ -64,6 +72,19 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
     assert_equal 'Our own words', described.('vi')
   ensure
     I18n.available_locales = locales
+  end
+
+  test "an app's setting with no description shows the translation of its key (configuration.descriptions.<name>)" do
+    I18n.backend.store_translations(:en, configuration: { descriptions: { mail_host: 'Host name of the mail server.' } })
+    sign_in(data.admin)
+    setting = VueScaffold::Configuration.create!(name: 'mail_host', category: 'string', value: 'mx.example.org')
+    listed = items(scaffold(:get, '/en/configurations', { _pagination_: { page: 1, size: 100 } })).find { |i| i['id'] == setting.id }
+    assert_equal 'Host name of the mail server.', listed.dig('description', 'value')
+    field = scaffold(:get, "/en/configurations/#{setting.id}/edit").body.dig('_panel_', 'components').find { |c| c['column'] == 'description' }
+    assert_equal 200, scaffold(:put, "/en/configurations/#{setting.id}", { description: field['value'], lock_version: setting.lock_version }).status
+    assert_nil setting.reload.description # saved unchanged: still none, still translated
+  ensure
+    I18n.backend.reload!
   end
 end
 

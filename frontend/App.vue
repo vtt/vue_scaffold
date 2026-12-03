@@ -60,6 +60,8 @@
         const theme = user || site;
         if (theme) document.documentElement.setAttribute('data-vs-theme', theme);
       });
+      // the browser tab: the site's title (site_title), as it changes
+      this.$watch(() => this.$util.shared.settings.site_title, (title) => { if (title) document.title = title; }, { immediate: true });
       window.onpopstate = (e) => {
         this.scaffold = { url: window.location.pathname };
       };
@@ -153,8 +155,13 @@
         this.view = value;
       },
       navigate: function(data, e) {
-        // a language (the user menu): the same page in it, loaded afresh
-        if (data.locale) return window.location.assign(localizedPath(window.location.pathname, data.locale, data.locales) + window.location.search + window.location.hash);
+        // a language (the user menu): kept in the user's preferences, then the
+        // same page in it, loaded afresh
+        if (data.locale) {
+          const open = () => window.location.assign(localizedPath(window.location.pathname, data.locale, data.locales) + window.location.search + window.location.hash);
+          this.$http.indicator = e;
+          return this.$http({ url: data.url }).then(open, open);
+        }
         if (!data.url || data.url == '') return;
         if (data.display == 0) {
           this.$http.indicator = e;

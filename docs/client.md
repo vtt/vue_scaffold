@@ -25,7 +25,9 @@ YAML file.
 Once two or more languages are enabled on the Languages screen, the user
 menu (the navbar's last entry) has a **Language** entry listing them by
 their own names, the current one ticked: choosing one opens the same page in
-it. The gem's own texts come in English and Vietnamese.
+it and keeps it in the user's preferences, so pages without a locale in their
+path (`/admin`) open in it on any browser; a locale in the path still wins.
+The gem's own texts come in English and Vietnamese.
 
 **Model names, singular and plural.** Screen titles and messages ("Displaying
 projects 1-25 of 40", "Expunged 3 tasks") use `activerecord.models.<model>.one`

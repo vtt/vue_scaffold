@@ -25,6 +25,7 @@ module VueScaffold::Models::Configuration
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_reset_password_expiry' },
     'session_timeout' => { category: 'integer', default: 120, description: :'configuration.descriptions.session_timeout' },
     'site_theme' => { category: 'string', default: 'blue', description: :'configuration.descriptions.site_theme' },
+    'site_title' => { category: 'string', default: '', description: :'configuration.descriptions.site_title' },
     'site_host' => { category: 'string', default: '', description: :'configuration.descriptions.site_host' }, # before site_email, which uses it
     'site_email' => { category: 'string', default: '', description: :'configuration.descriptions.site_email' }
   }.freeze
@@ -32,9 +33,15 @@ module VueScaffold::Models::Configuration
 
   # A setting's description as people read it: a translation key
   # (configuration.descriptions.<name>, what the gem stores for its own
-  # settings) in the current language, else the text someone wrote
-  def self.describe(text)
-    return text unless text.is_a?(String) && text.match?(/\Aconfiguration\.descriptions\.\w+\z/) # (nil: none)
+  # settings) in the current language; none: the translation of the
+  # setting's own key when there is one (an app's settings: its locale
+  # files); else the text someone wrote
+  def self.describe(text, name = nil)
+    if text.blank?
+      key = "configuration.descriptions.#{name}"
+      return name.present? && I18n.exists?(key) ? I18n.t(key) : text
+    end
+    return text unless text.is_a?(String) && text.match?(/\Aconfiguration\.descriptions\.\w+\z/)
     I18n.t(text, default: text)
   end
 
@@ -65,12 +72,13 @@ module VueScaffold::Models::Configuration
   # Settings the browser uses, with their defaults: sent with the page
   # (vs-settings meta tag) and pushed to open pages when they change. Only
   # these leave the server.
-  CLIENT_SETTINGS = { 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue' }.freeze
+  CLIENT_SETTINGS = { 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => '' }.freeze
 
   def self.client_settings
     { 'panel_popout' => VueScaffold::Configuration.boolean('panel_popout', true),
       'session_reset_password_enabled' => VueScaffold::Security.reset_password_enabled?,
-      'site_theme' => VueScaffold.site_theme }
+      'site_theme' => VueScaffold.site_theme,
+      'site_title' => VueScaffold.site_title }
   end
   TRUE_VALUES = %w[1 on t true yes].freeze
   FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze
@@ -224,15 +232,15 @@ module VueScaffold::Models::Configuration
     # The description in the current language (the gem's settings store a
     # translation key), in the list, Properties and the form
     def configuration_description_column(record, config)
-      { style: nil, value: VueScaffold::Models::Configuration.describe(record.description) }
+      { style: nil, value: VueScaffold::Models::Configuration.describe(record.description, record.name) }
     end
 
     def configuration_description_show_column(record, config)
-      VueScaffold::Models::Configuration.describe(record.description)
+      VueScaffold::Models::Configuration.describe(record.description, record.name)
     end
 
     def configuration_description_form_column(record, config)
-      { 'ui' => (config['form_ui'] || config['ui'] || 'string').to_s, 'value' => VueScaffold::Models::Configuration.describe(record&.description),
+      { 'ui' => (config['form_ui'] || config['ui'] || 'string').to_s, 'value' => VueScaffold::Models::Configuration.describe(record&.description, record&.name),
         'options' => config['options'] || {} }
     end
 
@@ -256,9 +264,11 @@ module VueScaffold::Models::Configuration
   # The form shows a translated description: saved unchanged, it stays the
   # translation key (still translated for everyone); changed, the new text
   def keep_description_key
-    was = description_in_database.to_s
-    return unless will_save_change_to_description? && was.match?(/\Aconfiguration\.descriptions\.\w+\z/)
-    self.description = was if description.to_s == VueScaffold::Models::Configuration.describe(was)
+    return unless will_save_change_to_description?
+    was = description_in_database
+    shown = VueScaffold::Models::Configuration.describe(was, name)
+    return if shown.blank? || was.to_s == shown.to_s # (someone's own text: nothing was translated)
+    self.description = was if description.to_s == shown.to_s
   end
 
   def normalize_value
@@ -308,6 +318,7 @@ module VueScaffold::Models::Configuration
     return if names.empty?
     settings = names.to_h do |n|
       value = persisted? && n == name ? typed_value : CLIENT_SETTINGS[n] # deleted or renamed: the default
+      value = value.presence || VueScaffold.default_site_title if n == 'site_title' # (empty: the app's name)
       [ n, value ]
     end
     VueScaffold::Live.settings_changed(settings)

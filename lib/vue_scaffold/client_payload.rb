@@ -16,14 +16,16 @@ module VueScaffold::ClientPayload
   end
 
   # The user menu's Language entry: each enabled language, by its own name,
-  # the current one ticked; choosing one opens the same page in it (the
-  # locale is the path's first segment). None with fewer than two.
+  # the current one ticked; choosing one keeps it in the user's preferences
+  # (User#action_language) and opens the same page in it (the locale is the
+  # path's first segment). None with fewer than two.
   def language_menu
     languages = VueScaffold::Language.where(enabled: true).reorder(:name).pluck(:code, :name)
     codes = languages.map(&:first) & I18n.available_locales.map(&:to_s)
     return nil if codes.size < 2
     items = languages.select { |code, _| codes.include?(code) }.map do |code, name|
-      { label: name, icon: (code == I18n.locale.to_s ? 'fa-check' : 'fa-circle'), enabled: true, display: 0, nohistory: true, url: nil, locale: code, locales: codes }
+      { label: name, icon: (code == I18n.locale.to_s ? 'fa-check' : 'fa-circle'), enabled: true, display: 0, nohistory: true,
+        url: "#{VueScaffold::User.vs_collection_path('language')}?code=#{CGI.escape(code)}", locale: code, locales: codes }
     end
     { label: I18n.t('scaffold.texts.language', default: 'Language'), icon: 'fa-language', enabled: true, display: 0, nohistory: true, url: nil, items: items }
   end

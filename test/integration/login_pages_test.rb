@@ -238,6 +238,8 @@ class LoginPagesTest < ScaffoldTestCase
     get '/en/login'
     assert_select 'html[data-vs-theme]'
     assert_select 'main.vs-login .vs-login-header h1', 'Sign in'
+    assert_select '.vs-login-header p', 'Dummy' # the site's title (site_title)
+    assert_select 'title', 'Sign in · Dummy'
     assert_select 'head style', /--vs-login-accent/
     saved = VueScaffold.config.login_layout
     VueScaffold.config.login_layout = false # (an app's own: 'application')

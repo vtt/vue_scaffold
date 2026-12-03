@@ -401,6 +401,20 @@ module VueScaffold::Models::User
       respond(@json, :ok)
     end
 
+    # The signed-in user picks a language (code: an available locale), kept
+    # in their preferences like the theme: pages without a locale in their
+    # path open in it (RequestContext#set_locale).
+    def action_language
+      user = @current_user || @user # the person signed in (@user is the one simulated, if any)
+      return halt(:unauthorized) unless user
+      code = params['code'].to_s
+      return halt(:bad_request) unless I18n.available_locales.map(&:to_s).include?(code)
+      data = (user.data || {}).deep_dup
+      (data['preferences'] ||= {})['locale'] = code
+      user.update_columns(data: data)
+      respond(@json.merge('_locale_' => code), :ok)
+    end
+
     def action_profile
       return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
       @record = @user

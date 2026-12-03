@@ -23,6 +23,7 @@ class PasswordResetTest < ScaffoldTestCase
     assert_equal 200, reset
     mail = ActionMailer::Base.deliveries.sole
     assert_equal [ user.email ], mail.to
+    assert_equal [ 'Dummy', "[Dummy] Password reset token for login '#{user.login}'" ], [ mail[:from].display_names.first, mail.subject ] # from the site, by its title
     user.reload.tokens['reset'].tap { |token| assert_includes mail.body.encoded, token }
   end
 

@@ -5,7 +5,7 @@
 <main class="vs-login">
   <header class="vs-login-header">
     <h1><%= title %></h1>
-    <p><%= request.host %></p>
+    <p><%= VueScaffold.site_title %></p>
   </header>
   <section class="vs-login-body">
     <% if flash[:alert].present? %><div class="vs-alert" role="alert"><%= sanitize(flash[:alert].to_s, tags: %w[br]) %></div><% end %>

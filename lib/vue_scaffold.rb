@@ -143,6 +143,21 @@ module VueScaffold
       config.themes.include?(name) ? name : nil
     end
 
+    # The site's title (the site_title setting; empty: the app's name, e.g.
+    # Masterhub): the Vue client's browser tab, the sign-in pages, and the
+    # security emails' sender name and subjects.
+    def site_title = VueScaffold::Configuration['site_title'].presence || default_site_title
+
+    def default_site_title
+      defined?(Rails) && Rails.application ? Rails.application.class.module_parent_name.underscore.humanize.titleize : 'VueScaffold'
+    end
+
+    # A user's own language (their preference, when still available), or nil.
+    def user_locale(user)
+      code = user.try(:data).try(:dig, 'preferences', 'locale').to_s
+      I18n.available_locales.map(&:to_s).include?(code) ? code : nil
+    end
+
     # The theme a page shows: the user's own, else the site's.
     def theme_for(user) = user_theme(user) || site_theme
 
