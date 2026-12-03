@@ -64,6 +64,10 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **Documentation in pages.** The README keeps the introduction,
+  installation and first screen; the rest is in `docs/` (screens, column
+  types, files, authentication, authorization, audit, actions, client,
+  reference), with a column-types-at-a-glance table.
 - **Accessibility.** Labels tied to their fields, errors and help read with
   them (`aria-describedby`, `aria-invalid`, `aria-required`), multi-part
   fields as named groups; selects, context menus and dialogs usable from the

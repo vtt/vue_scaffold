@@ -1,0 +1,466 @@
+# Authentication
+
+Sessions, password reset, API tokens, single sign-on, and apps that already have users. Back to the [README](../README.md).
+
+## Authentication
+
+Who may sign in, and how: the gem's users, sessions and sign-in, single
+sign-on ([below](#single-sign-on)), and API tokens for an app's API. What
+a signed-in user may then do is [Authorization](authorization.md#authorization).
+
+- **Login:** a login form posts to `/admin/sessions` (under the mount
+  path). Passwords are stored with `has_secure_password` (bcrypt). Repeated
+  failures lock the account for a while (`session_lockout_attempts`,
+  `session_lockout_expiry`).
+- **Password reset:** after a failed login the dialog offers "Reset your
+  password". The user gives their login and email, and a token is emailed
+  (valid `session_reset_password_expiry` minutes; turned off with
+  `session_reset_password_enabled`). Entering it lets them set
+  a new password, which signs them in and emails a notice. A token guessed
+  wrong `session_lockout_attempts` times stops working; a new one can be
+  asked for after `session_lockout_expiry`.
+- **One-time passwords (TOTP):** while setting a new password (a reset, or a
+  change an admin forced), a user can turn on one-time passwords. They scan
+  the QR code with an authenticator app and type a code from it, which proves
+  the app is set up before it's required. The secret is made on the server.
+  From then on, logging in asks for a code after the password. Each code
+  works once, and wrong codes count towards the lockout. A password reset
+  also asks for a code, so access to the user's email alone isn't enough,
+  and it can't replace the secret. A user who lost their phone asks an admin
+  to tick *Force password change* on the Users screen, which clears the
+  one-time password; they set a new password (and can turn one-time
+  passwords on again) at their next login.
+- **Single sign-on:** any OpenID Connect provider, configured in a few
+  lines. See [Single sign-on](#single-sign-on).
+- **Immutable users:** service accounts (a kiosk, a shared screen) that only
+  site admins see and change. A site admin ticks **Immutable** on the Users
+  screen (the field shows only to site admins). An immutable user is never a
+  site admin: ticking Immutable unticks and disables Admin, and a save with
+  both is refused. Other users don't see them,
+  in Users, Memberships or Sessions, and can't edit, delete or add them to
+  groups; only site admins put them in groups. In their groups they hold
+  what the groups grant, like any user, but they can't change their own
+  account or reset its password, and their sessions never time out, expire
+  or lock.
+- **Sessions:** each login is a `Session` record, listed on the Sessions
+  screen. Users in at least one group see every session but immutable
+  users', read only: they can log out only the session they're using (users
+  in no group see only that one). Admins see and log out any session.
+  Logging out, deleting a session or disabling a user closes that
+  user's open WebSockets immediately. Idle sessions time out.
+  `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
+  than `session_expiry` (immutable users' stay). Run it daily: Skiplock
+  schedules it by its `CRON`; with another scheduler, enqueue it daily or
+  run `bin/rails vue_scaffold:sessions:cleanup`.
+- **API tokens:** a user's API token is reset from the Users screen (Security
+  menu; shown once). The app's API signs requests in with it by including
+  `VueScaffold::ApiAuthentication`:
+
+  ```ruby
+  class Api::V1::BaseController < ActionController::API
+    include VueScaffold::ApiAuthentication
+
+    def index
+      render json: Project.authorized_query(current_api_user).pluck(:name)
+    end
+  end
+  ```
+
+  Each request sends `Token-Login` and `Token-Key` headers, and optionally
+  `Token-Operator` (who uses the token: the audit trail shows
+  `login (operator)` with the API path). `current_api_user` is the user.
+  Wrong tokens are audited ("Wrong API token") and, after
+  `session_lockout_attempts` of them, lock the login for API use (not for
+  signing in on the site) for `session_lockout_expiry`. Refused requests
+  answer 403.
+- **Emails:** login, password reset and password change notices are sent
+  through `config.parent_mailer`.
+
+The settings these use (lockout, timeouts, password length, password reset)
+are on the Configurations screen: see [Settings](reference.md#settings-the-configurations-screen).
+
+---
+
+## Single sign-on
+
+Users can sign in through your organization's identity provider instead of
+(or as well as) a password. VueScaffold speaks **OpenID Connect**, the
+standard that Microsoft Entra ID (Office 365), Google, Okta, Auth0,
+Keycloak, Authentik and most other providers implement.
+
+### Setting it up
+
+**1. Register your app with the provider.** You get a *client ID* and a
+*client secret*. Register this redirect URI (where the provider sends users
+back after they sign in):
+
+```
+https://admin.example.com/admin/sessions/authorize
+```
+
+**2. Keep the secret in your credentials** (`bin/rails credentials:edit`):
+
+```yaml
+sso:
+  client_id: 1a2b3c...
+  client_secret: s3cr3t...
+```
+
+**3. Configure the provider** in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+VueScaffold.configure do |config|
+  config.sso = VueScaffold::SSO::OpenIDConnect.new(
+    issuer: 'https://login.example.com',   # the provider's issuer URL
+    client_id: Rails.application.credentials.sso[:client_id],
+    client_secret: Rails.application.credentials.sso[:client_secret]
+  )
+end
+```
+
+That's all. The login dialog now shows **Connect with single sign-on**
+(change the text on the Translations screen, key `security.texts.sso_connect`).
+Nothing else is needed: no extra gem, and the routes come with
+`vue_scaffold`.
+
+The issuer URL for some common providers:
+
+| Provider | `issuer:` |
+| --- | --- |
+| Microsoft Entra ID (Office 365), one tenant | `https://login.microsoftonline.com/<tenant id>/v2.0` |
+| Google | `https://accounts.google.com` |
+| Okta | `https://<your domain>.okta.com` (or `.../oauth2/default`) |
+| Auth0 | `https://<your tenant>.auth0.com/` |
+| Keycloak | `https://<host>/realms/<realm>` |
+
+If you're unsure, the provider's documentation lists a "discovery document"
+or "OpenID configuration" URL: the issuer is that URL without
+`/.well-known/openid-configuration`.
+
+### What happens when someone signs in
+
+1. The login dialog opens `/admin/sessions/sso` (under the mount path) in a
+   popup. The server starts the
+   sign-in (a random *state*, a *nonce* and a PKCE code verifier, kept in the
+   session for ten minutes) and redirects to the provider.
+2. The user signs in at the provider, which sends the browser back to
+   `/admin/sessions/authorize` (under the mount path) with a one-time code.
+3. The server checks that the callback carries the state it started (so a
+   link someone else sends you cannot sign you in as them, and a used link
+   cannot be replayed), and exchanges the code for an ID token, proving the
+   PKCE verifier.
+4. The ID token's signature is verified against the provider's published
+   keys (fetched again when the provider rotates them), and so are its
+   issuer, audience (your client ID), expiry and nonce. Unsigned and
+   HMAC-signed tokens are refused.
+5. A user is found for the token's claims (see below), signed in, and the
+   sign-in is written to the audit trail. The popup tells the login dialog,
+   which carries on where the user was.
+
+When something goes wrong the dialog says so: the account is disabled, no
+account uses this login, the user refused consent at the provider, or the
+sign-in failed (an expired or forged callback, a token that doesn't check
+out, the provider unreachable). The next attempt asks the provider for a
+fresh login (`prompt=login`), so the user can pick another account. Details
+of a failure go to `config.logger` at debug level.
+
+The provider's endpoints come from its discovery document, so the server
+needs to reach the issuer URL over HTTPS. It is fetched when someone first
+uses single sign-on and cached for an hour.
+
+### Which user signs in
+
+By default the user whose email matches the token's **`email`** claim (case
+doesn't matter). If the provider says that email is unverified
+(`email_verified: false`), it isn't used.
+
+**Another claim.** Some providers put the address you want in another claim,
+or return several (a personal address in `email`, a work address in
+`office365_email`, ...). Name the claim, or several to try in order:
+
+```ruby
+config.sso_email_claim = 'office365_email'
+config.sso_email_claim = %w[office365_email email]   # the first one present
+```
+
+**New users.** An email no user has is refused, unless you allow sign-up:
+
+```ruby
+config.sso_signup = true
+```
+
+A user created this way gets the email, a login from the part before `@`,
+and the name from the `name` (or `full_name`) claim. They have no
+permissions until an admin adds them to groups. Only turn this on when the
+provider admits only people you trust (one company's tenant, for example).
+With a provider anyone can register with, like Google, keep it off or
+decide yourself with `sso_user`.
+
+**Your own rule.** For full control, give a lambda that returns the user to
+sign in, or `nil` to refuse. It receives the verified claims and the request:
+
+```ruby
+# only your domain
+config.sso_user = ->(claims, request) {
+  email = claims['email'].to_s.downcase
+  VueScaffold::User.find_by(email: email) if email.end_with?('@example.org')
+}
+
+# by the provider's stable account id ("sub"), which never changes even when
+# the email does; the id is kept in the user's tokens after the first match
+config.sso_user = ->(claims, request) {
+  VueScaffold::User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
+    VueScaffold::User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
+}
+```
+
+With `sso_user` set, `sso_email_claim` and `sso_signup` aren't used.
+
+### Provider options
+
+```ruby
+VueScaffold::SSO::OpenIDConnect.new(
+  issuer: '...', client_id: '...', client_secret: '...',
+  scope: 'openid email profile',   # the default; some providers offer only 'openid'
+  redirect_uri: ->(request) { "https://#{request.host}/admin/sessions/authorize" }, # default: this host, under the mount path
+  token_auth: :basic,              # :basic or :post: how the secret is sent (default: what the provider lists)
+  params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
+  leeway: 60                       # seconds of clock difference tolerated
+)
+```
+
+- **`scope`**: what the provider is asked for. `email` is usually needed for
+  the `email` claim. Use only scopes the provider lists (`scopes_supported` in
+  its discovery document); a provider that sends all its claims for `openid`
+  alone may refuse others.
+- **`redirect_uri`**: set it when the URL the provider must use differs from
+  the one the app sees (behind a proxy that changes the host or scheme). It
+  must match what you registered with the provider exactly.
+
+### Your own provider
+
+For a provider that doesn't speak OpenID Connect (plain OAuth 2, SAML through
+a bridge, ...), set `config.sso` to any object with these two methods:
+
+```ruby
+class MySSO
+  # Where the popup goes: the provider's login page. attempt carries
+  # state, nonce, code_verifier, code_challenge, redirect_uri and prompt;
+  # send the state (it comes back on the callback and is checked for you).
+  def authorize_url(request, attempt)
+    "https://login.example.com/authorize?" + {
+      client_id: '...', redirect_uri: attempt.redirect_uri, state: attempt.state, response_type: 'code'
+    }.to_query
+  end
+
+  # The callback's code turned into the user's claims (a Hash with at least
+  # the email claim you match on). Raise VueScaffold::SSO::Error, or return
+  # nil, to refuse.
+  def claims(code, request, attempt)
+    # exchange the code, verify what you got, return its claims
+  end
+
+  # Optional: the redirect URI (default https://<host>/<mount path>/sessions/authorize).
+  def redirect_uri(request) = "https://#{request.host}/admin/sessions/authorize"
+end
+```
+
+Providers written for earlier versions of the gem, with
+`authorize_url(request)` and `token(code, request)` (an object whose
+`params['id_token']` is the JWT), still work. The state is added to their URL
+and checked for you, and the token's expiry is checked. Its signature isn't
+(it came straight from the provider's token endpoint over HTTPS), so prefer
+`OpenIDConnect` when the provider supports it.
+
+### Notes
+
+- Signing out of the app doesn't sign the user out of the provider.
+- A user can have both a password and single sign-on.
+- `/admin/sessions/authorize` (under the mount path) is also reachable with
+  a locale prefix (`/en/admin/sessions/authorize`). Register the one you use.
+- In tests, stub the provider's discovery document, keys and token endpoint
+  (WebMock, for example), or set `config.sso` to a small fake object with the
+  two methods above.
+
+---
+
+## Integrating an app with existing users
+
+`VueScaffold::User` is the app's user model: sign-in, password resets,
+one-time passwords, single sign-on, groups and permissions all go through it.
+An app that already has a `users` table moves its people into
+`admin.users` once, then builds on the gem's model. It doesn't keep two user
+tables linked.
+
+The steps, in order:
+
+1. [Migrate the existing users](#1-migrate-the-existing-users) into
+   `admin.users`, and point the app's references at them.
+2. [Keep the `User` name](#2-keep-the-user-name) in the app's code
+   (optional).
+3. [Add the app's own columns and logic](#3-add-the-apps-own-columns-and-logic)
+   to `VueScaffold::User`.
+
+### 1. Migrate the existing users
+
+Do it in one migration, timestamped after the gem's
+(`20261201040000_create_vue_scaffold_schema`), so the gem's tables exist when
+it runs. The gem's ids are UUIDs, so every column that refers to a user (a
+`user_id`, `author_id`, ...) changes type as well. A temporary `legacy_id`
+column on `admin.users` maps each old id to the new one.
+
+```ruby
+class MoveUsersToVueScaffold < ActiveRecord::Migration[8.1]
+  REFERENCES = { posts: :author_id, orders: :user_id }   # every column that refers to public.users
+
+  def up
+    add_column 'admin.users', :phone, :string            # the app's own columns that stay
+    add_column 'admin.users', :legacy_id, :bigint
+    add_index 'admin.users', :legacy_id, unique: true
+
+    # login, name and email are required, and login and email are unique.
+    execute <<~SQL
+      INSERT INTO admin.users (legacy_id, login, name, email, password_digest, admin, enabled, phone, created_at, updated_at)
+      SELECT id, COALESCE(username, email), COALESCE(full_name, email), lower(email), encrypted_password,
+             is_admin, locked_at IS NULL, phone, created_at, updated_at
+      FROM public.users
+    SQL
+
+    REFERENCES.each do |table, column|
+      add_column table, :"#{column}_uuid", :uuid
+      execute <<~SQL
+        UPDATE #{table} t SET #{column}_uuid = u.id FROM admin.users u WHERE u.legacy_id = t.#{column}
+      SQL
+      remove_column table, column                          # drops its index and foreign key
+      rename_column table, :"#{column}_uuid", column
+      add_index table, column
+      add_foreign_key table, 'admin.users', column: column
+    end
+
+    remove_column 'admin.users', :legacy_id
+    rename_table 'public.users', 'legacy_users'           # drop it once everything checks out
+  end
+
+  def down
+    raise ActiveRecord::IrreversibleMigration
+  end
+end
+```
+
+What to look out for:
+
+- **Passwords.** bcrypt hashes copy straight into `password_digest`, and
+  everyone signs in with the password they had. This covers
+  `has_secure_password` (`password_digest`) and Devise's default
+  (`encrypted_password`), but not Devise with a `pepper`. Other schemes
+  (Argon2, SHA, ...) can't be copied. Leave `password_digest` empty and set
+  `force_password_change`, and people use *Reset your password* at their
+  first login. With [single sign-on](#single-sign-on), matching by email
+  needs no password at all.
+- **Polymorphic references.** Rewrite the type as well as the id:
+  `UPDATE notes SET owner_type = 'VueScaffold::User' WHERE owner_type = 'User'`.
+- **Site admins.** `admin` is a site admin, who is never restricted. Other
+  roles become groups and permissions (see [Authorization](authorization.md#authorization)),
+  set up on the screens or in a seed after the move.
+- **The old sign-in.** Remove the app's own authentication (Devise, a
+  `SessionsController`, a `current_user` helper). Controllers that include
+  the gem's request context get `current_user`, which returns the signed-in
+  `VueScaffold::User`. Everyone signs in again after the switch.
+- **Code that used the old model.** Move its associations and methods into
+  the `UserExtensions` concern (step 3), and delete `app/models/user.rb`.
+
+### 2. Keep the `User` name
+
+To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
+set `alias_user` in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+VueScaffold.configure do |config|
+  config.alias_user = 'User'
+end
+```
+
+The gem defines `User = VueScaffold::User` once the app's code can load, and
+again after every reload in development (each reload makes a new
+`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
+initializer fails at boot with `uninitialized constant`, because the gem's
+models can't load while initializers run. If the app still has a `User` of
+its own (an `app/models/user.rb`), the gem stops with an error rather than
+replace it. Delete that file once its code has moved (see below).
+
+The alias is only a second name. Stored types stay `VueScaffold::User` (audit
+entries, comments, polymorphic columns), and the screen, its URL (`/admin/users`)
+and translations (`activerecord.models.user`) are the same with or without
+it.
+
+Associations still name the class in full:
+
+```ruby
+belongs_to :author, class_name: 'VueScaffold::User'
+belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
+```
+
+Rails looks up an association's class by name and refuses one whose own name
+is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
+with `Missing model class User`. Use the alias in code (`User.find`,
+`User.where(...)`, `is_a?(User)`), not in association declarations.
+
+### 3. Add the app's own columns and logic
+
+The app adds columns to `admin.users` with ordinary migrations:
+
+```ruby
+class AddPhoneToUsers < ActiveRecord::Migration[8.1]
+  def change
+    add_column 'admin.users', :phone, :string
+    add_reference 'admin.users', :department, foreign_key: true   # public.departments
+  end
+end
+```
+
+Its own associations, validations, callbacks and methods go in a concern,
+included from a `to_prepare` block (the one the initializer already has).
+Override `vs_config` there to show the new columns on the Users screen. Call
+`super` and add to what the gem defines rather than replacing it:
+
+```ruby
+# app/models/concerns/user_extensions.rb
+module UserExtensions
+  extend ActiveSupport::Concern
+
+  included do
+    belongs_to :department, optional: true
+    has_many :posts, foreign_key: :author_id, inverse_of: :author
+    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
+  end
+
+  class_methods do
+    def vs_config
+      super.tap do |config|
+        config[:list][:columns] += [ :phone, :department ]
+        config[:show][:columns] += [ :phone, :department ]
+        config[:create][:columns] += [ :phone, :department ]
+        config[:create][:groups].first[:columns] += [ :phone, :department ]
+      end
+    end
+  end
+
+  def display_name = "#{name} (#{department&.name || 'no department'})"
+end
+```
+
+```ruby
+Rails.application.config.to_prepare do
+  VueScaffold.configure do |config|
+    config.alias_user = 'User'
+  end
+  VueScaffold::User.include UserExtensions
+end
+```
+
+New columns are audited, exported and restored like the gem's own. A column
+that holds a secret goes in `secrets` too
+(`config[:secrets] += [ :pin_digest ]`); see
+[Secrets: kept out of the trail](audit.md#secrets-kept-out-of-the-trail). Leave the
+gem's columns, validations and callbacks as they are. Sign-in, the
+authorization rules and the Users screen depend on them.

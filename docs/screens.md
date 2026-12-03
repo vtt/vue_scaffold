@@ -1,0 +1,398 @@
+# Screens: model configuration
+
+What a model's `vs_config` sets up: which columns appear where, actions, form groups, column options, column hooks and associations. Back to the [README](../README.md).
+
+## Model configuration (`vs_config`)
+
+`def self.vs_config` returns a hash. Every key is optional. Symbols used as
+labels are translated with `I18n.t`.
+
+```ruby
+def self.vs_config
+  {
+    label: 'Projects',                 # screen title (default: the model's plural human name)
+    menu: { ... },                     # navigation menu entries, see Menus
+    list:   { columns: [...] },        # columns of the list
+    show:   { columns: [...], groups: [...] },  # the Properties view
+    create: { columns: [...], groups: [...], execjs: '...' },  # the New form
+    update: { columns: [...], groups: [...] },  # the Edit form (default: same as create)
+    batch:  { columns: [...], update: true, delete: true },     # batch edit form; false disables
+    search: { columns: [...], optional_columns: [...], text: [...] },
+    sorting: { name: :asc },           # default order (default: updated_at desc)
+    includes: [ :owner ],              # eager loading for the list
+    columns: { name: { ... }, ... },   # per-column options, see below
+    actions: { ... },                  # built-in action overrides and custom actions
+    contextmenu_label: 'Project'       # header of the list's context menu
+  }
+end
+```
+
+### Which columns appear where
+
+| Key | Default when omitted |
+| --- | --- |
+| `list.columns` | every column except `id`, `*_id`, `lock_version`, timestamps and custom types (below), plus associations |
+| `show.columns` | `id` + the list columns |
+| `create.columns` | every editable column (not `id`, `lock_version`, timestamps, generated columns, custom types) |
+| `update.columns` | the create columns |
+| `batch.columns` | the update columns that are neither unique nor associations |
+| `search.columns` | list columns that have a `search_sql` |
+| `search.text` | string, `citext` and text columns among the list columns (searched by the text box) |
+| `search.optional_columns` | none; extra fields a user can add to the advanced search |
+
+A name in a column list doesn't have to be a database column. Associations
+(`:tasks`, `:owner`) and **virtual columns** (any name with a
+[column hook](#column-hooks-computed-values-and-custom-inputs)) work too.
+
+`scaffold :auditing` appends `audits`, `updated_by` and `updated_at` to the
+list and show views; `:commenting` appends a `notes` column, labeled Notes (see
+[Comments](audit.md#comments)).
+Permissible models get a `permissions` column in the list (hide it with
+`list: { permissions: false }`).
+
+**Each user can hide and reorder list columns for themselves.**
+Right-clicking a column header, or **Columns...** in the list's menu (on
+phones, where there are no headers, and on iPhones and iPads, which have no
+long-press menu), opens a Columns menu: hide that column, tick any list
+column on or off (the menu stays open), show them all again, or drag a
+column by its grip to another place (mouse or touch; **Default order** goes
+back). One column always stays. The choice is kept per model in the user's
+preferences (`data.preferences.<Model>.hidden_columns` and `column_order`; a
+visitor's in the session), without an audit entry, and is sent with every
+list of that model as `preferences`. It's saved by
+`PUT /<model path>/preferences` over the socket. An admin simulating a user
+keeps their own layout.
+
+### Built-in actions
+
+`create`, `list`, `update`, `delete` and `show` are always there. Turn one off
+with `actions: { delete: false }`, or override parts of it:
+`actions: { delete: { confirm: false, label: 'Remove' } }`. Turn off row
+marking with `actions: { mark: false }`.
+
+### Form groups
+
+Split a long form into sections:
+
+```ruby
+create: {
+  columns: [ :name, :email, :phone, :admin, :enabled ],
+  groups: [
+    { label: 'Profile', columns: [ :name, :email, :phone ] },     # or a Symbol: a translation key
+    { label: 'Access', columns: [ :admin, :enabled ] }
+  ]
+}
+```
+
+Each group is a tab. Columns in no group go to a first tab, **General**. A
+tab holding an invalid field is marked red, and after a refused save the
+form opens the first tab with an error.
+
+### Column options
+
+```ruby
+columns: {
+  name: {
+    label: 'Project name',          # or a Symbol, translated
+    description: :name_help,        # help text under the input (Symbol: translated)
+    form_ui: :string,               # input used in forms
+    ui: :string,                    # output used in lists and show
+    search_ui: :string,             # input used in the advanced search
+    css_class: 'vs-center',         # list cell class: vs-center, vs-wrap, vs-datetime, vs-tight
+    sortable: true,
+    sort_sql: 'LOWER(projects.name)',
+    search_sql: 'projects.name',    # SQL expression the search compares against
+    required: true,                 # default: NOT NULL
+    show_nested_column: true,       # keep this column when the list is nested under its parent
+    options: { ... }                # passed to the input, see below
+  }
+}
+```
+
+Each column type's input, list output and search, and what the database's own rules turn into, are in [Column types](column-types.md); files in [Files](files.md).
+
+**Search inputs (`search_ui`)** follow the form input. Number columns get
+number operators (=, >, between, ...), dates and times get ranges, and
+strings get contains/starts with/.... A date-time searched for is the user's
+local time: the browser sends its time zone with each request. Set `search_ui: :select` with `options: { select: ... }`
+to search by a fixed list. Set `search_ui: :duration` on an integer column that
+holds seconds (a run time, a call length) to search it with hours, minutes and
+seconds boxes: `1:30:00` finds 5400.
+
+**Common `options`:**
+
+| Option | Effect |
+| --- | --- |
+| `select: { 'a' => 'Apple', 'b' => :banana }` | choices for a select (`value => label`; Symbol labels are translated) |
+| `email: true` | validates an email address |
+| `url: true`, `tel: true`, `color: true` | a web address, phone number or color: the matching browser input, checked as typed and on save, shown as a link or with a swatch |
+| `minlength:`, `maxlength:`, `minimum:`, `maximum:`, `step:`, `precision:` | length and number limits (`precision`: decimal places shown); `maxlength`, `minimum`, `maximum` are also checked on save. The schema sets them for `varchar(n)`, `decimal(p,s)` and integer columns |
+| `match: :password` | must equal another field (password confirmation) |
+| `placeholder:` | input placeholder (default: translation `placeholders.<model>.<column>`) |
+| `dependencies: [ :other_column ]` | when this input changes, the form is re-rendered on the server and the listed columns updated (dependent selects) |
+| `readonly: true`, `disabled: true`, `autofocus: true` | the usual |
+
+### Running code after a form opens
+
+`create: { execjs: "..." }` evaluates a JavaScript snippet in the scaffold
+component when the form opens (`update` inherits it). Use this sparingly; a
+[column hook](#column-hooks-computed-values-and-custom-inputs) or
+`dependencies` is usually better.
+
+## Column hooks: computed values and custom inputs
+
+Define methods in a `ScaffoldColumns` module inside the model. They run on the
+server inside the request handler, with access to `@user` (the current user),
+`@records` (the rows being listed), `params` and `action_name`.
+
+The method name is `<singular>_<column>_<kind>`, where `<singular>` is
+`model_name.singular` (`Project` → `project`, `Billing::Invoice` → `billing_invoice`):
+
+```ruby
+class Project < ApplicationRecord
+  module ScaffoldColumns
+    # List cell. Return { value:, html:, style:, sort_value:, tooltip: }
+    def project_name_column(record, config)
+      overdue = record.due_on && record.due_on < Date.today
+      { value: record.name, style: (overdue ? 'color: red' : nil), sort_value: record.name }
+    end
+
+    # A virtual column: any name in a column list that has a hook
+    def project_progress_column(record, config)
+      done = record.tasks.where(done: true).count
+      { value: "#{done}/#{record.tasks.count}" }
+    end
+
+    # Properties (show) value, when it should differ from the list cell
+    def project_progress_show_column(record, config)
+      "#{record.tasks.where(done: true).count} of #{record.tasks.count} tasks done"
+    end
+
+    # Form input: { 'ui' => ..., 'value' => ..., 'options' => { ... } }
+    def project_owner_form_column(record, config)
+      people = VueScaffold::User.where(enabled: true).order(:name).pluck(:id, :name).to_h
+      { 'ui' => 'select', 'value' => record.try(:owner_id), 'options' => { 'column' => 'owner_id', 'select' => people } }
+    end
+  end
+end
+```
+
+- List cells: `value` is shown (HTML-escaped); `html` is shown as HTML
+  instead. `style` is an inline style for the cell. `sort_value` is what
+  the cell sorts by when the client sorts the page. `tooltip: { url: }`
+  shows the result of that scaffold URL when the pointer rests on the cell.
+- For an **association** column the hook may also return `link`: `true` to
+  make the cell open the associated record (default: when the user may read
+  it), `false` for plain text, or HTML to show as the link.
+- To avoid one query per row, look at the whole page in `@records` once and
+  memoize the result (`@counts ||= ...`).
+- A method named without the model prefix (`progress_column`) applies to
+  every model.
+
+Virtual columns need their hook. To make one sortable or searchable, give it
+`sort_sql:` / `search_sql:` in `columns:`.
+
+---
+
+## Associations and nested lists
+
+Associations are where VueScaffold saves the most work. Declare them on
+your models the usual Rails way, put them in your column lists, and every
+screen links them together. This section uses three models:
+
+```
+Project ──< Task ──< TimeEntry          a project has tasks; a task has time entries
+              │
+              └──> User (assignee)      a task belongs to a user
+```
+
+```ruby
+class Project < ApplicationRecord
+  scaffold
+  has_many :tasks, inverse_of: :project
+  def to_label = name
+  def self.vs_config
+    { list: { columns: [ :name, :tasks ] } }                       # :tasks shows a count
+  end
+end
+
+class Task < ApplicationRecord
+  scaffold
+  belongs_to :project, inverse_of: :tasks
+  belongs_to :assignee, class_name: 'VueScaffold::User', optional: true
+  has_many :time_entries, inverse_of: :task
+  def to_label = name
+  def self.vs_config
+    {
+      list:   { columns: [ :name, :project, :assignee, :done, :time_entries ] },
+      create: { columns: [ :project, :name, :assignee, :done ] },
+      columns: {
+        project:  { search_sql: 'projects.name', sort_sql: 'projects.name' },
+        assignee: { search_sql: 'users.name',    sort_sql: 'users.name' }
+      }
+    }
+  end
+end
+
+class TimeEntry < ApplicationRecord
+  scaffold
+  belongs_to :task, inverse_of: :time_entries
+  def to_label = "#{hours}h on #{worked_on}"
+end
+```
+
+Two rules make everything below work:
+
+1. **Declare `inverse_of` on both sides** of each `belongs_to`/`has_many` pair.
+   VueScaffold uses it to find the parent column of a nested list.
+2. **Scaffold both models.** A count or link only opens something when the
+   other model has a screen.
+
+### `belongs_to`: a select in forms, a link in lists
+
+**In forms**, `belongs_to :project` becomes a **select** listing the projects
+the user may read (`Project.authorized_query(user)`), oldest first, each
+labelled by `to_label`. It's required unless the association is
+`optional: true`. The value saved is the foreign key (`project_id`), so put
+the association name (`:project`), not the column (`:project_id`), in
+`create.columns`.
+
+**In lists**, the cell shows the parent's `to_label`. It's a link when the
+user may read that parent; clicking it opens the parent's Properties without
+leaving the list: in a pop-out window, or under the row with the
+`panel_popout` setting off (see [The Vue client](client.md#the-vue-client)).
+
+**Sorting and searching** by a `belongs_to` need the SQL to compare, usually
+a column of the parent's table, as in `Task` above:
+
+```ruby
+columns: {
+  project: { search_sql: 'projects.name', sort_sql: 'projects.name' }
+}
+```
+
+The parent's table is joined automatically for searching. For sorting, the
+association must be in `list.columns`, because list columns that are
+`belongs_to` are eager-loaded, which brings their table into the query.
+
+**Self-referencing trees** work the same way, for example
+`belongs_to :parent, class_name: 'Category', optional: true` with
+`has_many :children, class_name: 'Category', foreign_key: :parent_id, inverse_of: :parent`.
+
+### `has_many`: a count that opens a nested list
+
+**In lists**, `has_many :tasks` in `list.columns` shows how many tasks each
+project has, counting only the tasks the user may read. The count is a link
+when the user may read tasks (or, when there are none yet, create them).
+
+**Clicking the count opens the project's tasks.** It's a complete Task
+screen, with paging, search, sorting, its own context menu and batch
+actions, limited to that project. By default it opens in a pop-out window
+(filling the screen on phones); with the `panel_popout` setting off, or
+after the window's Restore button, it sits nested under the project's row:
+
+```
+┌ Projects ────────────────────────────────────────────┐
+│ Apollo        3 tasks ◀── clicked                    │
+│ ┃ ┌ Tasks ────────────────────────────────────────┐  │
+│ ┃ │ Design      Alice   ✓   2 entries             │  │
+│ ┃ │ Build       Bob         5 entries ◀── clicked │  │
+│ ┃ │ ┃ ┌ Time entries ──────────────────────────┐  │  │
+│ ┃ │ ┃ │ 4h on 2026-11-03                       │  │  │
+│ ┃ │ ┃ │ ...                                    │  │  │
+│ ┃ │ ┃ └────────────────────────────────────────┘  │  │
+│ ┃ │ Launch      –                                 │  │
+│ ┃ └───────────────────────────────────────────────┘  │
+│ Gemini        0 tasks                                │
+└──────────────────────────────────────────────────────┘
+```
+
+Inside a nested list:
+
+- **The parent column is hidden.** Every row has the same project, so the
+  Project column is left out. Keep it with `show_nested_column: true` on that
+  column.
+- **New records belong to the parent.** **New** in the nested list creates a
+  task in Apollo: the project is filled in and left out of the form.
+- **Nesting goes as deep as your associations.** A task's time entries open
+  inside the task's row, inside the project's row. On phones, each level gets
+  a thin vertical bar at its left edge, so you can count how deep you are.
+- **Everything stays current.** Adding a task updates Apollo's count, also in
+  other users' browsers (see [Live updates](client.md#live-updates)).
+
+**Sorting** by a `has_many` column sorts by the count, with no configuration.
+**Searching** through it needs `search_sql`, and it usually belongs in
+`search.optional_columns`. A project matches when any of its tasks match,
+and is still listed once:
+
+```ruby
+columns: { tasks: { search_sql: 'tasks.name' } },
+search: { optional_columns: [ :tasks ] }
+```
+
+**`has_many :through`** associations (`has_many :time_entries, through: :tasks`)
+show counts and open nested lists for reading. New records created there
+aren't linked to the parent, because a through association has no single
+parent column. Create them from the direct association instead.
+
+### Permissions follow the associations
+
+`belongs_to` is also how permissions flow down (see
+[Authorization](authorization.md#authorization)). A group with `read` on project Apollo and
+`permissible_descendants: true` sees Apollo's tasks and their time entries.
+With `create` and descendants, it can add tasks and time entries inside
+Apollo. That is exactly what the nested lists offer, so users browse and
+work inside the parts of the data they were given.
+
+### Polymorphic associations
+
+A polymorphic `belongs_to`:
+
+```ruby
+class Attachment < ApplicationRecord
+  belongs_to :record, polymorphic: true          # a Project or a Task
+end
+class Project < ApplicationRecord
+  has_many :attachments, as: :record, inverse_of: :record
+end
+```
+
+In forms, this becomes two selects:
+
+- the **type**, listing every model with a `has_many ..., as: :record`
+  pointing at `Attachment`;
+- the **record** of that type, refreshed when the type changes.
+
+The record select uses the type's class method `to_label(user)` when it
+exists (return `[[id, label], ...]`), otherwise the records the user may read.
+In lists, the link opens the right model's screen. On the other side,
+`has_many :attachments, as: :record` counts and nests like any `has_many`.
+
+### Custom choices in a select
+
+The default select lists every record the user may read. To narrow it (only
+active users), order it differently, or keep it short for a large table,
+write a form hook for the column (see
+[Column hooks](#column-hooks-computed-values-and-custom-inputs)). Return the
+foreign key as `column`, and the choices as `select`:
+
+```ruby
+module ScaffoldColumns
+  def task_assignee_form_column(record, config)
+    people = VueScaffold::User.where(enabled: true).order(:name).limit(500).pluck(:id, :name).to_h
+    { 'ui' => 'select', 'value' => record.try(:assignee_id),
+      'options' => { 'column' => 'assignee_id', 'select' => people } }
+  end
+end
+```
+
+For **dependent selects**, where one choice limits another, mark the first
+column with `options: { dependencies: [ :assignee ] }`. When it changes, the
+form asks the server again, and the hook above sees the new value on
+`record` (for example, list only the members of the chosen project).
+
+### Eager loading
+
+`belongs_to` list columns are eager-loaded for you. For anything else a
+column hook reads per row, add `includes: [ ... ]` to `vs_config`, or compute
+it once for the whole page from `@records` in the hook.

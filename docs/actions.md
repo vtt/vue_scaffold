@@ -1,0 +1,490 @@
+# Actions, menus and the dashboard
+
+Custom actions (with a worked example), actions that stay on HTTP, menus and the dashboard. Back to the [README](../README.md).
+
+## Custom actions
+
+Add context-menu entries in `vs_config` `actions:`, and implement them in a
+`ScaffoldActions` module as `action_<name>`:
+
+```ruby
+class Project < ApplicationRecord
+  def self.vs_config
+    {
+      actions: {
+        archive: { type: :member, batch: true, confirm: true, permission: 'archive', label: 'Archive', icon: 'fa-archive' },
+        report:  { type: :collection, label: 'Report', icon: 'fa-chart-bar' },
+        copy:    { type: :member, client: 'copy_name', label: 'Copy name', icon: 'fa-copy' }
+      }
+    }
+  end
+
+  module ScaffoldActions
+    def action_archive
+      if @record                                   # one row
+        @record.update!(active: false)
+      elsif params['_batch_'].is_a?(Array)         # marked rows: [{ 'id', 'label', 'lock_version' }]
+        params['_batch_'].each do |mark|
+          project = Project.find_by(id: mark['id'])
+          project.update!(active: false) if project && @model.archive_authorized_for?(@user, project)
+        end
+      end
+      @status = 'Archived'                         # status bar text
+      @json['_refresh_'] = true                    # reload the list
+      respond(@json, :ok)
+    end
+
+    def action_report
+      @json['_message_'] = { label: 'Report', text: "#{Project.authorized_query(@user).count} projects" }
+      respond(@json, :ok)
+    end
+  end
+end
+```
+
+**Declaration keys:**
+
+| Key | Meaning |
+| --- | --- |
+| `type` | `member` (a row), `collection` (the list's menu), `security` (the Security group; add `member: true` for a row action) |
+| `permission` | the permission it needs, built-in or [your own](authorization.md#your-own-permissions): the action is offered when the user holds it, and enabled on the rows they hold it for |
+| `batch: true` | also offered on marked rows; the action receives `params['_batch_']` with record id 0 |
+| `confirm: true`, `confirm_text:` | ask first (a Symbol is translated) |
+| `label`, `icon` (Font Awesome 5), `order` | how it looks |
+| `hidden: true` | left out of the menu when disabled, instead of greyed out |
+| `upload: true` / `upload_multiple: true` | pick file(s) and upload them (see [Actions that must stay on HTTP](#actions-that-must-stay-on-http)) |
+| `client: 'name'` | run a JavaScript function in the browser instead (below) |
+| `url` | only to call something other than this model's action |
+
+**Who may run it.** With `permission:`, the permission decides. For any
+other rule, define `def self.<name>_authorized_for?(user, record = nil, options = {})`:
+called without a record, it decides whether the action is offered at all;
+with a record, whether it's enabled on that row. The handler checks it again
+when the action runs, so a forged request is refused too. An action with
+neither is open to everyone who can see the list.
+
+There's no `url` or `method` to declare. The url is the model's row path or
+list path plus the action name, and the WebSocket doesn't care about HTTP
+verbs.
+
+**Inside an action** you have `@model`, `@record` (`nil` for collection and
+batch calls), `@user`, `params`, `@nesting_parent_record`, and the handler's
+helpers. End with `respond(@json, status)`. Useful response keys:
+
+| Key | Client effect |
+| --- | --- |
+| `@status = '...'` | status bar text |
+| `@json['_refresh_'] = true` | reload the list (`'parent'`: reload the parent list) |
+| `@json['_message_'] = { label:, text:, css_class: }` | message dialog (`text` may be HTML; `css_class` e.g. `'is-success'`) |
+| `@json['_panel_'] = { ... }` | open a form panel (see `VueScaffold::Group#action_add_user` in the gem for a full example) |
+| `@json['_unmark_'] = true` | clear the marked rows |
+
+An action that opens a form uses the HTTP verb only for the form's own
+buttons. A GET shows the form, and the submit button (`method: 'POST'`)
+sends it back to the same action, which checks `@verb == 'POST'`.
+
+### Client actions
+
+`client: 'name'` runs entirely in the browser. Register the function when
+mounting the client:
+
+```js
+mountVueScaffold({
+  actions: {
+    copy_name: ({ row }) => navigator.clipboard.writeText(row.name.value),
+    open_map: ({ records }) => window.open('/map?ids=' + records.map((r) => r.id).join(',')),
+    archive_now: async ({ http, url, row, refresh }) => { await http({ url: `${url}/${row.id}/archive` }); refresh() }
+  }
+})
+```
+
+The function receives `{ action, type, row, records, model, url, scaffold,
+http, refresh }`; `url` is the list's path (mount path and locale included,
+e.g. `/en/admin/projects`). `confirm: true` asks first. A thrown error or rejected
+promise is shown in a dialog. Anything that changes data must go through
+`http` (the socket) so the server authorizes it.
+
+---
+
+## Example: posts, translations and a publish permission
+
+A complete app: posts that writers create and edit, each with translations,
+and a **Publish** action that only some people may run. Publishing a post is
+a custom permission, `publish`. It reaches the translations too, because a
+translation belongs to its post. The example is shown twice: with the gem's
+groups and permissions (the default), and with the app's own rules
+(`scaffold :private`).
+
+**Tables**
+
+```ruby
+# db/migrate/xxxx_create_posts.rb
+create_table :posts, id: :uuid do |t|
+  t.string   :title, null: false
+  t.text     :body
+  t.uuid     :author_id
+  t.datetime :published_at
+  t.integer  :lock_version, null: false, default: 0
+  t.timestamps
+end
+
+create_table :translated_posts, id: :uuid do |t|
+  t.references :post, type: :uuid, null: false, foreign_key: true
+  t.string   :locale, null: false
+  t.string   :title, null: false
+  t.text     :body
+  t.datetime :published_at
+  t.integer  :lock_version, null: false, default: 0
+  t.timestamps
+end
+```
+
+**Publishing** is the same for both models: a concern with the action.
+`published_at` is not in the forms, so the only way to publish is the action.
+
+```ruby
+# app/models/concerns/publishing.rb
+module Publishing
+  extend ActiveSupport::Concern
+
+  def published? = published_at.present?
+  def publish! = update!(published_at: Time.current)
+
+  # The Publish action of the context menu: one row, or the marked rows.
+  module ScaffoldActions
+    def action_publish
+      records = @record ? [ @record ] : Array(params['_batch_']).filter_map { |mark| @model.find_by(id: mark['id']) }
+      records = records.select { |record| @model.publish_authorized_for?(@user, record) } # each row checked again
+      records.each(&:publish!)
+      @status = "Published: #{records.size}"
+      @json['_refresh_'] = true
+      respond(@json, :ok)
+    end
+  end
+end
+```
+
+### With the gem's permissions
+
+The models only declare the action. `permission: 'publish'` is all it takes:
+the action is offered to users who hold `publish` somewhere, enabled on the
+rows they hold it for, and checked again when it runs (`publish_authorized_for?`
+comes with the declaration). The permission also appears on the Permissions
+screen.
+
+```ruby
+# app/models/post.rb
+class Post < ApplicationRecord
+  scaffold :auditing, :commenting
+  include Publishing
+  belongs_to :author, class_name: 'VueScaffold::User', optional: true
+  has_many :translated_posts, inverse_of: :post
+
+  before_validation(on: :create) { self.author ||= Thread.current[:current_user] }
+
+  def to_label = title
+
+  def self.vs_config
+    {
+      menu: { name: 'posts', label: 'Posts', icon: 'fa-newspaper', order: 100 },
+      actions: { publish: { type: :member, batch: true, confirm: true, permission: 'publish', label: 'Publish', icon: 'fa-globe' } },
+      list: { columns: [ :title, :author, :published_at, :translated_posts ] },
+      create: { columns: [ :title, :body ] },
+      show: { columns: [ :title, :body, :author, :published_at, :translated_posts ] }
+    }
+  end
+end
+
+# app/models/translated_post.rb
+class TranslatedPost < ApplicationRecord
+  scaffold :auditing
+  include Publishing
+  belongs_to :post, inverse_of: :translated_posts
+
+  def to_label = "#{title} (#{locale})"
+
+  def self.vs_config
+    {
+      actions: { publish: { type: :member, batch: true, confirm: true, permission: 'publish', label: 'Publish', icon: 'fa-globe' } },
+      list: { columns: [ :locale, :title, :published_at ] },
+      create: { columns: [ :post, :locale, :title, :body ] }
+    }
+  end
+end
+```
+
+Who may do what is data: groups and their permissions (on the screens, or in
+code as here). `permissible_descendants` carries a permission from a post to
+the records that belong to it, its translations:
+
+```ruby
+# Writers: create, read and edit every post, and every translation (descendants).
+writers = VueScaffold::Group.create!(name: 'Writers')
+%w[create read update].each do |name|
+  writers.permissions.create!(name: name, item_type: 'Post', permissible_self: true, permissible_descendants: true)
+end
+
+# Editors: read and publish every post, and every translation.
+editors = VueScaffold::Group.create!(name: 'Editors')
+%w[read publish].each do |name|
+  editors.permissions.create!(name: name, item_type: 'Post', permissible_self: true, permissible_descendants: true)
+end
+
+# The launch post's translators: publish its translations, not the post itself.
+translators = VueScaffold::Group.create!(name: 'Launch translators')
+translators.permissions.create!(name: 'read', item_type: 'Post', item_id: launch.id, permissible_self: true, permissible_descendants: true)
+translators.permissions.create!(name: 'publish', item_type: 'Post', item_id: launch.id, permissible_self: false, permissible_descendants: true)
+```
+
+The result:
+
+| | Edit posts | Publish posts | Publish translations |
+| --- | --- | --- | --- |
+| Writers | all | no | no |
+| Editors | no | all | all |
+| Launch translators | no | no | the launch post's only |
+| Site admins | all | all | all |
+
+The same checks are available in code:
+`post.authorized_for?(user, 'publish')`, `TranslatedPost.authorized_query(user, 'publish')`.
+
+### With the app's own rules (`scaffold :private`)
+
+Here the app decides by itself: authors handle their own posts, the users
+listed in the `post_publishers` setting publish, and everyone signed in reads
+what is published. A translation follows its post, which is how `publish`
+reaches the translations: translating means editing the post, and publishing
+a translation needs `publish` on its post. The tables, the concern and the
+`vs_config` are the same as above.
+
+```ruby
+# app/models/post.rb
+class Post < ApplicationRecord
+  scaffold :private, :auditing, :commenting
+  include Publishing
+  belongs_to :author, class_name: 'VueScaffold::User', optional: true
+  has_many :translated_posts, inverse_of: :post
+
+  before_validation(on: :create) { self.author ||= Thread.current[:current_user] }
+
+  # The app's own setting (Configurations): the logins of the publishers.
+  def self.publisher?(user) = user.admin? || VueScaffold::Configuration.json('post_publishers', []).include?(user.login)
+
+  # The posts user may act on with permission.
+  def self.authorized_query(user, permission = 'read', options = {})
+    return none unless user.is_a?(VueScaffold::User) && user.enabled
+    return unscoped if publisher?(user)
+    case permission.to_s
+    when 'read' then unscoped.where(author_id: user.id).or(unscoped.where.not(published_at: nil))
+    when 'create' then unscoped
+    when 'update', 'delete', 'comment', 'recycle', 'recover' then unscoped.where(author_id: user.id)
+    else none # 'publish': publishers only
+    end
+  end
+
+  # Model level: signed-in users get the screens; Publish only publishers.
+  def self.authorized_for?(user, permission = 'read', options = {})
+    return false unless user.is_a?(VueScaffold::User) && user.enabled
+    permission.to_s == 'publish' ? publisher?(user) : true
+  end
+
+  # Record level: one post (a new one: the model level decides).
+  def authorized_for?(user, permission = 'read', options = {})
+    return self.class.authorized_for?(user, permission, options) if new_record?
+    self.class.authorized_query(user, permission).exists?(id: id)
+  end
+
+  # The recycle bin: authors their own deleted posts, publishers all of them.
+  def self.recycle_scope(user, audits, permission = 'recycle')
+    return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
+    return audits if publisher?(user)
+    audits.where("audits.data -> 'attributes' ->> 'author_id' = ?", user.id.to_s)
+  end
+
+  def to_label = title
+
+  def self.vs_config
+    {
+      menu: { name: 'posts', label: 'Posts', icon: 'fa-newspaper', order: 100 },
+      actions: { publish: { type: :member, batch: true, confirm: true, permission: 'publish', label: 'Publish', icon: 'fa-globe' } },
+      list: { columns: [ :title, :author, :published_at, :translated_posts ] },
+      create: { columns: [ :title, :body ] },
+      show: { columns: [ :title, :body, :author, :published_at, :translated_posts ] }
+    }
+  end
+end
+
+# app/models/translated_post.rb
+class TranslatedPost < ApplicationRecord
+  scaffold :private, :auditing
+  include Publishing
+  belongs_to :post, inverse_of: :translated_posts
+
+  # A translation follows its post: the same permission on the post, except
+  # that adding or deleting a translation is editing the post.
+  def self.post_permission(permission) = %w[create delete].include?(permission.to_s) ? 'update' : permission.to_s
+
+  def self.authorized_query(user, permission = 'read', options = {})
+    unscoped.where(post_id: Post.authorized_query(user, post_permission(permission)).select(:id))
+  end
+
+  def self.authorized_for?(user, permission = 'read', options = {})
+    Post.authorized_for?(user, post_permission(permission), options)
+  end
+
+  def authorized_for?(user, permission = 'read', options = {})
+    post.present? && post.authorized_for?(user, self.class.post_permission(permission), options)
+  end
+
+  def self.recycle_scope(user, audits, permission = 'recycle')
+    posts = Post.authorized_query(user, 'update').select(Arel.sql('CAST(posts.id AS text)'))
+    audits.where("audits.data -> 'attributes' ->> 'post_id' IN (#{posts.to_sql})")
+  end
+
+  def to_label = "#{title} (#{locale})"
+
+  def self.vs_config
+    {
+      actions: { publish: { type: :member, batch: true, confirm: true, permission: 'publish', label: 'Publish', icon: 'fa-globe' } },
+      list: { columns: [ :locale, :title, :published_at ] },
+      create: { columns: [ :post, :locale, :title, :body ] }
+    }
+  end
+end
+```
+
+The action is unchanged: `permission: 'publish'` makes the gem ask
+`authorized_for?(user, 'publish')` of the model (offer the action) and of
+each row (enable it, check it when it runs). Here those are the app's
+answers instead of the gem's permissions.
+
+| | Gem's permissions | `scaffold :private` |
+| --- | --- | --- |
+| Who may publish | data: groups granted `publish` | code: `Post.publisher?` |
+| Translations | `permissible_descendants` on the post | `TranslatedPost` asks its post |
+| Changing the rules | on the screens, no deploy | in code, deployed |
+| Fits | rules that are about who belongs where | rules the app already has elsewhere |
+
+---
+
+## Actions that must stay on HTTP
+
+File uploads, downloads and links in emails can't go over a WebSocket. List
+such actions on the model, and route them in your app:
+
+```ruby
+class Project < ApplicationRecord
+  def self.vs_http_actions = %w[import]
+end
+```
+
+```ruby
+# config/routes.rb, in the vue_scaffold block
+post 'projects/:id/import', to: 'projects#import'
+```
+
+```ruby
+# app/controllers/projects_controller.rb
+class ProjectsController < ApplicationController
+  include VueScaffold::Authentication   # session checks, login headers
+  include VueScaffold::Controller       # prepares @model, @record, @config, @user, @json and authorizes
+
+  def import
+    file = params['files'][0]
+    # ... read file.tempfile, change @record ...
+    render json: @json.merge('_refresh_' => true), status: :ok
+  end
+end
+```
+
+The socket answers these actions with 405, and the client automatically
+repeats them over HTTP. Uploads are sent as POST with `files[]`.
+`VueScaffold::Controller` finds the model from the controller's name
+(`ProjectsController` → `Project`); declare it with `scaffold_model 'Project'`
+when the names differ.
+
+Paths for links (under the mount path): `Project.vs_collection_path('export')`
+→ `/en/admin/projects/export`, `Project.vs_member_path('import', id: p.id)` →
+`/en/admin/projects/<id>/import`.
+
+---
+
+## Menus
+
+Menus are records in `admin.menus`, editable on the **Menus** screen. A link
+is a model (`Project`), a model action (`VueScaffold::Configuration#clear_cache`) or a
+URL. A menu entry is shown only to users who may list its model.
+
+Models declare their menus in `vs_config`:
+
+```ruby
+menu: [
+  { name: 'work', label: 'Work', icon: 'fa-briefcase', order: 100 },                 # a heading
+  { name: 'work.projects', parent: 'work', label: 'Projects', icon: 'fa-folder', order: 10 },
+  { name: 'work.report', parent: 'work', action: 'report', label: 'Report' }          # a collection action
+]
+```
+
+When the app boots, every declared menu that is missing is created. Existing
+declared menus get their parent and their link restored; labels, order,
+icons and everything else stay as admins edited them. Menus created by hand
+are never touched. A menu whose parent doesn't exist yet goes to the top
+level and moves under its parent at a later boot.
+
+A menu's `link` names a model (`'Email::Domain'`), a model's collection
+action (`'VueScaffold::Configuration#clear_cache'`), `'vue_scaffold_root_path'`
+for the dashboard (under the mount path, so a Home entry follows
+`config.mount_path`), or a literal URL such as `'/'` (the app's own pages).
+
+Other attributes: `i18n` (translated label), `display` (0, the default:
+open the screen; 2: open the link in a new browser tab), `history`, `public`
+(visible without login), `role`, `link_confirm`, `link_method`, `enabled`.
+
+The boot sync is skipped in rake tasks and tests; seeds should call
+`VueScaffold::Menus.sync!`. Turn it off with `config.sync_menus = false`.
+
+---
+
+## Dashboard
+
+The gem's root, its mount path (`/admin` by default), shows widgets you
+declare in the initializer, to users holding the site-wide `dashboard`
+permission (site admins always; see [Your own permissions](authorization.md#your-own-permissions)):
+
+```ruby
+VueScaffold.configure do |config|
+  config.dashboard do |d|
+    d.values('Version', area: :left, admin: true) { |user| { 'Release' => '1.2', 'Ruby' => RUBY_VERSION } }
+    d.table('Database', area: :right, admin: true, columns: %w[Table Size]) { |user| [ [ 'users', '1 MB' ] ] }
+    d.text('Disk usage', refresh: 300) { |user| `df -h /` }
+    d.html('Notice') { |user| '<b>Maintenance tonight</b>' }
+    d.frame 'Report', url: '/report.html'
+    d.scaffold 'Recent activity', model: 'VueScaffold::Audit'
+    d.component('Weather', 'my-weather') { |user| { city: 'Vancouver' } }
+  end
+end
+```
+
+| Widget | Shows |
+| --- | --- |
+| `values` | label/value pairs from a hash |
+| `table` | rows (arrays, or hashes keyed by column) under `columns:` |
+| `text` | preformatted text |
+| `html` | trusted HTML |
+| `frame` | a page in an iframe |
+| `scaffold` | a model's list, with its context menu; shown only to users who may list the model |
+| `component` | your own Vue component, registered with `setup(app)` (see [The Vue client](client.md#the-vue-client)); it receives `data` and `widget` props |
+
+**Options:**
+
+- `area`: `:left`, `:main` (the default) or `:right`. A side panel appears
+  only when it holds a widget the user can see.
+- `order`.
+- `refresh`: seconds between reloads of that widget.
+- `admin: true`: admins only.
+- `if: ->(user) { ... }`: show the widget only to some users.
+- `id`: the default is the parameterized title.
+
+Blocks run only for users who see the widget. A block that raises shows its
+error inside its own widget, and the other widgets still load. On phones
+the widgets stack.

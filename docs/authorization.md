@@ -1,0 +1,337 @@
+# Authorization
+
+Groups, memberships and permissions; public, private and mixed models; delegation. Back to the [README](../README.md).
+
+## Authorization
+
+**Every scaffolded model uses authorization unless it says otherwise.** The
+`scaffold` line chooses how:
+
+| `scaffold ...` | Who may do what |
+| --- | --- |
+| (nothing) | the gem's groups and permissions: `VueScaffold::Authorizable` is included for you (see [The model](#the-model) below) |
+| `:public` | everyone: every session, signed in or not, has full access to the model, its audit trail, recycle bin and comments |
+| `:private` | the model itself: you define the rules, for apps with their own authorization (the gem's own models use it) |
+
+```ruby
+class Project < ApplicationRecord
+  scaffold :auditing                 # the gem's permissions
+end
+
+class Announcement < ApplicationRecord
+  scaffold :public, :commenting      # open to everyone, visitors included
+end
+
+class Ticket < ApplicationRecord
+  scaffold :private, :auditing       # its own rules (below)
+end
+```
+
+`:public` and `:private` exclude each other, and a public model must not
+include `Authorizable`. Either mistake raises an error when the class loads. A
+model that is not public and ends up with no rules at all (`:private` with
+nothing defined) is for **site admins only**: forgetting something closes a
+model, it never opens it.
+
+### Public models
+
+`scaffold :public` is for data meant for everyone: announcements, a public
+directory, a shared notice board.
+
+- Visitors who are not signed in can use it. The socket accepts them, their
+  menu shows what they may use plus a **Sign in** entry, and every other model
+  answers them 401, which opens the login dialog. A session whose user has
+  expired or been disabled is still asked to sign in again.
+- Their changes are audited with their IP address and no operator. Their
+  comments have no author, and anyone may edit or delete comments on public
+  records.
+- On a site reachable from the internet, a public model is open to the
+  internet: make public only what may be read and changed by anyone.
+
+### Your own authorization (`scaffold :private`)
+
+With `scaffold :private`, the gem's groups and permissions play no part: the
+model answers the gem's questions itself. Use it for apps whose access rules
+come from elsewhere (record owners, roles of their own, an external service).
+
+The gem asks these questions (`permission` is a string: `'read'`, `'create'`,
+`'update'`, `'delete'`, `'comment'`, `'recycle'`, `'recover'`, `'expunge'`,
+or a [custom action's](actions.md#custom-actions) permission):
+
+| Method | Asked for | Used by |
+| --- | --- | --- |
+| `self.authorized_query(user, permission = 'read', options = {})` | the records `user` may act on (a relation) | lists, counts, searches, other models' selects of this model, the visibility of its audit trail and comments |
+| `self.authorized_for?(user, permission = 'read', options = {})` | whether to offer the action at all | the list, **New**, the menus |
+| `#authorized_for?(user, permission = 'read', options = {})` | one record | show, edit, delete, comments on it, its name in other models' screens |
+| `self.recycle_scope(user, audits, permission = 'recycle')` | the deleted records `user` may see, recover or expunge | the recycle bin (without it: admins only) |
+| `self.authorized_column_for?(user, permission, column)` and `#authorized_column_for?` (optional) | one column | hiding columns, refusing their values |
+
+```ruby
+# Tickets belong to the user who opened them: owners see and handle their own,
+# site admins everything, nobody else anything.
+class Ticket < ApplicationRecord
+  scaffold :private, :auditing, :commenting
+  belongs_to :owner, class_name: 'VueScaffold::User'
+
+  before_validation(on: :create) { self.owner ||= Thread.current[:current_user] }
+
+  OWNER_PERMISSIONS = %w[read update delete comment recycle recover expunge].freeze
+
+  # The tickets user may act on with permission.
+  def self.authorized_query(user, permission = 'read', options = {})
+    return none unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: nothing
+    return unscoped if user.admin?
+    return unscoped if permission.to_s == 'create'
+    OWNER_PERMISSIONS.include?(permission.to_s) ? unscoped.where(owner_id: user.id) : none
+  end
+
+  # Model level: signed-in users get the list and New (the list shows their own).
+  def self.authorized_for?(user, permission = 'read', options = {})
+    user.is_a?(VueScaffold::User) && user.enabled
+  end
+
+  # Record level: one ticket.
+  def authorized_for?(user, permission = 'read', options = {})
+    return false unless user.is_a?(VueScaffold::User) && user.enabled
+    return true if user.admin? || permission.to_s == 'create'
+    OWNER_PERMISSIONS.include?(permission.to_s) && owner_id == user.id
+  end
+
+  # The recycle bin: deleted tickets, by their last attributes.
+  def self.recycle_scope(user, audits, permission = 'recycle')
+    return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
+    return audits if user.admin?
+    audits.where("audits.data -> 'attributes' ->> 'owner_id' = ?", user.id.to_s)
+  end
+
+  def to_label = subject
+end
+```
+
+Things to keep in mind:
+
+- `user` may be `nil` (a visitor who is not signed in). Answer `none` /
+  `false` unless the model should be open to visitors.
+- Site admins are not let through for you: return everything for
+  `user.admin?` yourself, as above.
+- The user an admin simulates arrives as `user.simulated_user`; the example
+  ignores simulation (an admin then keeps admin rights).
+- `#authorized_for?` is also asked about records that are not in the database
+  yet: a new one (New) and one being recovered from the recycle bin. Decide by
+  the record's attributes (`owner_id == user.id`), as the example does, not by
+  looking it up (`authorized_query(...).exists?(id: id)` is false for them).
+- For speed, `#authorized_for?` may receive `options[:constraints]`: the ids of
+  the records being asked about together (a page, a cascade). A model with many
+  rows can answer them with one query and cache the result.
+- To use the gem's permissions on top of your own rules, include
+  `VueScaffold::Authorizable` and override only what differs.
+
+### Mixed authorization
+
+A public model next to models with rules (or models with different rules):
+neither side reaches past the other's rules.
+
+- Deleting a record also deletes the audited records below it, so each of
+  them must be the user's to delete. Otherwise the delete is refused ("Deleting
+  it would also delete ..."). The same goes for recovering from the recycle
+  bin. This applies to every model, not only public ones.
+- A search through an association never matches associated records the user
+  may not read. Otherwise a search could reveal what they hold.
+- An associated record's name, link and count show only to whoever may read
+  it. A comment's author shows to whoever may read the comment.
+- A public model's record can be put under (or moved to) only associated
+  records the user may read.
+
+### The model
+
+- **Admins** (`users.admin = true`) are never restricted.
+- **Users** belong to **groups** through **memberships**. A membership has a
+  role: `0` member, `1` manager, `2` admin (a group admin, not to be
+  confused with a site admin).
+- **Groups** form a tree (`groups.parent_id`).
+- **Permissions** belong to a group:
+
+  | Column | Meaning |
+  | --- | --- |
+  | `name` | any name: the built-in `create`, `read`, `update`, `delete`, `recycle`, `recover`, `expunge` (see the recycle bin), or one of your own (see [Your own permissions](#your-own-permissions)) |
+  | `item_type` | the model, e.g. `'Project'` |
+  | `item_id` | one record, or `NULL` for the whole model |
+  | `permissible_self` | applies to the record itself (or every record when model-wide) |
+  | `permissible_descendants` | applies to the records **below** it, through `belongs_to` |
+  | `enabled` | off = ignored |
+
+A permission with neither flag is a **deny**: it removes access that another
+grant would give.
+
+**Descendants** are what make per-record grants practical. Given
+`Task belongs_to :project`, a permission `read` on project *Apollo* with
+`permissible_descendants: true` lets the group read every task of Apollo,
+and anything further down that `belongs_to` a task, without separate grants.
+`create` with descendants on Apollo lets the group create tasks *inside*
+Apollo.
+
+```ruby
+group = VueScaffold::Group.create!(name: 'Apollo team')
+group.permissions.create!(name: 'read',   item_type: 'Project', item_id: apollo.id, permissible_self: true, permissible_descendants: true)
+group.permissions.create!(name: 'update', item_type: 'Project', item_id: apollo.id, permissible_self: false, permissible_descendants: true)
+group.permissions.create!(name: 'create', item_type: 'Project', item_id: apollo.id, permissible_self: false, permissible_descendants: true)
+VueScaffold::Membership.create!(group: group, user: alice)              # role 0: member
+```
+
+Alice can now see Apollo, and read, edit and create its tasks, but cannot
+edit Apollo itself.
+
+Admins manage all of this on the **Groups**, **Users**, **Memberships** and
+**Permissions** screens.
+
+### In your model
+
+`VueScaffold::Authorizable` (included by `scaffold` unless `:public` or `:private`) gives the model:
+
+```ruby
+Project.authorized_query(user, 'read')     # the records user may read (an ActiveRecord relation)
+Project.authorized_for?(user, 'create')    # may user create any project?
+project.authorized_for?(user, 'update')    # may user update this one?
+```
+
+The screen calls one class method per action:
+`list_authorized_for?`, `show_authorized_for?`, `create_authorized_for?`,
+`update_authorized_for?`, `delete_authorized_for?`, and
+`<custom action>_authorized_for?`. All have the signature
+`(user, record = nil, options = {})`. Called without a record, the method
+decides whether the action is offered at all; called with a record, it
+decides per row. Override any of them for your own rules:
+
+```ruby
+def self.delete_authorized_for?(user, record = nil, options = {})
+  return false if record&.locked?
+  super
+end
+```
+
+To hide or protect single columns, override
+`authorized_column_for?(user, permission, column)` (class and instance
+methods).
+
+A model without `Authorizable` answers these questions itself (`scaffold
+:private`); one that defines no rules at all is for site admins only.
+
+To keep a `belongs_to` from carrying permissions down from a parent, list the
+parent model in `SKIP_AUTHORIZATIONS = [ Owner ]` on the child.
+
+### Your own permissions
+
+A permission is just a name. You can grant any name and check it the same
+way as the built-in ones. Everything above applies unchanged: per model or
+per record, self and descendants, deny entries, delegation, admins never
+restricted.
+
+The built-in names:
+
+| Name | Allows |
+| --- | --- |
+| `create`, `read`, `update`, `delete` | the standard screens: New, list and Properties, Edit, Delete |
+| `recycle`, `recover`, `expunge` | the recycle bin: see deleted records, restore them, remove them for good |
+| `serialize` | export records with everything below them (see [Export and import](audit.md#export-and-import)) |
+| `deserialize` | import (restore) them |
+| `comment` | add comments to a record, and replies to its comments (see [Comments](audit.md#comments)); on the gem's own users, groups, memberships and permissions, `update` decides instead |
+| `dashboard`, `help` | site-wide, for no model or record: see the dashboard (and its status report), and the help pages and Help button. Site admins hold both; nobody else until a group is given them |
+
+Say projects can be archived, and only some people may do it:
+
+```ruby
+# 1. Offer the name on the Permissions screen (actions that declare
+#    permission: 'archive' add it to the list too)
+VueScaffold.configure do |config|
+  config.permissions = %w[archive]
+end
+```
+
+```ruby
+# 2. Grant it, like any permission: here on one project and everything below it
+group.permissions.create!(name: 'archive', item_type: 'Project', item_id: apollo.id,
+                          permissible_self: true, permissible_descendants: true)
+```
+
+```ruby
+# 3. Check it wherever it matters
+project.authorized_for?(user, 'archive')            # this project?
+Project.authorized_for?(user, 'archive')            # any project at all?
+Project.authorized_query(user, 'archive')           # the projects user may archive
+```
+
+For a context-menu action, declaring `permission: 'archive'` is enough: the
+action is offered to users who hold the permission somewhere, and enabled on
+the rows they hold it for. No `archive_authorized_for?` is needed (see
+[Custom actions](actions.md#custom-actions)):
+
+```ruby
+actions: {
+  archive: { type: :member, batch: true, permission: 'archive', label: 'Archive', icon: 'fa-archive' }
+}
+```
+
+Define `archive_authorized_for?` yourself when the rule is more than the
+permission, for example "may archive, and the project is finished". Your
+method replaces the default:
+
+```ruby
+def self.archive_authorized_for?(user, record = nil, options = {})
+  return false if record && !record.finished?
+  (record || self).authorized_for?(user, 'archive', options)
+end
+```
+
+### Delegation
+
+Group **managers** manage the memberships of their groups and every subgroup:
+
+- add existing users, or create new users while adding them;
+- give the member or manager role, never admin;
+- change or remove memberships, except those of group admins;
+- move a membership only between groups they manage;
+- edit the users of those groups (reset a password, change an email, ...),
+  except site admins and anyone who is a group admin in any group.
+
+Group **admins** can do all of that, give any role (admin included), and also:
+
+- create child groups under their groups, at any depth, and edit or delete
+  them;
+- grant those child groups permissions, never more than the parent group
+  holds;
+- edit and delete users who belong to no group, and recover users from the
+  recycle bin.
+
+Editing a user means being able to sign in as them (a password reset), so a
+group manager or admin edits a user only when they cover all of that user's
+manager and admin rights: each of the user's manager memberships in a group
+they manage, and each admin membership in a group they administer. Nobody but
+a site admin edits a site admin.
+
+> **Group managers and admins are highly privileged.** A user's plain
+> memberships of other groups do not stop a manager or admin of one of their
+> groups from editing them. So by resetting a member's password, a manager can
+> sign in as that member and use every permission the member holds, in any
+> group. Give the manager and admin roles only to people trusted with all the
+> access of the users in their groups. The Role field in the membership and
+> Add user forms says so (`security.texts.role_scope`, translatable).
+
+Menus and help pages can require a role: they show to users whose highest
+role in an active group is at least that role (site admins see everything).
+
+Two further rules:
+
+- When a group loses a permission, permissions it no longer covers are
+  disabled all the way down its child groups.
+- Group admins can't change the permissions of the groups they administer
+  themselves, only of child groups below them.
+
+Admins are not restricted by any of this, and their grants are left alone.
+`bin/rails vue_scaffold:delegation:check` lists child group permissions that
+go beyond their parent group.
+
+### Simulating a user
+
+Admins can **Simulate user** (Users screen, Security menu) to see the app
+exactly as that user does. Logging out of the simulation returns to the
+admin's own session.

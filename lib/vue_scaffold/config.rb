@@ -13,7 +13,7 @@ module VueScaffold
     attr_accessor :cache_version
     attr_accessor :logger
     # ->(ip) { 'City, Region (CC)' or nil }: where an IP address is, for the
-    # audit trail, sessions and security emails (README: IP locations).
+    # audit trail, sessions and security emails (docs/audit.md: IP locations).
     attr_accessor :ip2location
     # Base classes for the gem's controllers and mailers (names, resolved lazily).
     attr_accessor :parent_controller, :parent_mailer
@@ -57,14 +57,14 @@ module VueScaffold
     attr_accessor :permissions
     # Color themes users choose from (the navbar's user menu) and the
     # site_theme setting accepts: the gem's blue and gold, plus any the app
-    # defines in CSS ([data-vs-theme="name"], README: Color themes).
+    # defines in CSS ([data-vs-theme="name"], docs/client.md: Color themes).
     attr_accessor :themes
     # The largest file any file column takes, in bytes: 10 MB by default (a
     # column's options max_size: can only lower it). Files go over the socket in
     # base64, a third larger, and a WebSocket message is at most 64 MB.
     attr_accessor :attachment_max_size
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
-    # (README: Integrating an app with existing users). Set when code is ready (the gem's
+    # (docs/authentication.md: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
     # Associations still need class_name: 'VueScaffold::User'.
     attr_accessor :alias_user

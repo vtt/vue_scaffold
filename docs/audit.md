@@ -1,0 +1,457 @@
+# Audit trail, comments, export and import
+
+The audit trail and recycle bin, IP locations, comments on records, and export/import. Back to the [README](../README.md).
+
+## Audit trail and recycle bin
+
+`scaffold :auditing` (or `include VueScaffold::Auditable`) records every
+create, update and delete in `admin.audits`. Each entry holds the attributes
+and changes, the operator, the IP address and its location (through
+`config.ip2location`, see [IP locations](#ip-locations-ip2location)), and the time.
+
+Who created and who last updated each record (`record.created_by`,
+`record.updated_by`, the lists' **Updated by** column) are kept on the record
+itself, in the gem's own `jsonb` column `__vs_data__`, so lists show them
+without reading the audit trail. The gem adds that column to the table when it
+is missing: at boot for every audited model and every model with a file
+column, when a model calls `scaffold :auditing`, and when a model's
+configuration first finds a file column. Adding a column with a constant
+default is instant on PostgreSQL, even for large tables. The column never
+appears on screen or in forms; exports carry only its files' entries (see
+Files). Its name keeps it clear of the app's own columns.
+
+`scaffold :auditing` adds to the screen:
+
+- an **Audits** column with each record's history;
+- a **Recycle bin** (in the list's context menu). Deleted records, together
+  with the children deleted with them, can be **recovered**, or **expunged**
+  for good. Recovery checks unique constraints first, so it never fails
+  half-way.
+- the permissions `recycle` (see the bin), `recover` and `expunge`.
+
+Users see the audits of the records they may read, including the history of
+deleted records they could read. IP addresses and locations are always shown:
+the trail is for transparency.
+
+### Restoring a version
+
+Each `created`, `updated` and `restored` entry holds the record's whole row as
+it was after that change, so a record that still exists can go back to any of
+its versions. Open the record's **Audits** (its nested audit list) and choose
+**Restore** on the version you want. The confirm dialog shows what would
+change, field by field (now → restored, records by name), and warns when the
+version can't be saved as it is (say, its name is taken). Deleted records
+come back through the recycle bin instead.
+
+A restore is an ordinary edit of the record:
+
+- it is saved with the model's validations, its lock version and its
+  callbacks, and other users' screens update live. A name taken since stays
+  taken: the restore is refused with the reason;
+- it needs `update` on the record, both as it is and where the version would
+  put it (a version can't move a record to a parent the user has no rights
+  on);
+- only what users edit is put back: the columns of the model's update form
+  that the user may change. Ids, timestamps, the lock version, columns that
+  code maintains (counters, cache keys), columns added since (they keep their
+  value), columns dropped since and secrets (below) are left alone;
+- it is recorded as a `restored` entry with the changes, pointing to the
+  version it came from (`meta['restored_from']`). To undo a restore, restore
+  the version before it. The message after a restore lists each field it
+  changed, old → new.
+- if someone else changes the record between the preview and the
+  confirmation, the restore is refused as a conflict instead of overwriting
+  their change.
+
+Any custom action can show such a preview: declare it with `preview: true`
+and answer a request that has `_preview_` without changing anything:
+
+```ruby
+actions: { archive: { type: 'member', confirm: true, preview: true } }
+# in action_archive:
+#   return respond(@json.merge('_preview_' => { 'changes' => 1, 'text' => '<p>…what would happen…</p>' }), :ok) if params['_preview_']
+```
+
+`changes: 0` shows the text as information, with no confirmation. A
+`lock_version` in the preview comes back with the confirmed request as
+`_item_lock_version_`.
+
+Only the record itself goes back, not the records below it: restoring a
+project leaves its tasks as they are now.
+
+### Secrets: kept out of the trail
+
+Columns that hold secrets (password digests, API tokens, keys in links) are
+declared in `vs_config`:
+
+```ruby
+def self.vs_config
+  {
+    secrets: [ :password_digest, :api_token ],
+    # ...
+  }
+end
+```
+
+A secret is then:
+
+- never written to the audit trail: not in a version's row, not in a deleted
+  record's entry. Its changes show only that it changed
+  (`"api_token": ["[secret]", "[secret]"]`);
+- never restored, and never recovered: a record recovered from the recycle
+  bin comes back with the column empty (or its default). A recovered user
+  needs a new password;
+- left out of the **default** list, show and form columns. Columns you list
+  yourself appear as listed. Forms that *set* a secret keep working: the
+  User form's `password` and `password_confirmation` are virtual fields
+  (`has_secure_password`) that set `password_digest`, so passwords are still
+  set and changed there; the trail records only that the digest changed;
+- never sent to the browser as part of the scaffold config.
+
+The gem's `User` declares `password_digest` and `tokens` (API, password
+reset and one-time-password secrets). Export (backup) still includes
+secrets, so that a restored database keeps its passwords: set
+`serialization_encryption_key` to encrypt exports.
+
+Entries recorded **before** a secret was declared still hold it. Remove it
+once, for example in a data migration:
+
+```ruby
+class ScrubAuditSecrets < ActiveRecord::Migration[8.1]
+  def up
+    VueScaffold::Auditable.scrub_secrets!          # every audited model; or scrub_secrets!(VueScaffold::User)
+  end
+
+  def down = raise(ActiveRecord::IrreversibleMigration)
+end
+```
+
+In code:
+
+```ruby
+VueScaffold::Audit.disable { Project.create!(name: 'Imported') }   # no audit entry
+VueScaffold::Audit.nesting { parent.save!; child.save! }           # child entries nest under the parent's
+VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_api_token')
+```
+
+**Partitioned by month.** `admin.audits` is range-partitioned on `id`, so it
+can grow to many millions of rows, and old months can be removed at once
+(`DETACH PARTITION`, then `DROP TABLE`) instead of by a mass `DELETE`.
+Removing a month also removes those deletions from the recycle bin.
+
+- Audit ids are UUIDv7, which begin with their creation time, so each month is
+  a range of ids. Ruby makes them (`SecureRandom.uuid_v7`), and the column's
+  default makes them too for rows inserted another way: `uuidv7()` on
+  PostgreSQL 18+, the gem's `admin.vs_uuidv7()` before 18. An id from
+  elsewhere (say a UUIDv4) lands in the `audits_default` partition.
+- Partitions exist for the current month and the three after it. They are
+  kept ahead once a day per process, on the first request; for a cron job,
+  run `bin/rails vue_scaffold:audits:partitions`, which also lists them.
+- Lookups that don't name a time (by id, a record's history, the recycle bin)
+  read each partition's indexes, which stays fast with years of partitions.
+- An audit trail from before the gem (unpartitioned, UUIDv4 ids) is moved in
+  by giving each entry a UUIDv7 made from its `created_at`, rewriting
+  `parent_id` and `data['audit_id']` to match.
+
+---
+
+## IP locations (IP2Location)
+
+The gem records the IP address of every audit entry, recycle-bin action and
+session, and names the IP in security emails (new login, password reset,
+password changed). It can also record **where** that address is, as
+`City, Region (CC)`, when the app plugs in a lookup:
+
+```ruby
+config.ip2location = ->(ip) { IpLocation.lookup(ip) }  # "City, Region (CC)", or nil
+```
+
+The gem doesn't ship a location database: databases come with their own
+licence terms, are large and change monthly. Without `config.ip2location`
+the gem records only the address, and the Location column shows the IP.
+
+How the gem calls the lookup:
+
+- with a valid address as a string, IPv4-mapped IPv6 written as IPv4
+  (`::ffff:1.2.3.4` arrives as `1.2.3.4`); loopback and invalid addresses
+  are never looked up;
+- when the entry is written: the place is stored with it, so later
+  database updates don't rewrite history. Keep the lookup local and quick:
+  it runs on every audited change;
+- a blank result means unknown. An exception is logged as a warning and
+  counts as unknown, so a missing or broken database never stops a save, a
+  sign-in or an email.
+
+Any source works (a database file, a paid service, a header your proxy
+sets). The steps below use the IP2Location database, which has a free
+edition.
+
+### 1. Get a database (free LITE edition available)
+
+[IP2Location](https://www.ip2location.com) publishes its databases in
+several editions:
+
+| | IP2Location LITE | IP2Location (commercial) |
+|---|---|---|
+| Price | free | paid subscription |
+| Sign up | [lite.ip2location.com](https://lite.ip2location.com) | [ip2location.com](https://www.ip2location.com) |
+| Accuracy | good for city-level labels | higher, more fields |
+| Licence | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): **attribution required** | commercial licence |
+| Updates | monthly | monthly |
+
+The gem needs country, region and city: that's **DB3**
+(`IP2LOCATION-LITE-DB3`). Higher numbers add fields (time zone, ISP and so
+on) the gem doesn't use.
+
+1. Create a free account at [lite.ip2location.com](https://lite.ip2location.com)
+   and accept the licence.
+2. On your account page, copy your **download token**.
+3. Choose the file: `DB3LITEBIN` covers IPv4 addresses only (IPv6 addresses
+   are then unknown); `DB3LITEBINIPV6` covers IPv4 and IPv6 and is larger.
+
+The LITE licence asks you to credit IP2Location wherever the data is used,
+for example in your site's footer or About page:
+
+> This site or product includes IP2Location LITE data available from
+> <a href="https://lite.ip2location.com">https://lite.ip2location.com</a>.
+
+Check the terms on the IP2Location site: they are IP2Location's, not the
+gem's, and they can change.
+
+### 2. Keep the token in credentials
+
+```sh
+bin/rails credentials:edit
+```
+
+```yaml
+ip2location_token: your-download-token
+```
+
+### 3. Install the reader gem
+
+```ruby
+# Gemfile
+gem 'ip2location_ruby'
+gem 'csv'   # ip2location_ruby uses csv without declaring it (a bundled gem since Ruby 3.4)
+```
+
+```sh
+bundle install
+```
+
+### 4. Download the database, and refresh it monthly
+
+Download it once by hand, then on a schedule (IP2Location updates the
+databases monthly). Keep it out of version control:
+
+```ruby
+# app/jobs/update_ip_location_job.rb
+require 'open-uri'
+require 'zip' # gem 'rubyzip', or unzip the file with the system's unzip
+
+class UpdateIpLocationJob < ApplicationJob
+  FILE = 'DB3LITEBIN'   # DB3LITEBINIPV6 for IPv4 and IPv6
+
+  def perform
+    token = Rails.application.credentials.ip2location_token or return
+    dir = Rails.root.join('db', 'ip2location')
+    FileUtils.mkdir_p(dir)
+    zip = URI.open("https://www.ip2location.com/download/?token=#{token}&file=#{FILE}").read
+    Zip::File.open_buffer(zip) do |archive|
+      entry = archive.glob('*.BIN').first or return  # an error text instead of a zip: bad token or download limit
+      tmp = dir.join("#{entry.name}.tmp")
+      entry.extract(tmp.to_s) { true }
+      File.rename(tmp, dir.join(entry.name))           # swapped whole: readers never see half a file
+    end
+  end
+end
+```
+
+```sh
+bin/rails runner UpdateIpLocationJob.perform_now   # first download
+echo /db/ip2location >> .gitignore
+```
+
+Run the job monthly with your scheduler (cron, Solid Queue recurring tasks,
+whenever, ...). The LITE download is limited to a few downloads per day per
+token, so don't run it on every deploy or boot.
+
+### 5. The lookup
+
+```ruby
+# app/lib/ip_location.rb
+class IpLocation
+  FILE = Rails.root.join('db', 'ip2location', 'IP2LOCATION-LITE-DB3.BIN').to_s  # ...-DB3.IPV6.BIN for the IPv6 file
+  MUTEX = Mutex.new
+
+  # "City, Region (CC)", or nil: no database yet, a private address, or one
+  # the database doesn't cover (it answers those with error text in every
+  # field, e.g. "INVALID IP ADDRESS").
+  def self.lookup(ip)
+    address = IPAddr.new(ip)
+    return nil if address.private? || address.link_local?
+    result = database&.get_all(ip)
+    country = result && result['country_short'].to_s
+    return nil unless country&.match?(/\A[A-Z]{2}\z/)
+    place = [ result['city'], result['region'] ].map(&:to_s).reject { |v| v.blank? || v == '-' }.uniq
+    "#{place.join(', ')} (#{country})".strip
+  end
+
+  # opened once, and again after the monthly update replaces the file
+  def self.database
+    mtime = File.mtime(FILE) rescue (return nil)
+    MUTEX.synchronize do
+      if @mtime != mtime
+        @database = Ip2location.new.open(FILE)
+        @mtime = mtime
+      end
+      @database
+    end
+  end
+end
+```
+
+### 6. Hook it up
+
+```ruby
+# config/initializers/vue_scaffold.rb
+Rails.application.config.to_prepare do
+  VueScaffold.configure do |config|
+    # ...
+    config.ip2location = ->(ip) { IpLocation.lookup(ip) }
+  end
+end
+```
+
+Check it in a console:
+
+```ruby
+IpLocation.lookup('8.8.8.8')          # => "Mountain View, California (US)"
+VueScaffold.ip_location('8.8.8.8')    # the same, through the gem
+```
+
+New audit entries and sessions now show the place in their Location
+column, and security emails name it after the IP. Entries recorded before
+keep showing their IP address.
+
+---
+
+## Comments
+
+Records can carry comments from any number of users, and every comment can
+have replies, which can have replies of their own, as deep as a discussion
+goes.
+
+`scaffold :commenting` turns it on for a model. It adds a **Notes** column
+(`scaffold.texts.notes`) with the number of comments the user may read on
+each record, for users who may comment in that model: site admins, users
+whose groups hold the `comment` permission somewhere in it, everyone on a
+public model, or whoever the model's own rules allow. Others don't see the
+column (in lists or Properties). The gem's own users, groups, memberships
+and permissions take no permission records: there, whoever may update a
+record may comment on it (`VueScaffold.comment_permission(model)` says which
+permission a model asks).
+Clicking the count opens the record's comments, like any nested list (in a
+pop-out window, or under the row):
+
+- **New** adds a comment. It needs the `comment` permission on the record;
+  the author is whoever is signed in.
+- Each comment has its own **Notes** count, which opens its replies the
+  same way, at any depth. Replying anywhere in a thread needs `comment` on
+  the record at the top of the thread.
+- Whoever may read the record reads the whole thread, replies by others
+  included.
+- Authors can always edit and delete their own comments. Changing or
+  deleting someone else's needs `update` or `delete` on the record at the
+  top of the thread. Deleting a comment deletes its replies, and both can be
+  recovered from the recycle bin.
+
+The column is called Notes so that a model listing comments of its own, like
+Users (the comments a user wrote), doesn't show two Comments columns. The
+**Comments** screen
+(Maintenance menu) lists all the comments a user may read. New comments are
+added on their record, not there. Leave the column out with
+`list: { notes: false }`. In code: `record.notes`, and
+`VueScaffold::Comment.create!(commentable: record, text: '...')` (the author defaults to
+the signed-in user).
+
+---
+
+## Export and import
+
+`include VueScaffold::Serializable` gives a model **Export** and **Import**
+in its context menu: a backup of records with everything below them, to
+restore later or move to another database.
+
+| Menu entry | Does |
+| --- | --- |
+| **Export** (a row, or the marked rows) | downloads those records as a `.json` file |
+| **Export all** | downloads every record of the list (under the parent row, in a nested list) |
+| **Import (keep existing records)** | restores a file: adds the records that are missing, leaves the others as they are |
+| **Import (overwrite existing records)** | the same, and puts the exported values back into records that exist |
+
+**What a file holds.** Each record with all its columns, ids and timestamps
+included, and everything below it: every `has_many` and `has_one`, all the
+way down, including comments and their replies. Left out: the audit trail,
+sessions, and the permission grants on records (they belong to the
+destination database), plus `lock_version` and anything you list:
+
+```ruby
+class Project < ApplicationRecord
+  include VueScaffold::Serializable
+  self.serialization_skip_columns = %w[cached_total]
+  self.serialization_skip_associations = %w[activity_logs]
+end
+```
+
+A `belongs_to` is stored as a reference: the target's model, id and unique
+columns (for example a user's `email`). A restore finds the target in the
+destination database by id, or else by those columns, so a file moves
+between databases even when ids differ.
+
+**Restoring is all or nothing.** It runs in one transaction. Records are
+matched by id, then by their unique columns. Children always land under the
+record they're nested in. Validations and callbacks are skipped (a restore
+puts back data that was valid where it came from, without side effects like
+default records being created twice), but database constraints still apply.
+The first problem stops the import, nothing is saved, and the message says
+what went wrong: a reference that's not in this database, a record the user
+may not import, or a constraint. Imported records get audit entries as usual.
+
+**Who may export and import what.**
+
+- Export includes only records the user holds `serialize` on. A grant with
+  descendants on a parent covers what's below it.
+- Import needs `deserialize` where each record lands: on the record when it
+  exists, otherwise on the place it's created (a model-wide grant, or the
+  parent it lands under).
+- Admins may do everything.
+
+**Encryption.** Set `serialization_encryption_key` on the Configurations
+screen, and exports encrypt their records (AES-256-GCM, with a key derived
+from the setting and a salt per file). The model name and version stay
+readable. Importing needs the same key.
+
+**The format** (version 3) is one readable JSON document; gzipped files are
+accepted on import:
+
+```json
+{
+  "format": "vue_scaffold", "version": 3, "model": "Project",
+  "exported_at": "2026-12-01T08:00:00Z", "exported_by": "admin", "count": 1, "encrypted": false,
+  "records": [
+    {
+      "id": "0195…", "name": "Apollo", "due_on": "2026-12-31", "data": { "created_by": "admin" },
+      "owner_id": { "_ref_": "User", "id": "0193…", "key": { "email": "alice@example.com" } },
+      "_children_": { "tasks": [ { "id": "…", "name": "Launch", "project_id": { "_ref_": "Project", "id": "0195…" } } ] }
+    }
+  ]
+}
+```
+
+In code: `Project.serialization_export(user:, scope: Project.where(...))`
+returns the JSON text, and `Project.serialization_import(text, user:, overwrite: false)`
+returns a result with `ok?`, `counts` and `errors`. The menu entries are
+built-in actions named `serialize`, `serialize_all`, `deserialize` and
+`deserialize_overwrite`; turn one off with `actions: { deserialize_overwrite: false }`.
