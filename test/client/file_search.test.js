@@ -59,3 +59,17 @@ describe('VsScaffold file search', () => {
     expect(summary({ operator: 'file_size_between', value1: '1', value2: '5', unit: 'KB' })).toMatchObject({ operator: 'size between', value1: '1 KB', value2: '5 KB' })
   })
 })
+
+describe('VsScaffold picture columns (options.image)', () => {
+  const columns = {
+    picture: { label: 'Picture', ui: 'file', options: { image: { width: 40, height: 40 } } },
+    contract: { label: 'Contract', ui: 'file', options: {} },
+    name: { label: 'Name', ui: 'string', options: { image: true } } // (not a file: no picture)
+  }
+  const vm = { scaffold: { config: { columns } } }
+
+  it('are as wide as their pictures; the other columns share the rest', () => {
+    expect(VsScaffold.computed.image_columns.call(vm)).toEqual([ 'picture' ])
+    expect([ m.image_width.call(vm, 'picture'), m.image_width.call(vm, 'contract') ]).toEqual([ 40, null ])
+  })
+})

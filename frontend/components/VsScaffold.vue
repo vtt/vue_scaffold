@@ -213,8 +213,9 @@
         <thead ref="header" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
           <tr class="vs-table-header">
             <th v-if="scaffold.config.actions.mark.enabled" @contextmenu.prevent.stop="mark_contextmenu($event)" @dblclick.prevent.stop="" @click="mark_toggle" class="vs-mark"><input :indeterminate.prop="markall_indeterminate_state" :checked="markall_checked_state" @click="mark_all" type="checkbox"></th>
-            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '']" v-for="(col,col_index) in visible_columns" @contextmenu.prevent.stop="column_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index">
-              <div class="has-icons-right">
+            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '', image_columns.includes(col) ? 'vs-image' : '']" v-for="(col,col_index) in visible_columns" @contextmenu.prevent.stop="column_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index">
+              <div v-if="image_columns.includes(col)" class="vs-image-label" :style="{ width: image_width(col) + 'px' }" :title="scaffold.config.columns[col].label"><label>{{ scaffold.config.columns[col].label }}</label></div>
+              <div v-else class="has-icons-right">
                 <label>{{ scaffold.config.columns[col].label }}</label>
                 <span class="icon is-small is-right">
                   <i class="fas" :class="sort_css_class(col)"></i>
@@ -1289,6 +1290,11 @@
         return operators;
       },
       // a file size's unit (B, KB, MB, GB), for the size operators
+      // a picture column's width: its pictures' (options.image)
+      image_width: function(col) {
+        const image = imageOptions(this.scaffold.config.columns[col].options);
+        return image ? image.width : null;
+      },
       search_unit: function(col) {
         return this.scaffold.config.columns[col].search_ui == 'file' && this.search_kind(col) == 'number';
       },
@@ -1760,6 +1766,12 @@ table tr > td.vs-center {
   cursor: default;
 }
 .vs-tight { white-space: nowrap; width: 1px }
+/* a picture column (options.image) is as wide as its pictures; the other
+   columns share the rest (tables, not phone cards) */
+@media screen and (min-width: 769px) {
+  table tr > th.vs-image, table tr > td.vs-image { width: 1px; white-space: nowrap }
+  th.vs-image > .vs-image-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+}
 .vs-wrap { word-break: break-all }
 .vs-text-width { max-width: 175px }
 .vs-tooltip-target { color: teal; cursor: help }
