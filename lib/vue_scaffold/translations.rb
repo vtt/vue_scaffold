@@ -1,7 +1,8 @@
 # Database-backed translations for the platform.
 #
-# Locale files are imported into the translations table, translations edited
-# in the database are merged back over them, and every key looked up that is
+# Locale files are imported into the translations table (rows nobody edited
+# follow the files when they change), translations edited in the database
+# are merged back over them, and every key looked up that is
 # missing is recorded (VueScaffold::TranslationsJob) so it can be translated
 # in the admin UI. A missing key renders as ":full.key", falling back to the
 # default locale first.
@@ -69,6 +70,21 @@ module VueScaffold::Translations
         data << { code: locale, key: key, value: value } if value.is_a?(String)
       end
       VueScaffold::Translation.import(data, ignore: true, validate: false) # existing translation keys will ignore on conflict
+      refresh_untouched(locale, data)
+    end
+  end
+
+  # Rows nobody edited (still as imported: created_at = updated_at) follow
+  # the locale files when these change (a gem update with better wording);
+  # a translator's edit (a later updated_at) stays and overrides the file.
+  def refresh_untouched(locale, data)
+    untouched = VueScaffold::Translation.unscoped.where(code: locale).where('created_at = updated_at').pluck(:key, :value).to_h
+    now = Time.current
+    data.each do |row|
+      key = row[:key].to_s # (flattened keys are Symbols)
+      next unless untouched.key?(key) && untouched[key] != row[:value]
+      VueScaffold::Translation.unscoped.where(code: locale, key: key).where('created_at = updated_at')
+                              .update_all(value: row[:value], created_at: now, updated_at: now)
     end
   end
 
