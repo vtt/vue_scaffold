@@ -118,21 +118,24 @@ describe('VsOutputFile as a picture (options.image)', () => {
     expect(imageOptions({})).toBe(null)
   })
 
-  it('shows the picture inline, no name or size; a larger one fills the box, cropped', async () => {
+  it('shows the picture inline, no name or size; a larger one scaled down to fit, never cropped', async () => {
     const w = cell(photo)
     const img = w.find('img')
     expect(img.attributes('src')).toBe(photo.url + '&inline=1')
     expect([ img.attributes('alt'), w.find('a').exists(), w.text() ]).toEqual([ 'me.jpg', false, '' ])
     expect(size(img)).toEqual([ '40px', '30px' ]) // the largest, until it loads
     await load(img, 400, 300)
-    expect(size(img)).toEqual([ '40px', '30px' ])
+    expect(size(img)).toEqual([ '40px', '30px' ]) // 4:3 into 40 x 30
+    const tall = cell(photo).find('img')
+    await load(tall, 100, 300)
+    expect(size(tall)).toEqual([ '10px', '30px' ]) // its height the limit: proportions kept
     expect(img.classes()).not.toContain('vs-no-image')
   })
 
   it('a smaller picture keeps its own size', async () => {
     const img = cell(photo).find('img')
-    await load(img, 20, 50)
-    expect(size(img)).toEqual([ '20px', '30px' ])
+    await load(img, 20, 25)
+    expect(size(img)).toEqual([ '20px', '25px' ])
   })
 
   it('"no image" without a file, or when it does not load; or the placeholder given', async () => {

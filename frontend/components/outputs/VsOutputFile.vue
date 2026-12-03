@@ -1,7 +1,7 @@
 <template>
   <!-- A file column's cell: its name (a download link) and size; with
        options.image, the picture itself, at most width x height (a larger
-       one scaled to fill that box and cropped), or a "no image" picture
+       one scaled down to fit, never cropped), or a "no image" picture
        when there is none or it does not load. -->
   <span v-if="image" class="vs-output-file-image" :style="box">
     <img :src="src" :alt="file ? file.filename : $i18n.translate('scaffold', 'texts.no_image', 'No image')" :title="file ? file.filename : null" :style="box" :class="{ 'vs-no-image': src == placeholder }" loading="lazy" @load="loaded" @error="failed">
@@ -44,13 +44,13 @@
       src: function() {
         return this.file_src && !this.broken ? this.file_src : this.placeholder;
       },
-      // the picture's own size, up to the largest (the largest until it loads);
-      // a larger one fills it, cropped (object-fit: cover)
+      // the picture's own size, a larger one scaled down to fit width x height
+      // (its proportions kept); the largest until it loads
       box: function() {
         const n = this.natural;
-        const width = n ? Math.min(n.width, this.image.width) : this.image.width;
-        const height = n ? Math.min(n.height, this.image.height) : this.image.height;
-        return { width: width + 'px', height: height + 'px' };
+        if (!n) return { width: this.image.width + 'px', height: this.image.height + 'px' };
+        const scale = Math.min(1, this.image.width / n.width, this.image.height / n.height);
+        return { width: Math.max(1, Math.round(n.width * scale)) + 'px', height: Math.max(1, Math.round(n.height * scale)) + 'px' };
       }
     },
     methods: {
@@ -80,7 +80,6 @@
 .vs-output-file-image > img {
   display: block;
   max-width: none;
-  object-fit: cover;
+  object-fit: contain;
 }
-.vs-output-file-image > img.vs-no-image { object-fit: contain }
 </style>

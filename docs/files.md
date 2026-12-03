@@ -45,7 +45,8 @@ columns: {
   `picture: { options: { accept: 'image/png,image/jpeg,image/webp', image: { width: 40, height: 40 } } }`
   (`image: true` is 48 x 48, `image: 64` a 64 x 64 square). Width and
   height are the largest the picture is shown: a smaller one keeps its own
-  size, a larger one is scaled to fill that box and cropped to it (centered).
+  size, a larger one is scaled down to fit (its proportions kept, never
+  cropped).
   The column is only as wide as its pictures and its heading (label and
   sort caret, always whole) need; the other columns share the rest.
   A record without a file, or whose file is not an image shown in the page,
