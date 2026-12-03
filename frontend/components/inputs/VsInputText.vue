@@ -13,7 +13,7 @@
       </div>
       <div class="control is-expanded">
         <label v-if="options.readonly">{{ value }}</label>
-        <textarea v-else @blur="blur" @input="input" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" class="textarea" ref="input"></textarea>
+        <textarea v-else @blur="blur" @input="input" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" ref="input"></textarea>
       </div>
     </div>
   </div>
@@ -35,7 +35,7 @@
         </div>
         <div class="control is-expanded">
           <div class="control">
-            <textarea @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" class="textarea" ref="input"></textarea>
+            <textarea @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="textarea" ref="input"></textarea>
           </div>
         </div>
         <div :class="{'has-text-danger': options.error}" class="help vs-description">{{ options.error || options.description }}</div>

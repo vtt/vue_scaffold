@@ -143,6 +143,8 @@
           "value": 0,
           "ui": "integer",
           "options": {
+            "minimum": -2147483648,
+            "maximum": 2147483647,
             "description": null,
             "required": true,
             "error": null,
@@ -251,6 +253,8 @@
               "0": "Internal",
               "2": "External"
             },
+            "minimum": -2147483648,
+            "maximum": 2147483647,
             "description": null,
             "required": true,
             "error": null,
@@ -270,6 +274,8 @@
               "1": "Manager",
               "2": "Admin"
             },
+            "minimum": -2147483648,
+            "maximum": 2147483647,
             "description": null,
             "required": false,
             "error": null,

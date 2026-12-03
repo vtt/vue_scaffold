@@ -15,6 +15,7 @@
   import VsInputInteger from './inputs/VsInputInteger.vue'
   import VsInputOTP from './inputs/VsInputOTP.vue'
   import VsInputPassword from './inputs/VsInputPassword.vue'
+  import VsInputRange from './inputs/VsInputRange.vue'
   import VsInputSelect from './inputs/VsInputSelect.vue'
   import VsInputString from './inputs/VsInputString.vue'
   import VsInputText from './inputs/VsInputText.vue'
@@ -34,6 +35,7 @@
       'vs-input-integer': VsInputInteger,
       'vs-input-otp': VsInputOTP,
       'vs-input-password': VsInputPassword,
+      'vs-input-range': VsInputRange,
       'vs-input-select': VsInputSelect,
       'vs-input-string': VsInputString,
       'vs-input-text': VsInputText,

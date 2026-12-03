@@ -126,9 +126,12 @@
             "array": false,
             "required": false,
             "sortable": true,
+            "options": {
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
             "search_ui": "number",
             "label": "Priority",
-            "options": {},
             "ui": "integer"
           },
           "due_at": {

@@ -422,7 +422,7 @@ module VueScaffold
           elsif @config['columns'][col].key?('association') && !@config['columns'][col]['association']['multiple']
             item[col] = { 'style' => nil, 'value' => record.send(col).try(:to_label) }
           else
-            item[col] = { 'style' => nil, 'value' => record.try(col) }
+            item[col] = { 'style' => nil, 'value' => VueScaffold::Model.client_value(@model, col, record.try(col)) }
           end
           item[col].delete('link')
           item[col].delete(:link)
@@ -462,7 +462,7 @@ module VueScaffold
             ui = 'string'
             value = options.key?('select') ? options['select'][@record[col].to_s] : @record.send(col)
           else
-            value = @record.send(col)
+            value = VueScaffold::Model.client_value(@model, col, @record.send(col))
           end
           components << { 'column' => col, 'label' => @config['columns'][col]['label'], 'value' => value, 'ui' => ui, 'options' => options }
         end

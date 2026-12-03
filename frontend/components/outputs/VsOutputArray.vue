@@ -5,13 +5,30 @@
   </div>
 </template>
 <script>
+  import { display } from '../../datetime'
+
+  // each item as its type reads: a date or date-time in the browser's
+  // locale, an enum's value by its label
   export default {
     props: [ 'data', 'options' ],
     computed: {
       items: function() {
         const value = this.data.value;
         if (value == null || value === '') return [];
-        return (Array.isArray(value) ? value : [ value ]).filter((v) => v != null && v !== '').map((v) => this.$util.truncate(String(v), 60));
+        return (Array.isArray(value) ? value : [ value ]).filter((v) => v != null && v !== '').map((v) => this.$util.truncate(this.label(v), 60));
+      }
+    },
+    methods: {
+      label: function(v) {
+        const kind = this.options && this.options.array_of;
+        if ([ 'date', 'time', 'datetime' ].includes(kind)) return display(kind, v);
+        const select = this.options && this.options.select;
+        if (kind == 'select' && select) {
+          const pairs = Array.isArray(select) ? select : Object.entries(select);
+          const choice = pairs.find((c) => String(c[0]) == String(v));
+          if (choice) return String(choice[1]);
+        }
+        return String(v);
       }
     }
   }

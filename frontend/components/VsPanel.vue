@@ -177,15 +177,21 @@
               }
             }
             if (error.response.data.errors) {
+              const elsewhere = []; // errors of no field here (the record as a whole: a database rule)
               for (var col in error.response.data.errors) {
-                for (let comp of this.data.components) {
-                  if (comp.column == col || comp.options.column == col) {
-                    comp.options.input = true;
-                    const message = error.response.data.errors[col];
-                    comp.options.error = Array.isArray(message) ? message.join(', ') : message;
-                    break;
-                  }
+                const message = error.response.data.errors[col];
+                const text = Array.isArray(message) ? message.join(', ') : message;
+                const comp = this.data.components.find((c) => c.column == col || c.options.column == col);
+                if (comp) {
+                  comp.options.input = true;
+                  comp.options.error = text;
+                } else {
+                  elsewhere.push(col == 'base' ? text : `${col}: ${text}`);
                 }
+              }
+              if (elsewhere.length > 0) {
+                const escape = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+                this.$dialog.alert(this.$i18n.translate('scaffold', 'errors.not_saved', 'Not saved'), elsewhere.map(escape).join('<br>'), 'is-danger');
               }
             }
           });

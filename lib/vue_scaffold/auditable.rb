@@ -90,20 +90,13 @@ module VueScaffold::Auditable
   def vs_audit_attributes
     secrets = vs_audit_secrets
     values = secrets.empty? ? attributes : attributes.except(*secrets)
-    files = vs_audit_files
-    return values if files.empty?
-    values.to_h { |column, value| [ column, files.include?(column) ? VueScaffold::Attachments.json_value(self.class, column, value) : value ] }
+    values.to_h { |column, value| [ column, VueScaffold::Attachments.json_value(self.class, column, value) ] } # (bytea, ranges)
   end
 
   def vs_audit_changes
     secrets = vs_audit_secrets
-    files = vs_audit_files
-    return changes if secrets.empty? && files.empty?
     changes.to_h do |column, values|
-      if secrets.include?(column) then [ column, [ SECRET, SECRET ] ]
-      elsif files.include?(column) then [ column, values.map { |v| VueScaffold::Attachments.json_value(self.class, column, v) } ]
-      else [ column, values ]
-      end
+      secrets.include?(column) ? [ column, [ SECRET, SECRET ] ] : [ column, values.map { |v| VueScaffold::Attachments.json_value(self.class, column, v) } ]
     end
   end
 
@@ -111,8 +104,6 @@ module VueScaffold::Auditable
 
   def vs_audit_secrets = self.class.respond_to?(:vs_secret_columns) ? self.class.vs_secret_columns : []
 
-  # bytea columns (their bytes are not JSON)
-  def vs_audit_files = self.class.columns_hash.filter_map { |name, column| name if column.type == :binary }
 
   def vs_audit_value(key)
     self[COLUMN][key] if has_attribute?(COLUMN) && self[COLUMN].is_a?(Hash)

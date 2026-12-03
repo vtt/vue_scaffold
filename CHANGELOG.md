@@ -64,6 +64,21 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **Limits from the schema.** `varchar(n)` lengths, `decimal(p,s)` digits
+  and integer types' ranges are input limits, checked as typed and on save
+  (with `maxlength`/`minimum`/`maximum` options), never a database error.
+  Decimal output shows its column's decimal places.
+- **Database rules as messages.** Unique indexes, foreign keys (missing, or
+  still used on delete), not-null, check and exclusion constraints come back
+  as messages on the field or for the form (a dialog), in edits, batch edits
+  and deletes; each save runs in a savepoint.
+- **Typed array items.** Date, time and date-time arrays get pickers per
+  item, PostgreSQL enum arrays selects of their values, `inet[]`/`uuid[]`/...
+  their format checks; items are checked on save too.
+- **Ranges.** Range columns are edited as from/to (either open), shown as
+  "1 – 10", "from 5", "until 10"; the audit trail and exports keep them as
+  PostgreSQL's text (they were kept as Ruby's "1...11", which read back
+  wrong).
 - **Files over HTTP.** `<record path>/attachment?column=` downloads (GET),
   uploads (POST/PUT, multipart or base64 JSON) and removes (DELETE) a
   record's file for the app's own pages and programs, signed in by the

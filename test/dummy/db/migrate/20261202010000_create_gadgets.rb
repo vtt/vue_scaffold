@@ -44,7 +44,26 @@ class CreateGadgets < ActiveRecord::Migration[8.1]
       t.hstore :extras
       t.tsvector :search_vector
       t.point :spot
+      # limits from the schema (ColumnLimitsTest)
+      t.string :short_code, limit: 10  # at most 10 characters
+      t.decimal :weight, precision: 5, scale: 2 # -999.99 to 999.99
+      t.integer :rank, limit: 2        # smallint
+      # arrays of typed items
+      t.date :days, array: true
+      t.timestamptz :moments, array: true
+      t.enum :moods, enum_type: :badge_mood, array: true
+      t.inet :hosts, array: true
+      # ranges
+      t.int4range :ages
+      t.numrange :amounts
+      t.daterange :period
+      t.tstzrange :window
+      # database rules, no validations (DatabaseRefusalsTest)
+      t.references :project, type: :uuid, foreign_key: true
+      t.check_constraint 'points >= 0', name: 'badges_points_check'
       t.integer :lock_version, null: false, default: 0
     end
+    add_index :badges, :name, unique: true
+    execute 'ALTER TABLE badges ADD CONSTRAINT badges_window_excl EXCLUDE USING gist ("window" WITH &&)'
   end
 end

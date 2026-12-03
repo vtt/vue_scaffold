@@ -7,7 +7,8 @@
     computed: {
       output: function() {
         if (this.data.value == null || this.data.value === '') return ''; // no value: nothing (not 0.00)
-        return (this.options && this.options.precision) ? parseFloat(Math.round(this.data.value * 100) / 100).toFixed(this.options.precision) : this.data.value;
+        // its decimal places (precision: a decimal(p,s) column's s, money's 2)
+        return (this.options && this.options.precision != null) ? Number(this.data.value).toFixed(this.options.precision) : this.data.value;
       }
     }
   }

@@ -14,7 +14,7 @@
       </div>
       <div :class="options.icon ? 'has-icons-left' : ''" class="control is-expanded">
         <label v-if="options.readonly">{{ value }}</label>
-        <input v-else @blur="blur" @input="input" @keyup.enter="enter" type="number" :class="css_class" :placeholder="options.placeholder" :value="value" ref="input">
+        <input v-else @blur="blur" @input="input" @keyup.enter="enter" type="number" :min="options.minimum ?? null" :max="options.maximum ?? null" :step="options.step || 'any'" :class="css_class" :placeholder="options.placeholder" :value="value" ref="input">
         <span v-if="options.icon" class="icon is-small is-left">
           <i :class="options.icon" class="fas"></i>
         </span>
@@ -39,7 +39,7 @@
         </div>
         <div class="control is-expanded">
           <div :class="options.icon ? 'has-icons-left' : ''" class="control">
-            <input @blur="blur" @input="input" @keyup.enter="enter" type="number" :class="css_class" :placeholder="options.placeholder" :disabled="options.disabled || (options.batch && batched != 'update')" :value="value" ref="input">
+            <input @blur="blur" @input="input" @keyup.enter="enter" type="number" :min="options.minimum ?? null" :max="options.maximum ?? null" :step="options.step || 'any'" :class="css_class" :placeholder="options.placeholder" :disabled="options.disabled || (options.batch && batched != 'update')" :value="value" ref="input">
             <span v-if="options.icon" class="icon is-small is-left">
               <i :class="options.icon" class="fas"></i>
             </span>

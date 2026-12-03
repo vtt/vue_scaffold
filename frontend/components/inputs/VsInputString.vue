@@ -13,7 +13,7 @@
       </div>
       <div :class="[options.icon ? 'has-icons-left' : '', options.required ? '' : 'has-icons-right']" class="control is-expanded">
         <label v-if="options.readonly">{{ value }}</label>
-        <input v-else @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" class="input" ref="input" :type="input_type">
+        <input v-else @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" ref="input" :type="input_type">
         <span v-if="options.icon" class="icon is-small is-left">
           <i :class="options.icon" class="fas"></i>
         </span>
@@ -41,7 +41,7 @@
         </div>
         <div class="control is-expanded">
           <div :class="[ options.icon ? 'has-icons-left' : '', options.required ? '' : 'has-icons-right']" class="control">
-            <input @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" class="input" ref="input" :type="input_type">
+            <input @blur="blur" @input="input" @keyup.enter="enter" :class="css_class" :disabled="options.disabled || (options.batch && batched != 'update')" :placeholder="options.placeholder" :value="value" :maxlength="options.maxlength || null" class="input" ref="input" :type="input_type">
             <span v-if="options.icon" class="icon is-small is-left">
               <i :class="options.icon" class="fas"></i>
             </span>
@@ -83,6 +83,7 @@
         else if (this.options.required) validating = (this.value != null);
         else if (this.options.minlength) validating = (this.value && this.value.length >= this.options.minlength);
         if (validating && !fits(this.options, this.value)) validating = false; // a format of its own (an IP address, a URL, ...)
+        if (validating && this.options.maxlength && this.value && String(this.value).length > this.options.maxlength) validating = false; // varchar(n)
         if (this.options.batch && this.batched != 'update') validating = true;
         this.$emit('validation', validating);
         return validating;

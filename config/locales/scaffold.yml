@@ -59,12 +59,28 @@ en:
       connection_body: The connection to the server cannot be reached at the moment.  Please check your Internet connection or try again later.
       delete: DELETE ERROR
       file_upload_title: File upload error
+      constraints:
+        check: 'Not allowed (%{name})'
+        exclusion: Overlaps another record
+        in_use: 'It is still used by %{what}'
+        missing: Does not exist (it may have been deleted)
+        refused: 'The database refused it: %{reason}'
       files:
         changed: The record was changed in the meantime; reload it and try again
         invalid: The file did not arrive whole; choose it again
         missing: No file was sent
         not_accepted: 'Not a file of the kind it takes (%{accept})'
         too_large: 'The file is too large (at most %{size})'
+      limits:
+        not_a_choice: Not one of the choices
+        not_a_number: Not a number
+        too_large: 'At most %{maximum}'
+        too_long: 'At most %{count} characters'
+        too_small: 'At least %{minimum}'
+      ranges:
+        backwards: The end comes before the start
+        not_a_date: Not a date
+        not_a_number: Not a number
       formats:
         bit: 'Only 0s and 1s, exactly %{length} of them'
         bit_varying: 'Only 0s and 1s, at most %{length} of them'
@@ -79,6 +95,7 @@ en:
       file_upload_not_plain_text: Uploaded file is not a valid text file
       file_upload_not_utf8: Uploaded file must be UTF-8 encoding compatible
       not_found: NOT FOUND
+      not_saved: Not saved
       stale_record: STALE RECORD
       unauthorized: UNAUTHORIZED
       update: UPDATE ERROR
@@ -127,6 +144,13 @@ en:
       label: Theme
     texts:
       file_chosen: To be saved
+      range_end: To
+      range_exclude_end: End excluded
+      range_exclusive: (end excluded)
+      range_from: 'from %{from}'
+      range_open: open
+      range_start: From
+      range_until: 'until %{to}'
       file_removed: To be removed when saved
       no_file: No file
       list_changed: List changed — click to refresh

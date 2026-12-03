@@ -54,6 +54,69 @@ module VueScaffold
     # Types that take another type's input (and search, and output).
     TYPE_ALIASES = { timestamptz: :datetime, citext: :string, money: :decimal, oid: :integer, xml: :text }.freeze
 
+    # Range types and what their bounds are
+    RANGE_TYPES = { int4range: 'integer', int8range: 'integer', numrange: 'decimal', daterange: 'date', tsrange: 'datetime', tstzrange: 'datetime' }.freeze
+
+    # A column's value as the client takes it: a range as { from, to,
+    # exclusive } (an open end nil; a discrete range's end inclusive: [1,11)
+    # is 1 to 10), anything else as it is
+    def self.client_value(model, col, value)
+      return value unless value.is_a?(Range) && RANGE_TYPES.key?(model.columns_hash[col.to_s]&.type)
+      bound = ->(b) { b.nil? || (b.respond_to?(:infinite?) && b.infinite?) ? nil : b }
+      from, to = bound.(value.begin), bound.(value.end)
+      exclusive = value.exclude_end? && !to.nil?
+      if exclusive && (to.is_a?(Integer) || to.is_a?(Date) && !to.is_a?(DateTime)) # discrete: the last value in it
+        to -= 1
+        exclusive = false
+      end
+      as = ->(b) { b.is_a?(Time) || b.is_a?(DateTime) ? b.utc.iso8601(3) : (b.is_a?(Date) ? b.iso8601 : (b.is_a?(BigDecimal) ? b.to_s('F') : b)) }
+      { 'from' => as.(from), 'to' => as.(to), 'exclusive' => exclusive }
+    end
+
+    # A range as PostgreSQL writes it ("[1,11)", "(,2026-02-01]"): what the
+    # audit trail and exports keep, and what a range column takes back
+    def self.range_text(value)
+      bound = ->(b) { b.nil? || (b.respond_to?(:infinite?) && b.infinite?) ? nil : b }
+      from, to = bound.(value.begin), bound.(value.end)
+      text = ->(b) { b.is_a?(Time) || b.is_a?(DateTime) ? b.utc.iso8601(6) : (b.is_a?(BigDecimal) ? b.to_s('F') : b.to_s) }
+      "#{from.nil? ? '(' : '['}#{text.(from) unless from.nil?},#{text.(to) unless to.nil?}#{to.nil? || value.exclude_end? ? ')' : ']'}"
+    end
+
+    # The input an array's items get
+    def self.array_item_kind(type)
+      case type
+      when :integer, :bigint then 'integer'
+      when :float, :decimal then 'decimal'
+      when :date then 'date'
+      when :datetime, :timestamp then 'datetime'
+      when :time then 'time'
+      when :enum then 'select'
+      else 'string'
+      end
+    end
+
+    # A column's limits from its SQL type, as input options: maxlength for
+    # varchar(n); minimum/maximum (and step, precision: decimal places) for
+    # decimal(p,s); minimum/maximum for an integer type's range
+    def self.schema_limits(column, type)
+      case column.type
+      when :string
+        column.limit ? { 'maxlength' => column.limit } : {}
+      when :decimal
+        return {} unless column.precision
+        scale = column.scale.to_i
+        largest = (BigDecimal(10)**(column.precision - scale)) - (BigDecimal(10)**-scale)
+        { 'minimum' => -largest.to_f, 'maximum' => largest.to_f, 'step' => (BigDecimal(10)**-scale).to_f, 'precision' => scale }
+      when :integer, :bigint
+        bits = 8 * (column.limit || 4)
+        { 'minimum' => -(2**(bits - 1)), 'maximum' => (2**(bits - 1)) - 1 }
+      when :oid
+        { 'minimum' => 0, 'maximum' => (2**32) - 1 }
+      else
+        {}
+      end
+    end
+
     # A PostgreSQL enum type's values, in their order
     def self.pg_enum_values(connection, sql_type)
       connection.select_values(ActiveRecord::Base.sanitize_sql([ 'SELECT enumlabel FROM pg_enum WHERE enumtypid = to_regtype(?)::oid ORDER BY enumsortorder', sql_type ]))
@@ -317,25 +380,37 @@ module VueScaffold
             # arrays are searched as their values joined by spaces
             config['columns'][k]['search_sql'] ||= (v.array ? "array_to_string(#{model.table_name}.#{k}, ' ')" : "#{model.table_name}.#{k}")
             config['columns'][k]['sortable'] = true unless config['columns'][k].key?('sortable')
+            column_options = -> { config['columns'][k]['options'] ||= {} } # created only when something goes in
             if v.array && !config['columns'][k].key?('form_ui')
-              # a list editor (one field per item), searched as text
+              # a list editor (one field per item, of the items' type: number,
+              # date or date-time picker, a select of an enum's values, text
+              # with a format), searched as text
               config['columns'][k]['form_ui'] = :array
               config['columns'][k]['search_ui'] ||= :string
-              (config['columns'][k]['options'] ||= {})['array_of'] ||= %i[integer bigint].include?(v.type) ? 'integer' : (%i[float decimal].include?(v.type) ? 'decimal' : 'string')
+              options = (config['columns'][k]['options'] ||= {})
+              options['array_of'] ||= VueScaffold::Model.array_item_kind(type)
+              if v.type == :enum
+                options['select'] ||= VueScaffold::Model.pg_enum_values(model.connection, v.sql_type.delete_suffix('[]')).to_h { |value| [ value, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{value}", default: value.humanize) ] }
+                options['strict_select'] = true
+              end
             end
-            column_options = -> { config['columns'][k]['options'] ||= {} } # created only when something goes in
+            # the column's own limits: varchar(n) a length, decimal(p,s) its
+            # digits, integers their type's range (checked as typed and on save)
+            VueScaffold::Model.schema_limits(v, type).each { |key, value| column_options.call[key] = value unless column_options.call.key?(key) } if config['columns'][k]['form_ui'].to_s != 'file' && !model.defined_enums.key?(k) # (a Rails enum takes its keys)
             if (enum = model.defined_enums[k]) && !config['columns'][k].key?('form_ui')
               # a Rails enum: a select of its keys (what the attribute reads
               # and takes), labeled by activerecord.attributes.<model>.<attrs>.<key>
               config['columns'][k]['form_ui'] = :select
               config['columns'][k]['search_ui'] ||= :select
               column_options.call['select'] ||= enum.keys.to_h { |key| [ key, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{key}", default: key.humanize) ] }
+              column_options.call['strict_select'] = true # only its keys (Rails refuses others with an error)
             elsif v.type == :enum && !v.array && !config['columns'][k].key?('form_ui')
               # a PostgreSQL enum: a select of its values (in their order),
               # labeled like a Rails enum's; compared as text
               config['columns'][k]['form_ui'] = :select
               config['columns'][k]['search_ui'] ||= :select
               column_options.call['select'] ||= VueScaffold::Model.pg_enum_values(model.connection, v.sql_type).to_h { |value| [ value, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{value}", default: value.humanize) ] }
+              column_options.call['strict_select'] = true # only its values (the database refuses others)
               config['columns'][k]['search_sql'] = "#{model.table_name}.#{k}::text" if config['columns'][k]['search_sql'] == "#{model.table_name}.#{k}"
             elsif v.type == :interval && !config['columns'][k].key?('form_ui')
               # an interval: hours, minutes and seconds; searched in seconds
@@ -348,8 +423,14 @@ module VueScaffold
               config['columns'][k]['form_ui'] = :file
               VueScaffold::Attachments.configure(model, k, v, config['columns'][k])
             end
-            # values with a format of their own: checked as typed and on save
-            column_options.call['format'] ||= v.type.to_s if %i[inet cidr macaddr uuid].include?(v.type) && !v.array
+            # values with a format of their own: checked as typed and on save (an array's items each)
+            column_options.call['format'] ||= v.type.to_s if %i[inet cidr macaddr uuid].include?(v.type)
+            if VueScaffold::Model::RANGE_TYPES.key?(v.type) && !v.array && !config['columns'][k].key?('form_ui')
+              # a range: from and to (either open), of numbers, dates or date-times
+              config['columns'][k]['form_ui'] = :range
+              config['columns'][k]['search_ui'] ||= :string # its text: [1,11)
+              column_options.call['range_of'] ||= VueScaffold::Model::RANGE_TYPES[v.type]
+            end
             if %i[bit bit_varying].include?(v.type) && !v.array
               # 0s and 1s: bit(n) exactly n of them, bit varying(n) at most n
               column_options.call['format'] ||= v.type.to_s

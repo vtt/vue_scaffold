@@ -341,9 +341,11 @@ module VueScaffold::Attachments
                               'content_type' => detect(data, upload['filename']), 'size' => data.bytesize, LINK_SECRET => secret }.compact)
   end
 
-  # bytea values in JSON (the audit trail, exports) as base64: their bytes
-  # are not text. (A file in a text column is base64 already.)
+  # Column values in JSON (the audit trail, exports): bytea in base64 (its
+  # bytes are not text; a file in a text column is base64 already), a range
+  # as PostgreSQL writes it (Ruby's "1...11" would not read back)
   def json_value(model, col, value)
+    return VueScaffold::Model.range_text(value) if value.is_a?(Range)
     value.is_a?(String) && binary?(model, col) ? Base64.strict_encode64(value.b) : value
   end
 

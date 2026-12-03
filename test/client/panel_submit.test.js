@@ -22,4 +22,21 @@ describe('VsPanel save', () => {
     VsPanel.methods.click.call(vm, { primary: true, method: 'PUT', url: '/en/users/1' }, {})
     expect($http.mock.calls[0][0].data).toEqual({ login: 'kiosk', admin: false })
   })
+
+  it('shows errors of no field here (the database refused the record) in a dialog; the others under their fields', async () => {
+    const refusal = { response: { data: { errors: { name: [ 'has already been taken' ], base: [ 'It is still used by badges' ], project_id: [ 'Does not exist' ] } } } }
+    const $http = vi.fn(() => Promise.reject(refusal))
+    $http.indicator = null
+    const alert = vi.fn()
+    const name = { column: 'name', value: 'Gold', options: {} }
+    const vm = {
+      vsid: 'p1', marks: {}, $http, $emit: vi.fn(), $nextTick: vi.fn(), show_first_error: vi.fn(),
+      $dialog: { alert }, $i18n: { translate: (c, k, fallback) => fallback },
+      data: { components: [ name ] }
+    }
+    VsPanel.methods.click.call(vm, { primary: true, method: 'POST', url: '/en/badges' }, {})
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(name.options.error).toBe('has already been taken')
+    expect(alert).toHaveBeenCalledWith('Not saved', 'It is still used by badges<br>project_id: Does not exist', 'is-danger')
+  })
 })

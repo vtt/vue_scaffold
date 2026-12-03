@@ -356,7 +356,7 @@ module VueScaffold
       end
       VueScaffold::Attachments.assign(@record, col, upload)
       return unauthorized if unreadable_parent?(@record)
-      if @record.save
+      if safe_save(@record)
         respond({ 'column' => col, 'file' => VueScaffold::Attachments.info(@record, col), 'lock_version' => @record.try(:lock_version) }.compact, :ok)
       else
         respond({ 'errors' => @record.errors }, :not_acceptable)
@@ -420,7 +420,7 @@ module VueScaffold
       uploads.each { |col, upload| VueScaffold::Attachments.assign(record, col, upload) }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
-      if record.save
+      if safe_save(record)
         @status = I18n.t('scaffold.status.created', label: "#{@model.model_name.human.downcase} '#{record.to_label}'")
         @json['_refresh_'] = true
         respond(@json, :created)
@@ -495,7 +495,7 @@ module VueScaffold
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
           return unauthorized if unreadable_parent?(@record)
-          if @record.save
+          if safe_save(@record)
             @status = I18n.t('scaffold.status.updated', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
             updated_attributes = get_list_column_values(@record)
             updated_attributes['_lock_version_'] = @record.lock_version if @record.respond_to?('lock_version')
@@ -539,10 +539,10 @@ module VueScaffold
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif (record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
-          elsif record.save
+          elsif safe_save(record)
             count = count + 1
           else
-            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.update'))
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence.presence || I18n.t('scaffold.errors.update'))
           end
         end
         @status = "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('scaffold.status.updated', label: VueScaffold.human_model_name(@model, count: count).downcase)}"
@@ -560,7 +560,7 @@ module VueScaffold
         return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'delete')
         if @record.try(:lock_version) != params['lock_version']
           @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: "#{I18n.t('scaffold.errors.stale_record')}: #{@record.to_label}" }
-        elsif @record.destroy
+        elsif safe_destroy(@record)
           @json['_refresh_'] = true
           @status = I18n.t('scaffold.status.deleted', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
         else
@@ -578,7 +578,7 @@ module VueScaffold
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'delete')
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
-          elsif record.destroy
+          elsif safe_destroy(record)
             count = count + 1
           else
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence.presence || I18n.t('scaffold.errors.delete'))
@@ -695,7 +695,7 @@ module VueScaffold
             item[col] = { 'style' => nil, 'value' => (assoc_record.to_label if readable), id: (assoc_record.id if readable), link: (true if readable && assoc_record.respond_to?(:authorized_for?)) }
           end
         else
-          item[col] = { 'style' => nil, 'value' => record.send(col) }
+          item[col] = { 'style' => nil, 'value' => VueScaffold::Model.client_value(@model, col, record.send(col)) }
         end
       end
       item
@@ -746,7 +746,7 @@ module VueScaffold
           ui = 'string'
           value = options.key?('select') ? options['select'][@record[col].to_s] : @record.send(col)
         else
-          value = @record.send(col)
+          value = VueScaffold::Model.client_value(@model, col, @record.send(col))
         end
         components << { 'column' => col, 'label' => @config['columns'][col]['label'], 'value' => value, 'ui' => ui, 'options' => options }
       end
@@ -840,7 +840,7 @@ module VueScaffold
         elsif ui.to_s == 'file'
           value = (VueScaffold::Attachments.info(record, col) if record) # never the file itself
         else
-          value = record.send(col) rescue nil
+          value = VueScaffold::Model.client_value(@model, col, (record.send(col) rescue nil))
         end
         if opt[:batch]
           options['batch'] = true
@@ -870,14 +870,18 @@ module VueScaffold
       'bit_varying' => ->(v, o) { v.match?(/\A[01]+\z/) && (o['bit_length'].nil? || v.length <= o['bit_length'].to_i) }
     }.freeze
 
+    # Values the database would refuse, or the column's options do not take:
+    # column => [message]. Formats, lengths (varchar(n), maxlength), number
+    # limits (minimum, maximum: decimal(p,s), integer types), an enum's
+    # choices; an array's items each; ranges (permitted_params).
     def format_errors(values, uploads = {}, creating: false)
-      @format_errors = values.to_h.each_with_object({}) do |(col, value), errors|
+      @format_errors = (@value_errors || {}).dup
+      values.to_h.each do |col, value|
+        next if @format_errors.key?(col.to_s)
         options = @config.dig('columns', col.to_s, 'options') || {}
-        format = options['format'] || %w[url color tel].find { |f| options[f] }
-        next if format.nil? || value.blank? || !FORMAT_CHECKS.key?(format)
-        next if FORMAT_CHECKS[format].call(value.to_s.strip, options)
-        key = format == 'bit_varying' && options['bit_length'].nil? ? 'bits' : format
-        errors[col.to_s] = [ I18n.t("scaffold.errors.formats.#{key}", length: options['bit_length']) ]
+        next if options['range_of'] # (checked as it was read: permitted_params)
+        message = Array(value.is_a?(Array) ? value : [ value ]).lazy.filter_map { |item| item_error(options, item) }.first
+        @format_errors[col.to_s] = [ message ] if message
       end
       # files: too large, of a type not accepted, or missing where required
       uploads.each do |col, upload|
@@ -886,6 +890,141 @@ module VueScaffold
         @format_errors[col] = [ message ] if message
       end
       @format_errors
+    end
+
+    def item_error(options, item)
+      return nil if item.nil? || item.is_a?(Hash) || item.is_a?(Array)
+      text = item.to_s.strip
+      return nil if text.empty?
+      format = options['format'] || %w[url color tel].find { |f| options[f] }
+      if format && FORMAT_CHECKS.key?(format) && !FORMAT_CHECKS[format].call(text, options)
+        key = format == 'bit_varying' && options['bit_length'].nil? ? 'bits' : format
+        return I18n.t("scaffold.errors.formats.#{key}", length: options['bit_length'])
+      end
+      return I18n.t('scaffold.errors.limits.too_long', count: options['maxlength']) if options['maxlength'] && text.length > options['maxlength'].to_i
+      if options['strict_select'] && options['select'].respond_to?(:key?) && !options['select'].key?(text)
+        return I18n.t('scaffold.errors.limits.not_a_choice')
+      end
+      if (options['minimum'] || options['maximum']) && !options['strict_select']
+        number = (BigDecimal(text) rescue nil)
+        return I18n.t('scaffold.errors.limits.not_a_number') if number.nil? && !%w[string select].include?(options['array_of'].to_s)
+        if number
+          return I18n.t('scaffold.errors.limits.too_small', minimum: number_text(options['minimum'])) if options['minimum'] && number < BigDecimal(options['minimum'].to_s)
+          return I18n.t('scaffold.errors.limits.too_large', maximum: number_text(options['maximum'])) if options['maximum'] && number > BigDecimal(options['maximum'].to_s)
+        end
+      end
+      nil
+    end
+
+    def number_text(value)
+      number = BigDecimal(value.to_s)
+      ActiveSupport::NumberHelper.number_to_delimited(number.frac.zero? ? number.to_i : number.to_s('F'))
+    end
+
+    # A range from a form ({ from, to, exclusive }: either end blank for
+    # open) as PostgreSQL writes it ("[1,10]"), or the error; a string (an
+    # API's "[1,11)") as it is.
+    def range_literal(options, value)
+      value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
+      return [ value.presence, nil ] unless value.is_a?(Hash)
+      kind = options['range_of'].to_s
+      bounds = value.values_at('from', 'to').map { |b| b.to_s.strip.presence }
+      return [ nil, nil ] if bounds.all?(&:nil?)
+      parsed = bounds.map do |b|
+        next nil if b.nil?
+        case kind
+        when 'integer' then Integer(b, 10)
+        when 'decimal' then BigDecimal(b)
+        when 'date' then Date.iso8601(b)
+        else Time.iso8601(b).utc
+        end
+      rescue ArgumentError, TypeError
+        return [ nil, I18n.t("scaffold.errors.ranges.#{kind == 'integer' || kind == 'decimal' ? 'not_a_number' : 'not_a_date'}") ]
+      end
+      return [ nil, I18n.t('scaffold.errors.ranges.backwards') ] if parsed.all? && parsed[0] > parsed[1]
+      if (message = parsed.compact.lazy.filter_map { |b| item_error(options.slice('minimum', 'maximum'), b.is_a?(BigDecimal) ? b.to_s('F') : b.to_s) if %w[integer decimal].include?(kind) }.first)
+        return [ nil, message ]
+      end
+      text = parsed.map do |b|
+        case b
+        when nil then ''
+        when BigDecimal then b.to_s('F')
+        when Date then b.iso8601
+        when Time then b.iso8601(6)
+        else b.to_s
+        end
+      end
+      exclusive = %w[decimal datetime].include?(kind) && ActiveModel::Type::Boolean.new.cast(value['exclusive']) && parsed[1]
+      [ "#{parsed[0] ? '[' : '('}#{text[0]},#{text[1]}#{parsed[1] && !exclusive ? ']' : ')'}", nil ]
+    end
+
+    # Saves, turning what the database refuses (a unique index, a foreign
+    # key, a not-null or check constraint, a value it cannot take) into the
+    # record's errors instead of a failure; in a savepoint, so the
+    # transaction around it carries on.
+    def safe_save(record)
+      saved = false
+      record.class.transaction(requires_new: true) { saved = record.save }
+      saved
+    rescue ActiveRecord::StatementInvalid, ActiveModel::RangeError => e
+      database_refusal(record, e)
+      false
+    end
+
+    def safe_destroy(record)
+      destroyed = false
+      record.class.transaction(requires_new: true) { destroyed = record.destroy }
+      destroyed
+    rescue ActiveRecord::StatementInvalid => e
+      database_refusal(record, e)
+      false
+    end
+
+    def database_refusal(record, error)
+      VueScaffold.debug("refused by the database: #{error.class}: #{error.message.lines.first}")
+      pg = error.cause
+      result = pg.respond_to?(:result) ? pg.result : nil
+      field = ->(code) { result&.error_field(code) }
+      detail = field.(PG::Result::PG_DIAG_MESSAGE_DETAIL).to_s
+      keys = detail[/\AKey \((.+?)\)=/, 1]&.split(', ')&.map { |k| k.delete('"') }
+      constraint = field.(PG::Result::PG_DIAG_CONSTRAINT_NAME)
+      columns = keys || constraint_columns(record.class, constraint)
+      add = ->(cols, message) { (cols.presence || [ :base ]).each { |c| record.errors.add(c.to_sym, message) } }
+      case error
+      when ActiveRecord::RecordNotUnique then add.(columns, I18n.t('errors.messages.taken'))
+      when ActiveRecord::NotNullViolation then add.([ field.(PG::Result::PG_DIAG_COLUMN_NAME) ].compact, I18n.t('errors.messages.blank'))
+      when ActiveRecord::InvalidForeignKey
+        if (table = detail[/still referenced from table "(.+?)"/, 1])
+          add.([], I18n.t('scaffold.errors.constraints.in_use', what: table_label(table)))
+        else
+          add.(columns, I18n.t('scaffold.errors.constraints.missing'))
+        end
+      else
+        if defined?(PG::CheckViolation) && pg.is_a?(PG::CheckViolation)
+          add.(columns, I18n.t('scaffold.errors.constraints.check', name: constraint || field.(PG::Result::PG_DIAG_DATATYPE_NAME)))
+        elsif defined?(PG::ExclusionViolation) && pg.is_a?(PG::ExclusionViolation)
+          add.(columns, I18n.t('scaffold.errors.constraints.exclusion'))
+        else
+          reason = (field.(PG::Result::PG_DIAG_MESSAGE_PRIMARY) || error.message.lines.first).to_s.sub(/\A[A-Z]\w+::\w+: /, '').strip
+          add.([ field.(PG::Result::PG_DIAG_COLUMN_NAME) ].compact, I18n.t('scaffold.errors.constraints.refused', reason: reason))
+        end
+      end
+    end
+
+    # the columns a constraint of the model's table covers
+    def constraint_columns(model, constraint)
+      return [] if constraint.blank?
+      model.connection.select_values(ActiveRecord::Base.sanitize_sql([ <<~SQL, constraint, model.table_name ]))
+        SELECT a.attname FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+         WHERE c.conname = ? AND c.conrelid = to_regclass(?)
+      SQL
+    end
+
+    # what a table holds, in words: its model's name when one is scaffolded
+    def table_label(table)
+      model = VueScaffold::Paths.registry.values.find { |m| m.table_name.split('.').last == table.split('.').last }
+      model ? VueScaffold.human_model_name(model, count: 2).downcase : table.humanize(capitalize: false)
     end
 
     # The file columns among these parameters, as uploads (VueScaffold::Attachments.upload)
@@ -905,6 +1044,14 @@ module VueScaffold
     # would read as an array literal.
     def permitted_params(keys)
       keys = keys.reject { |k| @config.dig('columns', k.to_s, 'generated') } # computed by the database
+      # ranges: from a form's { from, to, exclusive } to PostgreSQL's text
+      @value_errors = {}
+      keys.each do |k|
+        options = @config.dig('columns', k.to_s, 'options') || {}
+        next unless options['range_of'] && params.key?(k)
+        literal, error = range_literal(options, params[k])
+        error ? @value_errors[k.to_s] = [ error ] : params[k] = literal
+      end
       arrays, scalars = keys.partition { |k| @model.columns_hash[k.to_s].try(:array) }
       arrays.each do |k|
         value = params[k]

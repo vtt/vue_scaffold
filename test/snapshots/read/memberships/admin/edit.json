@@ -82,6 +82,8 @@
               "1": "Manager",
               "2": "Admin"
             },
+            "minimum": -2147483648,
+            "maximum": 2147483647,
             "description": "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that.",
             "required": true,
             "error": null,

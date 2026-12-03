@@ -12,6 +12,7 @@
   import VsOutputDuration from './outputs/VsOutputDuration.vue'
   import VsOutputFile from './outputs/VsOutputFile.vue'
   import VsOutputDecimal from './outputs/VsOutputDecimal.vue'
+  import VsOutputRange from './outputs/VsOutputRange.vue'
   import VsOutputSelect from './outputs/VsOutputSelect.vue'
   import VsOutputString from './outputs/VsOutputString.vue'
   export default {
@@ -25,6 +26,7 @@
       'vs-output-decimal': VsOutputDecimal,
       'vs-output-duration': VsOutputDuration,
       'vs-output-file': VsOutputFile,
+      'vs-output-range': VsOutputRange,
       'vs-output-select': VsOutputSelect,
       'vs-output-string': VsOutputString
     },

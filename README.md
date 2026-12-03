@@ -644,12 +644,42 @@ columns: {
 | `:duration` | hours, minutes and seconds boxes, for a number of seconds (default for `interval` columns; set it on an integer column that holds seconds) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
-| `:array` | a list, one field per item with − to remove it, + (or Enter) to add one, and a grip to drag it to another place (mouse or touch) (default for PostgreSQL array columns; number fields for integer and decimal arrays) |
+| `:array` | a list, one field per item with − to remove it, + (or Enter) to add one, and a grip to drag it to another place (mouse or touch) (default for PostgreSQL array columns). Each item gets its type's input: numbers, the date, time or date-time picker, a select of a PostgreSQL enum's values, or text checked against its format (`inet[]`, `uuid[]`, ...) and length |
+| `:range` | from and to, of numbers, dates or date-times; either left blank is open (default for `int4range`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`) |
 
 An array column is saved as the list of its items, blank ones dropped (a
 single string sent by an API client is a list of one). Lists and the
 Properties view show the items as tags; the column is searched as text, its
 items joined by spaces.
+
+**Limits from the schema.** A `varchar(n)` column takes at most *n*
+characters (`maxlength`), a `decimal(p,s)` column numbers within its digits
+(`decimal(5,2)`: -999.99 to 999.99, in steps of 0.01, shown with 2 places),
+and integer columns their type's range (`smallint`: -32,768 to 32,767). The
+inputs know them as typed, and a save past them is refused with a message
+("At most 10 characters", "At most 999.99"), never a database error. Set
+`maxlength:`, `minimum:` or `maximum:` in a column's `options` to narrow
+them.
+
+**Ranges.** A range column is edited as from and to; leaving either blank
+makes that end open ("from 5", "until 10"), both blank no range. Both ends
+are in the range. A discrete range (`int4range`, `int8range`, `daterange`)
+reads back as its first and last value (PostgreSQL keeps `[1,10]` as
+`[1,11)`; the form shows 1 to 10); a continuous one (`numrange`, `tsrange`,
+`tstzrange`) can exclude its end ("End excluded"). An end before the start
+is refused. API clients may also send PostgreSQL's own text (`"[1,11)"`).
+Ranges are searched as that text. The audit trail and exports keep them as
+that text too, so restores and imports read them back as they were.
+
+**Database rules.** What the database refuses comes back as a message, not
+a failure: a unique index ("has already been taken"), a foreign key to a
+row that doesn't exist ("Does not exist") or a delete of a row still used
+elsewhere ("It is still used by tasks"), a not-null column ("can't be
+blank"), a check constraint ("Not allowed (badges_points_check)") and an
+exclusion constraint ("Overlaps another record"). A message shows under the
+field of the column the rule covers, or, for the record as a whole, in a
+dialog over the form; batch edits and deletes list it per record. Each save
+runs in a savepoint, so the transaction around it carries on.
 
 **Rails enums** (`enum :status, { draft: 0, active: 1 }`) are selects of
 their keys, in forms and the search, labeled by the translation
@@ -820,7 +850,7 @@ seconds boxes: `1:30:00` finds 5400.
 | `select: { 'a' => 'Apple', 'b' => :banana }` | choices for a select (`value => label`; Symbol labels are translated) |
 | `email: true` | validates an email address |
 | `url: true`, `tel: true`, `color: true` | a web address, phone number or color: the matching browser input, checked as typed and on save, shown as a link or with a swatch |
-| `minlength:`, `minimum:`, `maximum:`, `precision:` | length and number limits |
+| `minlength:`, `maxlength:`, `minimum:`, `maximum:`, `step:`, `precision:` | length and number limits (`precision`: decimal places shown); `maxlength`, `minimum`, `maximum` are also checked on save. The schema sets them for `varchar(n)`, `decimal(p,s)` and integer columns |
 | `match: :password` | must equal another field (password confirmation) |
 | `placeholder:` | input placeholder (default: translation `placeholders.<model>.<column>`) |
 | `dependencies: [ :other_column ]` | when this input changes, the form is re-rendered on the server and the listed columns updated (dependent selects) |

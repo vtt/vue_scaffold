@@ -2,14 +2,16 @@
   <!-- An array column (PostgreSQL array): one field per item, − to remove
        one, + (or Enter in an item) to add one, its grip dragged to move it
        (mouse or touch). Its value is the list of items; blank ones are
-       dropped when saved. -->
+       dropped when saved. Each item gets the input of its type (array_of):
+       a number, the browser's date, time or date-time picker, a select of an
+       enum's values, or text (checked against its format and length). -->
   <div class="field is-horizontal vs-input-array">
     <div class="field-label is-normal">
       <label class="label">{{ label }}</label>
     </div>
     <div class="field-body">
-      <span v-if="options.readonly" class="vs-input-array-readonly">{{ (value || []).join(', ') }}</span>
-      <div v-else :class="{ 'is-grouped': options.batch }" class="field">
+      <span v-if="options.readonly" class="vs-input-array-readonly">{{ shown }}</span>
+      <div v-else :class="{ 'is-grouped': options.batch, 'vs-input-array-invalid': !validated }" class="field">
         <div v-if="options.batch" class="control">
           <div class="select">
             <select v-model="batched" @change="$emit('batching', batched)">
@@ -26,8 +28,15 @@
                     @pointerdown.prevent="drag_start(index, $event)"><i class="fas fa-grip-vertical"></i></span>
             </div>
             <div class="control is-expanded">
-              <input @input="change(index, $event.target.value)" @keydown.enter.prevent="add(index + 1)" @blur="blur" :value="item" :type="number ? 'number' : 'text'" :step="options.array_of == 'decimal' ? 'any' : null"
-                     :class="css_class" :disabled="disabled" :placeholder="options.placeholder" class="input" :ref="'item_' + index">
+              <div v-if="kind == 'select'" :class="{ 'is-danger': !item_ok(item) }" class="select is-fullwidth">
+                <select @change="change(index, $event.target.value)" @blur="blur" :value="item" :disabled="disabled" :ref="'item_' + index">
+                  <option value=""></option>
+                  <option v-for="choice in choices" :key="choice[0]" :value="choice[0]">{{ choice[1] }}</option>
+                </select>
+              </div>
+              <input v-else @input="change(index, $event.target.value)" @keydown.enter.prevent="add(index + 1)" @blur="blur" :value="item" :type="input_type"
+                     :step="kind == 'decimal' ? (options.step || 'any') : null" :min="options.minimum ?? null" :max="options.maximum ?? null" :maxlength="options.maxlength || null"
+                     :class="[ css_class, { 'is-danger': !item_ok(item) } ]" :disabled="disabled" :placeholder="options.placeholder" class="input" :ref="'item_' + index">
             </div>
             <div class="control">
               <button type="button" class="button" :title="$i18n.translate('scaffold', 'buttons.remove', 'Remove')" :disabled="disabled" @click="remove(index)"><i class="fas fa-minus"></i></button>
@@ -43,7 +52,11 @@
   </div>
 </template>
 <script>
+  import { toInput, fromInput, display } from '../../datetime'
+  import { fits } from '../../formats'
+
   const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+  const DATES = [ 'date', 'time', 'datetime' ];
 
   export default {
     emits: [ 'batching', 'blur', 'enter', 'input', 'validation' ],
@@ -52,21 +65,32 @@
       return {
         batched: '',
         dragging: null, // the index of the item being dragged
-        items: (this.value || []).map((v) => v == null ? '' : String(v))
+        items: (this.value || []).map((v) => this.to_text(v))
       }
     },
     watch: {
       // a value set from outside (a refresh, a reset): shown, unless it is what was typed
       value: function (value) {
-        if (!same(value, this.items)) this.items = (value || []).map((v) => v == null ? '' : String(v));
+        if (!same(value, this.values())) this.items = (value || []).map((v) => this.to_text(v));
       }
     },
     mounted: function() {
       if (this.options.autofocus && this.items.length > 0) this.focus();
     },
     computed: {
-      number: function() {
-        return [ 'integer', 'decimal' ].includes(this.options.array_of);
+      kind: function() {
+        return this.options.array_of || 'string';
+      },
+      input_type: function() {
+        return { integer: 'number', decimal: 'number', date: 'date', time: 'time', datetime: 'datetime-local' }[this.kind] || 'text';
+      },
+      // a select's choices as [ value, label ] (options.select: an object or pairs)
+      choices: function() {
+        const select = this.options.select || {};
+        return Array.isArray(select) ? select : Object.entries(select);
+      },
+      shown: function() {
+        return (this.value || []).map((v) => this.label_of(v)).join(', ');
       },
       disabled: function() {
         return !!(this.options.disabled || (this.options.batch && this.batched != 'update'));
@@ -81,6 +105,7 @@
         let validating = true;
         if (this.options.validated) validating = this.options.validated;
         else if (this.options.required) validating = this.filled.length > 0;
+        if (validating && !this.items.every((item) => this.item_ok(item))) validating = false;
         if (this.options.batch && this.batched != 'update') validating = true;
         this.$emit('validation', validating);
         return validating;
@@ -90,8 +115,36 @@
       this.drag_end();
     },
     methods: {
+      // an item as its field shows it (a date-time in local time), and as it goes back
+      to_text: function(v) {
+        if (v == null) return '';
+        return DATES.includes(this.options.array_of) ? toInput(this.options.array_of, v) : String(v);
+      },
+      to_value: function(text) {
+        return this.kind == 'datetime' ? (fromInput('datetime', text) || '') : text;
+      },
+      values: function() {
+        return this.items.map((t) => this.to_value(t));
+      },
+      label_of: function(v) {
+        if (this.kind == 'select') { const choice = this.choices.find((c) => String(c[0]) == String(v)); return choice ? choice[1] : String(v); }
+        return DATES.includes(this.kind) ? display(this.kind, v) : String(v);
+      },
+      // an item that fits: its format (an IP address, a UUID, ...), length, limits, choices
+      item_ok: function(text) {
+        if (text == null || String(text).trim() === '') return true;
+        const value = String(text).trim();
+        if (!fits(this.options, value)) return false;
+        if (this.options.maxlength && value.length > this.options.maxlength) return false;
+        if ([ 'integer', 'decimal' ].includes(this.kind)) {
+          const n = Number(value);
+          if (isNaN(n) || (this.options.minimum != null && n < this.options.minimum) || (this.options.maximum != null && n > this.options.maximum)) return false;
+        }
+        if (this.kind == 'select' && this.options.strict_select && !this.choices.some((c) => String(c[0]) == value)) return false;
+        return true;
+      },
       emit: function() {
-        this.$emit('input', this.items.slice());
+        this.$emit('input', this.values());
       },
       change: function(index, text) {
         this.items[index] = text;
