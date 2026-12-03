@@ -70,6 +70,22 @@
             "notes"
           ]
         },
+        "search": {
+          "optional_columns": [],
+          "columns": [
+            "picture",
+            "login",
+            "name",
+            "email",
+            "enabled",
+            "updated_at"
+          ],
+          "text": [
+            "login",
+            "name",
+            "email"
+          ]
+        },
         "columns": {
           "email": {
             "options": {
@@ -214,23 +230,7 @@
         "model": "VueScaffold::User",
         "route_key": "users",
         "route_path": "/en/users",
-        "label": "Users",
-        "search": {
-          "optional_columns": [],
-          "columns": [
-            "picture",
-            "login",
-            "name",
-            "email",
-            "enabled",
-            "updated_at"
-          ],
-          "text": [
-            "login",
-            "name",
-            "email"
-          ]
-        }
+        "label": "Users"
       },
       "items": [
         {

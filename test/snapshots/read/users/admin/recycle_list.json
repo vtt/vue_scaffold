@@ -80,6 +80,26 @@
             "deleted_at"
           ]
         },
+        "search": {
+          "optional_columns": [
+            "immutable"
+          ],
+          "columns": [
+            "picture",
+            "login",
+            "name",
+            "email",
+            "admin",
+            "enabled",
+            "updated_at",
+            "deleted_at"
+          ],
+          "text": [
+            "login",
+            "name",
+            "email"
+          ]
+        },
         "columns": {
           "email": {
             "options": {
@@ -121,6 +141,21 @@
             "ui": "file",
             "search_ui": "file",
             "label": "Picture"
+          },
+          "immutable": {
+            "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
+            "options": {
+              "dependencies": [
+                "admin"
+              ]
+            },
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "search_ui": "checkbox",
+            "label": "Immutable",
+            "ui": "checkbox",
+            "css_class": "vs-center"
           },
           "admin": {
             "array": false,
@@ -243,24 +278,6 @@
         "route_key": "users",
         "route_path": "/en/users/recycle_list",
         "label": "Recycle Bin (Users)",
-        "search": {
-          "optional_columns": [],
-          "columns": [
-            "picture",
-            "login",
-            "name",
-            "email",
-            "admin",
-            "enabled",
-            "updated_at",
-            "deleted_at"
-          ],
-          "text": [
-            "login",
-            "name",
-            "email"
-          ]
-        },
         "contextmenu_label": "Users"
       },
       "items": [],

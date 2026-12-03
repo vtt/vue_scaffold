@@ -24,6 +24,9 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_match(/color: #e0294d/, kiosk['style'])
     assert_match(/<span title="Immutable: Only site admins see/, kiosk['html'])
     assert_equal [ nil, nil ], plain.values_at('style', 'html')
+    assert_includes list.dig('config', 'search', 'optional_columns'), 'immutable' # still searched
+    found = scaffold(:get, '/en/users', { _searching_: { text: '', columns: { immutable: { operator: 'equals', value1: 'true', value2: '' } } }.to_json })
+    assert_equal [ 'kiosk' ], logins(found)
     result = scaffold(:post, '/en/users', { login: 'scanner', name: 'Scanner', email: 'scanner@example.org', password: 'scanner-pass-1', password_confirmation: 'scanner-pass-1', immutable: true, enabled: true })
     assert_equal 201, result.status
     assert VueScaffold::User.find_by!(login: 'scanner').immutable
@@ -57,6 +60,7 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_includes [ 403, 404 ], scaffold(:put, "/en/users/#{@kiosk.id}", { name: 'Hacked', lock_version: @kiosk.lock_version }).status
     assert_includes [ 403, 404 ], scaffold(:delete, "/en/users/#{@kiosk.id}").status
     assert_equal 'Kiosk', @kiosk.reload.name
+    assert_not_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'search', 'optional_columns'), 'immutable' # nor searched by it
     # not offered, and refused when asked for by id, to add to a group
     form = scaffold(:get, "/en/groups/#{data[:group].id}/add_user").body
     assert_not_includes form.dig('_panel_', 'components').find { |c| c['column'] == 'user' }.dig('options', 'select').values, 'kiosk'
