@@ -27,11 +27,23 @@ module VueScaffold::ViewHelper
 
   # A file column's file for the app's own pages (VueScaffold::Attachments):
   # where it is downloaded, uploaded to (POST, multipart "file") and removed
-  # (DELETE); inline: true for an image's <img src>.
+  # (DELETE); inline: true for an image's <img src>; public: true for a link
+  # anyone may download from, signed in or not (expires_in:/expires_at:
+  # optional).
   #   <%= link_to vs_attachment(project, :contract)&.dig('filename'), vs_attachment_url(project, :contract) %>
-  #   <%= image_tag vs_attachment_url(project, :logo, inline: true) if vs_attachment(project, :logo) %>
-  def vs_attachment_url(record, column, inline: false) = VueScaffold::Attachments.url(record, column, inline: inline)
+  #   <%= image_tag vs_attachment_url(project, :logo, inline: true, public: true) if vs_attachment(project, :logo) %>
+  def vs_attachment_url(record, column, inline: false, public: false, expires_in: nil, expires_at: nil)
+    VueScaffold::Attachments.url(record, column, inline: inline, public: public, expires_in: expires_in, expires_at: expires_at)
+  end
 
-  # Its name, type, size and URL ({ 'filename', 'content_type', 'size', 'url' }), or nil
-  def vs_attachment(record, column) = VueScaffold::Attachments.info(record, column.to_s)
+  # Its name, type, size and URL ({ 'filename', 'content_type', 'size', 'url' }),
+  # or nil; public: true (expires_in:/expires_at:) makes the URL a public link.
+  #   <% if (file = vs_attachment(@project, :contract, public: true)) %>
+  #     <%= link_to file['filename'], file['url'] %>
+  #   <% end %>
+  def vs_attachment(record, column, public: false, expires_in: nil, expires_at: nil)
+    info = VueScaffold::Attachments.info(record, column.to_s)
+    return info unless info && public
+    info.merge('url' => vs_attachment_url(record, column, public: true, expires_in: expires_in, expires_at: expires_at))
+  end
 end

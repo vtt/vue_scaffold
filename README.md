@@ -759,11 +759,25 @@ route or renderer of its own for a record's files:
   it: `VueScaffold::Attachments.url(record, :contract, inline: false)`, and
   in views `vs_attachment_url(record, :contract)` and
   `vs_attachment(record, :contract)` (`{ 'filename', 'content_type', 'size', 'url' }` or nil).
+- **Public links, for visitors.** `public: true` on any of these helpers
+  makes a link anyone can download from: no sign-in, no permission check.
+  It carries a token signed with the app's secret key for that record's
+  column only (it opens no other file and allows no change). It lasts until
+  it expires (`expires_in: 1.day` or `expires_at:`; none by default) or the
+  app's `secret_key_base` changes, so give it only where the file may be
+  public: a link in a public page or an email. The file served is the
+  column's current one.
 
 ```erb
 <% if (file = vs_attachment(@project, :contract)) %>
   <%= link_to "#{file['filename']} (#{number_to_human_size(file['size'])})", vs_attachment_url(@project, :contract) %>
 <% end %>
+
+<%# on a public page: visitors download it %>
+<% if (brochure = vs_attachment(@product, :brochure, public: true)) %>
+  <%= link_to brochure['filename'], brochure['url'] %>
+<% end %>
+<%= image_tag vs_attachment_url(@product, :photo, inline: true, public: true) if vs_attachment(@product, :photo) %>
 <%= form_with url: vs_attachment_url(@project, :contract), multipart: true do |f| %>
   <%= f.file_field :file, accept: '.pdf' %>
   <%= hidden_field_tag :redirect_to, project_path(@project) %>

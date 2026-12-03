@@ -70,7 +70,9 @@ The first release.
   session or an API token, with the record's and column's permissions,
   audited like an edit; `redirect_to` for plain HTML forms. Helpers:
   `Attachments.url`/`read`/`assign` (uploaded files too) and the view
-  helpers `vs_attachment_url`/`vs_attachment`.
+  helpers `vs_attachment_url`/`vs_attachment`. `public: true` on them makes
+  a signed link visitors download from (that record's column only; optional
+  expiry).
 - **PostgreSQL types.** `timestamptz` is a date-time like `timestamp`;
   PostgreSQL enums are selects of their values; `money` is a decimal (2
   places, searched as a number); `citext` is text (in the text search too);

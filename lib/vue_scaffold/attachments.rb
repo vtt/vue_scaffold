@@ -153,8 +153,34 @@ module VueScaffold::Attachments
   # Where the file is downloaded (and uploaded, removed) over HTTP:
   #   VueScaffold::Attachments.url(project, :contract)                # /admin/projects/<id>/attachment?column=contract
   #   VueScaffold::Attachments.url(project, :logo, inline: true)      # an image, for an <img src>
-  def url(record, col, inline: false, locale: I18n.locale)
-    "#{record.class.vs_member_path('attachment', id: record.id, locale: locale)}?column=#{CGI.escape(col.to_s)}#{'&inline=1' if inline}"
+  #   VueScaffold::Attachments.url(project, :contract, public: true)  # anyone may download it (a signed link)
+  #   VueScaffold::Attachments.url(project, :contract, public: true, expires_in: 1.day)
+  # A public link carries a token signed with the app's secret key, for this
+  # record's column only: whoever has it downloads the file, signed in or
+  # not, with no permission check (uploads and removals still need them). It
+  # lasts until it expires (expires_in:, expires_at:; none by default) or
+  # the app's secret_key_base changes.
+  def url(record, col, inline: false, public: false, expires_in: nil, expires_at: nil, locale: I18n.locale)
+    token = public_token(record, col, expires_in: expires_in, expires_at: expires_at) if public
+    "#{record.class.vs_member_path('attachment', id: record.id, locale: locale)}?column=#{CGI.escape(col.to_s)}#{'&inline=1' if inline}#{"&token=#{token}" if token}"
+  end
+
+  # The token of a public link: the record's model, id and column, signed
+  def public_token(record, col, expires_in: nil, expires_at: nil)
+    verifier.generate([ record.class.name, record.id.to_s, col.to_s ], purpose: :vs_attachment, expires_in: expires_in, expires_at: expires_at)
+  end
+
+  # [model name, id, column] of a valid token (nil: forged, altered or expired)
+  def public_target(token)
+    target = verifier.verified(token.to_s, purpose: :vs_attachment)
+    target if target.is_a?(Array) && target.size == 3
+  rescue ArgumentError
+    nil
+  end
+
+  def verifier
+    @verifier ||= ActiveSupport::MessageVerifier.new(Rails.application.key_generator.generate_key('vue_scaffold attachment links', 32),
+                                                     digest: 'SHA256', serializer: JSON, url_safe: true)
   end
 
   # The file of a record (no permission check: the app's own code):

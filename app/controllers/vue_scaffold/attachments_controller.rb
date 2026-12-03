@@ -2,6 +2,8 @@
 #
 #   GET        /projects/:id/attachment?column=contract          the file, a download
 #   GET        /projects/:id/attachment?column=logo&inline=1     an image, shown in the page
+#   GET        /projects/:id/attachment?column=contract&token=…  a public link (Attachments.url(public: true)):
+#                                                                anyone, no sign-in, no permission check
 #   POST|PUT   /projects/:id/attachment?column=contract          a new file: multipart "file"
 #                                                                (or JSON { file: { filename, data } }, data in base64)
 #   DELETE     /projects/:id/attachment?column=contract          no file
@@ -35,9 +37,12 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   skip_forgery_protection(if: :vs_token_request?) if respond_to?(:skip_forgery_protection)
 
   def show
-    result = run('GET')
-    file = result.json.is_a?(Hash) && result.json['_attachment_']
-    return head(result.status == 200 ? :not_found : result.status) unless file
+    file = public_file # a public link's (an invalid or expired one: as without it)
+    unless file
+      result = run('GET')
+      file = result.json.is_a?(Hash) && result.json['_attachment_']
+      return head(result.status == 200 ? :not_found : result.status) unless file
+    end
     inline = params[:inline].present? && VueScaffold::Attachments::INLINE_TYPES.include?(file['content_type'])
     response.headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
     response.headers['Cache-Control'] = 'private, no-store'
@@ -57,6 +62,18 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   private
 
   def vs_token_request? = request.headers['Token-Login'].present?
+
+  # The file a public link's token gives: for the record and column it was
+  # made for only, while it is a file column (and not a secret)
+  def public_file
+    return nil if params[:token].blank?
+    model_name, id, col = VueScaffold::Attachments.public_target(params[:token])
+    target = VueScaffold::Paths.resolve(request.path, 'GET')
+    return nil unless model_name && target&.action == 'attachment' && target.model.name == model_name && target.id.to_s == id && params[:column].to_s == col
+    return nil unless VueScaffold::Attachments.column?(target.model, col) && !target.model.vs_secret_columns.include?(col)
+    record = target.model.find_by(id: id)
+    record && VueScaffold::Attachments.read(record, col)
+  end
 
   def run(verb)
     target = VueScaffold::Paths.resolve(request.path, verb)

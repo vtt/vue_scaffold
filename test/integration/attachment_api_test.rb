@@ -96,6 +96,42 @@ class AttachmentApiTest < ScaffoldTestCase
     assert_equal 'brief', response.parsed_body['column']
   end
 
+  test 'a public link: a visitor downloads it, with no session and no permission' do
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'brief.pdf', 'bytes' => PDF })
+    project.save!
+    get path
+    assert_response :unauthorized # the plain link: signed-in users with read permission only
+    link = ActionView::Base.empty.vs_attachment(project, :brief, public: true)['url']
+    assert_match(/&token=/, link)
+    get link
+    assert_response :ok
+    assert_equal [ PDF, 'application/pdf' ], [ response.body.b, response.media_type ]
+    assert_match(/\Aattachment; filename="brief.pdf"/, response.headers['Content-Disposition'])
+    assert_match(/sandbox/, response.headers['Content-Security-Policy'])
+  end
+
+  test 'a public link is for its own record and column; altered, expired or for changes it gives nothing' do
+    other = data[:other_project]
+    [ project, other ].each { |p| VueScaffold::Attachments.assign(p, :brief, { 'filename' => "#{p.name}.pdf", 'bytes' => PDF }); p.save! }
+    token = VueScaffold::Attachments.public_token(project, :brief)
+    get "#{path(other)}&token=#{token}" # Apollo's token on Gemini
+    assert_response :unauthorized
+    get "#{project.class.vs_member_path('attachment', id: project.id)}?column=name&token=#{token}" # another column
+    assert_response :not_found
+    get "#{path}&token=#{token}x" # altered
+    assert_response :unauthorized
+    expiring = VueScaffold::Attachments.url(project, :brief, public: true, expires_in: 1.hour)
+    get expiring
+    assert_response :ok
+    travel 2.hours do
+      get expiring
+      assert_response :unauthorized
+    end
+    post VueScaffold::Attachments.url(project, :brief, public: true), params: { file: pdf('other.pdf') } # only downloads
+    assert_not_equal 200, response.status
+    assert_equal 'Apollo.pdf', project.reload.__vs_data__.dig('files', 'brief', 'filename')
+  end
+
   test "Ruby helpers for the app's own code and views" do
     VueScaffold::Attachments.assign(project, :brief, pdf('plan.pdf')) # an uploaded file as it comes in params
     project.save!
