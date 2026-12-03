@@ -210,7 +210,7 @@
           "children": {
             "style": null,
             "value": "",
-            "html": "<span class=\"vs-tooltip-target\" title=\"login success\">Login sucessful</span>"
+            "html": "<span class=\"vs-tooltip-target\" title=\"login success\">Login successful</span>"
           },
           "_actions_": {
             "update": false,

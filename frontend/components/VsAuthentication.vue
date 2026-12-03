@@ -4,7 +4,7 @@
     <div class="modal-card vs-authentication">
       <header class="modal-card-head">
         <p v-if="timeout.visible" class="modal-card-title" v-html="$i18n.translate('security', 'texts.session_expiring_title', 'Session expiring soon')"></p>
-        <p v-else-if="reset_password > 0 || update_password" class="is-size-5">{{ reset_password > 0 ? $i18n.translate('security', 'texts.reset_password', 'Reset your password') : $i18n.translate('security', 'texts.update_password', 'Update new password') }}</p>
+        <p v-else-if="reset_password > 0 || update_password" class="is-size-5">{{ reset_password > 0 ? $i18n.translate('security', 'texts.reset_password', 'Reset your password') : $i18n.translate('security', 'texts.update_password', 'Set a new password') }}</p>
         <img v-else src="../images/security-icon.png">
         <button v-if="!update_password" @click="close" class="delete"></button>
       </header>
@@ -22,7 +22,7 @@
           </template>
           <!-- else one can be turned on: scan the code, then type one to prove the app has it -->
           <template v-else-if="otp_secret">
-          <vs-input v-model="enabled_otp" @enter="check_inputs" :label="$i18n.translate('security', 'labels.enable_one_time_password', 'Enable one-time-password')" :options="{ login: login, token: otp_secret, vertical: true }" ui="otp"></vs-input>
+          <vs-input v-model="enabled_otp" @enter="check_inputs" :label="$i18n.translate('security', 'labels.enable_one_time_password', 'Enable one-time password')" :options="{ login: login, token: otp_secret, vertical: true }" ui="otp"></vs-input>
           <template v-if="enabled_otp">
           <vs-input v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user-lock', required: true, vertical: true }" key="update_otp" ref="otp">
           </vs-input>
@@ -355,7 +355,7 @@
             this.message = this.$i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password');
             this.$nextTick(() => { this.$refs.otp.focus() });
           } else if (status == 423) {
-            this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account locked for 5 minutes!');
+            this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account temporarily locked!');
           } else {
             this.close();
             this.message = this.$i18n.translate('security', 'texts.reset_password_token_expired', 'Reset password token expired. Please try again.');
@@ -397,7 +397,7 @@
           } else if (error.response.status == 406) {
             this.message = this.$i18n.translate('security', 'texts.login_disabled', 'Account disabled!');
           } else if (error.response.status == 423) {
-            this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account locked for 5 minutes!');
+            this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account temporarily locked!');
           } else if (error.response.status == 424) {
             this.message = this.$i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password');
           } else {

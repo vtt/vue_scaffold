@@ -1,6 +1,10 @@
 ---
 en:
   activerecord:
+    models:
+      configuration:
+        one: Configuration
+        other: Configurations
     attributes:
       configuration:
         category: Category
@@ -13,3 +17,21 @@ en:
       string: String
     errors:
       invalid_value: is not a valid %{category} value
+vi:
+  activerecord:
+    models:
+      configuration:
+        one: Cấu hình
+        other: Cấu hình
+    attributes:
+      configuration:
+        category: Loại
+  configuration:
+    categories:
+      boolean: Đúng/Sai
+      float: Số thực
+      integer: Số nguyên
+      json: JSON
+      string: Chuỗi
+    errors:
+      invalid_value: không phải là giá trị %{category} hợp lệ

@@ -11,6 +11,11 @@ en:
     attributes:
       audit:
         children: Details
+        created_at: Timestamp
+        data: Data
+        event: Event
+        location: Location
+        operator: Operator
         updated_at: Timestamp
   audit:
     actions:
@@ -29,17 +34,17 @@ en:
       updated: updated
     messages:
       failed_api: Wrong API token
-      failed_one_time_password: Failed one-time-password
+      failed_one_time_password: Failed one-time password
       failed_password: Failed password
       locked_api: 'Too many wrong API tokens: API use locked for a while'
-      locked_one_time_password: Too many failed one-time-password - temporary locked
-      locked_password: Too many failed password - temporary locked
-      login_success: Login sucessful
+      locked_one_time_password: 'Too many failed one-time passwords: temporarily locked'
+      locked_password: 'Too many failed passwords: temporarily locked'
+      login_success: Login successful
       login_sso: Login via single sign-on
       more: ...more
       new_user_sso: New user via single sign-on
       reset_failed: Failed reset password attempt
-      reset_locked: Too many failed reset password attempt - temporary locked
+      reset_locked: 'Too many failed password reset attempts: temporarily locked'
       reset_api_token: Reset API token successful
       reset_password_attempt: Reset password attempt
       reset_password_success: Reset password successful
@@ -68,26 +73,71 @@ en:
 vi:
   activerecord:
     models:
-      audit: Kiểm tra
+      audit:
+        one: Nhật ký thay đổi
+        other: Nhật ký thay đổi
+      comment:
+        one: Bình luận
+        other: Bình luận
     attributes:
       audit:
         children: Chi tiết
         created_at: Thời gian
         data: Dữ liệu
-        event: Hoạt động
-        location: Địa chỉ
-        operator: Tài khoản
+        event: Sự kiện
+        location: Vị trí
+        operator: Người thực hiện
+        updated_at: Thời gian
   audit:
+    actions:
+      expunge: Xóa vĩnh viễn
+      expunge_all: Xóa vĩnh viễn tất cả
+      recyclebin: Thùng rác
+      recover: Khôi phục
+      restore: Phục hồi
     events:
-      created: tạo thành
-      deleted: xóa bỏ
-      destroyed: hủy bỏ
-      removed: loại bỏ
-      restored: phục hồi
-      updated: cập nhật
+      created: đã tạo
+      deleted: đã xóa
+      expunged: đã xóa vĩnh viễn
+      recovered: đã khôi phục
+      restored: đã phục hồi
+      security: bảo mật
+      updated: đã cập nhật
     messages:
-      failed_one_time_password": xác nhận mật khẩu không thành công (OTP)
-      failed_password: xác nhận mật khẩu không thành công
-      login_success: đăng nhập thành công
-      locked_one_time_password: quá nhiều xác thực mật khẩu không thành công; tài khoản đã bị khóa (OTP)
-      locked_password: quá nhiều xác thực mật khẩu không thành công; tài khoản đã bị khóa
+      failed_api: Sai mã API
+      failed_one_time_password: Sai mã OTP
+      failed_password: Sai mật khẩu
+      locked_api: 'Sai mã API quá nhiều lần: tạm khóa sử dụng API'
+      locked_one_time_password: 'Sai mã OTP quá nhiều lần: tạm thời bị khóa'
+      locked_password: 'Sai mật khẩu quá nhiều lần: tạm thời bị khóa'
+      login_success: Đăng nhập thành công
+      login_sso: Đăng nhập qua SSO
+      more: "...thêm"
+      new_user_sso: Người dùng mới qua SSO
+      reset_failed: Đặt lại mật khẩu không thành công
+      reset_locked: 'Đặt lại mật khẩu sai quá nhiều lần: tạm thời bị khóa'
+      reset_api_token: Đã tạo lại mã API
+      reset_password_attempt: Yêu cầu đặt lại mật khẩu
+      reset_password_success: Đặt lại mật khẩu thành công
+    texts:
+      confirm_expunge: Bạn có chắc muốn xóa vĩnh viễn '%{label}'?
+      confirm_expunge_all: Bạn có chắc muốn dọn sạch Thùng rác?
+      deleted_at: Thời gian xóa
+      deleted_by: Người xóa
+      expunged: Đã xóa vĩnh viễn %{label}
+      expunged_all: Đã xóa vĩnh viễn %{count} %{label}
+      recover_failed: 'Không thể khôi phục ''%{label}'': %{reason}'
+      recover_missing_parent: một bản ghi mà nó thuộc về không còn tồn tại
+      recovered: Đã khôi phục %{label}
+      restored: Đã phục hồi %{label}
+      restore_failed: Không thể phục hồi %{label}
+      restore_field: Trường
+      restore_now: Hiện tại
+      restore_preview: 'Quay lại phiên bản %{version}:'
+      restore_problems: 'Không thể lưu như hiện tại:'
+      restore_then: Phục hồi
+      restore_undo: Thay đổi này được ghi lại và có thể hoàn tác bằng cách phục hồi phiên bản trước đó.
+      restore_no: Không
+      restore_yes: Có
+      restore_unchanged: "%{label} đã giống phiên bản này"
+      system: Hệ thống

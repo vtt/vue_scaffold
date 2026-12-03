@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 461",
+  "status_text": "Displaying translations 1-2 of 486",
   "body": {
     "_scaffold_": {
       "config": {
@@ -294,7 +294,7 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.updated_at"
+            "value": "activerecord.attributes.audit.created_at"
           },
           "value": {
             "style": null,
@@ -329,7 +329,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.updated_at",
+          "_label_": "en : activerecord.attributes.audit.created_at",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -343,7 +343,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 461,
+        "total": 486,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

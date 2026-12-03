@@ -1,6 +1,20 @@
 # Texts of the gem's own menus (i18n: in their vs_config menu declarations)
 # and of the Menus screen's display options.
 en:
+  activerecord:
+    models:
+      help:
+        one: Help
+        other: Helps
+      language:
+        one: Language
+        other: Languages
+      menu:
+        one: Menu
+        other: Menus
+      translation:
+        one: Translation
+        other: Translations
   menu:
     clear_cache: Clear Cache
     display:
@@ -9,3 +23,26 @@ en:
     download: Download
     i18n: Internationalization
     system: System
+vi:
+  activerecord:
+    models:
+      help:
+        one: Trợ giúp
+        other: Trợ giúp
+      language:
+        one: Ngôn ngữ
+        other: Ngôn ngữ
+      menu:
+        one: Trình đơn
+        other: Trình đơn
+      translation:
+        one: Bản dịch
+        other: Bản dịch
+  menu:
+    clear_cache: Xóa bộ nhớ đệm
+    display:
+      external: Bên ngoài
+      internal: Bên trong
+    download: Tải xuống
+    i18n: Đa ngôn ngữ
+    system: Hệ thống

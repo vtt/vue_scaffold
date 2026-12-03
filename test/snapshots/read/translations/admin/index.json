@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 461",
+  "status_text": "Displaying translations 1-25 of 486",
   "body": {
     "_scaffold_": {
       "config": {
@@ -294,6 +294,266 @@
           },
           "key": {
             "style": null,
+            "value": "activerecord.attributes.audit.created_at"
+          },
+          "value": {
+            "style": null,
+            "value": "Timestamp"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.created_at",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:3>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.audit.data"
+          },
+          "value": {
+            "style": null,
+            "value": "Data"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.data",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:4>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.audit.event"
+          },
+          "value": {
+            "style": null,
+            "value": "Event"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.event",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.audit.location"
+          },
+          "value": {
+            "style": null,
+            "value": "Location"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.location",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:6>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.audit.operator"
+          },
+          "value": {
+            "style": null,
+            "value": "Operator"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.operator",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
             "value": "activerecord.attributes.audit.updated_at"
           },
           "value": {
@@ -339,7 +599,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:3>",
+          "id": "<uuid:8>",
           "language": {
             "style": null,
             "value": "en"
@@ -391,7 +651,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:4>",
+          "id": "<uuid:9>",
           "language": {
             "style": null,
             "value": "en"
@@ -443,7 +703,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:5>",
+          "id": "<uuid:10>",
           "language": {
             "style": null,
             "value": "en"
@@ -495,7 +755,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:6>",
+          "id": "<uuid:11>",
           "language": {
             "style": null,
             "value": "en"
@@ -547,7 +807,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:7>",
+          "id": "<uuid:12>",
           "language": {
             "style": null,
             "value": "en"
@@ -599,7 +859,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:8>",
+          "id": "<uuid:13>",
           "language": {
             "style": null,
             "value": "en"
@@ -651,7 +911,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:9>",
+          "id": "<uuid:14>",
           "language": {
             "style": null,
             "value": "en"
@@ -703,7 +963,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:10>",
+          "id": "<uuid:15>",
           "language": {
             "style": null,
             "value": "en"
@@ -755,7 +1015,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:11>",
+          "id": "<uuid:16>",
           "language": {
             "style": null,
             "value": "en"
@@ -807,7 +1067,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:12>",
+          "id": "<uuid:17>",
           "language": {
             "style": null,
             "value": "en"
@@ -859,266 +1119,6 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:13>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.expunge"
-          },
-          "value": {
-            "style": null,
-            "value": "Expunge"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.expunge",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:14>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.expunge_all"
-          },
-          "value": {
-            "style": null,
-            "value": "Expunge all"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.expunge_all",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:15>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.recover"
-          },
-          "value": {
-            "style": null,
-            "value": "Recover"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.recover",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:16>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.recyclebin"
-          },
-          "value": {
-            "style": null,
-            "value": "Recycle Bin"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.recyclebin",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:17>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.actions.restore"
-          },
-          "value": {
-            "style": null,
-            "value": "Restore"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.actions.restore",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
           "id": "<uuid:18>",
           "language": {
             "style": null,
@@ -1126,11 +1126,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.created"
+            "value": "activerecord.models.configuration.one"
           },
           "value": {
             "style": null,
-            "value": "created"
+            "value": "Configuration"
           },
           "permissions": {
             "style": null,
@@ -1161,7 +1161,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.created",
+          "_label_": "en : activerecord.models.configuration.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1178,11 +1178,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.deleted"
+            "value": "activerecord.models.configuration.other"
           },
           "value": {
             "style": null,
-            "value": "deleted"
+            "value": "Configurations"
           },
           "permissions": {
             "style": null,
@@ -1213,7 +1213,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.deleted",
+          "_label_": "en : activerecord.models.configuration.other",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1230,11 +1230,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.expunged"
+            "value": "activerecord.models.group.one"
           },
           "value": {
             "style": null,
-            "value": "expunged"
+            "value": "Group"
           },
           "permissions": {
             "style": null,
@@ -1265,7 +1265,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.expunged",
+          "_label_": "en : activerecord.models.group.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1282,11 +1282,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.recovered"
+            "value": "activerecord.models.group.other"
           },
           "value": {
             "style": null,
-            "value": "recovered"
+            "value": "Groups"
           },
           "permissions": {
             "style": null,
@@ -1317,7 +1317,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.recovered",
+          "_label_": "en : activerecord.models.group.other",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1334,11 +1334,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.restored"
+            "value": "activerecord.models.help.one"
           },
           "value": {
             "style": null,
-            "value": "restored"
+            "value": "Help"
           },
           "permissions": {
             "style": null,
@@ -1369,7 +1369,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.restored",
+          "_label_": "en : activerecord.models.help.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1386,11 +1386,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.security"
+            "value": "activerecord.models.help.other"
           },
           "value": {
             "style": null,
-            "value": "security"
+            "value": "Helps"
           },
           "permissions": {
             "style": null,
@@ -1421,7 +1421,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.security",
+          "_label_": "en : activerecord.models.help.other",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1438,11 +1438,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.events.updated"
+            "value": "activerecord.models.language.one"
           },
           "value": {
             "style": null,
-            "value": "updated"
+            "value": "Language"
           },
           "permissions": {
             "style": null,
@@ -1473,7 +1473,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.events.updated",
+          "_label_": "en : activerecord.models.language.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1490,11 +1490,11 @@
           },
           "key": {
             "style": null,
-            "value": "audit.messages.failed_api"
+            "value": "activerecord.models.language.other"
           },
           "value": {
             "style": null,
-            "value": "Wrong API token"
+            "value": "Languages"
           },
           "permissions": {
             "style": null,
@@ -1525,7 +1525,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : audit.messages.failed_api",
+          "_label_": "en : activerecord.models.language.other",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1539,7 +1539,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 461,
+        "total": 486,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

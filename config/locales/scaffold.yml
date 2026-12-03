@@ -45,12 +45,12 @@ en:
       403_body: You do not have permission to do that.
       404_header: Not found
       404_body: The record does not exist.
-      422_header: Unprocessible request
+      422_header: Unprocessable request
       422_body: The request cannot be processed.  Please refresh the page and try again.
       500_header: Internal error
       500_body: Oops, something is not working right.
       502_header: Server maintenance
-      502_body: The server is under-going maintenance at the moment.  Please try again later.
+      502_body: The server is undergoing maintenance at the moment.  Please try again later.
       batch: Batch Error
       cascade_delete_denied: Deleting it would also delete %{label}, which you may not delete
       cascade_recover_denied: It would also bring back %{label}, which you may not recover
@@ -209,3 +209,213 @@ en:
       "true": "True"
     view:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
+vi:
+  scaffold:
+    actions:
+      create: Thêm mới
+      delete: Xóa
+      list: Làm mới
+      show: Thuộc tính
+      update: Sửa
+    batch:
+      ignore: Bỏ qua
+      label: Hàng loạt
+      nullify: Xóa giá trị
+      update: Cập nhật
+    columns:
+      default_order: Thứ tự mặc định
+      hide: Ẩn cột này
+      label: Cột
+      menu: Cột...
+      show_all: Hiện tất cả các cột
+    buttons:
+      add: Thêm
+      cancel: Hủy
+      choose_file: Chọn tệp
+      clear: Xóa trắng
+      close: Đóng
+      create: Tạo
+      download: Tải xuống
+      hide: Ẩn
+      menu: Trình đơn
+      minimize: Thu nhỏ
+      move: Kéo để di chuyển
+      move_item: Di chuyển (phím mũi tên)
+      popout: Mở cửa sổ riêng
+      remove: Gỡ bỏ
+      reset: Đặt lại
+      restore: Phục hồi
+      search: Tìm kiếm
+      show: Hiện
+      update: Cập nhật
+    errors:
+      400_header: Yêu cầu không hợp lệ
+      400_body: Yêu cầu gửi lên không hợp lệ.
+      403_header: Không được phép
+      403_body: Bạn không có quyền thực hiện thao tác này.
+      404_header: Không tìm thấy
+      404_body: Bản ghi không tồn tại.
+      422_header: Không thể xử lý yêu cầu
+      422_body: Không thể xử lý yêu cầu. Vui lòng tải lại trang và thử lại.
+      500_header: Lỗi hệ thống
+      500_body: Rất tiếc, đã có lỗi xảy ra.
+      502_header: Máy chủ đang bảo trì
+      502_body: Máy chủ hiện đang được bảo trì. Vui lòng thử lại sau.
+      batch: Lỗi thao tác hàng loạt
+      cascade_delete_denied: Xóa bản ghi này cũng sẽ xóa %{label}, mà bạn không có quyền xóa
+      cascade_recover_denied: Thao tác này cũng sẽ khôi phục %{label}, mà bạn không có quyền khôi phục
+      batch_delete: Lỗi xóa hàng loạt
+      batch_update: Lỗi cập nhật hàng loạt
+      connection_header: Lỗi kết nối
+      connection_body: Hiện không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối Internet hoặc thử lại sau.
+      delete: LỖI XÓA
+      file_upload_title: Lỗi tải tệp lên
+      constraints:
+        check: Không được phép (%{name})
+        exclusion: Chồng lấn với một bản ghi khác
+        in_use: Vẫn đang được %{what} sử dụng
+        missing: Không tồn tại (có thể đã bị xóa)
+        refused: 'Cơ sở dữ liệu từ chối: %{reason}'
+        refused_generic: Cơ sở dữ liệu từ chối
+      files:
+        changed: Bản ghi đã bị thay đổi trong lúc đó; hãy tải lại và thử lại
+        invalid: Tệp không được gửi đầy đủ; hãy chọn lại
+        missing: Chưa có tệp nào được gửi
+        not_accepted: Không phải loại tệp được chấp nhận (%{accept})
+        too_large: Tệp quá lớn (tối đa %{size})
+      limits:
+        not_a_choice: Không nằm trong các lựa chọn
+        not_a_number: Không phải là số
+        too_large: Tối đa %{maximum}
+        too_long: Tối đa %{count} ký tự
+        too_small: Tối thiểu %{minimum}
+      ranges:
+        backwards: Điểm cuối đứng trước điểm đầu
+        not_a_date: Không phải là ngày
+        not_a_number: Không phải là số
+      formats:
+        bit: Chỉ gồm số 0 và 1, đúng %{length} ký tự
+        bit_varying: Chỉ gồm số 0 và 1, tối đa %{length} ký tự
+        bits: Chỉ gồm số 0 và 1
+        cidr: Không phải địa chỉ mạng (ví dụ 192.168.1.0/24, không có phần địa chỉ máy)
+        color: 'Không phải mã màu (ví dụ #1a2b3c)'
+        inet: Không phải địa chỉ IP (ví dụ 192.168.1.5 hoặc 2001:db8::1)
+        macaddr: Không phải địa chỉ MAC (ví dụ 08:00:2b:01:02:03)
+        tel: Không phải số điện thoại
+        url: Không phải địa chỉ web (http:// hoặc https://)
+        uuid: Không phải UUID (ví dụ 0195f3a2-6b1c-7d4e-8f90-123456789abc)
+      file_upload_not_plain_text: Tệp tải lên không phải tệp văn bản hợp lệ
+      file_upload_not_utf8: Tệp tải lên phải tương thích mã hóa UTF-8
+      not_found: KHÔNG TÌM THẤY
+      json: JSON không hợp lệ
+      not_saved: Chưa được lưu
+      stale_record: BẢN GHI ĐÃ CŨ
+      unauthorized: KHÔNG ĐƯỢC PHÉP
+      update: LỖI CẬP NHẬT
+    select:
+      empty: Không tìm thấy mục nào
+      placeholder: "- chọn -"
+      search: Tìm kiếm
+    search:
+      begins_with: Bắt đầu bằng
+      between: Trong khoảng
+      contains: Chứa
+      ends_with: Kết thúc bằng
+      eq: "="
+      equals: Bằng
+      file_name_contains: Tên chứa
+      file_name_equals: Tên là
+      file_size_between: Kích thước trong khoảng
+      file_size_gt: Lớn hơn
+      file_size_lt: Nhỏ hơn
+      file_type_is: Loại là
+      file_type_is_not: Loại không phải
+      file_types:
+        archive: Tệp nén (zip, ...)
+        audio: Âm thanh
+        document: Tài liệu (Word, ...)
+        image: Hình ảnh
+        pdf: PDF
+        presentation: Trình chiếu
+        spreadsheet: Bảng tính (Excel, CSV, ...)
+        text: Văn bản
+        video: Video
+      file_size_unit: Đơn vị
+      gt: ">"
+      gte: ">="
+      has_file: Có tệp
+      has_item: Có phần tử
+      is_null: Trống
+      is_not_null: Không trống
+      lt: "<"
+      lte: "<="
+      no_file: Không có tệp
+      not_contains: Không chứa
+      not_equals: Không bằng
+      not_has_item: Không có phần tử
+      range_contains: Chứa
+      range_overlaps: Chồng lấn
+    sorting:
+      default: Sắp xếp mặc định
+      default_note: mặc định
+      label: Sắp xếp
+      menu: Sắp xếp...
+      move_down: Chuyển xuống
+      move_up: Chuyển lên
+    status:
+      created: Đã tạo %{label}
+      creating: Đang tạo %{label}
+      deleted: Đã xóa %{label}
+      editting: Đang sửa %{label}
+      listing: Đang hiển thị %{label} %{start}-%{stop} trên %{total}
+      showing: Đang xem thuộc tính của %{label}
+      updated: Đã cập nhật %{label}
+    themes:
+      blue: Xanh dương
+      burgundy: Đỏ đô
+      dark: Tối
+      default: Mặc định của trang
+      forest: Xanh lá
+      gold: Vàng
+      graphite: Xám than
+      label: Giao diện
+    texts:
+      file_chosen: Sẽ được lưu
+      hours: Giờ
+      minutes: Phút
+      seconds: Giây
+      range_end: Đến
+      range_exclude_end: Không gồm điểm cuối
+      range_exclusive: "(không gồm điểm cuối)"
+      range_from: từ %{from}
+      range_open: không giới hạn
+      range_start: Từ
+      range_until: đến %{to}
+      file_removed: Sẽ bị gỡ bỏ khi lưu
+      no_file: Không có tệp
+      no_image: Không có ảnh
+      list_changed: Danh sách đã thay đổi — nhấn để làm mới
+      record_changed: Bản ghi này đã được người khác thay đổi kể từ khi bạn mở. Hãy đóng và mở lại để xem phiên bản mới nhất.
+      advanced_search: Tìm kiếm nâng cao
+      confirmation: Xác nhận
+      error: Lỗi
+      'false': Sai
+      further_options: Tùy chọn khác
+      general: Chung
+      help: Trợ giúp
+      loading: đang tải...
+      notes: Ghi chú
+      nothing: Không có gì
+      profile: Hồ sơ
+      recyclebin: Thùng rác
+      security: Bảo mật
+      select_all: Chọn tất cả
+      selected: đã chọn
+      selection: Mục đã chọn
+      sort_by: Sắp xếp theo
+      skip_error: 'Bỏ qua ''%{label}'': %{reason}'
+      stale_record: Giá trị bản ghi đã bị thay đổi
+      text_search: Tìm kiếm văn bản
+      'true': Đúng
+    view:
+      pagination: Trang %{page} (%{start}-%{stop}/%{total})

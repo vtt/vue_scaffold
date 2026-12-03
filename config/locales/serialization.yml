@@ -18,3 +18,18 @@ en:
     version_mismatch: Export format version %{version} is not supported
 vi:
   serialization:
+    counts: "%{created} đã thêm, %{updated} đã cập nhật, %{skipped} giữ nguyên"
+    encryption_mismatch: Không thể giải mã. Hãy kiểm tra thiết lập serialization_encryption_key trong Cấu hình (phải là khóa đã dùng khi xuất tệp)
+    export: Xuất
+    export_all: Xuất tất cả
+    failure: Nhập không thành công
+    import_new: Nhập (giữ các bản ghi hiện có)
+    import_overwrite: Nhập (ghi đè các bản ghi hiện có)
+    json_invalid: Không phải tệp xuất của ứng dụng này
+    model_mismatch: Tệp này chứa bản ghi thuộc loại khác với %{model}
+    nothing_changed: Quá trình nhập đã dừng ở lỗi này; không có gì được nhập, cơ sở dữ liệu không thay đổi.
+    reference_missing: "%{model} %{column}: %{target} (%{key}) không có trong cơ sở dữ liệu này"
+    success: Nhập hoàn tất
+    unauthorized: không được phép (quyền deserialize)
+    unknown_association: "%{name} không xác định ở đây"
+    version_mismatch: Định dạng xuất phiên bản %{version} không được hỗ trợ

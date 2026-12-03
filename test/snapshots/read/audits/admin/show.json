@@ -76,7 +76,7 @@
         },
         {
           "column": "created_at",
-          "label": "Created at",
+          "label": "Timestamp",
           "value": "<time>",
           "ui": "datetime",
           "options": {

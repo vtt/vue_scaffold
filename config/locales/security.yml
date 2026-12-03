@@ -1,6 +1,22 @@
 ---
 en:
   activerecord:
+    models:
+      group:
+        one: Group
+        other: Groups
+      membership:
+        one: Membership
+        other: Memberships
+      permission:
+        one: Permission
+        other: Permissions
+      session:
+        one: Session
+        other: Sessions
+      user:
+        one: User
+        other: Users
     attributes:
       permission:
         permissible_descendants: Descendants
@@ -18,7 +34,7 @@ en:
       immutable_admin: An immutable user cannot be a site admin
     labels:
       email: Email address
-      enable_one_time_password: Enable one-time-password
+      enable_one_time_password: Enable one-time password
       login: Login
       new_password: New password
       new_password_confirmation: New password confirmation
@@ -68,15 +84,14 @@ en:
       immutable: "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock."
       login_failed: Invalid login or password
       login_failed_otp: Invalid one time password
-      login_locked: Too many failed attempts.<br>Account locked for 5 minutes!
+      login_locked: Too many failed attempts.<br>Account temporarily locked!
       optional: Optional
       password_matching: Password confirmation does not match
       password_old: Cannot use old password
       password_too_short: Password too short (minimum %{minimum} characters)
       required: Required
-      reset_api_token_warning: This will create and return a new API token. The old one will no longer working.
+      reset_api_token_warning: This will create and return a new API token. The old one will no longer work.
       reset_password: Reset your password
-      reset_password_disabled: Password reset is temporarily disabled. Please try again later.
       reset_password_disabled: Password reset is turned off. Please ask an administrator.
       reset_password_failed: Invalid login or email address
       reset_password_help: Reset password token has been sent to the given email address. (don't forget to check the SPAM folder)
@@ -93,24 +108,114 @@ en:
       sso_failed: Single sign-on failed. Please try again.
       sso_noconsent: Unable to connect without consent!
       sso_unknown: No account uses this login.
-      update_password: Update new password
+      update_password: Set a new password
 vi:
+  activerecord:
+    models:
+      group:
+        one: Nhóm
+        other: Nhóm
+      membership:
+        one: Thành viên nhóm
+        other: Thành viên nhóm
+      permission:
+        one: Quyền
+        other: Quyền
+      session:
+        one: Phiên làm việc
+        other: Phiên làm việc
+      user:
+        one: Người dùng
+        other: Người dùng
+    attributes:
+      permission:
+        permissible_descendants: Cấp dưới
+        permissible_self: Bản thân
   security:
     actions:
+      add_user: Thêm người dùng
+      login: Đăng nhập
       logout: Đăng xuất
+      reset_api_token: Tạo lại mã API
+      simulate: Xem với tư cách người dùng
+      switch: Chuyển sang
+    errors:
+      exceeds_parent_group: Vượt quá quyền mà nhóm cha '%{group}' có
+      immutable_admin: Người dùng cố định không thể là quản trị viên trang
     labels:
       email: Địa chỉ email
-      login: Đăng nhập
-      one_time_password: Mật khẩu OTP
+      enable_one_time_password: Bật mật khẩu một lần (OTP)
+      login: Tên đăng nhập
+      new_password: Mật khẩu mới
+      new_password_confirmation: Xác nhận mật khẩu mới
+      new_user: "- Người dùng mới -"
+      one_time_password: Mã OTP
       password: Mật khẩu
+      reset_password_token: Mã đặt lại mật khẩu
+    mailers:
+      notice_agent: Trình duyệt
+      notice_ip: Địa chỉ IP
+      notice_login: Thông báo đăng nhập từ vị trí mới
+      notice_login_footer: Thông báo này sẽ không được gửi nếu bạn dùng xác thực hai lớp
+      notice_login_subject: Thông báo đăng nhập vào tài khoản '%{login}'
+      notice_password_reset: Mã đặt lại mật khẩu
+      notice_password_reset_subject: Mã đặt lại mật khẩu cho tài khoản '%{login}'
+      notice_password_update: Đã cập nhật mật khẩu mới
+      notice_password_update_subject: Thông báo đã cập nhật mật khẩu mới cho tài khoản '%{login}'
+      notice_referer: Trang nguồn
+      notice_time: Thời gian
+    pages:
+      back_to_login: Quay lại đăng nhập
+      code_help: Nhập mã mà ứng dụng xác thực của bạn đang hiển thị.
+      continue: Tiếp tục
+      enable_otp_help: Quét mã QR này bằng ứng dụng xác thực, rồi nhập mã mà ứng dụng hiển thị. Không đánh dấu nếu muốn tiếp tục mà không dùng mã OTP.
+      forgot_password: Quên mật khẩu?
+      or: hoặc
+      otp_key: 'Hoặc nhập khóa này vào ứng dụng:'
+      password_minimum: Ít nhất %{minimum} ký tự
+      reset_code_help: Nhập mã đặt lại mật khẩu mà chúng tôi đã gửi qua email.
+      reset_help: Nhập tên đăng nhập và địa chỉ email của tài khoản, chúng tôi sẽ gửi mã đặt lại mật khẩu qua email.
+      save_password: Lưu và đăng nhập
+      send_reset: Gửi mã qua email
+      signed_out: Bạn đã đăng xuất.
+      submit: Đăng nhập
+      verify: Xác nhận
+    roles:
+      admin: Quản trị viên
+      manager: Quản lý
+      member: Thành viên
+    status:
+      added_user: Đã thêm người dùng '%{user_label}' vào nhóm '%{group_label}'
+      api_token: Đã tạo mã API mới cho người dùng '%{login}'
     texts:
-      login_disabled: Đăng nhập không cho phép
-      login_failed: Đăng nhập hoặc mật khẩu không đúng
-      login_failed_otp: Mật khẩu OTP không đúng
-      login_locked: Đăng nhập đã bị khóa
-      password_matching: Xác nhận mật khẩu không khớp
+      role_scope: Quản lý và quản trị viên có thể sửa người dùng trong nhóm và nhóm con của họ, kể cả đặt lại mật khẩu, nghĩa là họ có thể đăng nhập như những người dùng đó và dùng mọi quyền mà những người dùng đó có từ các nhóm khác. Quản trị viên còn tạo nhóm con và cấp quyền cho chúng. Chỉ giao các vai trò này cho người đáng tin cậy.
+      api_token_title: Mã API mới (không thể hiển thị lại)
+      login_disabled: Tài khoản đã bị vô hiệu hóa!
+      immutable: 'Chỉ quản trị viên trang mới thấy và thay đổi người dùng này (tài khoản dịch vụ, ví dụ tài khoản cho máy kiosk): không đặt lại mật khẩu, và phiên làm việc không bao giờ hết hạn hay bị khóa.'
+      login_failed: Tên đăng nhập hoặc mật khẩu không đúng
+      login_failed_otp: Mã OTP không đúng
+      login_locked: Quá nhiều lần thử không thành công.<br>Tài khoản tạm thời bị khóa!
+      optional: Không bắt buộc
+      password_matching: Mật khẩu xác nhận không khớp
+      password_old: Không thể dùng lại mật khẩu cũ
       password_too_short: Mật khẩu quá ngắn (ít nhất %{minimum} ký tự)
+      required: Bắt buộc
+      reset_api_token_warning: Thao tác này sẽ tạo và trả về mã API mới. Mã cũ sẽ không còn dùng được.
       reset_password: Đặt lại mật khẩu
-      session_expiring_title: Phiên chạy sắp hết hạn
-      session_expiring_text: Phiên chạy sắp hết hạn trong vòng %{timeout} giây nếu không hoạt động
-      session_expired: Phiên chạy đã hết hạn. Vui lòng đăng nhập lại
+      reset_password_disabled: Chức năng đặt lại mật khẩu đã tắt. Vui lòng liên hệ quản trị viên.
+      reset_password_failed: Tên đăng nhập hoặc địa chỉ email không đúng
+      reset_password_help: Mã đặt lại mật khẩu đã được gửi tới địa chỉ email đã nhập. (đừng quên kiểm tra thư mục thư rác)
+      reset_password_token_expired: Mã đặt lại mật khẩu đã hết hạn. Vui lòng thử lại.
+      reset_password_throttled: Quá nhiều lần thử. Vui lòng thử lại sau vài phút.
+      reset_password_token_failed: Mã đặt lại mật khẩu không đúng
+      site_wide_permissions: 'dashboard và help áp dụng cho toàn trang: không gắn với mô hình hay bản ghi nào.'
+      session_ended: Phiên làm việc đã kết thúc. Vui lòng đăng nhập lại
+      session_expiring_title: Phiên làm việc sắp hết hạn
+      session_expiring_text: Phiên làm việc sẽ hết hạn sau %{timeout} giây nếu không có hoạt động
+      session_expired: Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại
+      session_extend: Gia hạn phiên làm việc
+      sso_connect: Kết nối bằng đăng nhập một lần (SSO)
+      sso_failed: Đăng nhập một lần (SSO) không thành công. Vui lòng thử lại.
+      sso_noconsent: Không thể kết nối khi chưa được đồng ý!
+      sso_unknown: Không có tài khoản nào dùng thông tin đăng nhập này.
+      update_password: Đặt mật khẩu mới

@@ -9,7 +9,7 @@
             "icon": "fa-key",
             "hidden": true,
             "confirm": true,
-            "confirm_text": "This will create and return a new API token. The old one will no longer working.",
+            "confirm_text": "This will create and return a new API token. The old one will no longer work.",
             "label": "Reset API token",
             "order": 1000,
             "type": "member",
