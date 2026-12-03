@@ -12,9 +12,9 @@
             "value",
             "permissions",
             "audits",
+            "notes",
             "updated_by",
             "updated_at",
-            "notes",
             "deleted_at"
           ]
         },

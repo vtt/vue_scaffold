@@ -65,9 +65,9 @@
             "permissions",
             "comments",
             "audits",
+            "notes",
             "updated_by",
-            "updated_at",
-            "notes"
+            "updated_at"
           ]
         },
         "search": {
@@ -275,6 +275,11 @@
             "value": 2,
             "link": true
           },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": false
+          },
           "updated_by": {
             "style": null,
             "value": null
@@ -282,11 +287,6 @@
           "updated_at": {
             "style": null,
             "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": false
           },
           "_actions_": {
             "api_token": true,

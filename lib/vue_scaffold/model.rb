@@ -327,10 +327,31 @@ module VueScaffold
       # Feature merges, applied in the order the controller concerns used to
       # apply them (Auditing, then Commenting); each keeps the old behavior of
       # leaving the config as-is if it raises.
+      #
+      # Their list columns come after the model's own. Without a list order of
+      # the model's (vs_config list: columns), the list ends with Notes,
+      # updated_by, updated_at; with one, its columns stay where it puts them
+      # and only the columns added here follow, in that order.
       def vs_config_merge(config)
+        listed = config['list']['columns'].map(&:to_s)
         config = (VueScaffold::Model::Recyclable.vs_config_merge(config) rescue config) if vs_features.include?(:auditing)
         config = (VueScaffold::Model.commenting_config_merge(config) rescue config) if vs_features.include?(:commenting)
+        columns = config['list']['columns']
+        if vs_list_order?
+          own = columns.select { |col| listed.include?(col.to_s) }
+          added = VueScaffold::Model.trailing_order(columns.reject { |col| listed.include?(col.to_s) })
+          config['list']['columns'] = own + added
+        else
+          config['list']['columns'] = VueScaffold::Model.trailing_order(columns)
+        end
         config
+      end
+
+      # whether the model's vs_config gives the list's columns (its order)
+      def vs_list_order?
+        raw = (vs_config rescue nil) || {}
+        list = raw[:list] || raw['list']
+        list.is_a?(Hash) && (list[:columns] || list['columns']).is_a?(Array)
       end
 
       # The model's scaffold config, built once per locale and translation
@@ -722,11 +743,21 @@ module VueScaffold
       end
     end
 
+    # The default list ends with Notes, then who last updated the record and
+    # when (updated_by, updated_at), in that order (the recycle bin adds
+    # Deleted at after them). Users reorder lists as they like (Columns).
+    TRAILING_LIST_COLUMNS = %w[notes updated_by updated_at].freeze
+
+    def self.trailing_order(columns)
+      trailing = TRAILING_LIST_COLUMNS.filter_map { |name| columns.find { |col| col.to_s == name } }
+      columns.reject { |col| TRAILING_LIST_COLUMNS.include?(col.to_s) } + trailing
+    end
+
     # scaffold :commenting: a Notes column (the count of notes; it opens them
     # nested under the row, where New adds one with the "comment"
     # permission). Leave it out with list: { notes: false }.
     def self.commenting_config_merge(config)
-      config['list']['columns'] = config['list']['columns'] - [ :notes, 'notes' ] + [ :notes ] unless config['list']['notes'] == false
+      config['list']['columns'] = config['list']['columns'] + [ :notes ] unless config['list']['notes'] == false || config['list']['columns'].any? { |col| col.to_s == 'notes' }
       config['columns']['notes']['css_class'] = 'vs-center'
       config['columns']['notes']['label'] = I18n.t('scaffold.texts.notes')
       config['columns']['notes']['search_sql'] = 'comments.text'
@@ -738,7 +769,8 @@ module VueScaffold
       def self.vs_config_merge(config)
         list_audit_columns = [ :audits, :updated_by, :updated_at ]
         show_audit_columns = [ :audits, :created_at, :updated_at, :updated_by ]
-        config['list']['columns'] = config['list']['columns'] - list_audit_columns + list_audit_columns
+        listed = config['list']['columns'].map(&:to_s)
+        config['list']['columns'] = config['list']['columns'] + list_audit_columns.reject { |col| listed.include?(col.to_s) } # (where the config puts them, if it does)
         config['show']['columns'] = config['show']['columns'] - show_audit_columns + show_audit_columns
         config['create']['columns'] = config['create']['columns'] - list_audit_columns
         config['update']['columns'] = config['update']['columns'] - list_audit_columns

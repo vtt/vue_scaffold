@@ -11,9 +11,9 @@
             "role",
             "enabled",
             "audits",
+            "notes",
             "updated_by",
-            "updated_at",
-            "notes"
+            "updated_at"
           ]
         },
         "columns": {
@@ -266,6 +266,11 @@
             "value": 1,
             "link": true
           },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
           "updated_by": {
             "style": null,
             "value": null
@@ -273,11 +278,6 @@
           "updated_at": {
             "style": null,
             "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
           },
           "_actions_": {
             "update": true,

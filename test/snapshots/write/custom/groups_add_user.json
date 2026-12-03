@@ -32,6 +32,11 @@
         "value": 1,
         "link": true
       },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
       "updated_by": {
         "style": null,
         "value": null
@@ -39,11 +44,6 @@
       "updated_at": {
         "style": null,
         "value": "<time>"
-      },
-      "notes": {
-        "style": null,
-        "value": 0,
-        "link": true
       },
       "_lock_version_": 0,
       "_label_": "Projects: Apollo"

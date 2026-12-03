@@ -28,6 +28,11 @@
         "value": 1,
         "link": true
       },
+      "notes": {
+        "style": null,
+        "value": 0,
+        "link": false
+      },
       "updated_by": {
         "style": null,
         "value": null
@@ -35,11 +40,6 @@
       "updated_at": {
         "style": null,
         "value": "<time>"
-      },
-      "notes": {
-        "style": null,
-        "value": 0,
-        "link": false
       },
       "_actions_": {
         "update": false,

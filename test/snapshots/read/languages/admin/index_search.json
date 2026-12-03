@@ -13,9 +13,9 @@
             "translations",
             "permissions",
             "audits",
+            "notes",
             "updated_by",
-            "updated_at",
-            "notes"
+            "updated_at"
           ]
         },
         "columns": {

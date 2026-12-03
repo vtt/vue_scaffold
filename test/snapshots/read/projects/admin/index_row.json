@@ -35,6 +35,11 @@
         "value": 1,
         "link": true
       },
+      "notes": {
+        "style": null,
+        "value": 1,
+        "link": true
+      },
       "updated_by": {
         "style": null,
         "value": null
@@ -42,11 +47,6 @@
       "updated_at": {
         "style": null,
         "value": "<time>"
-      },
-      "notes": {
-        "style": null,
-        "value": 1,
-        "link": true
       },
       "_actions_": {
         "import": true,
