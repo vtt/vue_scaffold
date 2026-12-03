@@ -3,7 +3,7 @@ require 'test_helper'
 # `scaffold :private`: the model's own authorization. Runs the README's Ticket
 # example as written (read from the README), so the documented code works.
 class PrivateModelTest < ScaffoldTestCase
-  README = File.read(File.expand_path('../../README.md', __dir__))
+  README = File.read(File.expand_path('../../docs/authorization.md', __dir__)) # (the documentation's page)
   TICKET = README[/^# Tickets belong to the user who opened them.*?^end\n/m] or raise 'Ticket example not found in the README'
 
   setup do

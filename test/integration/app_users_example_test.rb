@@ -9,8 +9,8 @@ require 'test_helper'
 class AppUsersExampleTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
-  README = File.read(File.expand_path('../../README.md', __dir__))
-  SECTION = README[/^## Integrating an app with existing users.*?(?=^## )/m] or raise 'app users section not found'
+  README = File.read(File.expand_path('../../docs/authentication.md', __dir__)) # (the documentation's page)
+  SECTION = README[/^## Integrating an app with existing users.*?(?=^## |\z)/m] or raise 'app users section not found'
   BLOCKS = SECTION.scan(/```ruby\n(.*?)```/m).flatten
   MOVE = BLOCKS.find { |b| b.include?('class MoveUsersToVueScaffold') }
   ADD_COLUMNS = BLOCKS.find { |b| b.include?('class AddPhoneToUsers') }

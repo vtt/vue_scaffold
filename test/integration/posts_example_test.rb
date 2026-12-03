@@ -4,7 +4,7 @@ require 'test_helper'
 # README): a custom "publish" permission that reaches translations, with the
 # gem's permissions and with the app's own rules (scaffold :private).
 module PostsExample
-  README = File.read(File.expand_path('../../README.md', __dir__))
+  README = File.read(File.expand_path('../../docs/actions.md', __dir__)) # (the documentation's page)
   SECTION = README[/^## Example: posts, translations and a publish permission.*?(?=^## )/m] or raise 'posts example not found'
   BLOCKS = SECTION.scan(/```ruby\n(.*?)```/m).flatten
   CONCERN = BLOCKS.find { |b| b.start_with?('# app/models/concerns/publishing.rb') }
