@@ -170,7 +170,7 @@ module VueScaffold::Attachments
     options['max_size'] = [ (options['max_size'] || limit).to_i, limit ].min
     config['ui'] ||= :file
     config['search_ui'] = :file # has a file, or none (never as text)
-    config['sortable'] = false
+    config['sortable'] = config['sort_sql'].present? # only by what the app gives (having one: "picture IS NOT NULL"), never the bytes
   end
 
   # SQL for the file's size in bytes, for a file without its entry: read

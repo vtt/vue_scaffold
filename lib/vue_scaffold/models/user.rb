@@ -189,7 +189,9 @@ module VueScaffold::Models::User
           },
           login: { css_class: 'vs-tight '},
           # an avatar or a photo of the user: shown as the picture in the list
-          picture: { options: { accept: VueScaffold::Attachments::INLINE_TYPES.join(','), max_size: 2.megabytes, image: { width: 40, height: 40 } } },
+          # sorted by having one or not (IS NOT NULL reads no file)
+          picture: { sort_sql: "(#{quoted_table_name}.picture IS NOT NULL)",
+                     options: { accept: VueScaffold::Attachments::INLINE_TYPES.join(','), max_size: 2.megabytes, image: { width: 40, height: 40 } } },
           immutable: { description: :'security.texts.immutable', options: { dependencies: [ :admin ] } }, # ticked: Admin off (user_admin_form_column)
           password: { form_ui: :password },
           password_confirmation: {

@@ -118,7 +118,10 @@ columns: {
   between, in B, KB, MB or GB), never as text. These read `__vs_data__`,
   never the file: a large table can index the entry it is searched by
   (`CREATE INDEX ON documents ((__vs_data__ -> 'files' -> 'body' ->> 'filename'))`).
-  File columns are never sorted or batch-edited.
+  File columns are never batch-edited, and sorted only by a `sort_sql:` of
+  the app's: `sort_sql: '(documents.body IS NOT NULL)'` (having one or
+  not, reading no file), or its entry's name or size
+  (`"documents.__vs_data__ -> 'files' -> 'body' ->> 'filename'"`).
 - The audit trail keeps `bytea` values in base64 (a file in a `text` column
   is base64 already) and `__vs_data__` with the row, so restoring a version
   brings its file back with its name and type (`created_by`/`updated_by`

@@ -137,7 +137,7 @@
             },
             "array": false,
             "required": false,
-            "sortable": false,
+            "sortable": true,
             "ui": "file",
             "search_ui": "file",
             "label": "Picture"
