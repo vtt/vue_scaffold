@@ -7,18 +7,22 @@ once, which columns to list, search, show and edit, and VueScaffold gives you
 a complete screen for it:
 
 - **Lists:** paging, sorting, a text search and an advanced search per column,
-  and nested lists of related records, for example a project's tasks under
-  the project's row.
+  and nested lists of related records, for example a project's tasks. Each
+  user can hide columns, reorder them and sort by several columns.
 - **Forms:** create, edit and show forms built from your column types. Batch
   edit and batch delete work on the rows a user marks.
+- **Authentication:** the gem's users and their sessions, password login
+  with lockout, password reset by email, one-time passwords (TOTP), single
+  sign-on with any OpenID Connect provider, and API tokens for an app's API.
 - **Authorization:** groups, memberships and permissions, per model or per
   record, inherited down your `belongs_to` chains. Group managers manage
   memberships; group admins also delegate permissions to child groups.
 - **Audit trail:** who changed what, from where, for every record, plus a
   **recycle bin** that recovers deleted records along with their children.
-- **Comments** on records, a **dashboard** at the root path, **navigation
-  menus**, in-app **help pages**, **translations** edited in the database,
-  **users, sessions, login, single sign-on and password reset**.
+- **Comments** on records, a **dashboard**, **navigation menus**, in-app
+  **help pages**, **translations** edited in the database, and **color
+  themes**. All of it lives under one mount path (`/admin` by default),
+  leaving the rest of the site to your app.
 - **A Vue 3 client** that talks to the server over one WebSocket
   (ActionCable). A change one user makes appears at once in every other
   browser showing that data. It works on desktops and phones.
@@ -37,19 +41,19 @@ write for a standard screen.
 5. [Model configuration (`vs_config`)](#model-configuration-vs_config)
 6. [Column hooks: computed values and custom inputs](#column-hooks-computed-values-and-custom-inputs)
 7. [Associations and nested lists](#associations-and-nested-lists)
-8. [Authorization](#authorization)
-9. [Audit trail and recycle bin](#audit-trail-and-recycle-bin)
-10. [Comments](#comments)
-11. [Export and import](#export-and-import)
-12. [Custom actions](#custom-actions)
-13. [Example: posts, translations and a publish permission](#example-posts-translations-and-a-publish-permission)
-14. [Actions that must stay on HTTP](#actions-that-must-stay-on-http)
-15. [Menus](#menus)
-16. [Dashboard](#dashboard)
-17. [Users, login and sessions](#users-login-and-sessions)
-18. [Integrating an app with existing users](#integrating-an-app-with-existing-users)
-19. [IP locations (IP2Location)](#ip-locations-ip2location)
-20. [Single sign-on](#single-sign-on)
+8. [Authentication](#authentication)
+9. [Single sign-on](#single-sign-on)
+10. [Integrating an app with existing users](#integrating-an-app-with-existing-users)
+11. [Authorization](#authorization)
+12. [Audit trail and recycle bin](#audit-trail-and-recycle-bin)
+13. [IP locations (IP2Location)](#ip-locations-ip2location)
+14. [Comments](#comments)
+15. [Export and import](#export-and-import)
+16. [Custom actions](#custom-actions)
+17. [Example: posts, translations and a publish permission](#example-posts-translations-and-a-publish-permission)
+18. [Actions that must stay on HTTP](#actions-that-must-stay-on-http)
+19. [Menus](#menus)
+20. [Dashboard](#dashboard)
 21. [Translations](#translations)
 22. [Live updates](#live-updates)
 23. [Color themes](#color-themes)
@@ -144,8 +148,8 @@ bin/rails vue_scaffold:admin              # the first admin; prints its password
 bin/rails server
 ```
 
-Open `/` and log in as `admin`. The dashboard and the Security, Maintenance
-and Administrator menus are there. Next, give one of your models a screen:
+Open `/admin` (the gem's mount path) and log in as `admin`. The dashboard and
+the Security, Maintenance and Administrator menus are there. Next, give one of your models a screen:
 see [Your first screen](#your-first-screen).
 
 The generator is safe to run again: it skips what is already done, and it
@@ -225,9 +229,10 @@ The gem brings its own models, in its namespace: `VueScaffold::User`,
 never collide with your app's own `User`, `Group`, `Comment` and so on, which
 stay yours.
 
-Their screens keep plain names: `/users`, `/groups`, translations under
-`activerecord.models.user`. Polymorphic columns (audits, permissions,
-comments) store the full class name, e.g. `VueScaffold::User`.
+Their screens keep plain names under the mount path: `/admin/users`,
+`/admin/groups`, translations under `activerecord.models.user`. Polymorphic
+columns (audits, permissions, comments) store the full class name, e.g.
+`VueScaffold::User`.
 
 To add methods or associations, include a module from an initializer:
 
@@ -260,7 +265,9 @@ end
 from pages of this site (the browser's `Origin` or `Sec-Fetch-Site` header);
 trust other origins with `config.allowed_origins`. A controller that takes
 such requests from other programs (an API, a webhook) leaves the check out
-with `skip_origin_check`, which takes the options of `skip_before_action`:
+with `skip_origin_check`, which takes the options of `skip_before_action`
+(an API signed in with API tokens: see
+[Authentication](#authentication)):
 
 ```ruby
 class Api::V1::BaseController < ApplicationController
@@ -413,7 +420,7 @@ bin/rails db:migrate
 bin/rails vue_scaffold:admin    # or LOGIN=... EMAIL=... PASSWORD=... bin/rails vue_scaffold:admin
 ```
 
-Start the server (`bin/dev` or `bin/rails server`), open `/`, and log in.
+Start the server (`bin/dev` or `bin/rails server`), open `/admin`, and log in.
 Admins (`user.admin = true`) can do everything; other users can do nothing
 with your models until you grant them permissions (see
 [Authorization](#authorization)).
@@ -493,16 +500,18 @@ without a menu entry of its own.
 
 Restart the server. You now have:
 
-- a **Projects** menu entry, linking to `/projects`;
-- a list with paging, sorting, text search and advanced search;
+- a **Projects** menu entry, linking to `/admin/projects`;
+- a list with paging, sorting, text search and advanced search, where each
+  user can hide columns, drag them into their own order and sort by several
+  columns;
 - **New**, **Edit**, **Delete** and **Properties** (show) in each row's context
-  menu (right-click, or double-click; long-press on phones), plus batch edit
-  and batch delete when rows are marked;
+  menu (right-click or double-click; on touch screens the row's ⋮ button or a
+  long-press), plus batch edit and batch delete when rows are marked;
 - a count of tasks per project. Clicking it opens the project's tasks nested
   under its row, where **New** adds a task to that project;
 - an **Audits** column and a **Recycle bin** entry in the list's menu
-  (`:auditing`), and a **Comments** column where users discuss each project
-  (`:commenting`, see [Comments](#comments));
+  (`:auditing`), and a **Notes** column with the comments users leave on each
+  project (`:commenting`, see [Comments](#comments));
 - with `include VueScaffold::Serializable`, also **Export** and **Import**
   (see [Export and import](#export-and-import)).
 
@@ -561,15 +570,15 @@ list and show views; `:commenting` appends a `notes` column, labeled Notes (see
 Permissible models get a `permissions` column in the list (hide it with
 `list: { permissions: false }`).
 
-**Each user can hide list columns for themselves.** Right-clicking a column
-header, or **Columns...** in the list's menu (on phones, where there are no
-headers, and on iPhones and iPads, which have no long-press menu), opens a
-Columns menu: hide that column, tick any list column on or off (the menu
-stays open), show them all again, or drag a column by its grip to another
-place (mouse or touch; **Default order** goes back). One column always stays. The choice is kept per
-model in the user's preferences (`data.preferences.<Model>.hidden_columns`
-and `column_order`;
-a visitor's in the session), without an audit entry, and is sent with every
+**Each user can hide and reorder list columns for themselves.**
+Right-clicking a column header, or **Columns...** in the list's menu (on
+phones, where there are no headers, and on iPhones and iPads, which have no
+long-press menu), opens a Columns menu: hide that column, tick any list
+column on or off (the menu stays open), show them all again, or drag a
+column by its grip to another place (mouse or touch; **Default order** goes
+back). One column always stays. The choice is kept per model in the user's
+preferences (`data.preferences.<Model>.hidden_columns` and `column_order`; a
+visitor's in the session), without an audit entry, and is sent with every
 list of that model as `preferences`. It's saved by
 `PUT /<model path>/preferences` over the socket. An admin simulating a user
 keeps their own layout.
@@ -658,9 +667,6 @@ seconds boxes: `1:30:00` finds 5400.
 | `placeholder:` | input placeholder (default: translation `placeholders.<model>.<column>`) |
 | `dependencies: [ :other_column ]` | when this input changes, the form is re-rendered on the server and the listed columns updated (dependent selects) |
 | `readonly: true`, `disabled: true`, `autofocus: true` | the usual |
-
-Array columns (`t.string :tags, array: true`) are edited and searched as
-lists.
 
 ### Running code after a form opens
 
@@ -790,8 +796,9 @@ the association name (`:project`), not the column (`:project_id`), in
 `create.columns`.
 
 **In lists**, the cell shows the parent's `to_label`. It's a link when the
-user may read that parent; clicking it opens the parent's Properties right
-under the row, without leaving the list.
+user may read that parent; clicking it opens the parent's Properties without
+leaving the list: in a pop-out window, or under the row with the
+`panel_popout` setting off (see [The Vue client](#the-vue-client)).
 
 **Sorting and searching** by a `belongs_to` need the SQL to compare, usually
 a column of the parent's table, as in `Task` above:
@@ -816,9 +823,11 @@ association must be in `list.columns`, because list columns that are
 project has, counting only the tasks the user may read. The count is a link
 when the user may read tasks (or, when there are none yet, create them).
 
-**Clicking the count opens the project's tasks nested under its row.** It's
-a complete Task screen, with paging, search, sorting, its own context menu
-and batch actions, limited to that project:
+**Clicking the count opens the project's tasks.** It's a complete Task
+screen, with paging, search, sorting, its own context menu and batch
+actions, limited to that project. By default it opens in a pop-out window
+(filling the screen on phones); with the `panel_popout` setting off, or
+after the window's Restore button, it sits nested under the project's row:
 
 ```
 ┌ Projects ────────────────────────────────────────────┐
@@ -925,6 +934,461 @@ form asks the server again, and the hook above sees the new value on
 `belongs_to` list columns are eager-loaded for you. For anything else a
 column hook reads per row, add `includes: [ ... ]` to `vs_config`, or compute
 it once for the whole page from `@records` in the hook.
+
+---
+
+## Authentication
+
+Who may sign in, and how: the gem's users, sessions and sign-in, single
+sign-on ([below](#single-sign-on)), and API tokens for an app's API. What
+a signed-in user may then do is [Authorization](#authorization).
+
+- **Login:** a login form posts to `/admin/sessions` (under the mount
+  path). Passwords are stored with `has_secure_password` (bcrypt). Repeated
+  failures lock the account for a while (`session_lockout_attempts`,
+  `session_lockout_expiry`).
+- **Password reset:** after a failed login the dialog offers "Reset your
+  password". The user gives their login and email, and a token is emailed
+  (valid `session_reset_password_expiry` minutes; turned off with
+  `session_reset_password_enabled`). Entering it lets them set
+  a new password, which signs them in and emails a notice. A token guessed
+  wrong `session_lockout_attempts` times stops working; a new one can be
+  asked for after `session_lockout_expiry`.
+- **One-time passwords (TOTP):** while setting a new password (a reset, or a
+  change an admin forced), a user can turn on one-time passwords. They scan
+  the QR code with an authenticator app and type a code from it, which proves
+  the app is set up before it's required. The secret is made on the server.
+  From then on, logging in asks for a code after the password. Each code
+  works once, and wrong codes count towards the lockout. A password reset
+  also asks for a code, so access to the user's email alone isn't enough,
+  and it can't replace the secret. A user who lost their phone asks an admin
+  to tick *Force password change* on the Users screen, which clears the
+  one-time password; they set a new password (and can turn one-time
+  passwords on again) at their next login.
+- **Single sign-on:** any OpenID Connect provider, configured in a few
+  lines. See [Single sign-on](#single-sign-on).
+- **Sessions:** each login is a `Session` record, listed on the Sessions
+  screen. Users in at least one group see every session, read only: they
+  can log out only the session they're using (users in no group see only
+  that one). Admins see and log out any session.
+  Logging out, deleting a session or disabling a user closes that
+  user's open WebSockets immediately. Idle sessions time out.
+  `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
+  than `session_expiry` (immutable users' stay). Run it daily: Skiplock
+  schedules it by its `CRON`; with another scheduler, enqueue it daily or
+  run `bin/rails vue_scaffold:sessions:cleanup`.
+- **API tokens:** a user's API token is reset from the Users screen (Security
+  menu; shown once). The app's API signs requests in with it by including
+  `VueScaffold::ApiAuthentication`:
+
+  ```ruby
+  class Api::V1::BaseController < ActionController::API
+    include VueScaffold::ApiAuthentication
+
+    def index
+      render json: Project.authorized_query(current_api_user).pluck(:name)
+    end
+  end
+  ```
+
+  Each request sends `Token-Login` and `Token-Key` headers, and optionally
+  `Token-Operator` (who uses the token: the audit trail shows
+  `login (operator)` with the API path). `current_api_user` is the user.
+  Wrong tokens are audited ("Wrong API token") and, after
+  `session_lockout_attempts` of them, lock the login for API use (not for
+  signing in on the site) for `session_lockout_expiry`. Refused requests
+  answer 403.
+- **Emails:** login, password reset and password change notices are sent
+  through `config.parent_mailer`.
+
+The settings these use (lockout, timeouts, password length, password reset)
+are on the Configurations screen: see [Settings](#settings-the-configurations-screen).
+
+---
+
+## Single sign-on
+
+Users can sign in through your organization's identity provider instead of
+(or as well as) a password. VueScaffold speaks **OpenID Connect**, the
+standard that Microsoft Entra ID (Office 365), Google, Okta, Auth0,
+Keycloak, Authentik and most other providers implement.
+
+### Setting it up
+
+**1. Register your app with the provider.** You get a *client ID* and a
+*client secret*. Register this redirect URI (where the provider sends users
+back after they sign in):
+
+```
+https://admin.example.com/admin/sessions/authorize
+```
+
+**2. Keep the secret in your credentials** (`bin/rails credentials:edit`):
+
+```yaml
+sso:
+  client_id: 1a2b3c...
+  client_secret: s3cr3t...
+```
+
+**3. Configure the provider** in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+VueScaffold.configure do |config|
+  config.sso = VueScaffold::SSO::OpenIDConnect.new(
+    issuer: 'https://login.example.com',   # the provider's issuer URL
+    client_id: Rails.application.credentials.sso[:client_id],
+    client_secret: Rails.application.credentials.sso[:client_secret]
+  )
+end
+```
+
+That's all. The login dialog now shows **Connect with single sign-on**
+(change the text on the Translations screen, key `security.texts.sso_connect`).
+Nothing else is needed: no extra gem, and the routes come with
+`vue_scaffold`.
+
+The issuer URL for some common providers:
+
+| Provider | `issuer:` |
+| --- | --- |
+| Microsoft Entra ID (Office 365), one tenant | `https://login.microsoftonline.com/<tenant id>/v2.0` |
+| Google | `https://accounts.google.com` |
+| Okta | `https://<your domain>.okta.com` (or `.../oauth2/default`) |
+| Auth0 | `https://<your tenant>.auth0.com/` |
+| Keycloak | `https://<host>/realms/<realm>` |
+
+If you're unsure, the provider's documentation lists a "discovery document"
+or "OpenID configuration" URL: the issuer is that URL without
+`/.well-known/openid-configuration`.
+
+### What happens when someone signs in
+
+1. The login dialog opens `/admin/sessions/sso` (under the mount path) in a
+   popup. The server starts the
+   sign-in (a random *state*, a *nonce* and a PKCE code verifier, kept in the
+   session for ten minutes) and redirects to the provider.
+2. The user signs in at the provider, which sends the browser back to
+   `/admin/sessions/authorize` (under the mount path) with a one-time code.
+3. The server checks that the callback carries the state it started (so a
+   link someone else sends you cannot sign you in as them, and a used link
+   cannot be replayed), and exchanges the code for an ID token, proving the
+   PKCE verifier.
+4. The ID token's signature is verified against the provider's published
+   keys (fetched again when the provider rotates them), and so are its
+   issuer, audience (your client ID), expiry and nonce. Unsigned and
+   HMAC-signed tokens are refused.
+5. A user is found for the token's claims (see below), signed in, and the
+   sign-in is written to the audit trail. The popup tells the login dialog,
+   which carries on where the user was.
+
+When something goes wrong the dialog says so: the account is disabled, no
+account uses this login, the user refused consent at the provider, or the
+sign-in failed (an expired or forged callback, a token that doesn't check
+out, the provider unreachable). The next attempt asks the provider for a
+fresh login (`prompt=login`), so the user can pick another account. Details
+of a failure go to `config.logger` at debug level.
+
+The provider's endpoints come from its discovery document, so the server
+needs to reach the issuer URL over HTTPS. It is fetched when someone first
+uses single sign-on and cached for an hour.
+
+### Which user signs in
+
+By default the user whose email matches the token's **`email`** claim (case
+doesn't matter). If the provider says that email is unverified
+(`email_verified: false`), it isn't used.
+
+**Another claim.** Some providers put the address you want in another claim,
+or return several (a personal address in `email`, a work address in
+`office365_email`, ...). Name the claim, or several to try in order:
+
+```ruby
+config.sso_email_claim = 'office365_email'
+config.sso_email_claim = %w[office365_email email]   # the first one present
+```
+
+**New users.** An email no user has is refused, unless you allow sign-up:
+
+```ruby
+config.sso_signup = true
+```
+
+A user created this way gets the email, a login from the part before `@`,
+and the name from the `name` (or `full_name`) claim. They have no
+permissions until an admin adds them to groups. Only turn this on when the
+provider admits only people you trust (one company's tenant, for example).
+With a provider anyone can register with, like Google, keep it off or
+decide yourself with `sso_user`.
+
+**Your own rule.** For full control, give a lambda that returns the user to
+sign in, or `nil` to refuse. It receives the verified claims and the request:
+
+```ruby
+# only your domain
+config.sso_user = ->(claims, request) {
+  email = claims['email'].to_s.downcase
+  VueScaffold::User.find_by(email: email) if email.end_with?('@example.org')
+}
+
+# by the provider's stable account id ("sub"), which never changes even when
+# the email does; the id is kept in the user's tokens after the first match
+config.sso_user = ->(claims, request) {
+  VueScaffold::User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
+    VueScaffold::User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
+}
+```
+
+With `sso_user` set, `sso_email_claim` and `sso_signup` aren't used.
+
+### Provider options
+
+```ruby
+VueScaffold::SSO::OpenIDConnect.new(
+  issuer: '...', client_id: '...', client_secret: '...',
+  scope: 'openid email profile',   # the default; some providers offer only 'openid'
+  redirect_uri: ->(request) { "https://#{request.host}/admin/sessions/authorize" }, # default: this host, under the mount path
+  token_auth: :basic,              # :basic or :post: how the secret is sent (default: what the provider lists)
+  params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
+  leeway: 60                       # seconds of clock difference tolerated
+)
+```
+
+- **`scope`**: what the provider is asked for. `email` is usually needed for
+  the `email` claim. Use only scopes the provider lists (`scopes_supported` in
+  its discovery document); a provider that sends all its claims for `openid`
+  alone may refuse others.
+- **`redirect_uri`**: set it when the URL the provider must use differs from
+  the one the app sees (behind a proxy that changes the host or scheme). It
+  must match what you registered with the provider exactly.
+
+### Your own provider
+
+For a provider that doesn't speak OpenID Connect (plain OAuth 2, SAML through
+a bridge, ...), set `config.sso` to any object with these two methods:
+
+```ruby
+class MySSO
+  # Where the popup goes: the provider's login page. attempt carries
+  # state, nonce, code_verifier, code_challenge, redirect_uri and prompt;
+  # send the state (it comes back on the callback and is checked for you).
+  def authorize_url(request, attempt)
+    "https://login.example.com/authorize?" + {
+      client_id: '...', redirect_uri: attempt.redirect_uri, state: attempt.state, response_type: 'code'
+    }.to_query
+  end
+
+  # The callback's code turned into the user's claims (a Hash with at least
+  # the email claim you match on). Raise VueScaffold::SSO::Error, or return
+  # nil, to refuse.
+  def claims(code, request, attempt)
+    # exchange the code, verify what you got, return its claims
+  end
+
+  # Optional: the redirect URI (default https://<host>/<mount path>/sessions/authorize).
+  def redirect_uri(request) = "https://#{request.host}/admin/sessions/authorize"
+end
+```
+
+Providers written for earlier versions of the gem, with
+`authorize_url(request)` and `token(code, request)` (an object whose
+`params['id_token']` is the JWT), still work. The state is added to their URL
+and checked for you, and the token's expiry is checked. Its signature isn't
+(it came straight from the provider's token endpoint over HTTPS), so prefer
+`OpenIDConnect` when the provider supports it.
+
+### Notes
+
+- Signing out of the app doesn't sign the user out of the provider.
+- A user can have both a password and single sign-on.
+- `/admin/sessions/authorize` (under the mount path) is also reachable with
+  a locale prefix (`/en/admin/sessions/authorize`). Register the one you use.
+- In tests, stub the provider's discovery document, keys and token endpoint
+  (WebMock, for example), or set `config.sso` to a small fake object with the
+  two methods above.
+
+---
+
+## Integrating an app with existing users
+
+`VueScaffold::User` is the app's user model: sign-in, password resets,
+one-time passwords, single sign-on, groups and permissions all go through it.
+An app that already has a `users` table moves its people into
+`admin.users` once, then builds on the gem's model. It doesn't keep two user
+tables linked.
+
+The steps, in order:
+
+1. [Migrate the existing users](#1-migrate-the-existing-users) into
+   `admin.users`, and point the app's references at them.
+2. [Keep the `User` name](#2-keep-the-user-name) in the app's code
+   (optional).
+3. [Add the app's own columns and logic](#3-add-the-apps-own-columns-and-logic)
+   to `VueScaffold::User`.
+
+### 1. Migrate the existing users
+
+Do it in one migration, timestamped after the gem's
+(`20261201040000_create_vue_scaffold_schema`), so the gem's tables exist when
+it runs. The gem's ids are UUIDs, so every column that refers to a user (a
+`user_id`, `author_id`, ...) changes type as well. A temporary `legacy_id`
+column on `admin.users` maps each old id to the new one.
+
+```ruby
+class MoveUsersToVueScaffold < ActiveRecord::Migration[8.1]
+  REFERENCES = { posts: :author_id, orders: :user_id }   # every column that refers to public.users
+
+  def up
+    add_column 'admin.users', :phone, :string            # the app's own columns that stay
+    add_column 'admin.users', :legacy_id, :bigint
+    add_index 'admin.users', :legacy_id, unique: true
+
+    # login, name and email are required, and login and email are unique.
+    execute <<~SQL
+      INSERT INTO admin.users (legacy_id, login, name, email, password_digest, admin, enabled, phone, created_at, updated_at)
+      SELECT id, COALESCE(username, email), COALESCE(full_name, email), lower(email), encrypted_password,
+             is_admin, locked_at IS NULL, phone, created_at, updated_at
+      FROM public.users
+    SQL
+
+    REFERENCES.each do |table, column|
+      add_column table, :"#{column}_uuid", :uuid
+      execute <<~SQL
+        UPDATE #{table} t SET #{column}_uuid = u.id FROM admin.users u WHERE u.legacy_id = t.#{column}
+      SQL
+      remove_column table, column                          # drops its index and foreign key
+      rename_column table, :"#{column}_uuid", column
+      add_index table, column
+      add_foreign_key table, 'admin.users', column: column
+    end
+
+    remove_column 'admin.users', :legacy_id
+    rename_table 'public.users', 'legacy_users'           # drop it once everything checks out
+  end
+
+  def down
+    raise ActiveRecord::IrreversibleMigration
+  end
+end
+```
+
+What to look out for:
+
+- **Passwords.** bcrypt hashes copy straight into `password_digest`, and
+  everyone signs in with the password they had. This covers
+  `has_secure_password` (`password_digest`) and Devise's default
+  (`encrypted_password`), but not Devise with a `pepper`. Other schemes
+  (Argon2, SHA, ...) can't be copied. Leave `password_digest` empty and set
+  `force_password_change`, and people use *Reset your password* at their
+  first login. With [single sign-on](#single-sign-on), matching by email
+  needs no password at all.
+- **Polymorphic references.** Rewrite the type as well as the id:
+  `UPDATE notes SET owner_type = 'VueScaffold::User' WHERE owner_type = 'User'`.
+- **Site admins.** `admin` is a site admin, who is never restricted. Other
+  roles become groups and permissions (see [Authorization](#authorization)),
+  set up on the screens or in a seed after the move.
+- **The old sign-in.** Remove the app's own authentication (Devise, a
+  `SessionsController`, a `current_user` helper). Controllers that include
+  the gem's request context get `current_user`, which returns the signed-in
+  `VueScaffold::User`. Everyone signs in again after the switch.
+- **Code that used the old model.** Move its associations and methods into
+  the `UserExtensions` concern (step 3), and delete `app/models/user.rb`.
+
+### 2. Keep the `User` name
+
+To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
+set `alias_user` in `config/initializers/vue_scaffold.rb`:
+
+```ruby
+VueScaffold.configure do |config|
+  config.alias_user = 'User'
+end
+```
+
+The gem defines `User = VueScaffold::User` once the app's code can load, and
+again after every reload in development (each reload makes a new
+`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
+initializer fails at boot with `uninitialized constant`, because the gem's
+models can't load while initializers run. If the app still has a `User` of
+its own (an `app/models/user.rb`), the gem stops with an error rather than
+replace it. Delete that file once its code has moved (see below).
+
+The alias is only a second name. Stored types stay `VueScaffold::User` (audit
+entries, comments, polymorphic columns), and the screen, its URL (`/admin/users`)
+and translations (`activerecord.models.user`) are the same with or without
+it.
+
+Associations still name the class in full:
+
+```ruby
+belongs_to :author, class_name: 'VueScaffold::User'
+belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
+```
+
+Rails looks up an association's class by name and refuses one whose own name
+is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
+with `Missing model class User`. Use the alias in code (`User.find`,
+`User.where(...)`, `is_a?(User)`), not in association declarations.
+
+### 3. Add the app's own columns and logic
+
+The app adds columns to `admin.users` with ordinary migrations:
+
+```ruby
+class AddPhoneToUsers < ActiveRecord::Migration[8.1]
+  def change
+    add_column 'admin.users', :phone, :string
+    add_reference 'admin.users', :department, foreign_key: true   # public.departments
+  end
+end
+```
+
+Its own associations, validations, callbacks and methods go in a concern,
+included from a `to_prepare` block (the one the initializer already has).
+Override `vs_config` there to show the new columns on the Users screen. Call
+`super` and add to what the gem defines rather than replacing it:
+
+```ruby
+# app/models/concerns/user_extensions.rb
+module UserExtensions
+  extend ActiveSupport::Concern
+
+  included do
+    belongs_to :department, optional: true
+    has_many :posts, foreign_key: :author_id, inverse_of: :author
+    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
+  end
+
+  class_methods do
+    def vs_config
+      super.tap do |config|
+        config[:list][:columns] += [ :phone, :department ]
+        config[:show][:columns] += [ :phone, :department ]
+        config[:create][:columns] += [ :phone, :department ]
+        config[:create][:groups].first[:columns] += [ :phone, :department ]
+      end
+    end
+  end
+
+  def display_name = "#{name} (#{department&.name || 'no department'})"
+end
+```
+
+```ruby
+Rails.application.config.to_prepare do
+  VueScaffold.configure do |config|
+    config.alias_user = 'User'
+  end
+  VueScaffold::User.include UserExtensions
+end
+```
+
+New columns are audited, exported and restored like the gem's own. A column
+that holds a secret goes in `secrets` too
+(`config[:secrets] += [ :pin_digest ]`); see
+[Secrets: kept out of the trail](#secrets-kept-out-of-the-trail). Leave the
+gem's columns, validations and callbacks as they are. Sign-in, the
+authorization rules and the Users screen depend on them.
 
 ---
 
@@ -1139,7 +1603,8 @@ To hide or protect single columns, override
 `authorized_column_for?(user, permission, column)` (class and instance
 methods).
 
-A model without `Authorizable` is open to every logged-in user.
+A model without `Authorizable` answers these questions itself (`scaffold
+:private`); one that defines no rules at all is for site admins only.
 
 To keep a `belongs_to` from carrying permissions down from a parent, list the
 parent model in `SKIP_AUTHORIZATIONS = [ Owner ]` on the child.
@@ -1413,19 +1878,202 @@ Removing a month also removes those deletions from the recycle bin.
 
 ---
 
+## IP locations (IP2Location)
+
+The gem records the IP address of every audit entry, recycle-bin action and
+session, and names the IP in security emails (new login, password reset,
+password changed). It can also record **where** that address is, as
+`City, Region (CC)`, when the app plugs in a lookup:
+
+```ruby
+config.ip2location = ->(ip) { IpLocation.lookup(ip) }  # "City, Region (CC)", or nil
+```
+
+The gem doesn't ship a location database: databases come with their own
+licence terms, are large and change monthly. Without `config.ip2location`
+the gem records only the address, and the Location column shows the IP.
+
+How the gem calls the lookup:
+
+- with a valid address as a string, IPv4-mapped IPv6 written as IPv4
+  (`::ffff:1.2.3.4` arrives as `1.2.3.4`); loopback and invalid addresses
+  are never looked up;
+- when the entry is written: the place is stored with it, so later
+  database updates don't rewrite history. Keep the lookup local and quick:
+  it runs on every audited change;
+- a blank result means unknown. An exception is logged as a warning and
+  counts as unknown, so a missing or broken database never stops a save, a
+  sign-in or an email.
+
+Any source works (a database file, a paid service, a header your proxy
+sets). The steps below use the IP2Location database, which has a free
+edition.
+
+### 1. Get a database (free LITE edition available)
+
+[IP2Location](https://www.ip2location.com) publishes its databases in
+several editions:
+
+| | IP2Location LITE | IP2Location (commercial) |
+|---|---|---|
+| Price | free | paid subscription |
+| Sign up | [lite.ip2location.com](https://lite.ip2location.com) | [ip2location.com](https://www.ip2location.com) |
+| Accuracy | good for city-level labels | higher, more fields |
+| Licence | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): **attribution required** | commercial licence |
+| Updates | monthly | monthly |
+
+The gem needs country, region and city: that's **DB3**
+(`IP2LOCATION-LITE-DB3`). Higher numbers add fields (time zone, ISP and so
+on) the gem doesn't use.
+
+1. Create a free account at [lite.ip2location.com](https://lite.ip2location.com)
+   and accept the licence.
+2. On your account page, copy your **download token**.
+3. Choose the file: `DB3LITEBIN` covers IPv4 addresses only (IPv6 addresses
+   are then unknown); `DB3LITEBINIPV6` covers IPv4 and IPv6 and is larger.
+
+The LITE licence asks you to credit IP2Location wherever the data is used,
+for example in your site's footer or About page:
+
+> This site or product includes IP2Location LITE data available from
+> <a href="https://lite.ip2location.com">https://lite.ip2location.com</a>.
+
+Check the terms on the IP2Location site: they are IP2Location's, not the
+gem's, and they can change.
+
+### 2. Keep the token in credentials
+
+```sh
+bin/rails credentials:edit
+```
+
+```yaml
+ip2location_token: your-download-token
+```
+
+### 3. Install the reader gem
+
+```ruby
+# Gemfile
+gem 'ip2location_ruby'
+gem 'csv'   # ip2location_ruby uses csv without declaring it (a bundled gem since Ruby 3.4)
+```
+
+```sh
+bundle install
+```
+
+### 4. Download the database, and refresh it monthly
+
+Download it once by hand, then on a schedule (IP2Location updates the
+databases monthly). Keep it out of version control:
+
+```ruby
+# app/jobs/update_ip_location_job.rb
+require 'open-uri'
+require 'zip' # gem 'rubyzip', or unzip the file with the system's unzip
+
+class UpdateIpLocationJob < ApplicationJob
+  FILE = 'DB3LITEBIN'   # DB3LITEBINIPV6 for IPv4 and IPv6
+
+  def perform
+    token = Rails.application.credentials.ip2location_token or return
+    dir = Rails.root.join('db', 'ip2location')
+    FileUtils.mkdir_p(dir)
+    zip = URI.open("https://www.ip2location.com/download/?token=#{token}&file=#{FILE}").read
+    Zip::File.open_buffer(zip) do |archive|
+      entry = archive.glob('*.BIN').first or return  # an error text instead of a zip: bad token or download limit
+      tmp = dir.join("#{entry.name}.tmp")
+      entry.extract(tmp.to_s) { true }
+      File.rename(tmp, dir.join(entry.name))           # swapped whole: readers never see half a file
+    end
+  end
+end
+```
+
+```sh
+bin/rails runner UpdateIpLocationJob.perform_now   # first download
+echo /db/ip2location >> .gitignore
+```
+
+Run the job monthly with your scheduler (cron, Solid Queue recurring tasks,
+whenever, ...). The LITE download is limited to a few downloads per day per
+token, so don't run it on every deploy or boot.
+
+### 5. The lookup
+
+```ruby
+# app/lib/ip_location.rb
+class IpLocation
+  FILE = Rails.root.join('db', 'ip2location', 'IP2LOCATION-LITE-DB3.BIN').to_s  # ...-DB3.IPV6.BIN for the IPv6 file
+  MUTEX = Mutex.new
+
+  # "City, Region (CC)", or nil: no database yet, a private address, or one
+  # the database doesn't cover (it answers those with error text in every
+  # field, e.g. "INVALID IP ADDRESS").
+  def self.lookup(ip)
+    address = IPAddr.new(ip)
+    return nil if address.private? || address.link_local?
+    result = database&.get_all(ip)
+    country = result && result['country_short'].to_s
+    return nil unless country&.match?(/\A[A-Z]{2}\z/)
+    place = [ result['city'], result['region'] ].map(&:to_s).reject { |v| v.blank? || v == '-' }.uniq
+    "#{place.join(', ')} (#{country})".strip
+  end
+
+  # opened once, and again after the monthly update replaces the file
+  def self.database
+    mtime = File.mtime(FILE) rescue (return nil)
+    MUTEX.synchronize do
+      if @mtime != mtime
+        @database = Ip2location.new.open(FILE)
+        @mtime = mtime
+      end
+      @database
+    end
+  end
+end
+```
+
+### 6. Hook it up
+
+```ruby
+# config/initializers/vue_scaffold.rb
+Rails.application.config.to_prepare do
+  VueScaffold.configure do |config|
+    # ...
+    config.ip2location = ->(ip) { IpLocation.lookup(ip) }
+  end
+end
+```
+
+Check it in a console:
+
+```ruby
+IpLocation.lookup('8.8.8.8')          # => "Mountain View, California (US)"
+VueScaffold.ip_location('8.8.8.8')    # the same, through the gem
+```
+
+New audit entries and sessions now show the place in their Location
+column, and security emails name it after the IP. Entries recorded before
+keep showing their IP address.
+
+---
+
 ## Comments
 
 Records can carry comments from any number of users, and every comment can
 have replies, which can have replies of their own, as deep as a discussion
 goes.
 
-`scaffold :commenting` turns it on for a model. It adds a **Comments**
-column with the number of comments the user may read on each record.
-Clicking it opens the record's comments nested under the row:
+`scaffold :commenting` turns it on for a model. It adds a **Notes** column
+(`scaffold.texts.notes`) with the number of comments the user may read on
+each record. Clicking it opens the record's comments, like any nested list
+(in a pop-out window, or under the row):
 
 - **New** adds a comment. It needs the `comment` permission on the record;
   the author is whoever is signed in.
-- Each comment has its own **Comments** count, which opens its replies the
+- Each comment has its own **Notes** count, which opens its replies the
   same way, at any depth. Replying anywhere in a thread needs `comment` on
   the record at the top of the thread.
 - Whoever may read the record reads the whole thread, replies by others
@@ -1435,9 +2083,9 @@ Clicking it opens the record's comments nested under the row:
   top of the thread. Deleting a comment deletes its replies, and both can be
   recovered from the recycle bin.
 
-Each record's comments are in its **Notes** column (`scaffold.texts.notes`),
-so a model that also lists comments of its own, like Users (the comments a
-user wrote), doesn't show two Comments columns. The **Comments** screen
+The column is called Notes so that a model listing comments of its own, like
+Users (the comments a user wrote), doesn't show two Comments columns. The
+**Comments** screen
 (Maintenance menu) lists all the comments a user may read. New comments are
 added on their record, not there. Leave the column out with
 `list: { notes: false }`. In code: `record.notes`, and
@@ -1617,13 +2265,14 @@ mountVueScaffold({
   actions: {
     copy_name: ({ row }) => navigator.clipboard.writeText(row.name.value),
     open_map: ({ records }) => window.open('/map?ids=' + records.map((r) => r.id).join(',')),
-    archive_now: async ({ http, row, refresh }) => { await http({ url: `/projects/${row.id}/archive` }); refresh() }
+    archive_now: async ({ http, url, row, refresh }) => { await http({ url: `${url}/${row.id}/archive` }); refresh() }
   }
 })
 ```
 
 The function receives `{ action, type, row, records, model, url, scaffold,
-http, refresh }`. `confirm: true` asks first. A thrown error or rejected
+http, refresh }`; `url` is the list's path (mount path and locale included,
+e.g. `/en/admin/projects`). `confirm: true` asks first. A thrown error or rejected
 promise is shown in a dialog. Anything that changes data must go through
 `http` (the socket) so the server authorizes it.
 
@@ -1888,6 +2537,8 @@ answers instead of the gem's permissions.
 | Changing the rules | on the screens, no deploy | in code, deployed |
 | Fits | rules that are about who belongs where | rules the app already has elsewhere |
 
+---
+
 ## Actions that must stay on HTTP
 
 File uploads, downloads and links in emails can't go over a WebSocket. List
@@ -1924,8 +2575,9 @@ repeats them over HTTP. Uploads are sent as POST with `files[]`.
 (`ProjectsController` → `Project`); declare it with `scaffold_model 'Project'`
 when the names differ.
 
-Paths for links: `Project.vs_collection_path('export')` → `/en/projects/export`,
-`Project.vs_member_path('import', id: p.id)` → `/en/projects/<id>/import`.
+Paths for links (under the mount path): `Project.vs_collection_path('export')`
+→ `/en/admin/projects/export`, `Project.vs_member_path('import', id: p.id)` →
+`/en/admin/projects/<id>/import`.
 
 ---
 
@@ -1967,7 +2619,8 @@ The boot sync is skipped in rake tasks and tests; seeds should call
 
 ## Dashboard
 
-The root path (`/`) shows widgets you declare in the initializer:
+The gem's root, its mount path (`/admin` by default), shows widgets you
+declare in the initializer:
 
 ```ruby
 VueScaffold.configure do |config|
@@ -2009,672 +2662,6 @@ the widgets stack.
 
 ---
 
-## Users, login and sessions
-
-- **Login:** a login form posts to `/sessions`. Passwords are stored with
-  `has_secure_password` (bcrypt). Repeated failures lock the account for a
-  while (`session_lockout_attempts`, `session_lockout_expiry`).
-- **Password reset:** after a failed login the dialog offers "Reset your
-  password". The user gives their login and email, and a token is emailed
-  (valid `session_reset_password_expiry` minutes; turned off with
-  `session_reset_password_enabled`). Entering it lets them set
-  a new password, which signs them in and emails a notice. A token guessed
-  wrong `session_lockout_attempts` times stops working; a new one can be
-  asked for after `session_lockout_expiry`.
-- **One-time passwords (TOTP):** while setting a new password (a reset, or a
-  change an admin forced), a user can turn on one-time passwords. They scan
-  the QR code with an authenticator app and type a code from it, which proves
-  the app is set up before it's required. The secret is made on the server.
-  From then on, logging in asks for a code after the password. Each code
-  works once, and wrong codes count towards the lockout. A password reset
-  also asks for a code, so access to the user's email alone isn't enough,
-  and it can't replace the secret. A user who lost their phone asks an admin
-  to tick *Force password change* on the Users screen, which clears the
-  one-time password; they set a new password (and can turn one-time
-  passwords on again) at their next login.
-- **Single sign-on:** any OpenID Connect provider, configured in a few
-  lines. See [Single sign-on](#single-sign-on).
-- **Sessions:** each login is a `Session` record, listed on the Sessions
-  screen. Users in at least one group see every session, read only: they
-  can log out only the session they're using (users in no group see only
-  that one). Admins see and log out any session.
-  Logging out, deleting a session or disabling a user closes that
-  user's open WebSockets immediately. Idle sessions time out.
-  `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
-  than `session_expiry` (immutable users' stay). Run it daily: Skiplock
-  schedules it by its `CRON`; with another scheduler, enqueue it daily or
-  run `bin/rails vue_scaffold:sessions:cleanup`.
-- **API tokens:** a user's API token is reset from the Users screen (Security
-  menu; shown once). The app's API signs requests in with it by including
-  `VueScaffold::ApiAuthentication`:
-
-  ```ruby
-  class Api::V1::BaseController < ActionController::API
-    include VueScaffold::ApiAuthentication
-
-    def index
-      render json: Project.authorized_query(current_api_user).pluck(:name)
-    end
-  end
-  ```
-
-  Each request sends `Token-Login` and `Token-Key` headers, and optionally
-  `Token-Operator` (who uses the token: the audit trail shows
-  `login (operator)` with the API path). `current_api_user` is the user.
-  Wrong tokens are audited ("Wrong API token") and, after
-  `session_lockout_attempts` of them, lock the login for API use (not for
-  signing in on the site) for `session_lockout_expiry`. Refused requests
-  answer 403.
-- **Emails:** login, password reset and password change notices are sent
-  through `config.parent_mailer`.
-
-Policy settings are stored in `admin.configurations` and edited on the
-**Configurations** screen. Each has a category: `boolean`, `integer`, `float`,
-`string` or `json`. The value is stored as a string, checked against the
-category when saved, and kept in a standard form ("yes" is saved as `true`,
-JSON pretty-printed). The edit form shows the input for the category: a
-checkbox, a number field, or text for strings and JSON. It switches as soon
-as the category is changed.
-
-The gem creates its own settings (the ones in the table below) with their
-category, default and description on the first request, and describes any of
-them that have no description. It never changes a value someone set. Call
-`VueScaffold::Models::Configuration.seed!` in `db/seeds.rb` to have them in a
-fresh database straight away. Settings the browser uses (`panel_popout`, `session_reset_password_enabled`) come
-with the page and are pushed to open pages when they change. No other setting
-is sent to the browser.
-
-Read settings in code with the helper for their category:
-
-```ruby
-VueScaffold::Configuration.boolean('panel_popout', true)      # true / false
-VueScaffold::Configuration.int('session_timeout', 120)        # Integer
-VueScaffold::Configuration['site_email']                      # String
-VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
-```
-
-| Setting | Meaning |
-| --- | --- |
-| `session_timeout` | idle minutes before logout (activity is recorded at most every minute, or a tenth of this when shorter, so an idle session may end up to that much early) |
-| `session_expiry` | maximum session age |
-| `session_lockout_attempts`, `session_lockout_expiry` | failed logins before a lockout, and its duration |
-| `session_password_minimum_length` | password policy |
-| `session_reset_password_enabled` | `true` (default): users may reset a forgotten password by email; `false`: the login dialog offers no reset and reset requests are refused (e.g. a site signing in by single sign-on only) |
-| `session_reset_password_expiry` | how long a reset link is valid |
-| `site_email`, `site_host` | sender address and host used in emails |
-| `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
-| `site_theme` | `blue` (default), `gold`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
-| `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
-
----
-
-## Integrating an app with existing users
-
-`VueScaffold::User` is the app's user model: sign-in, password resets,
-one-time passwords, single sign-on, groups and permissions all go through it.
-An app that already has a `users` table moves its people into
-`admin.users` once, then builds on the gem's model. It doesn't keep two user
-tables linked.
-
-The steps, in order:
-
-1. [Migrate the existing users](#1-migrate-the-existing-users) into
-   `admin.users`, and point the app's references at them.
-2. [Keep the `User` name](#2-keep-the-user-name) in the app's code
-   (optional).
-3. [Add the app's own columns and logic](#3-add-the-apps-own-columns-and-logic)
-   to `VueScaffold::User`.
-
-### 1. Migrate the existing users
-
-Do it in one migration, timestamped after the gem's
-(`20261201040000_create_vue_scaffold_schema`), so the gem's tables exist when
-it runs. The gem's ids are UUIDs, so every column that refers to a user (a
-`user_id`, `author_id`, ...) changes type as well. A temporary `legacy_id`
-column on `admin.users` maps each old id to the new one.
-
-```ruby
-class MoveUsersToVueScaffold < ActiveRecord::Migration[8.1]
-  REFERENCES = { posts: :author_id, orders: :user_id }   # every column that refers to public.users
-
-  def up
-    add_column 'admin.users', :phone, :string            # the app's own columns that stay
-    add_column 'admin.users', :legacy_id, :bigint
-    add_index 'admin.users', :legacy_id, unique: true
-
-    # login, name and email are required, and login and email are unique.
-    execute <<~SQL
-      INSERT INTO admin.users (legacy_id, login, name, email, password_digest, admin, enabled, phone, created_at, updated_at)
-      SELECT id, COALESCE(username, email), COALESCE(full_name, email), lower(email), encrypted_password,
-             is_admin, locked_at IS NULL, phone, created_at, updated_at
-      FROM public.users
-    SQL
-
-    REFERENCES.each do |table, column|
-      add_column table, :"#{column}_uuid", :uuid
-      execute <<~SQL
-        UPDATE #{table} t SET #{column}_uuid = u.id FROM admin.users u WHERE u.legacy_id = t.#{column}
-      SQL
-      remove_column table, column                          # drops its index and foreign key
-      rename_column table, :"#{column}_uuid", column
-      add_index table, column
-      add_foreign_key table, 'admin.users', column: column
-    end
-
-    remove_column 'admin.users', :legacy_id
-    rename_table 'public.users', 'legacy_users'           # drop it once everything checks out
-  end
-
-  def down
-    raise ActiveRecord::IrreversibleMigration
-  end
-end
-```
-
-What to look out for:
-
-- **Passwords.** bcrypt hashes copy straight into `password_digest`, and
-  everyone signs in with the password they had. This covers
-  `has_secure_password` (`password_digest`) and Devise's default
-  (`encrypted_password`), but not Devise with a `pepper`. Other schemes
-  (Argon2, SHA, ...) can't be copied. Leave `password_digest` empty and set
-  `force_password_change`, and people use *Reset your password* at their
-  first login. With [single sign-on](#single-sign-on), matching by email
-  needs no password at all.
-- **Polymorphic references.** Rewrite the type as well as the id:
-  `UPDATE notes SET owner_type = 'VueScaffold::User' WHERE owner_type = 'User'`.
-- **Site admins.** `admin` is a site admin, who is never restricted. Other
-  roles become groups and permissions (see [Authorization](#authorization)),
-  set up on the screens or in a seed after the move.
-- **The old sign-in.** Remove the app's own authentication (Devise, a
-  `SessionsController`, a `current_user` helper). Controllers that include
-  the gem's request context get `current_user`, which returns the signed-in
-  `VueScaffold::User`. Everyone signs in again after the switch.
-- **Code that used the old model.** Move its associations and methods into
-  the `UserExtensions` concern (step 3), and delete `app/models/user.rb`.
-
-### 2. Keep the `User` name
-
-To keep writing `User` in the app's code (`User.find`, `User.where`, ...),
-set `alias_user` in `config/initializers/vue_scaffold.rb`:
-
-```ruby
-VueScaffold.configure do |config|
-  config.alias_user = 'User'
-end
-```
-
-The gem defines `User = VueScaffold::User` once the app's code can load, and
-again after every reload in development (each reload makes a new
-`VueScaffold::User`). A plain `User = VueScaffold::User` line in an
-initializer fails at boot with `uninitialized constant`, because the gem's
-models can't load while initializers run. If the app still has a `User` of
-its own (an `app/models/user.rb`), the gem stops with an error rather than
-replace it. Delete that file once its code has moved (see below).
-
-The alias is only a second name. Stored types stay `VueScaffold::User` (audit
-entries, comments, polymorphic columns), and the screen, its URL (`/users`)
-and translations (`activerecord.models.user`) are the same with or without
-it.
-
-Associations still name the class in full:
-
-```ruby
-belongs_to :author, class_name: 'VueScaffold::User'
-belongs_to :user, class_name: 'VueScaffold::User'   # also when the name is :user
-```
-
-Rails looks up an association's class by name and refuses one whose own name
-is different, so `class_name: 'User'` (or a bare `belongs_to :user`) fails
-with `Missing model class User`. Use the alias in code (`User.find`,
-`User.where(...)`, `is_a?(User)`), not in association declarations.
-
-### 3. Add the app's own columns and logic
-
-The app adds columns to `admin.users` with ordinary migrations:
-
-```ruby
-class AddPhoneToUsers < ActiveRecord::Migration[8.1]
-  def change
-    add_column 'admin.users', :phone, :string
-    add_reference 'admin.users', :department, foreign_key: true   # public.departments
-  end
-end
-```
-
-Its own associations, validations, callbacks and methods go in a concern,
-included from a `to_prepare` block (the one the initializer already has). Override `vs_config` there to show
-the new columns on the Users screen. Call `super` and add to what the gem
-defines rather than replacing it:
-
-```ruby
-# app/models/concerns/user_extensions.rb
-module UserExtensions
-  extend ActiveSupport::Concern
-
-  included do
-    belongs_to :department, optional: true
-    has_many :posts, foreign_key: :author_id, inverse_of: :author
-    validates :phone, format: { with: /\A\+?[\d\s-]+\z/ }, allow_blank: true
-  end
-
-  class_methods do
-    def vs_config
-      super.tap do |config|
-        config[:list][:columns] += [ :phone, :department ]
-        config[:show][:columns] += [ :phone, :department ]
-        config[:create][:columns] += [ :phone, :department ]
-        config[:create][:groups].first[:columns] += [ :phone, :department ]
-      end
-    end
-  end
-
-  def display_name = "#{name} (#{department&.name || 'no department'})"
-end
-```
-
-```ruby
-Rails.application.config.to_prepare do
-  VueScaffold.configure do |config|
-    config.alias_user = 'User'
-  end
-  VueScaffold::User.include UserExtensions
-end
-```
-
-New columns are audited, exported and restored like the gem's own. A column
-that holds a secret goes in `secrets` too
-(`config[:secrets] += [ :pin_digest ]`); see
-[Secrets: kept out of the trail](#secrets-kept-out-of-the-trail). Leave the
-gem's columns, validations and callbacks as they are. Sign-in, the
-authorization rules and the Users screen depend on them.
-
----
-
-## IP locations (IP2Location)
-
-The gem records the IP address of every audit entry, recycle-bin action and
-session, and names the IP in security emails (new login, password reset,
-password changed). It can also record **where** that address is, as
-`City, Region (CC)`, when the app plugs in a lookup:
-
-```ruby
-config.ip2location = ->(ip) { IpLocation.lookup(ip) }  # "City, Region (CC)", or nil
-```
-
-The gem doesn't ship a location database: databases come with their own
-licence terms, are large and change monthly. Without `config.ip2location`
-the gem records only the address, and the Location column shows the IP.
-
-How the gem calls the lookup:
-
-- with a valid address as a string, IPv4-mapped IPv6 written as IPv4
-  (`::ffff:1.2.3.4` arrives as `1.2.3.4`); loopback and invalid addresses
-  are never looked up;
-- when the entry is written: the place is stored with it, so later
-  database updates don't rewrite history. Keep the lookup local and quick:
-  it runs on every audited change;
-- a blank result means unknown. An exception is logged as a warning and
-  counts as unknown, so a missing or broken database never stops a save, a
-  sign-in or an email.
-
-Any source works (a database file, a paid service, a header your proxy
-sets). The steps below use the IP2Location database, which has a free
-edition.
-
-### 1. Get a database (free LITE edition available)
-
-[IP2Location](https://www.ip2location.com) publishes its databases in
-several editions:
-
-| | IP2Location LITE | IP2Location (commercial) |
-|---|---|---|
-| Price | free | paid subscription |
-| Sign up | [lite.ip2location.com](https://lite.ip2location.com) | [ip2location.com](https://www.ip2location.com) |
-| Accuracy | good for city-level labels | higher, more fields |
-| Licence | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): **attribution required** | commercial licence |
-| Updates | monthly | monthly |
-
-The gem needs country, region and city: that's **DB3**
-(`IP2LOCATION-LITE-DB3`). Higher numbers add fields (time zone, ISP and so
-on) the gem doesn't use.
-
-1. Create a free account at [lite.ip2location.com](https://lite.ip2location.com)
-   and accept the licence.
-2. On your account page, copy your **download token**.
-3. Choose the file: `DB3LITEBIN` covers IPv4 addresses only (IPv6 addresses
-   are then unknown); `DB3LITEBINIPV6` covers IPv4 and IPv6 and is larger.
-
-The LITE licence asks you to credit IP2Location wherever the data is used,
-for example in your site's footer or About page:
-
-> This site or product includes IP2Location LITE data available from
-> <a href="https://lite.ip2location.com">https://lite.ip2location.com</a>.
-
-Check the terms on the IP2Location site: they are IP2Location's, not the
-gem's, and they can change.
-
-### 2. Keep the token in credentials
-
-```sh
-bin/rails credentials:edit
-```
-
-```yaml
-ip2location_token: your-download-token
-```
-
-### 3. Install the reader gem
-
-```ruby
-# Gemfile
-gem 'ip2location_ruby'
-gem 'csv'   # ip2location_ruby uses csv without declaring it (a bundled gem since Ruby 3.4)
-```
-
-```sh
-bundle install
-```
-
-### 4. Download the database, and refresh it monthly
-
-Download it once by hand, then on a schedule (IP2Location updates the
-databases monthly). Keep it out of version control:
-
-```ruby
-# app/jobs/update_ip_location_job.rb
-require 'open-uri'
-require 'zip' # gem 'rubyzip', or unzip the file with the system's unzip
-
-class UpdateIpLocationJob < ApplicationJob
-  FILE = 'DB3LITEBIN'   # DB3LITEBINIPV6 for IPv4 and IPv6
-
-  def perform
-    token = Rails.application.credentials.ip2location_token or return
-    dir = Rails.root.join('db', 'ip2location')
-    FileUtils.mkdir_p(dir)
-    zip = URI.open("https://www.ip2location.com/download/?token=#{token}&file=#{FILE}").read
-    Zip::File.open_buffer(zip) do |archive|
-      entry = archive.glob('*.BIN').first or return  # an error text instead of a zip: bad token or download limit
-      tmp = dir.join("#{entry.name}.tmp")
-      entry.extract(tmp.to_s) { true }
-      File.rename(tmp, dir.join(entry.name))           # swapped whole: readers never see half a file
-    end
-  end
-end
-```
-
-```sh
-bin/rails runner UpdateIpLocationJob.perform_now   # first download
-echo /db/ip2location >> .gitignore
-```
-
-Run the job monthly with your scheduler (cron, Solid Queue recurring tasks,
-whenever, ...). The LITE download is limited to a few downloads per day per
-token, so don't run it on every deploy or boot.
-
-### 5. The lookup
-
-```ruby
-# app/lib/ip_location.rb
-class IpLocation
-  FILE = Rails.root.join('db', 'ip2location', 'IP2LOCATION-LITE-DB3.BIN').to_s  # ...-DB3.IPV6.BIN for the IPv6 file
-  MUTEX = Mutex.new
-
-  # "City, Region (CC)", or nil: no database yet, a private address, or one
-  # the database doesn't cover (it answers those with error text in every
-  # field, e.g. "INVALID IP ADDRESS").
-  def self.lookup(ip)
-    address = IPAddr.new(ip)
-    return nil if address.private? || address.link_local?
-    result = database&.get_all(ip)
-    country = result && result['country_short'].to_s
-    return nil unless country&.match?(/\A[A-Z]{2}\z/)
-    place = [ result['city'], result['region'] ].map(&:to_s).reject { |v| v.blank? || v == '-' }.uniq
-    "#{place.join(', ')} (#{country})".strip
-  end
-
-  # opened once, and again after the monthly update replaces the file
-  def self.database
-    mtime = File.mtime(FILE) rescue (return nil)
-    MUTEX.synchronize do
-      if @mtime != mtime
-        @database = Ip2location.new.open(FILE)
-        @mtime = mtime
-      end
-      @database
-    end
-  end
-end
-```
-
-### 6. Hook it up
-
-```ruby
-# config/initializers/vue_scaffold.rb
-Rails.application.config.to_prepare do
-  VueScaffold.configure do |config|
-    # ...
-    config.ip2location = ->(ip) { IpLocation.lookup(ip) }
-  end
-end
-```
-
-Check it in a console:
-
-```ruby
-IpLocation.lookup('8.8.8.8')          # => "Mountain View, California (US)"
-VueScaffold.ip_location('8.8.8.8')    # the same, through the gem
-```
-
-New audit entries and sessions now show the place in their Location
-column, and security emails name it after the IP. Entries recorded before
-keep showing their IP address.
-
----
-
-## Single sign-on
-
-Users can sign in through your organization's identity provider instead of
-(or as well as) a password. VueScaffold speaks **OpenID Connect**, the
-standard that Microsoft Entra ID (Office 365), Google, Okta, Auth0,
-Keycloak, Authentik and most other providers implement.
-
-### Setting it up
-
-**1. Register your app with the provider.** You get a *client ID* and a
-*client secret*. Register this redirect URI (where the provider sends users
-back after they sign in):
-
-```
-https://admin.example.com/admin/sessions/authorize
-```
-
-**2. Keep the secret in your credentials** (`bin/rails credentials:edit`):
-
-```yaml
-sso:
-  client_id: 1a2b3c...
-  client_secret: s3cr3t...
-```
-
-**3. Configure the provider** in `config/initializers/vue_scaffold.rb`:
-
-```ruby
-VueScaffold.configure do |config|
-  config.sso = VueScaffold::SSO::OpenIDConnect.new(
-    issuer: 'https://login.example.com',   # the provider's issuer URL
-    client_id: Rails.application.credentials.sso[:client_id],
-    client_secret: Rails.application.credentials.sso[:client_secret]
-  )
-end
-```
-
-That's all. The login dialog now shows **Connect with single sign-on**
-(change the text on the Translations screen, key `security.texts.sso_connect`).
-Nothing else is needed: no extra gem, and the routes come with
-`vue_scaffold`.
-
-The issuer URL for some common providers:
-
-| Provider | `issuer:` |
-| --- | --- |
-| Microsoft Entra ID (Office 365), one tenant | `https://login.microsoftonline.com/<tenant id>/v2.0` |
-| Google | `https://accounts.google.com` |
-| Okta | `https://<your domain>.okta.com` (or `.../oauth2/default`) |
-| Auth0 | `https://<your tenant>.auth0.com/` |
-| Keycloak | `https://<host>/realms/<realm>` |
-
-If you're unsure, the provider's documentation lists a "discovery document"
-or "OpenID configuration" URL: the issuer is that URL without
-`/.well-known/openid-configuration`.
-
-### What happens when someone signs in
-
-1. The login dialog opens `/sessions/sso` in a popup. The server starts the
-   sign-in (a random *state*, a *nonce* and a PKCE code verifier, kept in the
-   session for ten minutes) and redirects to the provider.
-2. The user signs in at the provider, which sends the browser back to
-   `/admin/sessions/authorize` (under the mount path) with a one-time code.
-3. The server checks that the callback carries the state it started (so a
-   link someone else sends you cannot sign you in as them, and a used link
-   cannot be replayed), and exchanges the code for an ID token, proving the
-   PKCE verifier.
-4. The ID token's signature is verified against the provider's published
-   keys (fetched again when the provider rotates them), and so are its
-   issuer, audience (your client ID), expiry and nonce. Unsigned and
-   HMAC-signed tokens are refused.
-5. A user is found for the token's claims (see below), signed in, and the
-   sign-in is written to the audit trail. The popup tells the login dialog,
-   which carries on where the user was.
-
-When something goes wrong the dialog says so: the account is disabled, no
-account uses this login, the user refused consent at the provider, or the
-sign-in failed (an expired or forged callback, a token that doesn't check
-out, the provider unreachable). The next attempt asks the provider for a
-fresh login (`prompt=login`), so the user can pick another account. Details
-of a failure go to `config.logger` at debug level.
-
-The provider's endpoints come from its discovery document, so the server
-needs to reach the issuer URL over HTTPS. It is fetched when someone first
-uses single sign-on and cached for an hour.
-
-### Which user signs in
-
-By default the user whose email matches the token's **`email`** claim (case
-doesn't matter). If the provider says that email is unverified
-(`email_verified: false`), it isn't used.
-
-**Another claim.** Some providers put the address you want in another claim,
-or return several (a personal address in `email`, a work address in
-`office365_email`, ...). Name the claim, or several to try in order:
-
-```ruby
-config.sso_email_claim = 'office365_email'
-config.sso_email_claim = %w[office365_email email]   # the first one present
-```
-
-**New users.** An email no user has is refused, unless you allow sign-up:
-
-```ruby
-config.sso_signup = true
-```
-
-A user created this way gets the email, a login from the part before `@`,
-and the name from the `name` (or `full_name`) claim. They have no
-permissions until an admin adds them to groups. Only turn this on when the
-provider admits only people you trust (one company's tenant, for example).
-With a provider anyone can register with, like Google, keep it off or
-decide yourself with `sso_user`.
-
-**Your own rule.** For full control, give a lambda that returns the user to
-sign in, or `nil` to refuse. It receives the verified claims and the request:
-
-```ruby
-# only your domain
-config.sso_user = ->(claims, request) {
-  email = claims['email'].to_s.downcase
-  VueScaffold::User.find_by(email: email) if email.end_with?('@example.org')
-}
-
-# by the provider's stable account id ("sub"), which never changes even when
-# the email does; the id is kept in the user's tokens after the first match
-config.sso_user = ->(claims, request) {
-  VueScaffold::User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
-    VueScaffold::User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
-}
-```
-
-With `sso_user` set, `sso_email_claim` and `sso_signup` aren't used.
-
-### Provider options
-
-```ruby
-VueScaffold::SSO::OpenIDConnect.new(
-  issuer: '...', client_id: '...', client_secret: '...',
-  scope: 'openid email profile',   # the default; some providers offer only 'openid'
-  redirect_uri: ->(request) { "https://#{request.host}/admin/sessions/authorize" }, # default: this host, under the mount path
-  token_auth: :basic,              # :basic or :post: how the secret is sent (default: what the provider lists)
-  params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
-  leeway: 60                       # seconds of clock difference tolerated
-)
-```
-
-- **`scope`**: what the provider is asked for. `email` is usually needed for
-  the `email` claim. Use only scopes the provider lists (`scopes_supported` in
-  its discovery document); a provider that sends all its claims for `openid`
-  alone may refuse others.
-- **`redirect_uri`**: set it when the URL the provider must use differs from
-  the one the app sees (behind a proxy that changes the host or scheme). It
-  must match what you registered with the provider exactly.
-
-### Your own provider
-
-For a provider that doesn't speak OpenID Connect (plain OAuth 2, SAML through
-a bridge, ...), set `config.sso` to any object with these two methods:
-
-```ruby
-class MySSO
-  # Where the popup goes: the provider's login page. attempt carries
-  # state, nonce, code_verifier, code_challenge, redirect_uri and prompt;
-  # send the state (it comes back on the callback and is checked for you).
-  def authorize_url(request, attempt)
-    "https://login.example.com/authorize?" + {
-      client_id: '...', redirect_uri: attempt.redirect_uri, state: attempt.state, response_type: 'code'
-    }.to_query
-  end
-
-  # The callback's code turned into the user's claims (a Hash with at least
-  # the email claim you match on). Raise VueScaffold::SSO::Error, or return
-  # nil, to refuse.
-  def claims(code, request, attempt)
-    # exchange the code, verify what you got, return its claims
-  end
-
-  # Optional: the redirect URI (default https://<host>/<mount path>/sessions/authorize).
-  def redirect_uri(request) = "https://#{request.host}/admin/sessions/authorize"
-end
-```
-
-Providers written for earlier versions of the gem, with
-`authorize_url(request)` and `token(code, request)` (an object whose
-`params['id_token']` is the JWT), still work. The state is added to their URL
-and checked for you, and the token's expiry is checked. Its signature isn't
-(it came straight from the provider's token endpoint over HTTPS), so prefer
-`OpenIDConnect` when the provider supports it.
-
-### Notes
-
-- Signing out of the app doesn't sign the user out of the provider.
-- A user can have both a password and single sign-on.
-- `/admin/sessions/authorize` (under the mount path) is also reachable with
-  a locale prefix (`/en/admin/sessions/authorize`). Register the one you use.
-- In tests, stub the provider's discovery document, keys and token endpoint
-  (WebMock, for example), or set `config.sso` to a small fake object with the
-  two methods above.
-
----
-
 ## Translations
 
 Labels come from Rails I18n. The gem ships its own keys
@@ -2690,7 +2677,8 @@ In addition, translations live in the database:
 - every missing key a page looks up is recorded so it can be translated. Until
   then it falls back to the default locale, and finally renders as `:full.key`.
 
-`/translations/download` exports a language as a YAML file.
+`/admin/translations/download` (under the mount path) exports a language as a
+YAML file.
 
 **Model names, singular and plural.** Screen titles and messages ("Displaying
 projects 1-25 of 40", "Expunged 3 tasks") use `activerecord.models.<model>.one`
@@ -2840,40 +2828,50 @@ Lower-level exports: `createVueScaffold(options)` (the app without mounting),
 Inside components, the globals `$http` (axios over the socket), `$i18n`,
 `$dialog`, `$actions` and `$cable` are available.
 
-Keyboard and touch:
+Mouse, keyboard and touch:
 
-- right-click or double-click a row for its menu; long-press on touch screens;
-- click a column header to sort by it, Shift+click to add it to the sort;
+- right-click or double-click a row for its menu; on touch screens, the
+  row's ⋮ button or a long-press. The list's own menu is the ⋮ in its title;
+- click a column header to sort by it, Shift+click to add it to the sort, and
+  right-click it for the Columns menu (hide, show and reorder columns: see
+  [Which columns appear where](#which-columns-appear-where));
+- the list's menu also has **Columns...** and **Sort...**, for screens
+  without headers to click (phones) or a Shift key (touch screens);
 - `Ctrl/Cmd+S` saves an open form;
 - the form's buttons stay in view while scrolling.
 
-On phones, lists become cards showing every list column, with a sort bar:
-a column and a direction for quick sorting. Its **Sort by** opens the sort
+**On phones**, lists become cards showing every list column. The list's
+title (with its menu), its text search and a bar with **Select all** and a
+sort control stay pinned at the top while the cards scroll, so marked cards
+far down the list can be acted on without scrolling back. The sort bar has a
+column and a direction for quick sorting. Its **Sort by** opens the sort
 menu (also **Sort...** in the list's menu, on every screen): several
 columns, each A-Z or Z-A. Tapping a column cycles it A-Z, Z-A, off; its
 arrows move it up or down the order; **Default sorting** goes back to the
 model's `sorting:`. The default order (also what's left when every column
-is turned off) is marked "default" in the menu: the first column chosen
-then replaces it, so any column can be first, and tapping a default
-column flips its direction. The list re-sorts at each change, and the menu stays
-open.
+is turned off) is marked "default" in the menu: the first column chosen then
+replaces it, so any column can be first, and tapping a default column flips
+its direction. The list re-sorts at each change, and the menu stays open.
 
-Pop-out windows: nested lists and forms (a row's list, show, edit, new)
-open in windows, and restore puts one back
-into its row. With the Configuration setting `panel_popout` set to `false`
-they open in their row instead. A change reaches open pages at once. Either way, every
-nested form and nested list in a row has a pop-out button next to its close
-button. It moves the form or list into a window, keeping anything typed in it and the list's page and
-search. The row then shows again and can open another nested form or list, so
-several windows can come from one row (a group's memberships and its
-permissions), or from different rows. Windows can be moved and resized, so two
-can sit side by side for comparing. A new window opens in the middle of the
-screen, wide enough for all of a list's columns. It can take the full width
-of the screen, but never covers the navbar or the status bar. Opening something
-that is already in a window (the same list or form of the same record) brings
-that window to the front instead of opening it again. Its title names
-the record it belongs to, e.g. "Permission — Administrators (Groups)". Each window has
-three buttons:
+**Pop-out windows.** Nested lists and forms (a row's list, show, edit, new)
+open in windows, and Restore puts one back into its row. With the
+Configuration setting `panel_popout` set to `false` they open in their row
+instead; a change reaches open pages at once. Either way, every nested form
+and nested list in a row has a pop-out button next to its close button. It
+moves the form or list into a window, keeping anything typed in it and the
+list's page and search. The row then shows again and can open another
+nested form or list, so several windows can come from one row (a group's
+memberships and its permissions), or from different rows.
+
+Windows can be moved and resized, so two can sit side by side for
+comparing. A new window opens in the middle of the screen, wide enough for
+all of a list's columns. It can take the full width of the screen, but never
+covers the navbar or the status bar. Opening something that is already in a
+window (the same list or form of the same record) brings that window to the
+front instead of opening it again. Its title names the record it belongs to,
+e.g. "Permission — Administrators (Groups)". A list's window has the list's
+menu (⋮) at the left of its title bar, and every window has three buttons on
+the right:
 
 - minimize: the window goes to a line above the status bar; click it there to
   bring the window back;
@@ -2886,13 +2884,11 @@ Windows belong to the list they came from. Going to another screen closes
 them.
 
 On screens narrower than 1024 pixels (phones, tablets), a window fills the
-area between the navbar and the status bar, with the same buttons and
-nothing to drag or resize, and the list's menu (⋮) at the left of its title
-bar. With `panel_popout` set to `false`, the pop-out button next to a
-nested list's menu and close buttons opens one there. A list in it keeps its title, search and sort bar pinned at the top
-while its rows scroll, like the page's own list; a list left in its row
-scrolls along with the page. When the screen gets narrower, open windows
-fill the area; wider again, they become windows of their own size.
+area between the navbar and the status bar, with nothing to drag or resize.
+A list in it keeps its title, search and sort bar pinned at the top while
+its rows scroll, like the page's own list; a list left in its row scrolls
+along with the page. When the screen gets narrower, open windows fill the
+area; wider again, they become windows of their own size.
 
 ---
 
@@ -2916,9 +2912,9 @@ VueScaffold.configure do |config|
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
-  config.themes = %w[blue gold graphite forest burgundy] # color themes users choose from (see Color themes)
+  config.themes = %w[blue gold graphite forest burgundy dark] # color themes users choose from (the default; see Color themes)
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
-  config.status_report = ->(controller, format) { 'OK' }   # GET /?stat: a status text for monitoring
+  config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.dashboard { |d| ... }                  # see Dashboard
 end
 ```
@@ -2938,6 +2934,47 @@ end
 **Instance methods:**
 
 - `to_label`: the record's display name. Define it on every scaffolded model.
+
+### Settings (the Configurations screen)
+
+Policy settings are stored in `admin.configurations` and edited on the
+**Configurations** screen. Each has a category: `boolean`, `integer`, `float`,
+`string` or `json`. The value is stored as a string, checked against the
+category when saved, and kept in a standard form ("yes" is saved as `true`,
+JSON pretty-printed). The edit form shows the input for the category: a
+checkbox, a number field, or text for strings and JSON. It switches as soon
+as the category is changed.
+
+The gem creates its own settings (the ones in the table below) with their
+category, default and description on the first request, and describes any of
+them that have no description. It never changes a value someone set. Call
+`VueScaffold::Models::Configuration.seed!` in `db/seeds.rb` to have them in a
+fresh database straight away. Settings the browser uses (`panel_popout`,
+`session_reset_password_enabled`, `site_theme`) come with the page and are
+pushed to open pages when they change. No other setting is sent to the
+browser.
+
+Read settings in code with the helper for their category:
+
+```ruby
+VueScaffold::Configuration.boolean('panel_popout', true)      # true / false
+VueScaffold::Configuration.int('session_timeout', 120)        # Integer
+VueScaffold::Configuration['site_email']                      # String
+VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `session_timeout` | idle minutes before logout (activity is recorded at most every minute, or a tenth of this when shorter, so an idle session may end up to that much early) |
+| `session_expiry` | maximum session age |
+| `session_lockout_attempts`, `session_lockout_expiry` | failed logins before a lockout, and its duration |
+| `session_password_minimum_length` | password policy |
+| `session_reset_password_enabled` | `true` (default): users may reset a forgotten password by email; `false`: the login dialog offers no reset and reset requests are refused (e.g. a site signing in by single sign-on only) |
+| `session_reset_password_expiry` | how long a reset link is valid |
+| `site_email`, `site_host` | sender address and host used in emails |
+| `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
+| `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
+| `serialization_encryption_key` | encrypts exports when set; an import needs the key the file was exported with (see Export and import) |
 
 ---
 
@@ -2969,6 +3006,8 @@ records:
   memberships; group admins also manage subgroups, their permissions and
   users;
 - members see the active users of their own groups;
+- users in at least one group see every session, read only (logging out only
+  their own); admins see and log out any;
 - audits and comments follow what the user can read.
 
 ---
@@ -2990,14 +3029,16 @@ records:
 
 Screens run through the same dispatcher the WebSocket uses, so an
 integration test can sign in over HTTP and then call screens directly, with
-no browser. Put this helper in `test/support/scaffold_test_case.rb`:
+no browser. Paths are as the browser uses them, under the mount path
+(`/en/admin/...` by default). Put this helper in
+`test/support/scaffold_test_case.rb`:
 
 ```ruby
 class ScaffoldTestCase < ActionDispatch::IntegrationTest
   Result = Struct.new(:status, :body)
 
   def sign_in(user, password)
-    post '/en/sessions', params: { login: user.login, password: password }, as: :json
+    post '/en/admin/sessions', params: { login: user.login, password: password }, as: :json
     assert_response :ok
   end
 
@@ -3031,28 +3072,28 @@ class ProjectsTest < ScaffoldTestCase
 
   test 'alice lists only the projects she was given' do
     sign_in(@alice, 'secret-password')
-    result = scaffold(:get, '/en/projects')
+    result = scaffold(:get, '/en/admin/projects')
     assert_equal 200, result.status
     assert_equal [ 'Apollo' ], result.body.dig('_scaffold_', 'items').map { |row| row['name']['value'] }
   end
 
   test 'searching' do
     sign_in(@alice, 'secret-password')
-    result = scaffold(:get, '/en/projects', { _searching_: { columns: {}, text: 'apo' } })
+    result = scaffold(:get, '/en/admin/projects', { _searching_: { columns: {}, text: 'apo' } })
     assert_equal 1, result.body.dig('_scaffold_', 'pagination', 'total')
   end
 
   test 'the tasks of a project, nested' do
     sign_in(@alice, 'secret-password')
-    result = scaffold(:get, '/en/tasks', { _nesting_: { parent: 'Project', parent_id: @apollo.id, association: 'tasks' } })
+    result = scaffold(:get, '/en/admin/tasks', { _nesting_: { parent: 'Project', parent_id: @apollo.id, association: 'tasks' } })
     assert_equal 200, result.status
   end
 end
 ```
 
 Each list row is `{ 'id' => ..., '<column>' => { 'value' => ... } }`. A
-create (`:post` to `/en/projects`) answers 201, an update (`:put` to
-`/en/projects/<id>`) returns the saved row as `item`, and a failed validation
+create (`:post` to `/en/admin/projects`) answers 201, an update (`:put` to
+`/en/admin/projects/<id>`) returns the saved row as `item`, and a failed validation
 answers 406 with `errors` (column => messages). A signed-in user without the
 permission gets 403 (the client shows "Not allowed"); 401 means nobody is
 signed in (the client opens the login dialog, and the socket closes).
@@ -3066,8 +3107,10 @@ default in the test environment. The menu sync doesn't run in tests.
 ### The gem's own tests
 
 The gem is tested on its own, against `test/dummy`: a small app with
-two models of its own (projects and their tasks) beside the gem's.
-The tests create and migrate their database (`vue_scaffold_test`) themselves:
+two models of its own (projects and their tasks) beside the gem's, mounted
+at the root (`config.mount_path = '/'`, so its paths are `/en/projects`; the
+mount path has tests of its own). The tests drop, create and migrate their
+database (`vue_scaffold_test`) on every run, as CI does:
 
 ```sh
 cd vue_scaffold               # the gem's checkout
@@ -3087,8 +3130,9 @@ run as written.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs them on every push to
 `main` and every pull request, on Ruby 3.3 and 3.4 with PostgreSQL 16, 17
-and 18 (and the client's tests below in a job of their own), so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
-gem's `admin.vs_uuidv7()`. Tables a test creates take their id default from
+and 18, so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
+gem's `admin.vs_uuidv7()`. The client's tests (below) run in a job of their
+own. A failing test shows as an annotation on the run's summary page. Tables a test creates take their id default from
 `VueScaffold::AuditPartitions.uuidv7_sql`, never a hard-coded `uuidv7()`.
 
 What every screen returns is kept as JSON snapshots in `test/snapshots`
@@ -3113,13 +3157,17 @@ socket connects, the fallback to HTTP, the login dialog's 401, repeating GETs
 after a dropped connection, live signals and watched models), the global
 helpers, pop-out windows (opening size, following the content's height,
 sizes set by hand), the context menu (confirmations, the preview before a
-restore, uploads), form inputs (validation, password masking, durations) and
-the app shell (color theme, client settings, the status line and messages).
+restore, uploads, dragging), form inputs (validation, password masking,
+durations, the array list editor), the Columns and Sort menus, the login
+dialog's password reset, and the app shell (color theme, client settings,
+the status line and messages).
 They import the components straight from `frontend/`, with the server played
 by a fake ActionCable consumer or a stubbed axios adapter.
 
 Tests of how an app uses the gem (its models, screens and data) belong in
 the app.
+
+---
 
 ## Troubleshooting
 
