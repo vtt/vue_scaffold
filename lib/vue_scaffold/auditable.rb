@@ -34,7 +34,9 @@ module VueScaffold::Auditable
     return if model.columns_hash.key?(COLUMN)
     model.connection.execute("ALTER TABLE #{model.quoted_table_name} ADD COLUMN IF NOT EXISTS #{model.connection.quote_column_name(COLUMN)} jsonb NOT NULL DEFAULT '{}'")
     model.reset_column_information
-  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => e
+  rescue ActiveRecord::NoDatabaseError
+    nil # no database yet (bin/rails db:create, a new app)
+  rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => e
     VueScaffold.debug("#{COLUMN} for #{model.name}: #{e.message}")
   end
 
@@ -44,7 +46,9 @@ module VueScaffold::Auditable
   def self.ensure_columns!
     Rails.autoloaders.main.eager_load_dir(Rails.root.join('app/models').to_s) if !Rails.application.config.eager_load && Rails.root.join('app/models').exist?
     ActiveRecord::Base.descendants.select { |model| model.include?(self) || (model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded? && !model.abstract_class? && VueScaffold::Attachments.any?(model)) }.each { |model| ensure_column(model) }
-  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished => e
+  rescue ActiveRecord::NoDatabaseError
+    nil # no database yet
+  rescue ActiveRecord::ConnectionNotEstablished => e
     VueScaffold.debug("#{COLUMN}: #{e.message}")
   end
 

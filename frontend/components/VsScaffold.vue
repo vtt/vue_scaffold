@@ -534,7 +534,7 @@
             this.$emit('loaded', 'scaffold');
           }
           // exec javascript snippet
-          if (response.data._execjs_) this.$nextTick(() => { eval(response.data._execjs_) });
+          if (response.data._execjs_) this.$nextTick(() => { this.run_execjs(response.data._execjs_) });
         }
         return response;
       }, (error) => {
@@ -907,7 +907,7 @@
           this.scaffold = this.data.prefetch.scaffold;
           if (reset) this.reset();
           this.$nextTick(() => {
-            if (this.data.prefetch.execjs) eval(this.data.prefetch.execjs);
+            if (this.data.prefetch.execjs) this.run_execjs(this.data.prefetch.execjs);
             delete this.data.prefetch;
             this.$refs.scaffold.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
           });
@@ -1299,6 +1299,12 @@
         const condition = this.searching.columns[col];
         condition.value1 = '';
         condition.value2 = '';
+      },
+      // A form's execjs snippet (vs_config create/update: execjs), run with
+      // this component as `this` (new Function, not eval: no reach into the
+      // caller's variables, and bundlers build it without warnings)
+      run_execjs: function(code) {
+        new Function(code).call(this);
       },
       search_reset: function(refresh, e) {
         let operators = {};

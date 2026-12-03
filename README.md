@@ -97,9 +97,11 @@ The rest of the documentation, in [docs/](docs/):
   on PostgreSQL 18+, and before 18 the gem's SQL function `admin.vs_uuidv7()`
   (created by the gem's migration). To give an app's own tables the same
   defaults: `ALTER TABLE ... ALTER COLUMN id SET DEFAULT admin.vs_uuidv7()`
-  (only the default changes; existing ids stay). Because it is a function,
-  build databases from migrations or `db/structure.sql`; `db/schema.rb` does
-  not carry it.
+  (only the default changes; existing ids stay).
+- **`db/structure.sql`, not `db/schema.rb`** (`config.active_record.schema_format
+  = :sql`, which the generator sets): `db/schema.rb` leaves out the `admin`
+  schema and the uuidv7 function, so a test database (or `db:schema:load`)
+  built from it would have none of the gem's tables.
 - ActionCable: the `async` adapter in development, and a multi-process
   adapter (Redis, or Rails 8's Solid Cable) in production.
 - A JavaScript build with Vite (`vite_rails`) and npm.
@@ -130,8 +132,8 @@ gem 'vue_scaffold', git: '<repository URL>'   # or path: 'vendor/vue_scaffold', 
 
 ```sh
 bundle install
-bin/rails generate vue_scaffold:install   # models, initializer, routes, layout, client, Vite, npm install
-bin/rails db:migrate                      # the platform tables (schema "admin")
+bin/rails generate vue_scaffold:install   # initializer, routes, layout, client, Vite, npm install
+bin/rails db:create db:migrate            # the platform tables (schema "admin"), and db/structure.sql
 bin/rails vue_scaffold:admin              # the first admin; prints its password
 bin/rails server
 ```
@@ -141,7 +143,9 @@ the Security, Maintenance and Administrator menus are there. Next, give one of y
 see [Your first screen](#your-first-screen).
 
 The generator is safe to run again: it skips what is already done, and it
-never overwrites a file you changed; instead it tells you what to add.
+never overwrites a file the app already has (its initializer, layout and
+entry point are created once); where it can't add a line itself, it tells
+you what to add.
 **After upgrading the gem** (`bundle update vue_scaffold`), run it again:
 an installed gem lives in a folder named after its version, and the
 generator points `package.json` at the new one and runs `npm install`.
@@ -398,7 +402,8 @@ end
 ```
 
 `to_prepare` re-runs the block when code reloads in development, so lambdas
-that reference your app's classes stay current. All options are listed in the
+that reference your app's classes stay current. A change to the initializer
+itself takes a server restart. All options are listed in the
 [Configuration reference](docs/reference.md#configuration-reference).
 
 #### 8. Create the first admin

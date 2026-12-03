@@ -33,6 +33,8 @@ module VueScaffold::Menus
     return unless VueScaffold.config.sync_menus
     return if Rails.env.test? || (defined?(Rake.application) && Rake.application.top_level_tasks.any?)
     sync!
+  rescue ActiveRecord::NoDatabaseError
+    nil # no database yet (bin/rails db:create, a new app): nothing to sync
   rescue ActiveRecord::ActiveRecordError, PG::Error => e
     Rails.logger.warn("vue_scaffold: menus not synchronized (#{e.class}: #{e.message})")
   end

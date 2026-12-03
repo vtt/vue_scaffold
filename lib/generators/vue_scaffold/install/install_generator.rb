@@ -23,7 +23,24 @@ module VueScaffold
       DEDUPE = %w[vue axios @rails/actioncable].freeze
 
       def create_initializer
-        template 'initializer.rb.tt', 'config/initializers/vue_scaffold.rb'
+        keep_or_template 'initializer.rb.tt', 'config/initializers/vue_scaffold.rb'
+      end
+
+      # The gem's tables live in their own PostgreSQL schema (admin), which
+      # db/schema.rb leaves out: the test database (and db:schema:load) needs
+      # db/structure.sql.
+      def setup_schema_format
+        path = 'config/application.rb'
+        return say_status(:skip, "#{path} not found; set config.active_record.schema_format = :sql", :yellow) unless exist?(path)
+        return say_status(:identical, "#{path} (schema_format)", :blue) if read(path).match?(/schema_format\s*=\s*:sql/)
+        if read(path).match?(/schema_format\s*=/)
+          return say_status(:manual, "#{path}: VueScaffold needs config.active_record.schema_format = :sql (its tables are in the admin schema, which db/schema.rb leaves out)", :red)
+        end
+        inject_into_class path, 'Application', <<~RUBY.indent(4)
+          # db/structure.sql: VueScaffold's tables are in their own PostgreSQL
+          # schema (admin), which db/schema.rb would leave out
+          config.active_record.schema_format = :sql
+        RUBY
       end
 
       # Sessions in the database (admin.sessions): the socket authenticates from them.
@@ -80,8 +97,8 @@ module VueScaffold
       def setup_layout_and_entrypoint
         return if options[:skip_frontend]
         ensure_vite_installed
-        template 'scaffold.html.erb.tt', 'app/views/layouts/scaffold.html.erb'
-        template 'scaffold.js.tt', File.join(vite_source_dir, entrypoints_dir, 'scaffold.js')
+        keep_or_template 'scaffold.html.erb.tt', 'app/views/layouts/scaffold.html.erb'
+        keep_or_template 'scaffold.js.tt', File.join(vite_source_dir, entrypoints_dir, 'scaffold.js')
       end
 
       def setup_vite_config
@@ -141,14 +158,13 @@ module VueScaffold
 
           VueScaffold is installed. Next:
 
-            bin/rails db:migrate                 # creates the platform tables (schema "admin")
+            bin/rails db:create db:migrate       # creates the platform tables (schema "admin") and db/structure.sql
             bin/rails vue_scaffold:admin         # creates the first admin (prints a password)
-            bin/dev                              # or bin/rails server, plus bin/vite dev
+            bin/rails server                     # (bin/vite dev in a second terminal: hot reload)
 
           Then give a model a screen:
 
             class Project < ApplicationRecord
-              include VueScaffold::Authorizable
               scaffold
               def to_label = name
               def self.vs_config = { menu: { name: 'projects', label: 'Projects', icon: 'fa-folder' } }
@@ -160,20 +176,29 @@ module VueScaffold
 
       private
 
+      # A file the app already has (perhaps changed): kept, never overwritten
+      def keep_or_template(source, path)
+        return say_status(:skip, "#{path} (exists: kept as it is)", :yellow) if exist?(path)
+        template source, path
+      end
+
       def exist?(path) = File.exist?(File.join(destination_root, path))
       def read(path) = File.read(File.join(destination_root, path))
       def app_name = File.basename(destination_root)
       def gem_root = File.expand_path('../../../..', __dir__)
 
-      # The gem's path relative to the app when it is a local checkout: inside
-      # the app (gems/vue_scaffold) or beside it (../vue_scaffold). nil for an
-      # installed gem (its folder is named after its version: absolute path).
+      # The gem's path for the app when it is a local checkout: relative inside
+      # the app (gems/vue_scaffold) or beside it (../vue_scaffold), absolute
+      # anywhere else (a relative path through the root breaks when the app
+      # moves). nil for an installed gem (its folder is named after its
+      # version: gem_root).
       def gem_path_in_app
         root = File.realpath(destination_root)
         path = File.realpath(gem_root)
         return path.delete_prefix("#{root}/") if path.start_with?("#{root}/")
         installed = Gem.path.any? { |dir| (real = (File.realpath(dir) rescue nil)) && path.start_with?("#{real}/") }
-        installed ? nil : Pathname.new(path).relative_path_from(Pathname.new(root)).to_s
+        return nil if installed
+        File.dirname(path) == File.dirname(root) ? "../#{File.basename(path)}" : path
       end
 
       def vite_json = (exist?('config/vite.json') ? JSON.parse(read('config/vite.json')) : {})

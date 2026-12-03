@@ -297,4 +297,6 @@ the app.
 | Client changes don't show up | add the gem's `frontend/**/*` to `watchAdditionalPaths` in `config/vite.json` |
 | Single sign-on says it failed | the server can't reach the issuer URL, the redirect URI registered with the provider differs from the one used, or the scope asks for something the provider doesn't offer; details in `config.logger` (debug) |
 | Single sign-on says no account uses this login | no user has the email in the claim used: check `sso_email_claim`, or allow `sso_signup` |
+| The app's tests fail with `relation "admin.users" does not exist` | the test database was built from `db/schema.rb`, which leaves out the `admin` schema: set `config.active_record.schema_format = :sql`, run `bin/rails db:schema:dump` and delete `db/schema.rb` |
+| curl gets 404 at a scaffold URL, or 401 instead of the sign-in page | send `-H 'Accept: text/html'` as a browser does (the page shell and the redirect are for HTML requests); a POST also needs `-H 'Origin: https://your.site'` (else 403) |
 | Labels show as `:activerecord.attributes...` | the key is missing in every locale: add it to a locale file or translate it on the Translations screen |
