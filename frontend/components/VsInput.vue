@@ -10,6 +10,7 @@
   const VsInputDate = { extends: VsInputDatetime, kind: 'date' }
   const VsInputTime = { extends: VsInputDatetime, kind: 'time' }
   import VsInputDecimal from './inputs/VsInputDecimal.vue'
+  import VsInputDuration from './inputs/VsInputDuration.vue'
   import VsInputInteger from './inputs/VsInputInteger.vue'
   import VsInputOTP from './inputs/VsInputOTP.vue'
   import VsInputPassword from './inputs/VsInputPassword.vue'
@@ -27,6 +28,7 @@
       'vs-input-datetime': VsInputDatetime,
       'vs-input-time': VsInputTime,
       'vs-input-decimal': VsInputDecimal,
+      'vs-input-duration': VsInputDuration,
       'vs-input-integer': VsInputInteger,
       'vs-input-otp': VsInputOTP,
       'vs-input-password': VsInputPassword,

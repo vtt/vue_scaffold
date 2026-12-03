@@ -639,7 +639,8 @@ columns: {
 | `:integer`, `:decimal` | numbers |
 | `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type. A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
 | `:checkbox` | booleans |
-| `:select` | a choice list (default for `belongs_to`) |
+| `:select` | a choice list (default for `belongs_to` and Rails enums) |
+| `:duration` | hours, minutes and seconds boxes, for a number of seconds (default for `interval` columns; set it on an integer column that holds seconds) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
 | `:array` | a list, one field per item with − to remove it, + (or Enter) to add one, and a grip to drag it to another place (mouse or touch) (default for PostgreSQL array columns; number fields for integer and decimal arrays) |
@@ -648,6 +649,24 @@ An array column is saved as the list of its items, blank ones dropped (a
 single string sent by an API client is a list of one). Lists and the
 Properties view show the items as tags; the column is searched as text, its
 items joined by spaces.
+
+**Rails enums** (`enum :status, { draft: 0, active: 1 }`) are selects of
+their keys, in forms and the search, labeled by the translation
+`activerecord.attributes.<model>.<enum plural>.<key>` (`statuses.draft`) or
+the key humanized. Values go in and out as keys, as Rails gives them.
+
+**Durations.** A `:duration` input sends seconds; an `interval` column takes
+them as they are and sends its value back in seconds. Lists show `1:30:00`.
+
+**Formats.** Network addresses (`inet`, `cidr`), MAC addresses (`macaddr`)
+and UUIDs (`uuid`) are checked as typed and again on save, with a message
+under the field for a value that is not one (`192.168.1.500`, a `cidr` with
+host bits like `10.0.0.5/8`). Three options do the same for string columns:
+`url: true` (an http or https address, opened in a new tab from lists),
+`tel: true` (a phone number, a `tel:` link in lists) and `color: true` (the
+browser's color picker, `#rrggbb`, shown with a swatch). A save with a value
+that does not fit is refused (406) with the messages by column, as
+validation errors are.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates and times get ranges, and
@@ -663,6 +682,7 @@ seconds boxes: `1:30:00` finds 5400.
 | --- | --- |
 | `select: { 'a' => 'Apple', 'b' => :banana }` | choices for a select (`value => label`; Symbol labels are translated) |
 | `email: true` | validates an email address |
+| `url: true`, `tel: true`, `color: true` | a web address, phone number or color: the matching browser input, checked as typed and on save, shown as a link or with a swatch |
 | `minlength:`, `minimum:`, `maximum:`, `precision:` | length and number limits |
 | `match: :password` | must equal another field (password confirmation) |
 | `placeholder:` | input placeholder (default: translation `placeholders.<model>.<column>`) |

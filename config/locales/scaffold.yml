@@ -57,6 +57,14 @@ en:
       connection_body: The connection to the server cannot be reached at the moment.  Please check your Internet connection or try again later.
       delete: DELETE ERROR
       file_upload_title: File upload error
+      formats:
+        cidr: Not a network address (e.g. 192.168.1.0/24, with no host bits)
+        color: Not a color (e.g. #1a2b3c)
+        inet: Not an IP address (e.g. 192.168.1.5 or 2001:db8::1)
+        macaddr: Not a MAC address (e.g. 08:00:2b:01:02:03)
+        tel: Not a phone number
+        url: Not a web address (http:// or https://)
+        uuid: Not a UUID (e.g. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: Uploaded file is not a valid text file
       file_upload_not_utf8: Uploaded file must be UTF-8 encoding compatible
       not_found: NOT FOUND

@@ -12,6 +12,7 @@
           "value": "<uuid:1>",
           "ui": "string",
           "options": {
+            "format": "uuid",
             "readonly": true
           }
         },
@@ -57,7 +58,7 @@
         {
           "column": "translations",
           "label": "Translations",
-          "value": 374,
+          "value": 381,
           "ui": "string",
           "options": {
             "readonly": true

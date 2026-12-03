@@ -307,6 +307,21 @@ module VueScaffold
               config['columns'][k]['search_ui'] ||= :string
               (config['columns'][k]['options'] ||= {})['array_of'] ||= %i[integer bigint].include?(v.type) ? 'integer' : (%i[float decimal].include?(v.type) ? 'decimal' : 'string')
             end
+            column_options = -> { config['columns'][k]['options'] ||= {} } # created only when something goes in
+            if (enum = model.defined_enums[k]) && !config['columns'][k].key?('form_ui')
+              # a Rails enum: a select of its keys (what the attribute reads
+              # and takes), labeled by activerecord.attributes.<model>.<attrs>.<key>
+              config['columns'][k]['form_ui'] = :select
+              config['columns'][k]['search_ui'] ||= :select
+              column_options.call['select'] ||= enum.keys.to_h { |key| [ key, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{key}", default: key.humanize) ] }
+            elsif v.type == :interval && !config['columns'][k].key?('form_ui')
+              # an interval: hours, minutes and seconds; searched in seconds
+              config['columns'][k]['form_ui'] = :duration
+              config['columns'][k]['search_ui'] ||= :duration
+              config['columns'][k]['search_sql'] = "EXTRACT(EPOCH FROM #{model.table_name}.#{k})" if config['columns'][k]['search_sql'] == "#{model.table_name}.#{k}"
+            end
+            # values with a format of their own: checked as typed and on save
+            column_options.call['format'] ||= v.type.to_s if %i[inet cidr macaddr uuid].include?(v.type) && !v.array
             unless config['columns'][k].key?('form_ui')
               config['columns'][k]['form_ui'] = case v.type
               when :float, :decimal

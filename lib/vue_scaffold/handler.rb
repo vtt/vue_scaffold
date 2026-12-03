@@ -173,6 +173,8 @@ module VueScaffold
             next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
             next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k) || @config['columns'][k]['search_sql'].blank?
             searched = search_joins(searched, k)
+            enum = @model.defined_enums[k] if @model.respond_to?(:defined_enums)
+            v = v.merge('value1' => enum[v['value1']].to_s) if enum&.key?(v['value1'].to_s) # an enum's key: the value stored
             searched = search_condition(searched, search_sql_for(k), v, @config['columns'][k]['search_ui'].to_s)
             searching = true
           end
@@ -373,6 +375,7 @@ module VueScaffold
         authorized_params << k
       end
       authorized_params = permitted_params(authorized_params)
+      return format_refused(authorized_params) if format_errors(authorized_params).any?
       record = @model.new(authorized_params)
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
@@ -443,6 +446,7 @@ module VueScaffold
           authorized_params << k
         end
         update_data = permitted_params(authorized_params)
+        return format_refused(update_data) if format_errors(update_data).any?
         begin
           @record.assign_attributes(update_data)
           # post-change authorization check
@@ -480,6 +484,7 @@ module VueScaffold
           authorized_params << k
         end
         batch_update_data = permitted_params(authorized_params)
+        return format_refused(batch_update_data) if format_errors(batch_update_data).any?
         errors = []
         count = 0
         params['_batch_'].each do |hash|
@@ -797,6 +802,34 @@ module VueScaffold
     end
 
     private
+
+    # Values with a format of their own (a column's options: format inet,
+    # cidr, macaddr or uuid, from its type; url, color, tel): column =>
+    # [message] for those that don't fit. Rails would drop a bad IP or UUID
+    # (nil) or the database refuse it; this says why instead.
+    FORMAT_CHECKS = {
+      'inet' => ->(v) { (IPAddr.new(v) rescue nil).present? },
+      'cidr' => ->(v) { ip = (IPAddr.new(v) rescue nil); ip.present? && ip.to_s == (IPAddr.new(v.split('/').first) rescue nil).to_s }, # no host bits
+      'macaddr' => ->(v) { v.match?(/\A\h{2}([:-]?\h{2}){5}\z|\A\h{4}\.\h{4}\.\h{4}\z/) },
+      'uuid' => ->(v) { v.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/) },
+      'url' => ->(v) { uri = (URI.parse(v) rescue nil); uri.is_a?(URI::HTTP) && uri.host.present? },
+      'color' => ->(v) { v.match?(/\A#\h{6}\z/) },
+      'tel' => ->(v) { v.match?(/\A\+?[\d\s().\/-]{3,}\z/) }
+    }.freeze
+
+    def format_errors(values)
+      @format_errors = values.to_h.each_with_object({}) do |(col, value), errors|
+        options = @config.dig('columns', col.to_s, 'options') || {}
+        format = options['format'] || %w[url color tel].find { |f| options[f] }
+        next if format.nil? || value.blank? || !FORMAT_CHECKS.key?(format)
+        errors[col.to_s] = [ I18n.t("scaffold.errors.formats.#{format}") ] unless FORMAT_CHECKS[format].call(value.to_s.strip)
+      end
+    end
+
+    def format_refused(_values)
+      @json['errors'] = @format_errors
+      respond(@json, :not_acceptable)
+    end
 
     # The values of these columns, permitted. An array column takes a list
     # (the form's list editor); blank items are dropped and a single string

@@ -55,6 +55,13 @@ The first release.
 - **Dates and times** use the browser's own pickers in forms (date, time,
   or date and time by column type); date-times are picked, shown and
   searched in the user's local time, dates and times of day never shifted.
+- **More column types.** Rails enums are selects of their keys (labels from
+  translations). `interval` columns, and integer columns set to `form_ui:
+  :duration`, are edited in hours, minutes and seconds and saved as seconds.
+  `inet`, `cidr`, `macaddr` and `uuid` values, and string columns with
+  `url: true`, `tel: true` or `color: true`, are checked as typed and on
+  save; web addresses and phone numbers are links in lists, colors have a
+  swatch.
 - **Array columns** (PostgreSQL arrays) get a list editor in forms, one
   field per item, reordered by dragging (mouse or touch), and show as tags.
 - **Sorting by several columns on touch screens.** A sort menu (the phone
