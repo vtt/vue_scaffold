@@ -18,6 +18,7 @@ class CreateGadgets < ActiveRecord::Migration[8.1]
       t.string :color                            # options color
       t.binary :contract                         # a file (bytea); its name, type and size in __vs_data__
       t.text :photo                              # a file in base64 (form_ui :file)
+      t.jsonb :settings                          # listed: a JSON editor
       t.integer :lock_version, null: false, default: 0
       t.timestamps
     end

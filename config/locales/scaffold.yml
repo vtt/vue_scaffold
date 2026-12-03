@@ -96,6 +96,7 @@ en:
       file_upload_not_plain_text: Uploaded file is not a valid text file
       file_upload_not_utf8: Uploaded file must be UTF-8 encoding compatible
       not_found: NOT FOUND
+      json: Not valid JSON
       not_saved: Not saved
       stale_record: STALE RECORD
       unauthorized: UNAUTHORIZED

@@ -12,6 +12,7 @@
   import VsOutputDuration from './outputs/VsOutputDuration.vue'
   import VsOutputFile from './outputs/VsOutputFile.vue'
   import VsOutputDecimal from './outputs/VsOutputDecimal.vue'
+  import VsOutputJson from './outputs/VsOutputJson.vue'
   import VsOutputRange from './outputs/VsOutputRange.vue'
   import VsOutputSelect from './outputs/VsOutputSelect.vue'
   import VsOutputString from './outputs/VsOutputString.vue'
@@ -24,6 +25,7 @@
       'vs-output-datetime': VsOutputDatetime,
       'vs-output-time': VsOutputTime,
       'vs-output-decimal': VsOutputDecimal,
+      'vs-output-json': VsOutputJson,
       'vs-output-duration': VsOutputDuration,
       'vs-output-file': VsOutputFile,
       'vs-output-range': VsOutputRange,

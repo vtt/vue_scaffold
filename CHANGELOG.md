@@ -64,6 +64,13 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **JSON editor.** A `json`/`jsonb` column listed in the config gets
+  `form_ui: :json`: pretty-printed text checked as typed, parsed on save
+  (invalid JSON refused), compact in lists, searched as its text. Still
+  left out of default forms.
+- **Search for ranges, arrays and files.** Ranges: contains a value,
+  overlaps a span. Arrays: has an item (of its type), or text in its items.
+  Files: has a file, or none.
 - **Limits from the schema.** `varchar(n)` lengths, `decimal(p,s)` digits
   and integer types' ranges are input limits, checked as typed and on save
   (with `maxlength`/`minimum`/`maximum` options), never a database error.

@@ -645,6 +645,7 @@ columns: {
 | `:password` | password with confirmation (`options: { match: :password }`) |
 | `:otp` | one-time code |
 | `:array` | a list, one field per item with − to remove it, + (or Enter) to add one, and a grip to drag it to another place (mouse or touch) (default for PostgreSQL array columns). Each item gets its type's input: numbers, the date, time or date-time picker, a select of a PostgreSQL enum's values, or text checked against its format (`inet[]`, `uuid[]`, ...) and length |
+| `:json` | JSON text, pretty-printed and checked as typed, parsed on save ("Not valid JSON" refused); lists show it compact (default for `json` and `jsonb` columns listed in the config; they are left out of default forms) |
 | `:range` | from and to, of numbers, dates or date-times; either left blank is open (default for `int4range`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`) |
 
 An array column is saved as the list of its items, blank ones dropped (a
@@ -700,8 +701,10 @@ one is dropped.
 **Custom types.** `jsonb`, `json`, `hstore`, `tsvector` and the geometric
 types (`point`, `line`, `lseg`, `box`, `path`, `polygon`, `circle`) hold
 structures or computed values: they are left out of default lists and forms.
-List one in the config and give it its input with [column
-hooks](#column-hooks-computed-values-and-custom-inputs).
+A `json` or `jsonb` column listed in the config gets the JSON editor
+(`form_ui: :json`, searched as its text); for any of them, a [column
+hook](#column-hooks-computed-values-and-custom-inputs) gives an input of
+your own.
 
 **Durations.** A `:duration` input sends seconds; an `interval` column takes
 them as they are and sends its value back in seconds. Lists show `1:30:00`.

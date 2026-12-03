@@ -88,14 +88,14 @@
             "options": {}
           },
           "data": {
+            "ui": "string",
             "css_class": "vs-center",
             "array": false,
             "required": true,
             "sortable": true,
             "search_ui": "string",
             "label": "Data",
-            "options": {},
-            "ui": "string"
+            "options": {}
           },
           "operator": {
             "array": false,

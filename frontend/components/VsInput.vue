@@ -13,6 +13,7 @@
   import VsInputDuration from './inputs/VsInputDuration.vue'
   import VsInputFile from './inputs/VsInputFile.vue'
   import VsInputInteger from './inputs/VsInputInteger.vue'
+  import VsInputJson from './inputs/VsInputJson.vue'
   import VsInputOTP from './inputs/VsInputOTP.vue'
   import VsInputPassword from './inputs/VsInputPassword.vue'
   import VsInputRange from './inputs/VsInputRange.vue'
@@ -33,6 +34,7 @@
       'vs-input-duration': VsInputDuration,
       'vs-input-file': VsInputFile,
       'vs-input-integer': VsInputInteger,
+      'vs-input-json': VsInputJson,
       'vs-input-otp': VsInputOTP,
       'vs-input-password': VsInputPassword,
       'vs-input-range': VsInputRange,

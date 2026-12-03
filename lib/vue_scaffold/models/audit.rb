@@ -268,7 +268,7 @@ module VueScaffold::Models::Audit
             search_ui: :select
           },
           children: { css_class: '', search_sql: 'audits.message', show_nested_column: true },
-          data: { css_class: 'vs-center', search_sql: 'audits.item_type', sort_sql: 'audits.item_type' }
+          data: { ui: :string, css_class: 'vs-center', search_sql: 'audits.item_type', sort_sql: 'audits.item_type' } # (its hook shows the model's name)
         },
         includes: [ :children ],
         search: { text: [ :operator, :event, :message, :item_type ]  },

@@ -460,10 +460,13 @@ module VueScaffold
                 :checkbox
               when :text
                 :text
+              when :json, :jsonb # (left out of default forms: listed, a JSON editor)
+                :json
               else
                 :string
               end
             end
+            config['columns'][k]['search_ui'] ||= :string if config['columns'][k]['form_ui'].to_s == 'json' # its text
             config['columns'][k]['search_ui'] = config['columns'][k]['form_ui'] unless config['columns'][k].key?('search_ui')
             # number inputs search with number operators (between, =, >, ...)
             config['columns'][k]['search_ui'] = :number if %w[integer decimal].include?(config['columns'][k]['search_ui'].to_s)
@@ -694,7 +697,7 @@ module VueScaffold
             unless config['batch'].key?('columns')
               cols = []
               config['update']['columns'].each do |col|
-                cols << col unless config['columns'][col]['unique'] || config['columns'][col].key?('association') || config['columns'][col]['form_ui'].to_s == 'file'
+                cols << col unless config['columns'][col]['unique'] || config['columns'][col].key?('association') || %w[file json].include?(config['columns'][col]['form_ui'].to_s)
               end
               config['batch']['columns'] = cols
             end

@@ -11,7 +11,7 @@ class Gadget < ApplicationRecord
   def to_label = name
 
   def self.vs_config
-    all = [ :name, :status, :size, :estimate, :spent, :address, :network, :mac, :token, :website, :phone, :color, :contract, :photo ]
+    all = [ :name, :status, :size, :estimate, :spent, :address, :network, :mac, :token, :website, :phone, :color, :contract, :photo, :settings ]
     {
       list: { columns: all },
       create: { columns: all },

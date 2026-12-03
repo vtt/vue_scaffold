@@ -433,10 +433,12 @@ module VueScaffold
         authorized_params << k
       end
       uploads = file_uploads(authorized_params)
-      authorized_params = permitted_params(authorized_params - uploads.keys)
+      documents = json_documents(authorized_params)
+      authorized_params = permitted_params(authorized_params - uploads.keys - documents.keys)
       return format_refused(authorized_params) if format_errors(authorized_params, uploads, creating: true).any?
       record = @model.new(authorized_params)
       uploads.each { |col, upload| VueScaffold::Attachments.assign(record, col, upload) }
+      documents.each { |col, document| record[col] = document }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
       if safe_save(record)
@@ -506,11 +508,13 @@ module VueScaffold
           authorized_params << k
         end
         uploads = file_uploads(authorized_params)
-        update_data = permitted_params(authorized_params - uploads.keys)
+        documents = json_documents(authorized_params)
+        update_data = permitted_params(authorized_params - uploads.keys - documents.keys)
         return format_refused(update_data) if format_errors(update_data, uploads).any?
         begin
           @record.assign_attributes(update_data)
           uploads.each { |col, upload| VueScaffold::Attachments.assign(@record, col, upload) }
+          documents.each { |col, document| @record[col] = document }
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
           return unauthorized if unreadable_parent?(@record)
@@ -1059,6 +1063,22 @@ module VueScaffold
       model ? VueScaffold.human_model_name(model, count: 2).downcase : table.humanize(capitalize: false)
     end
 
+    # The JSON columns (form_ui :json) among these parameters, parsed: the
+    # editor sends the text (an API may send the value itself); text that
+    # is not JSON is an error (format_errors)
+    def json_documents(keys)
+      @value_errors ||= {}
+      keys.map(&:to_s).select { |k| @config.dig('columns', k, 'form_ui').to_s == 'json' }.each_with_object({}) do |k, documents|
+        value = params[k]
+        value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
+        if value.is_a?(String)
+          next documents[k] = nil if value.strip.empty?
+          value = JSON.parse(value) rescue (next @value_errors[k] = [ I18n.t('scaffold.errors.json') ])
+        end
+        documents[k] = value
+      end
+    end
+
     # The file columns among these parameters, as uploads (VueScaffold::Attachments.upload)
     def file_uploads(keys)
       files = VueScaffold::Attachments.columns(@model)
@@ -1077,7 +1097,7 @@ module VueScaffold
     def permitted_params(keys)
       keys = keys.reject { |k| @config.dig('columns', k.to_s, 'generated') } # computed by the database
       # ranges: from a form's { from, to, exclusive } to PostgreSQL's text
-      @value_errors = {}
+      @value_errors ||= {} # (json_documents may have some already)
       keys.each do |k|
         options = @config.dig('columns', k.to_s, 'options') || {}
         next unless options['range_of'] && params.key?(k)
