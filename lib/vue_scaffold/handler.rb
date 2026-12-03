@@ -337,8 +337,11 @@ module VueScaffold
       col = params['column'].to_s
       return halt(:not_found) unless @record && VueScaffold::Attachments.column?(@model, col) && !@model.vs_secret_columns.include?(col)
       return attachment_change(col) unless @verb == 'GET'
-      return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'read')
-      return unauthorized if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
+      # as the record's Properties: the model's rules (public, admins only
+      # without rules), the record's, the column's (the model's and the record's)
+      return halt(:not_found) unless attachment_reachable?(col, %w[list show create update])
+      return unauthorized unless @model.show_authorized_for?(@user, @record, { nesting: @nesting })
+      return unauthorized unless attachment_column_allowed?(col, 'read')
       data = VueScaffold::Attachments.bytes(@record, col)
       return halt(:not_found) unless data
       info = VueScaffold::Attachments.info(@record, col)
@@ -346,9 +349,12 @@ module VueScaffold
     end
 
     def attachment_change(col)
-      return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
-      return unauthorized if @model.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'update', col)
-      upload = @verb == 'DELETE' ? :remove : VueScaffold::Attachments.upload(params['file'])
+      # as an edit: a column of the update form (or options http: true), the
+      # model's, the record's and the column's rules
+      return halt(:not_found) unless attachment_reachable?(col, %w[update])
+      return unauthorized unless @model.update_authorized_for?(@user, @record, { nesting: @nesting })
+      return unauthorized unless attachment_column_allowed?(col, 'update')
+      upload = @verb == 'DELETE' ? :remove : VueScaffold::Attachments.upload(params['file'], max: VueScaffold::Attachments.max_size(@model, col))
       upload = :missing if upload == :keep || (upload == :remove && @verb != 'DELETE') # an upload without a file
       return format_refused(nil) if format_errors({}, { col => upload }).any?
       if params['lock_version'].present? && @record.respond_to?(:lock_version) && @record.lock_version != params['lock_version'].to_i
@@ -363,6 +369,19 @@ module VueScaffold
       end
     rescue ActiveRecord::StaleObjectError
       respond({ 'lock_version' => @record.reload.lock_version, 'errors' => { col => [ I18n.t('scaffold.errors.files.changed') ] } }, :conflict)
+    end
+
+    # A file column the HTTP endpoint serves: one these screens show (for a
+    # change, the update form), or declared for it with options http: true
+    # (a file only the app's own pages or programs handle)
+    def attachment_reachable?(col, screens)
+      return true if @config.dig('columns', col, 'options', 'http')
+      screens.any? { |k| (@config.dig(k, 'columns') || []).map(&:to_s).include?(col) }
+    end
+
+    def attachment_column_allowed?(col, permission)
+      return true unless @model.respond_to?(:authorized_column_for?)
+      @model.authorized_column_for?(@user, permission, col) && (!@record.respond_to?(:authorized_column_for?) || @record.authorized_column_for?(@user, permission, col))
     end
 
     def action_new
@@ -514,6 +533,7 @@ module VueScaffold
         end
       elsif params['_batch_'].is_a?(Array) # batch update
         @config['batch']['columns'].each do |col|
+          next if VueScaffold::Attachments.column?(@model, col) # (files go through uploads, never a batch)
           assoc = @model.reflections[col]
           if assoc && assoc.macro == :belongs_to
             valid_columns << assoc.foreign_key
@@ -880,7 +900,8 @@ module VueScaffold
         next if @format_errors.key?(col.to_s)
         options = @config.dig('columns', col.to_s, 'options') || {}
         next if options['range_of'] # (checked as it was read: permitted_params)
-        message = Array(value.is_a?(Array) ? value : [ value ]).lazy.filter_map { |item| item_error(options, item) }.first
+        numeric = %i[integer bigint decimal float].include?(@model.columns_hash[col.to_s]&.type)
+        message = Array(value.is_a?(Array) ? value : [ value ]).lazy.filter_map { |item| item_error(options, item, numeric: numeric) }.first
         @format_errors[col.to_s] = [ message ] if message
       end
       # files: too large, of a type not accepted, or missing where required
@@ -892,10 +913,15 @@ module VueScaffold
       @format_errors
     end
 
-    def item_error(options, item)
+    # A number written to be huge ("1e3000000000"): parsed at once, but
+    # formatting it (to save it) would build a string of that many digits
+    def huge_number?(text) = text.length > 100 || text.match?(/e\s*[+-]?\d{4,}/i)
+
+    def item_error(options, item, numeric: false)
       return nil if item.nil? || item.is_a?(Hash) || item.is_a?(Array)
       text = item.to_s.strip
       return nil if text.empty?
+      return I18n.t('scaffold.errors.limits.not_a_number') if numeric && huge_number?(text)
       format = options['format'] || %w[url color tel].find { |f| options[f] }
       if format && FORMAT_CHECKS.key?(format) && !FORMAT_CHECKS[format].call(text, options)
         key = format == 'bit_varying' && options['bit_length'].nil? ? 'bits' : format
@@ -930,6 +956,7 @@ module VueScaffold
       kind = options['range_of'].to_s
       bounds = value.values_at('from', 'to').map { |b| b.to_s.strip.presence }
       return [ nil, nil ] if bounds.all?(&:nil?)
+      return [ nil, I18n.t('scaffold.errors.ranges.not_a_number') ] if %w[integer decimal].include?(kind) && bounds.compact.any? { |b| huge_number?(b) }
       parsed = bounds.map do |b|
         next nil if b.nil?
         case kind
@@ -1005,8 +1032,13 @@ module VueScaffold
         elsif defined?(PG::ExclusionViolation) && pg.is_a?(PG::ExclusionViolation)
           add.(columns, I18n.t('scaffold.errors.constraints.exclusion'))
         else
-          reason = (field.(PG::Result::PG_DIAG_MESSAGE_PRIMARY) || error.message.lines.first).to_s.sub(/\A[A-Z]\w+::\w+: /, '').strip
-          add.([ field.(PG::Result::PG_DIAG_COLUMN_NAME) ].compact, I18n.t('scaffold.errors.constraints.refused', reason: reason))
+          # the database's own words only where they are about the data (a
+          # value it cannot take, a rule, a trigger's message); never others
+          # (a permission, a missing function: the app's, not the user's)
+          sqlstate = field.(PG::Result::PG_DIAG_SQLSTATE).to_s
+          reason = (field.(PG::Result::PG_DIAG_MESSAGE_PRIMARY) || '').to_s.strip
+          message = sqlstate.match?(/\A(22|23|P0001)/) && reason.present? ? I18n.t('scaffold.errors.constraints.refused', reason: reason) : I18n.t('scaffold.errors.constraints.refused_generic')
+          add.([ field.(PG::Result::PG_DIAG_COLUMN_NAME) ].compact, message)
         end
       end
     end
@@ -1030,7 +1062,7 @@ module VueScaffold
     # The file columns among these parameters, as uploads (VueScaffold::Attachments.upload)
     def file_uploads(keys)
       files = VueScaffold::Attachments.columns(@model)
-      keys.map(&:to_s).select { |k| files.key?(k) }.to_h { |k| [ k, VueScaffold::Attachments.upload(params[k]) ] }
+      keys.map(&:to_s).select { |k| files.key?(k) }.to_h { |k| [ k, VueScaffold::Attachments.upload(params[k], max: files[k]['max_size'].to_i.nonzero?) ] }
     end
 
     def format_refused(_values)

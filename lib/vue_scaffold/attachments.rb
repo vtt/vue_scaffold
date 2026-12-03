@@ -132,6 +132,15 @@ module VueScaffold::Attachments
 
   def column?(model, col) = columns(model).key?(col.to_s)
 
+  def max_size(model, col) = columns(model).dig(col.to_s, 'max_size').to_i.nonzero?
+
+  # The most a request carrying one file of the column may weigh: the file
+  # in base64 (a third larger) and room for the rest of the form
+  def request_limit(model, col)
+    max = max_size(model, col) || VueScaffold.config.attachment_max_size.to_i
+    (max * 4 / 3) + 256 * 1024
+  end
+
   # Whether the model may have file columns, from its schema and vs_config
   # alone (asked while its config is being built: never from that config).
   def any?(model)
@@ -275,8 +284,11 @@ module VueScaffold::Attachments
   # An upload: a form's { 'filename', 'content_type', 'data' } (base64), or
   # a file of a multipart request (ActionDispatch::Http::UploadedFile).
   # :keep for the value the form was given (no data), :remove for null or ''.
-  def upload(value)
+  # With max: (bytes) a file larger is :too_large before it is read or
+  # decoded.
+  def upload(value, max: nil)
     if value.respond_to?(:read) && value.respond_to?(:original_filename) # an uploaded file
+      return :too_large if max && value.respond_to?(:size) && value.size.to_i > max
       value.rewind if value.respond_to?(:rewind)
       return { 'filename' => File.basename(value.original_filename.to_s.tr('\\', '/')).first(255).presence, 'bytes' => value.read.to_s.b }
     end
@@ -284,6 +296,7 @@ module VueScaffold::Attachments
     return :remove if value.nil? || value == ''
     return :keep unless value.is_a?(Hash) && value.key?('data')
     data = value['data'].to_s.sub(/\Adata:[^,]*,/, '') # a data URL's header, if sent
+    return :too_large if max && (data.length * 3 / 4) - 2 > max # (its size from its length: never decoded)
     bytes = Base64.strict_decode64(data) rescue nil
     return :invalid unless bytes
     { 'filename' => File.basename(value['filename'].to_s.tr('\\', '/')).first(255).presence, 'bytes' => bytes }
@@ -293,9 +306,10 @@ module VueScaffold::Attachments
   def refusal(model, col, upload)
     return I18n.t('scaffold.errors.files.invalid') if upload == :invalid
     return I18n.t('scaffold.errors.files.missing') if upload == :missing
-    return nil unless upload.is_a?(Hash)
     settings = columns(model)[col]
     max = settings['max_size'].to_i
+    return I18n.t('scaffold.errors.files.too_large', size: ActiveSupport::NumberHelper.number_to_human_size(max)) if upload == :too_large
+    return nil unless upload.is_a?(Hash)
     return I18n.t('scaffold.errors.files.too_large', size: ActiveSupport::NumberHelper.number_to_human_size(max)) if max.positive? && upload['bytes'].bytesize > max
     accept = settings['accept'].to_s.split(',').map(&:strip).reject(&:empty?)
     if accept.any? && !accepted?(accept, upload['filename'], detect(upload['bytes'], upload['filename']))

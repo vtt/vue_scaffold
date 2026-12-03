@@ -65,6 +65,7 @@ en:
         in_use: 'It is still used by %{what}'
         missing: Does not exist (it may have been deleted)
         refused: 'The database refused it: %{reason}'
+        refused_generic: The database refused it
       files:
         changed: The record was changed in the meantime; reload it and try again
         invalid: The file did not arrive whole; choose it again

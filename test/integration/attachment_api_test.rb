@@ -174,6 +174,78 @@ class AttachmentApiTest < ScaffoldTestCase
     assert_nil VueScaffold::Attachments.url(Project.new, :brief, public: true) # no record, no file: no public link
   end
 
+  test "a model with no rules (site admins only) keeps its files to site admins" do
+    vault = Vault.create!(name: 'Keys')
+    VueScaffold::Attachments.assign(vault, :document, { 'filename' => 'keys.pdf', 'bytes' => PDF })
+    vault.save!
+    url = VueScaffold::Attachments.url(vault, :document)
+    get url
+    assert_not_equal 200, response.status # a visitor
+    post url, params: { file: pdf('mine.pdf') }
+    assert_not_equal 200, response.status
+    sign_in(data.member)
+    get url
+    assert_response :forbidden
+    delete url
+    assert_response :forbidden
+    assert_equal PDF, vault.reload.document
+    as(data.admin)
+    get url
+    assert_equal PDF, response.body.b
+  end
+
+  test 'a file column on no screen is served only when declared (options http: true); column rules apply' do
+    sign_in(data.admin)
+    post path, params: { file: pdf } # Project#brief: http: true
+    assert_response :ok
+    Project.singleton_class.alias_method(:vs_original_config, :vs_config)
+    plain = Project.vs_config.deep_stringify_keys.tap { |c| c['columns'].delete('brief') }
+    Project.define_singleton_method(:vs_config) { plain }
+    VueScaffold::Model.clear_configs
+    get path
+    assert_response :not_found # not on a screen, not declared: not reachable
+    post path, params: { file: pdf }
+    assert_response :not_found
+  ensure
+    Project.singleton_class.alias_method(:vs_config, :vs_original_config) if Project.singleton_class.method_defined?(:vs_original_config)
+    VueScaffold::Model.clear_configs
+  end
+
+  test "the model's column rules apply to files too" do
+    sign_in(data.admin)
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'brief.pdf', 'bytes' => PDF })
+    project.save!
+    Project.define_singleton_method(:authorized_column_for?) { |_user, _permission, column| column.to_s != 'brief' }
+    get path
+    assert_response :forbidden
+    post path, params: { file: pdf('other.pdf') }
+    assert_response :forbidden
+  ensure
+    Project.singleton_class.remove_method(:authorized_column_for?) if Project.singleton_class.method_defined?(:authorized_column_for?, false)
+  end
+
+  test 'an upload larger than the column takes is refused before it is read (413), and before it is decoded' do
+    sign_in(data.admin)
+    limit = VueScaffold::Attachments.request_limit(Project, 'brief')
+    post path, params: { file: pdf }, headers: { 'CONTENT_LENGTH' => (limit + 1).to_s }
+    assert_equal 413, response.status
+    assert_match(/The file is too large/, response.parsed_body.dig('errors', 'brief', 0))
+    huge = { 'filename' => 'big.pdf', 'data' => 'A' * ((10.megabytes * 4 / 3) + 1000) }
+    assert_equal :too_large, VueScaffold::Attachments.upload(huge, max: 10.megabytes) # by its length
+    big_file = Rack::Test::UploadedFile.new(StringIO.new('x' * 2048), 'application/pdf', original_filename: 'big.pdf')
+    assert_equal :too_large, VueScaffold::Attachments.upload(big_file, max: 1024) # by its size, unread
+  end
+
+  test 'the audit trail keeps no public link secrets' do
+    sign_in(data.admin)
+    post path, params: { file: pdf }
+    VueScaffold::Attachments.url(project.reload, :brief, public: true)
+    project.update!(name: 'Apollo II')
+    entry = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id, event: 'updated').order(:created_at).last
+    assert_equal 'brief.pdf', entry.data.dig('attributes', '__vs_data__', 'files', 'brief', 'filename')
+    assert_nil entry.data.dig('attributes', '__vs_data__', 'files', 'brief', 'link_secret')
+  end
+
   test "Ruby helpers for the app's own code and views" do
     VueScaffold::Attachments.assign(project, :brief, pdf('plan.pdf')) # an uploaded file as it comes in params
     project.save!

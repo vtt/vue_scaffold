@@ -672,7 +672,8 @@ Ranges are searched as that text. The audit trail and exports keep them as
 that text too, so restores and imports read them back as they were.
 
 **Database rules.** What the database refuses comes back as a message, not
-a failure: a unique index ("has already been taken"), a foreign key to a
+a failure (in the database's own words only for a value or rule it refuses,
+or a trigger's `RAISE`; anything else reads "The database refused it"): a unique index ("has already been taken"), a foreign key to a
 row that doesn't exist ("Does not exist") or a delete of a row still used
 elsewhere ("It is still used by tasks"), a not-null column ("can't be
 blank"), a check constraint ("Not allowed (badges_points_check)") and an
@@ -776,12 +777,20 @@ route or renderer of its own for a record's files:
 - Signed in by the session (the site's own pages; state-changing requests
   pass `VueScaffold::OriginCheck`) or by an [API token](#authentication)
   (headers `Token-Login`, `Token-Key`, optional `Token-Operator`).
-- Checked like an edit: the record's `read` permission and the column's to
+- Checked like the screens: the model's rules (a public model: anyone; one
+  without rules: site admins), the record's `read` permission and the
+  column's (the model's and the record's `authorized_column_for?`) to
   download; `update` to change. A change runs the size and type checks,
   saves the record (audited, pushed to open screens) and answers JSON:
   `200 { "column", "file": { "filename", "content_type", "size", "url" } | null, "lock_version" }`,
   `406 { "errors": { "<column>": [ "..." ] } }`, `409` when a sent
-  `lock_version` is no longer the record's, or `403`/`404`.
+  `lock_version` is no longer the record's, `413` for a request larger than
+  a file of the column could make (refused before its body is read), or
+  `403`/`404`.
+- Only columns the screens show are served: downloads for a column of the
+  list, Properties or forms; changes for a column of the update form. A
+  file only the app's own pages or programs handle declares it:
+  `brief: { options: { http: true } }`.
 - A plain HTML form can send `redirect_to` (a path of this site): the answer
   is a redirect there, with `flash[:alert]` holding the messages of a
   refused change.

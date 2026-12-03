@@ -26,7 +26,7 @@ class Project < ApplicationRecord
       show: { columns: [ :id, :name, :description, :budget, :starts_on, :active, :tasks ] },
       create: { columns: [ :name, :description, :budget, :starts_on, :active ] },
       batch: { columns: [ :active, :budget ] },
-      columns: { tasks: { search_sql: 'tasks.name' } },
+      columns: { tasks: { search_sql: 'tasks.name' }, brief: { options: { http: true } } }, # brief: a file on no screen, for the HTTP API
       search: { columns: [ :name, :description, :budget, :starts_on, :active ], optional_columns: [ :tasks ] }
     }
   end

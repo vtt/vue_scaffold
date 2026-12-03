@@ -35,6 +35,8 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   around_action :vs_authenticate_api_token, if: :vs_token_request?
   skip_origin_check(if: :vs_token_request?) if respond_to?(:skip_origin_check)
   skip_forgery_protection(if: :vs_token_request?) if respond_to?(:skip_forgery_protection)
+  # an upload larger than the column takes is refused before it is read
+  prepend_before_action :refuse_oversized_upload, only: :change
 
   def show
     file = public_file # a public link's (an invalid or expired one: as without it)
@@ -62,6 +64,19 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   private
 
   def vs_token_request? = request.headers['Token-Login'].present?
+
+  # 413 for a body larger than a file of the column could make, from the
+  # request's declared length and the column in its query string: nothing
+  # of the body is read (or parsed) first
+  def refuse_oversized_upload
+    return if request.request_method == 'DELETE'
+    target = VueScaffold::Paths.resolve(request.path, request.request_method)
+    col = request.query_parameters['column'].to_s
+    return unless target&.action == 'attachment' && VueScaffold::Attachments.column?(target.model, col)
+    return if request.content_length.to_i <= VueScaffold::Attachments.request_limit(target.model, col)
+    size = ActiveSupport::NumberHelper.number_to_human_size(VueScaffold::Attachments.max_size(target.model, col) || VueScaffold.config.attachment_max_size)
+    render json: { 'errors' => { col => [ I18n.t('scaffold.errors.files.too_large', size: size) ] } }, status: :content_too_large
+  end
 
   # The file a public link's token gives: for the record and column it was
   # made for only, while it is a file column (and not a secret)

@@ -27,6 +27,8 @@ class ColumnLimitsTest < ScaffoldTestCase
     assert_equal [ 'At most 32,767' ], errors(rank: '40000')['rank']
     assert_equal [ 'Not a number' ], errors(points: 'many')['points']
     assert_equal 201, create(short_code: 'x' * 10, weight: '999.99', rank: '32767').status
+    assert_equal [ 'Not a number' ], errors(weight: '1e3000000000')['weight'] # (formatting it would build 3 GB)
+    assert_equal [ 'Not a number' ], errors(amounts: { from: '1e3000000000', to: '' })['amounts']
   end
 
   test 'typed array items: dates, date-times, an enum, inet; each item checked' do

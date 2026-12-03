@@ -64,6 +64,12 @@ class CreateGadgets < ActiveRecord::Migration[8.1]
       t.integer :lock_version, null: false, default: 0
     end
     add_index :badges, :name, unique: true
+    # scaffold :private with no rules: site admins only, its files too (AttachmentApiTest)
+    create_table :vaults, id: :uuid, default: -> { uuidv7 } do |t|
+      t.string :name, null: false
+      t.binary :document
+      t.integer :lock_version, null: false, default: 0
+    end
     execute 'ALTER TABLE badges ADD CONSTRAINT badges_window_excl EXCLUDE USING gist ("window" WITH &&)'
   end
 end

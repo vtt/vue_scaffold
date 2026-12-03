@@ -90,17 +90,26 @@ module VueScaffold::Auditable
   def vs_audit_attributes
     secrets = vs_audit_secrets
     values = secrets.empty? ? attributes : attributes.except(*secrets)
-    values.to_h { |column, value| [ column, VueScaffold::Attachments.json_value(self.class, column, value) ] } # (bytea, ranges)
+    values.to_h { |column, value| [ column, vs_audit_value_of(column, value) ] } # (bytea, ranges; no link secrets)
   end
 
   def vs_audit_changes
     secrets = vs_audit_secrets
     changes.to_h do |column, values|
-      secrets.include?(column) ? [ column, [ SECRET, SECRET ] ] : [ column, values.map { |v| VueScaffold::Attachments.json_value(self.class, column, v) } ]
+      secrets.include?(column) ? [ column, [ SECRET, SECRET ] ] : [ column, values.map { |v| vs_audit_value_of(column, v) } ]
     end
   end
 
   private
+
+  # a value as the trail keeps it: JSON-safe (bytea, ranges), and the
+  # files' public link secrets left out of __vs_data__
+  def vs_audit_value_of(column, value)
+    if column == COLUMN && value.is_a?(Hash) && value[VueScaffold::Attachments::META].is_a?(Hash)
+      return value.merge(VueScaffold::Attachments::META => VueScaffold::Attachments.meta_of(value))
+    end
+    VueScaffold::Attachments.json_value(self.class, column, value)
+  end
 
   def vs_audit_secrets = self.class.respond_to?(:vs_secret_columns) ? self.class.vs_secret_columns : []
 
