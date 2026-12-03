@@ -1,7 +1,9 @@
 # The column types with an input of their own, for the tests (public: no
-# permissions to set up; audited: files in the trail and the recycle bin).
+# permissions to set up; audited and serializable: files in the trail, the
+# recycle bin and exports).
 class Gadget < ApplicationRecord
   scaffold :public, :auditing
+  include VueScaffold::Serializable
 
   enum :status, { draft: 0, active: 1, retired: 2 }
   enum :size, { small: 's', large: 'l' }

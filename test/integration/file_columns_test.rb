@@ -1,8 +1,8 @@
 require 'test_helper'
 
-# File columns (VueScaffold::Attachments): a bytea column (Gadget#contract,
-# its name and type kept beside it) and a text column holding base64
-# (Gadget#photo). Forms send files over the socket; downloads are HTTP.
+# File columns (VueScaffold::Attachments): a bytea column (Gadget#contract)
+# and a text column holding base64 (Gadget#photo), their names, types and
+# sizes in __vs_data__. Forms send files over the socket; downloads are HTTP.
 class FileColumnsTest < ScaffoldTestCase
   PNG = Base64.decode64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==').b
   PDF = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n".b
@@ -13,29 +13,42 @@ class FileColumnsTest < ScaffoldTestCase
   def create(attrs) = scaffold(:post, '/en/gadgets', { name: 'Widget' }.merge(attrs))
   def update(gadget, attrs) = scaffold(:put, "/en/gadgets/#{gadget.id}", attrs.merge(lock_version: gadget.reload.lock_version))
   def row(gadget) = items(scaffold(:get, '/en/gadgets')).find { |i| i['id'] == gadget.id }
+  def meta(gadget, col) = gadget.reload.__vs_data__.dig('files', col)
   def form(gadget) = scaffold(:get, "/en/gadgets/#{gadget.id}/edit").body.dig('_panel_', 'components').to_h { |c| [ c['column'], c ] }
 
   test 'a bytea column is a file; a text column declared form_ui :file keeps it in base64' do
     columns = Gadget.vs_normalized_config['columns']
     assert_equal [ 'file', 'file' ], columns['contract'].values_at('form_ui', 'ui').map(&:to_s)
-    assert_equal({ 'storage' => 'binary', 'filename_column' => 'contract_filename', 'content_type_column' => 'contract_content_type', 'max_size' => 1.megabyte },
-                 columns['contract']['options'].slice('storage', 'filename_column', 'content_type_column', 'max_size'))
+    assert_equal({ 'storage' => 'binary', 'max_size' => 1.megabyte, 'accept' => '.pdf,image/*' }, columns['contract']['options'].slice('storage', 'max_size', 'accept'))
     assert_equal [ 'base64', 10.megabytes ], columns['photo']['options'].values_at('storage', 'max_size')
     assert_not columns['contract'].key?('search_sql')
     assert_not_includes Gadget.vs_normalized_config.dig('search', 'columns').map(&:to_s), 'contract'
     assert_not columns['photo']['sortable']
   end
 
-  test 'saves an upload with its name and type; lists show its size without loading it' do
+  test 'saves an upload with its name, type and size in __vs_data__; lists read them from there' do
     assert_equal 201, create(contract: file('terms.pdf', PDF), photo: file('me.png', PNG, 'image/png')).status
     gadget = Gadget.last
-    assert_equal [ PDF, 'terms.pdf', 'application/pdf' ], [ gadget.contract, gadget.contract_filename, gadget.contract_content_type ]
+    assert_equal PDF, gadget.contract
     assert_equal Base64.strict_encode64(PNG), gadget.photo
+    assert_equal({ 'contract' => { 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize },
+                   'photo' => { 'filename' => 'me.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, gadget.__vs_data__['files'])
+    assert_equal 'admin', gadget.__vs_data__['created_by'] # beside the audit trail's own
     cell = row(gadget)['contract']['value']
     assert_equal({ 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize, 'url' => "/en/gadgets/#{gadget.id}/attachment?column=contract" }, cell)
+    assert_equal [ 'me.png', 'image/png', PNG.bytesize ], row(gadget)['photo']['value'].values_at('filename', 'content_type', 'size') # exact (not estimated from the base64)
+  end
+
+  test 'a file written without its entry: a name from the label, its type from its bytes, its size from the database' do
+    create({})
+    gadget = Gadget.last
+    Gadget.where(id: gadget.id).update_all(photo: Base64.strict_encode64(PNG)) # (the app's own code, not keeping __vs_data__ in step)
     photo = row(gadget)['photo']['value']
-    assert_equal [ PNG.bytesize, 'widget-photo' ], photo.values_at('size', 'filename') # no name column: from the label (no type: the list does not read the file)
-    assert_equal 'widget-photo.png', form(gadget)['photo']['value']['filename'] # the type found from the bytes
+    assert_equal [ 'widget-photo', nil ], photo.values_at('filename', 'content_type') # the list does not read the file
+    assert_in_delta PNG.bytesize, photo['size'], 2 # estimated from the base64's length
+    assert_equal [ 'widget-photo.png', 'image/png', PNG.bytesize ], form(gadget)['photo']['value'].values_at('filename', 'content_type', 'size')
+    get "/en/gadgets/#{gadget.id}/attachment?column=photo"
+    assert_equal [ PNG, 'image/png' ], [ response.body.b, response.media_type ]
   end
 
   test 'downloads over HTTP; only images inline, and the socket refuses it' do
@@ -65,11 +78,24 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal 200, update(gadget, contract: field['value'], name: 'Renamed').status
     assert_equal [ PDF, 'Renamed' ], [ gadget.reload.contract, gadget.name ]
     assert_equal 200, update(gadget, contract: file('scan.png', PNG)).status
-    assert_equal [ PNG, 'scan.png', 'image/png' ], [ gadget.reload.contract, gadget.contract_filename, gadget.contract_content_type ]
+    assert_equal PNG, gadget.reload.contract
+    assert_equal({ 'filename' => 'scan.png', 'content_type' => 'image/png', 'size' => PNG.bytesize }, meta(gadget, 'contract'))
     result = update(gadget, contract: nil)
     assert_equal 200, result.status
     assert_nil result.body.dig('item', 'contract', 'value')
-    assert_equal [ nil, nil, nil ], [ gadget.reload.contract, gadget.contract_filename, gadget.contract_content_type ]
+    assert_nil gadget.reload.contract
+    assert_nil gadget.__vs_data__['files'] # its entry gone (the last one: no files key)
+  end
+
+  test 'a model that is not audited gets __vs_data__ for its files' do
+    Badge.connection.execute('ALTER TABLE badges DROP COLUMN IF EXISTS __vs_data__') # as a new table has it
+    Badge.reset_column_information
+    VueScaffold::Model.clear_configs
+    assert_not Badge.columns_hash.key?('__vs_data__')
+    assert_equal 201, scaffold(:post, '/en/badges', { name: 'Gold', image: file('gold.png', PNG) }).status
+    badge = Badge.last
+    assert_equal [ PNG, 'gold.png' ], [ badge.image, badge.__vs_data__.dig('files', 'image', 'filename') ]
+    assert_equal({ 'files' => { 'image' => { 'filename' => 'gold.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } } }, badge.__vs_data__) # nothing else: not audited
   end
 
   test 'refuses a file too large, of a kind not taken, or not whole' do
@@ -98,10 +124,10 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ 'scan.png', PNG.bytesize ], listed['contract']['value'].values_at('filename', 'size')
     assert_equal 200, scaffold(:put, "/en/gadgets/#{deleted.id}/recycle_recover").status
     back = Gadget.find(gadget.id)
-    assert_equal [ PNG, Base64.strict_encode64(PNG), 'scan.png' ], [ back.contract, back.photo, back.contract_filename ]
+    assert_equal [ PNG, Base64.strict_encode64(PNG), 'scan.png' ], [ back.contract, back.photo, meta(back, 'contract')['filename'] ]
   end
 
-  test 'restoring a version brings its file back; the preview shows sizes' do
+  test 'restoring a version brings its file back with its name and type; the preview shows them' do
     create(contract: file('terms.pdf', PDF))
     gadget = Gadget.last
     update(gadget, contract: file('scan.png', PNG))
@@ -110,10 +136,11 @@ class FileColumnsTest < ScaffoldTestCase
     preview = scaffold(:put, "/en/audits/#{created.id}/restore", nesting.merge(_preview_: true))
     assert_equal 200, preview.status
     text = preview.body.dig('_preview_', 'text')
-    assert_includes text, "#{PNG.bytesize} Bytes"
-    assert_includes text, "#{PDF.bytesize} Bytes"
+    assert_includes text, "scan.png (#{PNG.bytesize} Bytes)"
+    assert_includes text, "terms.pdf (#{PDF.bytesize} Bytes)"
     assert_equal 200, scaffold(:put, "/en/audits/#{created.id}/restore", nesting).status
-    assert_equal [ PDF, 'terms.pdf', 'application/pdf' ], gadget.reload.values_at(:contract, :contract_filename, :contract_content_type)
+    assert_equal PDF, gadget.reload.contract
+    assert_equal [ 'terms.pdf', 'application/pdf', 'admin' ], [ *meta(gadget, 'contract').values_at('filename', 'content_type'), gadget.__vs_data__['updated_by'] ]
   end
 
   test 'a column may take less than the global limit, never more' do
@@ -129,9 +156,21 @@ class FileColumnsTest < ScaffoldTestCase
     VueScaffold::Model.clear_configs
   end
 
-  test 'exports keep bytea as base64 and imports decode it' do
-    exported = VueScaffold::Attachments.json_value(Gadget, 'contract', PNG)
-    assert_equal Base64.strict_encode64(PNG), exported
-    assert_equal({ 'contract' => PNG, 'name' => 'x' }, VueScaffold::Attachments.restore_attributes(Gadget, { 'contract' => exported, 'name' => 'x' }))
+  test "exports carry bytea in base64 and the files' entries; imports keep them, created_by is the importer's" do
+    create(name: 'Exported', contract: file('terms.pdf', PDF), photo: file('me.png', PNG))
+    gadget = Gadget.last
+    Gadget.where(id: gadget.id).update_all(__vs_data__: gadget.__vs_data__.merge('created_by' => 'someone else'))
+    document = JSON.parse(Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id)))
+    record = document['records'].first
+    assert_equal Base64.strict_encode64(PDF), record['contract']
+    assert_equal({ 'files' => gadget.reload.__vs_data__['files'] }, record['__vs_data__']) # only the files' entries
+    gadget.destroy
+    result = nil
+    VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(document.to_json, user: data.admin) }
+    assert_empty result.errors
+    back = Gadget.find_by!(name: 'Exported')
+    assert_equal [ PDF, Base64.strict_encode64(PNG) ], [ back.contract, back.photo ]
+    assert_equal [ 'terms.pdf', 'me.png' ], [ meta(back, 'contract')['filename'], meta(back, 'photo')['filename'] ]
+    assert_equal 'importer', back.__vs_data__['created_by']
   end
 end

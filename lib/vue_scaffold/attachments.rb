@@ -7,10 +7,14 @@
 #     photo: { form_ui: :file }                                                  # a text column, base64
 #   }
 #
-# A column named <column>_filename, and one named <column>_content_type,
-# when the table has them, keep the file's name and type (options
-# filename_column: and content_type_column: name others). Without them the
-# name is made from the record's label and the type found from the bytes.
+# The file's name, type and size are kept in the record's __vs_data__
+# column (the gem's jsonb, added to the table of every model with a file
+# column): { "files": { "<column>": { "filename", "content_type", "size" } } }.
+# Lists read them from there, never the file. The gem writes them with each
+# upload; code of the app's own that writes a file column must keep them in
+# step (VueScaffold::Attachments.assign does both). A file without them
+# (written elsewhere) gets a name from the record's label, its type found
+# from its bytes, its size from the database.
 #
 # Forms send a new file over the socket as { filename, content_type, data }
 # (data in base64), null to remove it; the value the form was given back
@@ -32,14 +36,36 @@ module VueScaffold::Attachments
     (model.vs_normalized_config['columns'] || {}).each_with_object({}) do |(col, data), map|
       next unless data['form_ui'].to_s == 'file' && model.columns_hash.key?(col)
       options = data['options'] || {}
-      map[col] = {
-        'storage' => options['storage'],
-        'filename_column' => options['filename_column'],
-        'content_type_column' => options['content_type_column'],
-        'max_size' => options['max_size'],
-        'accept' => options['accept']
-      }
+      map[col] = { 'storage' => options['storage'], 'max_size' => options['max_size'], 'accept' => options['accept'] }
     end
+  end
+
+  META = 'files' # the key in __vs_data__
+
+  # The file's name, type and size as the gem kept them, or nil
+  def meta(record, col)
+    return nil unless record.has_attribute?(VueScaffold::Auditable::COLUMN)
+    data = record[VueScaffold::Auditable::COLUMN]
+    entry = data.dig(META, col.to_s) if data.is_a?(Hash) && data[META].is_a?(Hash)
+    entry.is_a?(Hash) ? entry : nil
+  end
+
+  # Keeps (or, with nil, drops) a file's entry in the record's __vs_data__
+  def write_meta(record, col, entry)
+    column = VueScaffold::Auditable::COLUMN
+    return unless record.has_attribute?(column)
+    data = (record[column].is_a?(Hash) ? record[column] : {}).deep_dup
+    files = data[META].is_a?(Hash) ? data[META] : {}
+    entry ? files[col.to_s] = entry : files.delete(col.to_s)
+    files.empty? ? data.delete(META) : data[META] = files
+    record[column] = data
+  end
+
+  # The files entries of a __vs_data__ value (a snapshot, an export), for
+  # these columns
+  def meta_of(data, cols = nil)
+    files = data.is_a?(Hash) && data[META].is_a?(Hash) ? data[META] : {}
+    cols ? files.slice(*cols.map(&:to_s)) : files
   end
 
   def column?(model, col) = columns(model).key?(col.to_s)
@@ -54,17 +80,10 @@ module VueScaffold::Attachments
     false
   end
 
-  # The settings a file column gets in the model's config (model.rb), its
-  # companion columns found by name.
+  # The settings a file column gets in the model's config (model.rb).
   def configure(model, col, sql_column, config)
     options = (config['options'] ||= {})
     options['storage'] = sql_column.type == :binary ? 'binary' : 'base64'
-    %w[filename content_type].each do |part|
-      key = "#{part}_column"
-      options[key] = options[key].to_s if options[key]
-      options[key] ||= "#{col}_#{part}" if model.columns_hash.key?("#{col}_#{part}")
-      options.delete(key) unless options[key] && model.columns_hash.key?(options[key])
-    end
     # the global limit, or a smaller one of the column's own
     limit = VueScaffold.config.attachment_max_size.to_i
     options['max_size'] = [ (options['max_size'] || limit).to_i, limit ].min
@@ -73,17 +92,13 @@ module VueScaffold::Attachments
     config['sortable'] = false
   end
 
-  # The companion columns (kept by uploads, not typed in a form).
-  def companion_columns(model) = columns(model).values.flat_map { |c| c.values_at('filename_column', 'content_type_column') }.compact
-
-  # SQL for the file's size in bytes (base64: from its length, no decoding)
+  # SQL for the file's size in bytes, for a file without its entry: read
+  # from the stored value's header, never the file (base64: estimated from
+  # its length, at most 2 bytes over; length() or right() would read all of
+  # it in a UTF-8 database).
   def size_sql(model, col)
     column = "#{model.quoted_table_name}.#{model.connection.quote_column_name(col)}"
-    if columns(model).dig(col, 'storage') == 'binary'
-      "octet_length(#{column})"
-    else
-      "(length(#{column}) * 3 / 4 - (CASE WHEN right(#{column}, 2) = '==' THEN 2 WHEN right(#{column}, 1) = '=' THEN 1 ELSE 0 END))"
-    end
+    columns(model).dig(col, 'storage') == 'binary' ? "octet_length(#{column})" : "(octet_length(#{column}) * 3 / 4)"
   end
 
   def size_alias(col) = "#{col}__vs_size"
@@ -107,23 +122,23 @@ module VueScaffold::Attachments
   end
 
   def size(record, col)
-    if record.has_attribute?(size_alias(col))
-      record[size_alias(col)]&.to_i
-    elsif record.has_attribute?(col)
+    if record.has_attribute?(col)
       bytes(record, col)&.bytesize
+    elsif record.has_attribute?(size_alias(col))
+      record[size_alias(col)]&.to_i
     end
   end
 
   # What a list, a form and the Properties view get for the file: its name,
   # type, size and download URL; nil when there is none.
   def info(record, col)
-    size = size(record, col)
+    size = size(record, col) # (the database's: a file written without its entry still shows)
     return nil if size.nil?
-    settings = columns(record.class)[col] || {}
-    content_type = (record[settings['content_type_column']] if settings['content_type_column']).presence
-    content_type ||= (detect(bytes(record, col), nil) if record.has_attribute?(col))
+    meta = meta(record, col) || {}
+    size = meta['size'].to_i if meta['size'].present? # exact (a base64 size from the database is estimated)
+    content_type = meta['content_type'].presence || (detect(bytes(record, col), nil) if record.has_attribute?(col))
     {
-      'filename' => filename(record, col, content_type),
+      'filename' => meta['filename'].presence || filename(record, col, content_type),
       'content_type' => content_type,
       'size' => size,
       'url' => (url(record, col) if record.persisted?)
@@ -132,10 +147,8 @@ module VueScaffold::Attachments
 
   def url(record, col) = "#{record.class.vs_member_path('attachment', id: record.id)}?column=#{CGI.escape(col)}"
 
+  # a name for a file kept without one
   def filename(record, col, content_type = nil)
-    settings = columns(record.class)[col] || {}
-    name = (record[settings['filename_column']] if settings['filename_column']).to_s.presence
-    return name if name
     base = [ record.try(:to_label).to_s.parameterize.presence, col ].compact.join('-')
     extension = Marcel::Magic.new(content_type.to_s).extensions.first if content_type.present?
     extension ? "#{base}.#{extension}" : base
@@ -183,19 +196,22 @@ module VueScaffold::Attachments
     end
   end
 
-  # Puts an upload (or its removal) in the record and its companion columns.
+  # Puts a file (or its removal) in the record, and its entry in __vs_data__:
+  #   VueScaffold::Attachments.assign(record, 'contract', { 'filename' => 'terms.pdf', 'bytes' => data })
+  #   VueScaffold::Attachments.assign(record, 'contract', :remove)
   def assign(record, col, upload)
+    col = col.to_s
     settings = columns(record.class)[col]
     return if upload == :keep || settings.nil?
     if upload == :remove
       record[col] = nil
-      record[settings['filename_column']] = nil if settings['filename_column']
-      record[settings['content_type_column']] = nil if settings['content_type_column']
+      write_meta(record, col, nil)
       return
     end
-    record[col] = settings['storage'] == 'binary' ? upload['bytes'] : Base64.strict_encode64(upload['bytes'])
-    record[settings['filename_column']] = upload['filename'] if settings['filename_column']
-    record[settings['content_type_column']] = detect(upload['bytes'], upload['filename']) if settings['content_type_column']
+    data = upload['bytes'].to_s.b
+    record[col] = settings['storage'] == 'binary' ? data : Base64.strict_encode64(data)
+    write_meta(record, col, { 'filename' => upload['filename'].presence || filename(record, col, detect(data, nil)),
+                              'content_type' => detect(data, upload['filename']), 'size' => data.bytesize })
   end
 
   # bytea values in JSON (the audit trail, exports) as base64: their bytes
@@ -213,10 +229,12 @@ module VueScaffold::Attachments
     end
   end
 
-  # A file's value as a restore's preview shows it: its size
-  def describe(model, col, value)
+  # A file as a restore's preview shows it: its name and size
+  def describe(model, col, value, entry = nil)
+    return nil if value.nil? || value == ''
     data = binary?(model, col) ? value.to_s.b : (Base64.decode64(value.to_s) rescue '')
-    value.nil? || value == '' ? nil : ActiveSupport::NumberHelper.number_to_human_size(data.bytesize)
+    size = ActiveSupport::NumberHelper.number_to_human_size(data.bytesize)
+    entry.is_a?(Hash) && entry['filename'].present? ? "#{entry['filename']} (#{size})" : size
   end
 
   def binary?(model, col) = model.columns_hash[col.to_s]&.type == :binary

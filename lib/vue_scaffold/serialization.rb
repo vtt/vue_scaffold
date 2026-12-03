@@ -113,6 +113,9 @@ module VueScaffold::Serialization
       model = record.class
       skip = VueScaffold::Serialization.skip_columns(model)
       hash = record.attributes.except(*skip).to_h { |column, value| [ column, VueScaffold::Attachments.json_value(model, column, value) ] }
+      # its files' names, types and sizes (only those of __vs_data__)
+      files = VueScaffold::Attachments.meta_of(record.try(:[], VueScaffold::Auditable::COLUMN), VueScaffold::Attachments.columns(model).keys & hash.keys) if record.has_attribute?(VueScaffold::Auditable::COLUMN)
+      hash[VueScaffold::Auditable::COLUMN] = { VueScaffold::Attachments::META => files } if files.present?
       model.reflect_on_all_associations(:belongs_to).each do |assoc|
         fk = assoc.foreign_key.to_s
         next if hash[fk].nil? || skip.include?(fk)
@@ -213,8 +216,12 @@ module VueScaffold::Serialization
         attributes.each do |column, value|
           next unless model.columns_hash.key?(column)
           next if column == model.primary_key && !new_record
+          next if column == VueScaffold::Auditable::COLUMN # only its files' entries, below (created_by/updated_by: this import's)
           record[column] = value.is_a?(Hash) && value.key?('_ref_') ? resolve(model, column, value) : value
         end
+        imported_files = VueScaffold::Attachments.columns(model).keys & attributes.keys
+        then_meta = VueScaffold::Attachments.meta_of(attributes[VueScaffold::Auditable::COLUMN])
+        imported_files.each { |col| VueScaffold::Attachments.write_meta(record, col, then_meta[col]) }
         link.each { |column, value| record[column] = value }
         return error(model, attributes, I18n.t('serialization.unauthorized')) if (new_record || record.parent_change_pending?) && !placement_allowed?(record)
         begin

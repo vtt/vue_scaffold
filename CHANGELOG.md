@@ -59,10 +59,11 @@ The first release.
   `form_ui: :file` (base64), holds a file: chosen in forms (size and kind
   checked, images previewed), listed by name and size without loading it,
   downloaded over HTTP with the record's and column's read permission.
-  `<column>_filename` and `<column>_content_type` columns keep its name and
-  type. `config.attachment_max_size` caps every column; a column's
+  Its name, type and size are kept in `__vs_data__`, which every model with
+  a file column gets. `config.attachment_max_size` caps every column; a column's
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
-  base64, so restores and the recycle bin bring files back.
+  base64 (and exports the files' entries of `__vs_data__`), so restores, the
+  recycle bin and imports bring files back with their names and types.
 - **More column types.** Rails enums are selects of their keys (labels from
   translations). `interval` columns, and integer columns set to `form_ui:
   :duration`, are edited in hours, minutes and seconds and saved as seconds.

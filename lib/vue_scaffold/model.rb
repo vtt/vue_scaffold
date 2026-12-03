@@ -292,7 +292,7 @@ module VueScaffold
           unique_columns = ActiveRecord::Base.connection.indexes(model.table_name).map {|index| index.columns if index.unique && index.columns.count == 1 }.compact.flatten
           config['columns'] ||= {}
           model.columns_hash.each do |k,v|
-            next if k == VueScaffold::Auditable::COLUMN # the gem's own (who created/updated), never on screen
+            next if k == VueScaffold::Auditable::COLUMN # the gem's own (who created/updated, files' names and types), never on screen
             config['columns'][k] ||= {}
             config['columns'][k]['unique'] = unique_columns.include?(k)
             config['columns'][k]['type'] = v.type
@@ -391,14 +391,14 @@ module VueScaffold
             config['columns'][assoc.name.to_s]['options'] ||= {}
           end
 
-          # a file's name and type columns: kept by its uploads, not typed in
-          file_companions = config['columns'].values.flat_map { |c| c['form_ui'].to_s == 'file' ? (c['options'] || {}).values_at('filename_column', 'content_type_column') : [] }.compact
+          # file columns keep their names, types and sizes in __vs_data__ (VueScaffold::Attachments)
+          VueScaffold::Auditable.ensure_column(model) if config['columns'].any? { |_, c| c['form_ui'].to_s == 'file' }
           # create action
           config['create'] ||= {}
           unless config['create'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col) || file_companions.include?(col)
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
               cols << col.to_sym if col_params.key?('form_ui')
             end
             config['create']['columns'] = cols
@@ -420,7 +420,7 @@ module VueScaffold
           unless config['list'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col) || file_companions.include?(col)
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
               cols << col.to_sym if col_params.key?('ui')
             end
             config['list']['columns'] = cols

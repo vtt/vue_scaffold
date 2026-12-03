@@ -16,12 +16,16 @@ class CreateGadgets < ActiveRecord::Migration[8.1]
       t.string :website                          # options url
       t.string :phone                            # options tel
       t.string :color                            # options color
-      t.binary :contract                         # a file (bytea), its name and type kept beside it
-      t.string :contract_filename
-      t.string :contract_content_type
+      t.binary :contract                         # a file (bytea); its name, type and size in __vs_data__
       t.text :photo                              # a file in base64 (form_ui :file)
       t.integer :lock_version, null: false, default: 0
       t.timestamps
+    end
+    # not audited: a file column still gets the gem's __vs_data__ (added when its config is built)
+    create_table :badges, id: :uuid, default: -> { uuidv7 } do |t|
+      t.string :name, null: false
+      t.binary :image
+      t.integer :lock_version, null: false, default: 0
     end
   end
 end

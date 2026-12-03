@@ -38,10 +38,12 @@ module VueScaffold::Auditable
     VueScaffold.debug("#{COLUMN} for #{model.name}: #{e.message}")
   end
 
-  # At boot: every audited model (app/models loaded first when not eager loaded).
+  # At boot: every audited model, and every model with a file column (its
+  # files' names, types and sizes: VueScaffold::Attachments). app/models is
+  # loaded first when not eager loaded.
   def self.ensure_columns!
     Rails.autoloaders.main.eager_load_dir(Rails.root.join('app/models').to_s) if !Rails.application.config.eager_load && Rails.root.join('app/models').exist?
-    ActiveRecord::Base.descendants.select { |model| model.include?(self) }.each { |model| ensure_column(model) }
+    ActiveRecord::Base.descendants.select { |model| model.include?(self) || (model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded? && !model.abstract_class? && VueScaffold::Attachments.any?(model)) }.each { |model| ensure_column(model) }
   rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished => e
     VueScaffold.debug("#{COLUMN}: #{e.message}")
   end

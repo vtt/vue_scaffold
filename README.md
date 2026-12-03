@@ -674,18 +674,26 @@ or a `text` column declared `form_ui: :file` (base64): no storage service,
 no table of attachments.
 
 ```ruby
-# t.binary :contract; t.string :contract_filename; t.string :contract_content_type; t.text :photo
+# t.binary :contract; t.text :photo
 columns: {
   contract: { options: { accept: '.pdf,image/*', max_size: 5.megabytes } },
   photo: { form_ui: :file, options: { accept: 'image/*' } }
 }
 ```
 
-- Columns named `<column>_filename` and `<column>_content_type`, when the
-  table has them, keep the file's name and type; each upload sets them, and
-  forms and lists leave them out. Other names: `options: { filename_column:,
-  content_type_column: }`. Without them the name is made from the record's
-  label and the type found from the file's bytes.
+- The file's name, type and size are kept in the record's `__vs_data__`
+  column (the gem's jsonb column, added to the table of every model with a
+  file column, audited or not):
+  `{ "files": { "contract": { "filename": "terms.pdf", "content_type": "application/pdf", "size": 67835 } } }`.
+  Uploads write it with the file, so lists show the name, type and exact
+  size without reading the file.
+- **Keeping them in step is the app's job** when its own code writes a file
+  column: `VueScaffold::Attachments.assign(record, :contract, { 'filename' =>
+  'terms.pdf', 'bytes' => data })` writes the file and its entry together
+  (`:remove` takes both out). A file written without its entry (raw SQL, a
+  plain attribute write) still shows, with a name made from the record's
+  label, its type found from its bytes when the record is loaded (forms,
+  downloads), and its size from the database.
 - `config.attachment_max_size` (10 MB by default) is the largest file any
   column takes; a column's `max_size:` (bytes) can only lower it. `accept:`
   lists the extensions and MIME types a column takes, as the file input
@@ -701,9 +709,13 @@ columns: {
   is a download, served sandboxed.
 - File columns are never searched, sorted or batch-edited.
 - The audit trail keeps `bytea` values in base64 (a file in a `text` column
-  is base64 already), so restoring a version brings its file back, with its
-  name and type, and the recycle bin brings back a deleted record's files.
-  A restore's preview shows file sizes. Exports carry `bytea` in base64 too.
+  is base64 already) and `__vs_data__` with the row, so restoring a version
+  brings its file back with its name and type (`created_by`/`updated_by`
+  stay as they are), and the recycle bin brings back a deleted record's
+  files. A restore's preview shows each file's name and size.
+- Exports carry `bytea` in base64 and the files' entries of `__vs_data__`
+  (nothing else of it). An import keeps them; `created_by`/`updated_by` are
+  the importer's.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates and times get ranges, and
@@ -1807,10 +1819,12 @@ Who created and who last updated each record (`record.created_by`,
 `record.updated_by`, the lists' **Updated by** column) are kept on the record
 itself, in the gem's own `jsonb` column `__vs_data__`, so lists show them
 without reading the audit trail. The gem adds that column to the table when it
-is missing: at boot for every audited model, and when a model calls
-`scaffold :auditing`. Adding a column with a constant default is instant on
-PostgreSQL, even for large tables. The column never appears on screen, in
-forms or in exports. Its name keeps it clear of the app's own columns.
+is missing: at boot for every audited model and every model with a file
+column, when a model calls `scaffold :auditing`, and when a model's
+configuration first finds a file column. Adding a column with a constant
+default is instant on PostgreSQL, even for large tables. The column never
+appears on screen or in forms; exports carry only its files' entries (see
+Files). Its name keeps it clear of the app's own columns.
 
 `scaffold :auditing` adds to the screen:
 
