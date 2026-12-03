@@ -145,6 +145,15 @@ class LoginPagesTest < ScaffoldTestCase
     assert_equal 'secret member', response.body
   end
 
+  test 'a reset from the pages: wrong logins and emails from one IP address refused for a while, like the dialog' do
+    VueScaffold::Security.lockout_attempts.times { |i| post '/en/login/reset', params: { login: user.login, email: "guess-#{i}@example.org" } }
+    assert_no_emails { post '/en/login/reset', params: { login: user.login, email: user.email } }
+    assert_response :too_many_requests
+    assert_select '.vs-alert', 'Too many attempts. Please try again in a few minutes.'
+    post '/en/sessions/reset_password', params: { login: user.login, email: user.email }, as: :json # one count for both
+    assert_response :too_many_requests
+  end
+
   test 'signing out: a new session, then the sign-in page or the page given' do
     sign_in_page
     before = session_cookie

@@ -62,6 +62,17 @@ class PasswordResetTest < ScaffoldTestCase
     assert_equal 200, login(password: NEW_PASSWORD)
   end
 
+  test 'logins and emails that do not belong together, typed too often from one IP address: refused for a while (429)' do
+    VueScaffold::Security.lockout_attempts.times do |i|
+      assert_equal 406, reset(email: "guess-#{i}@example.org")
+    end
+    assert_no_emails { assert_equal 429, reset } # even the right pair, from here, for now
+    assert_equal 429, reset(reset_password_token: 'anything')
+    travel(VueScaffold::Security.lockout_expiry + 1.second) do
+      assert_equal 200, reset
+    end
+  end
+
   test 'no email for a login and email that do not belong together' do
     ActionMailer::Base.deliveries.clear
     assert_equal 406, reset(email: 'someone.else@example.org')

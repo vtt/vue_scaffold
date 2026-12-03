@@ -282,7 +282,9 @@
       },
       // password reset turned off since the dialog opened (session_reset_password_enabled): its message
       reset_refused: function(error) {
-        return error && error.response && error.response.status == 403 ? this.$i18n.translate('security', 'texts.reset_password_disabled', 'Password reset is turned off. Please ask an administrator.') : null;
+        const status = error && error.response && error.response.status;
+        if (status == 429) return this.$i18n.translate('security', 'texts.reset_password_throttled', 'Too many attempts. Please try again in a few minutes.');
+        return status == 403 ? this.$i18n.translate('security', 'texts.reset_password_disabled', 'Password reset is turned off. Please ask an administrator.') : null;
       },
       password_reset1: function(e) {
         if (!this.urls.reset_password) return;

@@ -86,10 +86,14 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
 
   def send_reset
     return render(:reset, status: :forbidden) unless vs_reset_enabled?
-    user = authenticator.reset_user(params[:login], params[:email])
+    @login = params[:login].to_s
+    @email = params[:email].to_s
+    if authenticator.reset_throttled? # too many wrong logins and emails from here
+      flash.now[:alert] = I18n.t('security.texts.reset_password_throttled')
+      return render(:reset, status: :too_many_requests)
+    end
+    user = authenticator.reset_lookup(params[:login], params[:email])
     unless user
-      @login = params[:login].to_s
-      @email = params[:email].to_s
       flash.now[:alert] = I18n.t('security.texts.reset_password_failed')
       return render(:reset, status: :unprocessable_content)
     end

@@ -117,7 +117,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         # turned off (session_reset_password_enabled): neither a code is sent nor one taken
         return render(json: { message: I18n.t('security.texts.reset_password_disabled') }, status: :forbidden) unless VueScaffold::Security.reset_password_enabled?
         authenticator = VueScaffold::Authenticator.new(self)
-        user = authenticator.reset_user(params[:login], params[:email])
+        return (head :too_many_requests) if authenticator.reset_throttled? # too many wrong logins and emails from here
+        user = authenticator.reset_lookup(params[:login], params[:email])
         return (head :not_acceptable) if user.nil?
         outcome = if params.key?(:reset_password_token)
           authenticator.reset_password(user, token: params[:reset_password_token], password: params[:password], otp: params[:otp], enable_otp: params[:enable_otp])

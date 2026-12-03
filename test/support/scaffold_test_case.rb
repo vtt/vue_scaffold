@@ -18,6 +18,7 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
   setup do
     VueScaffold.config.cache.clear
     VueScaffold::Model.clear_configs
+    VueScaffold::Authenticator::THROTTLE_FALLBACK.clear # (every test comes from the same IP address)
     @data = GemData.build
   end
 

@@ -21,6 +21,13 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   a new password, which signs them in and emails a notice. A token guessed
   wrong `session_lockout_attempts` times stops working; a new one can be
   asked for after `session_lockout_expiry`.
+  An IP address that types a login and email that don't belong together
+  `session_lockout_attempts` times gets no more resets (429, "Too many
+  attempts") until `session_lockout_expiry` has passed, so someone who knows
+  a login can't try email after email. The counts are kept in `Rails.cache`:
+  give production a cache shared by its processes (Solid Cache, Redis) for
+  one count per address across them; with the null store, each process
+  counts on its own.
 - **One-time passwords (TOTP):** while setting a new password (a reset, or a
   change an admin forced), a user can turn on one-time passwords. They scan
   the QR code with an authenticator app and type a code from it, which proves

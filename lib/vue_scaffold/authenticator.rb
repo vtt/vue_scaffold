@@ -21,7 +21,7 @@ class VueScaffold::Authenticator
   # The dialog's answers (it reads the status)
   STATUS_CODES = { ok: 200, password_change: 200, sent: 200, needs_password: 200, unknown: 403, invalid: 403,
                    disabled: 406, no_user: 406, invalid_token: 406, expired: 408, same_password: 409,
-                   otp_required: 412, locked: 423, otp_invalid: 424, turned_off: 403 }.freeze
+                   otp_required: 412, locked: 423, otp_invalid: 424, turned_off: 403, throttled: 429 }.freeze
 
   # A path of this site to go back to after signing in, or nil: never another
   # site (//evil.example, \\evil.example, https://...), never a control character
@@ -72,6 +72,25 @@ class VueScaffold::Authenticator
   def reset_user(login, email)
     VueScaffold::User.find_by(enabled: true, immutable: false, login: login.to_s.downcase, email: email.to_s.downcase)
   end
+
+  # A login and email typed for a reset: the user, or nil (counted against
+  # the browser's IP address; see reset_throttled?)
+  def reset_lookup(login, email)
+    user = reset_user(login, email)
+    reset_failed! unless user
+    user
+  end
+
+  # Whether this IP address typed lockout_attempts logins and emails that do
+  # not belong together within lockout_expiry: its resets are refused until
+  # then (someone who knows a login can't try email after email). Counted in
+  # Rails.cache (shared between processes when the app's cache is: Solid
+  # Cache, Redis, ...); a process-local store when it is the null store.
+  def reset_throttled?
+    throttle_store.read(reset_failures_key, raw: true).to_i >= VueScaffold::Security.lockout_attempts
+  end
+
+  THROTTLE_FALLBACK = ActiveSupport::Cache::MemoryStore.new
 
   # Emails a reset token (valid reset_password_expiry), unless one is still
   # current or guessing stopped them for a while
@@ -219,6 +238,13 @@ class VueScaffold::Authenticator
   end
 
   def session = @controller.session
+
+  def throttle_store = Rails.cache.is_a?(ActiveSupport::Cache::NullStore) ? THROTTLE_FALLBACK : Rails.cache
+  def reset_failures_key = "vue_scaffold/reset_failures/#{ip}"
+
+  def reset_failed!
+    throttle_store.increment(reset_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry)
+  end
   def ip = @request.remote_ip.to_s
   def notice_details = [ @request.referer, ip, @request.env['HTTP_USER_AGENT'], I18n.locale.to_s ]
   def locked?(user) = Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
