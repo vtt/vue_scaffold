@@ -1,6 +1,6 @@
 <template>
   <div id="app" @mousedown="disable_double_click" ref="app">
-    <vs-navbar @help="help.visible=true" @navigate="navigate"></vs-navbar>
+    <vs-navbar @help="help.visible = help.opened = true" @navigate="navigate"></vs-navbar>
     <div class="vs-workspace">
       <div class="vs-main">
         <vs-authentication></vs-authentication>
@@ -10,7 +10,8 @@
       </div>
       <div id="vs-windows" class="vs-windows"></div>
     </div>
-    <vs-help v-if="$i18n.locale" @close="help.visible=false" :visible="help.visible"></vs-help>
+    <!-- made (and its pages fetched) once opened: the help permission decides who may -->
+    <vs-help v-if="$i18n.locale && help.opened" @close="help.visible=false" :visible="help.visible"></vs-help>
     <vs-dialog v-if="dialog.visible" :data="dialog" @close="dialog.visible = false"></vs-dialog>
     <div class="vs-statusbar">
       <div id="vs-taskbar" class="vs-taskbar"></div>
@@ -107,6 +108,7 @@
       return {
         view: null,
         help: {
+          opened: false, // the help panel is made the first time Help is clicked
           visible: false
         },
         scaffold: {},
