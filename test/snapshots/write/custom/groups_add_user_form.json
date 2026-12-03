@@ -44,6 +44,7 @@
               "login",
               "name",
               "email",
+              "picture",
               "password",
               "password_confirmation",
               "admin",
@@ -100,6 +101,27 @@
             "placeholder": "",
             "description": null,
             "required": true,
+            "disabled": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "label": "Picture",
+          "column": "picture",
+          "value": "",
+          "ui": "file",
+          "options": {
+            "accept": "image/png,image/jpeg,image/gif,image/webp,image/avif",
+            "max_size": 2097152,
+            "image": {
+              "width": 40,
+              "height": 40
+            },
+            "storage": "binary",
+            "description": null,
+            "required": false,
             "disabled": false,
             "error": null,
             "input": false
@@ -203,6 +225,7 @@
             "login",
             "name",
             "email",
+            "picture",
             "enabled"
           ]
         },

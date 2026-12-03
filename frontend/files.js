@@ -50,3 +50,29 @@ export function readFile(file) {
     reader.readAsDataURL(file)
   })
 }
+
+// A file column shown as its picture in lists (options.image): true (48 x 48),
+// a number (a square), or { width, height, placeholder } (placeholder: the
+// picture for no file, a URL; NO_IMAGE when none); null when not shown so
+export const IMAGE_SIZE = 48
+export function imageOptions(options) {
+  const image = options && options.image
+  if (!image) return null
+  if (image === true) return { width: IMAGE_SIZE, height: IMAGE_SIZE, placeholder: null }
+  if (typeof image == 'number') return { width: image, height: image, placeholder: null }
+  if (typeof image != 'object') return null
+  const size = (n) => (Number(n) > 0 ? Number(n) : null)
+  const width = size(image.width) || size(image.height) || IMAGE_SIZE
+  const height = size(image.height) || size(image.width) || IMAGE_SIZE
+  return { width, height, placeholder: image.placeholder || null }
+}
+
+// "no image": a picture frame with a mountain and a sun, crossed out, in grey
+export const NO_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">' +
+  '<rect width="64" height="64" rx="6" fill="#eef0f2"/>' +
+  '<rect x="14" y="18" width="36" height="28" rx="3" fill="none" stroke="#a7adb4" stroke-width="2.5"/>' +
+  '<circle cx="24" cy="27" r="3.5" fill="#a7adb4"/>' +
+  '<path d="M16 44l10-10 7 7 5-5 10 8" fill="none" stroke="#a7adb4" stroke-width="2.5" stroke-linejoin="round"/>' +
+  '<path d="M12 52L52 12" stroke="#a7adb4" stroke-width="2.5" stroke-linecap="round"/>' +
+  '</svg>')

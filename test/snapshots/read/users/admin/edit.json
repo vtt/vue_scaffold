@@ -69,6 +69,27 @@
         },
         {
           "batched": null,
+          "column": "picture",
+          "label": "Picture",
+          "value": null,
+          "ui": "file",
+          "options": {
+            "accept": "image/png,image/jpeg,image/gif,image/webp,image/avif",
+            "max_size": 2097152,
+            "image": {
+              "width": 40,
+              "height": 40
+            },
+            "storage": "binary",
+            "description": null,
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
           "column": "password",
           "label": "Password",
           "value": null,
@@ -165,6 +186,7 @@
             "login",
             "name",
             "email",
+            "picture",
             "enabled"
           ]
         },

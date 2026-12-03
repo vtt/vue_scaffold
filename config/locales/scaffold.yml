@@ -183,6 +183,7 @@ en:
       range_until: 'until %{to}'
       file_removed: To be removed when saved
       no_file: No file
+      no_image: No image
       list_changed: List changed — click to refresh
       record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.
       advanced_search: Advanced search

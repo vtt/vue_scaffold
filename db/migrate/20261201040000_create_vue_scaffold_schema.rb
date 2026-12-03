@@ -32,6 +32,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.string :name, null: false
       t.string :email, null: false
       t.string :password_digest
+      t.binary :picture # an avatar or a photo (a file column: VueScaffold::Attachments)
       t.jsonb :data, null: false, default: {}
       t.jsonb :counters, null: false, default: {}
       t.jsonb :ips, null: false, default: {}

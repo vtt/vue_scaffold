@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createGlobals } from '../../frontend/globals'
-import { formatSize, accepted, readFile } from '../../frontend/files'
+import { formatSize, accepted, readFile, imageOptions, NO_IMAGE } from '../../frontend/files'
 import VsInputFile from '../../frontend/components/inputs/VsInputFile.vue'
 import VsOutputFile from '../../frontend/components/outputs/VsOutputFile.vue'
 
@@ -98,5 +98,50 @@ describe('VsOutputFile', () => {
     expect([ w.find('a').attributes('href'), w.find('a').text(), w.find('.vs-output-file-size').text() ]).toEqual([ saved.url, 'terms.pdf', '2.0 KB' ])
     expect(cell({ filename: 'gone.pdf', size: 1 }).find('a').exists()).toBe(false) // the recycle bin: no download
     expect(cell(null).text()).toBe('')
+  })
+})
+
+describe('VsOutputFile as a picture (options.image)', () => {
+  const photo = { filename: 'me.jpg', content_type: 'image/jpeg', size: 9000, url: '/en/users/1/attachment?column=picture' }
+  const cell = (value, image = { width: 40, height: 30 }) => mount(VsOutputFile, { props: { data: { value }, options: { image } }, global })
+  const size = (img) => [ img.element.style.width, img.element.style.height ]
+  const load = async (img, width, height) => {
+    Object.defineProperty(img.element, 'naturalWidth', { value: width, configurable: true })
+    Object.defineProperty(img.element, 'naturalHeight', { value: height, configurable: true })
+    await img.trigger('load')
+  }
+
+  it('reads the option: true, a number, width and height', () => {
+    expect(imageOptions({ image: true })).toEqual({ width: 48, height: 48, placeholder: null })
+    expect(imageOptions({ image: 64 })).toEqual({ width: 64, height: 64, placeholder: null })
+    expect(imageOptions({ image: { width: 80 } })).toEqual({ width: 80, height: 80, placeholder: null })
+    expect(imageOptions({})).toBe(null)
+  })
+
+  it('shows the picture inline, no name or size; a larger one fills the box, cropped', async () => {
+    const w = cell(photo)
+    const img = w.find('img')
+    expect(img.attributes('src')).toBe(photo.url + '&inline=1')
+    expect([ img.attributes('alt'), w.find('a').exists(), w.text() ]).toEqual([ 'me.jpg', false, '' ])
+    expect(size(img)).toEqual([ '40px', '30px' ]) // the largest, until it loads
+    await load(img, 400, 300)
+    expect(size(img)).toEqual([ '40px', '30px' ])
+    expect(img.classes()).not.toContain('vs-no-image')
+  })
+
+  it('a smaller picture keeps its own size', async () => {
+    const img = cell(photo).find('img')
+    await load(img, 20, 50)
+    expect(size(img)).toEqual([ '20px', '30px' ])
+  })
+
+  it('"no image" without a file, or when it does not load; or the placeholder given', async () => {
+    expect(cell(null).find('img').attributes('src')).toBe(NO_IMAGE)
+    expect(cell(null).find('img').attributes('alt')).toBe('No image')
+    const w = cell(photo)
+    await w.find('img').trigger('error')
+    expect(w.find('img').attributes('src')).toBe(NO_IMAGE)
+    expect(w.find('img').classes()).toContain('vs-no-image')
+    expect(cell(null, { width: 40, placeholder: '/nobody.png' }).find('img').attributes('src')).toBe('/nobody.png')
   })
 })

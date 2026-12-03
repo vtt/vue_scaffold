@@ -130,6 +130,7 @@
         },
         "list": {
           "columns": [
+            "picture",
             "login",
             "name",
             "email",
@@ -169,6 +170,23 @@
               "placeholder": ""
             },
             "ui": "string"
+          },
+          "picture": {
+            "options": {
+              "accept": "image/png,image/jpeg,image/gif,image/webp,image/avif",
+              "max_size": 2097152,
+              "image": {
+                "width": 40,
+                "height": 40
+              },
+              "storage": "binary"
+            },
+            "array": false,
+            "required": false,
+            "sortable": false,
+            "ui": "file",
+            "search_ui": "file",
+            "label": "Picture"
           },
           "immutable": {
             "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
@@ -301,6 +319,7 @@
         "search": {
           "optional_columns": [],
           "columns": [
+            "picture",
             "login",
             "name",
             "email",
@@ -322,6 +341,10 @@
       "items": [
         {
           "id": "<uuid:1>",
+          "picture": {
+            "style": null,
+            "value": null
+          },
           "login": {
             "style": null,
             "value": "admin"
@@ -398,6 +421,10 @@
         },
         {
           "id": "<uuid:2>",
+          "picture": {
+            "style": null,
+            "value": null
+          },
           "login": {
             "style": null,
             "value": "member"

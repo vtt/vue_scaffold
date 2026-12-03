@@ -237,7 +237,7 @@
           <template v-for="item in items" :key="'item_' + item.id">
             <tr :style="{ display: !item['_panel_'] || item['_panel_'].nesting ? '' : 'none'}" :class="[item._highlight_ ? 'vs-highlight' : '', item._mark_ ? 'vs-marked' : '', item._deleted_ ? 'vs-deleted' : '']" class="vs-row" @dblclick.prevent.stop="row_contextmenu(item, $event)" @contextmenu.prevent.stop="row_contextmenu(item, $event)" :ref="'tr_item_' + item.id">
               <td v-if="scaffold.config.actions.mark.enabled" class="vs-mark"><input @click="mark(item)" @dblclick.prevent.stop="" :disabled="item._mark_ == undefined" :checked="item._mark_" type="checkbox"></td>
-              <td :class="['vs-td-' + col, scaffold.config.columns[col].css_class, item[col].value == null ? 'vs-center' : '', wide_columns.includes(col) ? 'vs-wide' : '', (item[col].value == null || item[col].value === '') && !item[col].html ? 'vs-blank' : '']" :style="item[col].style" :data-label="scaffold.config.columns[col].label" v-for="(col,col_index) in visible_columns" :key="'td_item_' + item.id + '_' + col_index">
+              <td :class="['vs-td-' + col, scaffold.config.columns[col].css_class, item[col].value == null && !image_columns.includes(col) ? 'vs-center' : '', wide_columns.includes(col) ? 'vs-wide' : '', (item[col].value == null || item[col].value === '') && !item[col].html && !image_columns.includes(col) ? 'vs-blank' : '', image_columns.includes(col) ? 'vs-image' : '']" :style="item[col].style" :data-label="scaffold.config.columns[col].label" v-for="(col,col_index) in visible_columns" :key="'td_item_' + item.id + '_' + col_index">
                 <template v-if="item[col].html">
                   <div v-html="item[col].html"></div>
                 </template>
@@ -327,7 +327,7 @@
   import VsTooltip from './VsTooltip.vue'
   import VsWindow from './VsWindow.vue'
   import { legacyParamsSerializer } from '../transport'
-  import { FILE_TYPES, SIZE_UNITS } from '../files'
+  import { FILE_TYPES, SIZE_UNITS, imageOptions } from '../files'
   import { toRaw } from 'vue'
   // a nested panel's or list's identity, kept while it moves between its row and a window
   const nest_keys = new WeakMap();
@@ -552,6 +552,12 @@
     },
     computed: {
       size_units: function() { return SIZE_UNITS },
+      // file columns shown as their pictures (options.image): a picture, or
+      // "no image", never a blank cell
+      image_columns: function() {
+        const columns = this.scaffold.config.columns;
+        return Object.keys(columns).filter((col) => columns[col].ui == 'file' && imageOptions(columns[col].options));
+      },
       popped: function() {
         return !!(this.vs_window && this.vs_window.popped);
       },

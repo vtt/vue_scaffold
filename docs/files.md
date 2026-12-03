@@ -40,6 +40,16 @@ columns: {
   loading the file. Downloads are HTTP (below). Only PNG, JPEG, GIF, WebP
   and AVIF images are ever shown in the page (`&inline=1`, the form's
   preview); everything else is a download, served sandboxed.
+- **Pictures in lists.** `image:` shows an image column in the list as its
+  picture instead of its name and size:
+  `picture: { options: { accept: 'image/png,image/jpeg,image/webp', image: { width: 40, height: 40 } } }`
+  (`image: true` is 48 x 48, `image: 64` a 64 x 64 square). Width and
+  height are the largest the picture is shown: a smaller one keeps its own
+  size, a larger one is scaled to fill that box and cropped to it (centered).
+  A record without a file, or whose file is not an image shown in the page,
+  gets a "no image" picture (`placeholder: '/images/nobody.png'` for another).
+  The list loads each picture whole (at most `max_size`, so keep it small
+  for pictures shown this way), lazily, as rows come into view.
 - **Large files stream.** A download never loads the file with its record:
   a `bytea` file over 2 MB is sent in 1 MB pieces, each read alone from the
   database, so a server holds one piece, not the file. A file changed while

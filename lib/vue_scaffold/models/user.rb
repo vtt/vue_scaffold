@@ -167,23 +167,25 @@ module VueScaffold::Models::User
         },
         create: {
           # admin and immutable: shown to (and taken from) site admins only (authorized_column_for?)
-          columns: [ :login, :name, :email, :password, :password_confirmation, :admin, :immutable, :enabled, :force_password_change ],
+          columns: [ :login, :name, :email, :picture, :password, :password_confirmation, :admin, :immutable, :enabled, :force_password_change ],
           groups: [
-            { label: :'scaffold.texts.profile', columns: [ :login, :name, :email, :enabled ] },
+            { label: :'scaffold.texts.profile', columns: [ :login, :name, :email, :picture, :enabled ] },
             { label: :'scaffold.texts.security', columns: [ :password, :password_confirmation, :force_password_change, :admin, :immutable ] }
          ]
         },
         list: {
-          columns: [:login, :name, :email, :admin, :immutable, :enabled, :memberships, :permissions, :comments ]
+          columns: [ :picture, :login, :name, :email, :admin, :immutable, :enabled, :memberships, :permissions, :comments ]
         },
         show: {
-          columns: [:id, :login, :name, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :picture, :login, :name, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
             options: { email: true }
           },
           login: { css_class: 'vs-tight '},
+          # an avatar or a photo of the user: shown as the picture in the list
+          picture: { options: { accept: VueScaffold::Attachments::INLINE_TYPES.join(','), max_size: 2.megabytes, image: { width: 40, height: 40 } } },
           immutable: { description: :'security.texts.immutable', options: { dependencies: [ :admin ] } }, # ticked: Admin off (user_admin_form_column)
           password: { form_ui: :password },
           password_confirmation: {

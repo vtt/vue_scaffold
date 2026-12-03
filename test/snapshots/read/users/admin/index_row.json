@@ -4,6 +4,10 @@
   "body": {
     "item": {
       "id": "<uuid:1>",
+      "picture": {
+        "style": null,
+        "value": null
+      },
       "login": {
         "style": null,
         "value": "admin"
