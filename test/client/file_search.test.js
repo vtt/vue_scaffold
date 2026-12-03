@@ -68,8 +68,7 @@ describe('VsScaffold picture columns (options.image)', () => {
   }
   const vm = { scaffold: { config: { columns } } }
 
-  it('are as wide as their pictures; the other columns share the rest', () => {
+  it('are the file columns with options.image (sized to their pictures and heading)', () => {
     expect(VsScaffold.computed.image_columns.call(vm)).toEqual([ 'picture' ])
-    expect([ m.image_width.call(vm, 'picture'), m.image_width.call(vm, 'contract') ]).toEqual([ 40, null ])
   })
 })

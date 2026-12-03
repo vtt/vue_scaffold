@@ -46,8 +46,8 @@ columns: {
   (`image: true` is 48 x 48, `image: 64` a 64 x 64 square). Width and
   height are the largest the picture is shown: a smaller one keeps its own
   size, a larger one is scaled to fill that box and cropped to it (centered).
-  The column is as wide as its pictures (its heading cut to fit, whole when
-  pointed at); the other columns share the rest of the width.
+  The column is only as wide as its pictures and its heading (label and
+  sort caret, always whole) need; the other columns share the rest.
   A record without a file, or whose file is not an image shown in the page,
   gets a "no image" picture (`placeholder: '/images/nobody.png'` for another).
   The list loads each picture whole (at most `max_size`, so keep it small
