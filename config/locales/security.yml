@@ -15,6 +15,7 @@ en:
       switch: Switch to
     errors:
       exceeds_parent_group: Exceeds what the parent group '%{group}' holds
+      immutable_admin: An immutable user cannot be a site admin
     labels:
       email: Email address
       enable_one_time_password: Enable one-time-password

@@ -970,7 +970,9 @@ a signed-in user may then do is [Authorization](#authorization).
   lines. See [Single sign-on](#single-sign-on).
 - **Immutable users:** service accounts (a kiosk, a shared screen) that only
   site admins see and change. A site admin ticks **Immutable** on the Users
-  screen (the field shows only to site admins). Other users don't see them,
+  screen (the field shows only to site admins). An immutable user is never a
+  site admin: ticking Immutable unticks and disables Admin, and a save with
+  both is refused. Other users don't see them,
   in Users, Memberships or Sessions, and can't edit, delete or add them to
   groups; only site admins put them in groups. In their groups they hold
   what the groups grant, like any user, but they can't change their own

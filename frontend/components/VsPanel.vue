@@ -146,7 +146,7 @@
           this.$http.indicator = e;
           let params = button.params || {};
           for (let comp of this.data.components) {
-            if (comp.options.disabled) continue;
+            if (comp.options.disabled && !comp.options.submit) continue; // submit: disabled, its value still sent (e.g. Admin, off for an immutable user)
             let value = comp.value;
             if (value == undefined) value = null;
             if (this.data.batch == undefined || comp.batched != '') params[comp.options.column || comp.column] = value;

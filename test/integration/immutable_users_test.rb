@@ -25,6 +25,24 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal 'Front desk', @kiosk.reload.name
   end
 
+  test 'an immutable user is never a site admin: refused on save, and the form unticks and disables Admin' do
+    assert_not VueScaffold::User.new(login: 'both', name: 'Both', email: 'both@example.org', password: 'both-pass-12', admin: true, immutable: true).valid?
+    sign_in(data.admin)
+    result = scaffold(:post, '/en/users', { login: 'both', name: 'Both', email: 'both@example.org', password: 'both-pass-12', password_confirmation: 'both-pass-12', admin: true, immutable: true, enabled: true })
+    assert_equal 406, result.status
+    assert_equal [ 'An immutable user cannot be a site admin' ], result.body.dig('errors', 'admin')
+    admin_field = ->(path, params = {}) { scaffold(:get, path, params).body.dig('_panel_', 'components').find { |c| c['column'] == 'admin' } }
+    # ticking Immutable refreshes the form: Admin off and disabled, its value still sent
+    field = admin_field.('/en/users/new', { _refresh_: { immutable: { value: true }, admin: { value: true } }.to_json })
+    assert_equal [ false, true, true ], [ field['value'], field.dig('options', 'disabled'), field.dig('options', 'submit') ]
+    assert_equal false, admin_field.('/en/users/new', { _refresh_: { immutable: { value: false }, admin: { value: true } }.to_json }).dig('options', 'disabled')
+    assert_equal true, admin_field.("/en/users/#{@kiosk.id}/edit").dig('options', 'disabled') # an immutable user's form
+    # an admin made immutable: Admin goes off with it
+    boss = user('boss', admin: true)
+    assert_equal 200, scaffold(:put, "/en/users/#{boss.id}", { immutable: true, admin: false, lock_version: boss.reload.lock_version }).status
+    assert_equal [ true, false ], boss.reload.values_at(:immutable, :admin)
+  end
+
   test 'a group manager neither sees nor touches immutable users, nor the field' do
     sign_in(data.member)
     assert_not_includes logins(scaffold(:get, '/en/users')), 'kiosk'

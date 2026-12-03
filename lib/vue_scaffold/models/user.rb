@@ -34,6 +34,9 @@ module VueScaffold::Models::User
 
     validates :password, confirmation: true, allow_blank: true
 
+    # an immutable user (a service account) is never a site admin
+    validate { errors.add(:admin, I18n.t('security.errors.immutable_admin')) if admin && immutable }
+
     validates_format_of :email, with: /\A[^@\s]+@([^@\s]+\.)+[^@\s]+\z/
 
     after_initialize :set_defaults
@@ -181,7 +184,7 @@ module VueScaffold::Models::User
             options: { email: true }
           },
           login: { css_class: 'vs-tight '},
-          immutable: { description: :'security.texts.immutable' },
+          immutable: { description: :'security.texts.immutable', options: { dependencies: [ :admin ] } }, # ticked: Admin off (user_admin_form_column)
           password: { form_ui: :password },
           password_confirmation: {
             form_ui: :password,
@@ -339,6 +342,17 @@ module VueScaffold::Models::User
     return true if VueScaffold::User.current.nil? || VueScaffold::User.current.try(:admin?) || @password.length == 0 || @password.length >= minlength
     errors[:password] << I18n.t('security.password_too_short', minimum: minlength)
     false
+  end
+
+  # Form column values used by the scaffold (run inside VueScaffold::Handler).
+  module ScaffoldColumns
+    # Admin, in the forms of site admins: unticked and disabled while the
+    # user is immutable (never both); its value still goes with the form.
+    def user_admin_form_column(record, config)
+      immutable = !!record.try(:immutable)
+      { 'ui' => 'checkbox', 'value' => immutable ? false : record.try(:admin),
+        'options' => { 'disabled' => immutable, 'submit' => true } }
+    end
   end
 
   # Custom scaffold actions (run inside VueScaffold::Handler).
