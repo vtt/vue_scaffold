@@ -13,7 +13,8 @@ class FileColumnsTest < ScaffoldTestCase
   def create(attrs) = scaffold(:post, '/en/gadgets', { name: 'Widget' }.merge(attrs))
   def update(gadget, attrs) = scaffold(:put, "/en/gadgets/#{gadget.id}", attrs.merge(lock_version: gadget.reload.lock_version))
   def row(gadget) = items(scaffold(:get, '/en/gadgets')).find { |i| i['id'] == gadget.id }
-  def meta(gadget, col) = gadget.reload.__vs_data__.dig('files', col)
+  def meta(gadget, col) = gadget.reload.__vs_data__.dig('files', col)&.except('link_secret')
+  def entries(record) = record.__vs_data__['files'].transform_values { |e| e.except('link_secret') } # (each has its public links' secret too)
   def form(gadget) = scaffold(:get, "/en/gadgets/#{gadget.id}/edit").body.dig('_panel_', 'components').to_h { |c| [ c['column'], c ] }
 
   test 'a bytea column is a file; a text column declared form_ui :file keeps it in base64' do
@@ -32,7 +33,10 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal PDF, gadget.contract
     assert_equal Base64.strict_encode64(PNG), gadget.photo
     assert_equal({ 'contract' => { 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize },
-                   'photo' => { 'filename' => 'me.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, gadget.__vs_data__['files'])
+                   'photo' => { 'filename' => 'me.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, entries(gadget))
+    assert_nil gadget.__vs_data__.dig('files', 'contract', 'link_secret') # made only for a public link
+    VueScaffold::Attachments.url(gadget, :contract, public: true)
+    assert_equal 22, gadget.reload.__vs_data__.dig('files', 'contract', 'link_secret').length # random, then kept
     assert_equal 'admin', gadget.__vs_data__['created_by'] # beside the audit trail's own
     cell = row(gadget)['contract']['value']
     assert_equal({ 'filename' => 'terms.pdf', 'content_type' => 'application/pdf', 'size' => PDF.bytesize, 'url' => "/en/gadgets/#{gadget.id}/attachment?column=contract" }, cell)
@@ -95,7 +99,8 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal 201, scaffold(:post, '/en/badges', { name: 'Gold', image: file('gold.png', PNG) }).status
     badge = Badge.last
     assert_equal [ PNG, 'gold.png' ], [ badge.image, badge.__vs_data__.dig('files', 'image', 'filename') ]
-    assert_equal({ 'files' => { 'image' => { 'filename' => 'gold.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } } }, badge.__vs_data__) # nothing else: not audited
+    assert_equal [ 'files' ], badge.__vs_data__.keys # nothing else: not audited
+    assert_equal({ 'image' => { 'filename' => 'gold.png', 'content_type' => 'image/png', 'size' => PNG.bytesize } }, entries(badge))
   end
 
   test 'refuses a file too large, of a kind not taken, or not whole' do
@@ -143,6 +148,22 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ 'terms.pdf', 'application/pdf', 'admin' ], [ *meta(gadget, 'contract').values_at('filename', 'content_type'), gadget.__vs_data__['updated_by'] ]
   end
 
+  test 'a restore or an import never brings back a public link secret that was reset' do
+    create(name: 'Linked', contract: file('terms.pdf', PDF))
+    gadget = Gadget.last
+    link = VueScaffold::Attachments.url(gadget, :contract, public: true)
+    created = VueScaffold::Audit.where(item_type: 'Gadget', item_id: gadget.id, event: 'created').last
+    VueScaffold::Attachments.reset_public_links(gadget, :contract)
+    update(gadget, contract: file('scan.png', PNG))
+    nesting = { _nesting_: { parent: 'Gadget', parent_id: gadget.id, association: 'audits' } }
+    assert_equal 200, scaffold(:put, "/en/audits/#{created.id}/restore", nesting).status
+    assert_equal [ PDF, 'terms.pdf' ], [ gadget.reload.contract, meta(gadget, 'contract')['filename'] ]
+    old_secret = VueScaffold::Attachments.public_target(link[/token=([^&]+)/, 1]).last
+    assert_not VueScaffold::Attachments.link_secret_valid?(gadget, 'contract', old_secret) # (Gadget is public: its plain link serves anyone anyway)
+    document = Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id))
+    assert_not_includes document, 'link_secret'
+  end
+
   test 'a column may take less than the global limit, never more' do
     previous = VueScaffold.config.attachment_max_size
     VueScaffold.config.attachment_max_size = 512.kilobytes
@@ -163,7 +184,7 @@ class FileColumnsTest < ScaffoldTestCase
     document = JSON.parse(Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id)))
     record = document['records'].first
     assert_equal Base64.strict_encode64(PDF), record['contract']
-    assert_equal({ 'files' => gadget.reload.__vs_data__['files'] }, record['__vs_data__']) # only the files' entries
+    assert_equal({ 'files' => entries(gadget.reload) }, record['__vs_data__']) # only the files' entries (no link secrets)
     gadget.destroy
     result = nil
     VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(document.to_json, user: data.admin) }

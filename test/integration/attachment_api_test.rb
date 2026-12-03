@@ -132,6 +132,48 @@ class AttachmentApiTest < ScaffoldTestCase
     assert_equal 'Apollo.pdf', project.reload.__vs_data__.dig('files', 'brief', 'filename')
   end
 
+  test 'resetting the link secret ends every public link given out; a new file keeps them working, removing it ends them' do
+    sign_in(data.admin)
+    post path, params: { file: pdf('one.pdf') }
+    old_link = VueScaffold::Attachments.url(project.reload, :brief, public: true)
+    reset!
+    get old_link
+    assert_response :ok
+    sign_in(data.admin)
+    post path, params: { file: Rack::Test::UploadedFile.new(StringIO.new(PNG), 'image/png', original_filename: 'two.png') }
+    reset!
+    get old_link
+    assert_equal PNG, response.body.b # the column's file of the moment
+    VueScaffold::Attachments.reset_public_links(project.reload, :brief)
+    get old_link
+    assert_response :unauthorized
+    new_link = VueScaffold::Attachments.url(project.reload, :brief, public: true)
+    get new_link
+    assert_response :ok
+    sign_in(data.admin)
+    delete path
+    post path, params: { file: pdf('three.pdf') } # a new file after none: its secret is made for its next public link
+    reset!
+    get new_link
+    assert_response :unauthorized
+  end
+
+  test 'a link secret is made when a public link is first asked for, saved alone (nothing else in __vs_data__, no edit)' do
+    project.update_columns(brief: PDF, __vs_data__: { 'created_by' => 'someone' }) # written without its entry
+    lock_version = project.reload.lock_version
+    link = ActionView::Base.empty.vs_attachment_url(project, :brief, public: true)
+    secret = project.reload.__vs_data__.dig('files', 'brief', 'link_secret')
+    assert secret.present?
+    assert_equal [ 'someone', lock_version ], [ project.__vs_data__['created_by'], project.lock_version ]
+    assert_equal secret, VueScaffold::Attachments.link_secret(project, :brief) # the same one from then on
+    get link
+    assert_equal PDF, response.body.b
+    project.update_columns(__vs_data__: { 'files' => { 'brief' => { 'filename' => 'x.pdf' } } }) # the secret removed by hand: links end
+    get link
+    assert_response :unauthorized
+    assert_nil VueScaffold::Attachments.url(Project.new, :brief, public: true) # no record, no file: no public link
+  end
+
   test "Ruby helpers for the app's own code and views" do
     VueScaffold::Attachments.assign(project, :brief, pdf('plan.pdf')) # an uploaded file as it comes in params
     project.save!

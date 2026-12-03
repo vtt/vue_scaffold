@@ -212,7 +212,7 @@ module VueScaffold::Models::Audit
       then_meta = VueScaffold::Attachments.meta_of(snapshot[VueScaffold::Auditable::COLUMN])
       snapshot.slice(*restorable_columns(user, model)).reject do |column, value|
         same = item[column] == model.type_for_attribute(column).cast(value)
-        same && (!files.key?(column) || then_meta[column] == VueScaffold::Attachments.meta(item, column))
+        same && (!files.key?(column) || then_meta[column] == VueScaffold::Attachments.meta(item, column)&.except(VueScaffold::Attachments::LINK_SECRET))
       end
     end
 
@@ -220,7 +220,7 @@ module VueScaffold::Models::Audit
     # entry's __vs_data__ files; created_by/updated_by stay as they are).
     def restore_file_meta(record, item, columns)
       then_meta = VueScaffold::Attachments.meta_of(record.data.dig('attributes', VueScaffold::Auditable::COLUMN))
-      (columns & VueScaffold::Attachments.columns(item.class).keys).each { |col| VueScaffold::Attachments.write_meta(item, col, then_meta[col]) }
+      (columns & VueScaffold::Attachments.columns(item.class).keys).each { |col| VueScaffold::Attachments.write_copied_meta(item, col, then_meta[col]) }
     end
 
     # What a restore may put back: the columns of the model's update form

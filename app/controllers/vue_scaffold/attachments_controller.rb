@@ -67,12 +67,13 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   # made for only, while it is a file column (and not a secret)
   def public_file
     return nil if params[:token].blank?
-    model_name, id, col = VueScaffold::Attachments.public_target(params[:token])
+    model_name, id, col, secret = VueScaffold::Attachments.public_target(params[:token])
     target = VueScaffold::Paths.resolve(request.path, 'GET')
     return nil unless model_name && target&.action == 'attachment' && target.model.name == model_name && target.id.to_s == id && params[:column].to_s == col
     return nil unless VueScaffold::Attachments.column?(target.model, col) && !target.model.vs_secret_columns.include?(col)
     record = target.model.find_by(id: id)
-    record && VueScaffold::Attachments.read(record, col)
+    return nil unless record && VueScaffold::Attachments.link_secret_valid?(record, col, secret) # (reset: links given out before end)
+    VueScaffold::Attachments.read(record, col)
   end
 
   def run(verb)

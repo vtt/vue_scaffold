@@ -762,11 +762,20 @@ route or renderer of its own for a record's files:
 - **Public links, for visitors.** `public: true` on any of these helpers
   makes a link anyone can download from: no sign-in, no permission check.
   It carries a token signed with the app's secret key for that record's
-  column only (it opens no other file and allows no change). It lasts until
-  it expires (`expires_in: 1.day` or `expires_at:`; none by default) or the
-  app's `secret_key_base` changes, so give it only where the file may be
-  public: a link in a public page or an email. The file served is the
-  column's current one.
+  column only (it opens no other file and allows no change), and the file's
+  link secret. Give it only where the file may be public: a link in a
+  public page or an email. The file served is the column's current one.
+- **Ending public links.** The link secret is random, kept in the file's
+  `__vs_data__` entry (`files.<column>.link_secret`), and made the first
+  time a public link is asked for; later links reuse it. A download needs
+  the token's secret to still be the file's, so
+  `VueScaffold::Attachments.reset_public_links(record, :contract)` (a new
+  secret) ends every link given out before; links made after it work.
+  Removing the secret, or the file, ends them too; replacing the file keeps
+  them (they serve the new one). A link also ends when it expires
+  (`expires_in: 1.day` or `expires_at:`; none by default). Restores and
+  imports keep the record's own secret, never a copy's, so they never
+  bring back links that were ended; exports leave secrets out.
 
 ```erb
 <% if (file = vs_attachment(@project, :contract)) %>

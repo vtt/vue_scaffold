@@ -72,7 +72,9 @@ The first release.
   `Attachments.url`/`read`/`assign` (uploaded files too) and the view
   helpers `vs_attachment_url`/`vs_attachment`. `public: true` on them makes
   a signed link visitors download from (that record's column only; optional
-  expiry).
+  expiry), carrying the file's random link secret (`__vs_data__`, made for
+  the first public link); `Attachments.reset_public_links` ends every link
+  given out for a file.
 - **PostgreSQL types.** `timestamptz` is a date-time like `timestamp`;
   PostgreSQL enums are selects of their values; `money` is a decimal (2
   places, searched as a number); `citext` is text (in the text search too);

@@ -67,10 +67,67 @@ module VueScaffold::Attachments
   end
 
   # The files entries of a __vs_data__ value (a snapshot, an export), for
-  # these columns
-  def meta_of(data, cols = nil)
+  # these columns; without their link secrets unless secrets: true (a copy
+  # of an entry never brings back public links that were reset)
+  def meta_of(data, cols = nil, secrets: false)
     files = data.is_a?(Hash) && data[META].is_a?(Hash) ? data[META] : {}
-    cols ? files.slice(*cols.map(&:to_s)) : files
+    files = files.slice(*cols.map(&:to_s)) if cols
+    secrets ? files : files.transform_values { |entry| entry.is_a?(Hash) ? entry.except(LINK_SECRET) : entry }
+  end
+
+  # A file's entry as it comes back (a restore, an import): the record's own
+  # link secret kept, if it has one, never the copy's
+  def write_copied_meta(record, col, entry)
+    current = meta(record, col)&.dig(LINK_SECRET).presence
+    entry = entry.except(LINK_SECRET).merge(LINK_SECRET => current).compact if entry.is_a?(Hash)
+    write_meta(record, col, entry)
+  end
+
+  # Public links (url(public: true)) carry the file's link secret, kept in
+  # its entry and made the first time a public link is asked for (uploads,
+  # restores and imports never make one): a new secret ends every link
+  # given out before.
+  LINK_SECRET = 'link_secret'
+
+  def new_link_secret = SecureRandom.urlsafe_base64(16)
+
+  # The file's link secret: the one it has, else a new one, saved alone (no
+  # other change, no callbacks)
+  def link_secret(record, col)
+    meta(record, col)&.dig(LINK_SECRET).presence || set_link_secret(record, col, only_if_missing: true)
+  end
+
+  # Ends every public link given out for the file: a new link secret, saved
+  # at once (links made from now on work). Returns it, or nil (no file).
+  #   VueScaffold::Attachments.reset_public_links(project, :contract)
+  def reset_public_links(record, col) = set_link_secret(record, col.to_s, only_if_missing: false)
+
+  # Writes the secret into the row's __vs_data__ in one statement, touching
+  # nothing else in it (an edit saving at the same time loses nothing), and
+  # into the record in memory, unchanged otherwise.
+  def set_link_secret(record, col, only_if_missing:)
+    column = VueScaffold::Auditable::COLUMN
+    return nil unless record.persisted? && record.has_attribute?(column) && column?(record.class, col)
+    model = record.class
+    conn = model.connection
+    data = conn.quote_column_name(column)
+    path = ->(*keys) { conn.quote("{#{keys.join(',')}}") }
+    sql = <<~SQL
+      UPDATE #{model.quoted_table_name}
+         SET #{data} = jsonb_set(jsonb_set(jsonb_set(COALESCE(#{data}, '{}'::jsonb),
+                         #{path.(META)}, COALESCE(#{data} -> #{conn.quote(META)}, '{}'::jsonb)),
+                         #{path.(META, col)}, COALESCE(#{data} -> #{conn.quote(META)} -> #{conn.quote(col)}, '{}'::jsonb)),
+                         #{path.(META, col, LINK_SECRET)}, to_jsonb(#{conn.quote(new_link_secret)}::text))
+       WHERE #{conn.quote_column_name(model.primary_key)} = #{conn.quote(record.id)}
+         #{"AND COALESCE(#{data} -> #{conn.quote(META)} -> #{conn.quote(col)} ->> #{conn.quote(LINK_SECRET)}, '') = ''" if only_if_missing}
+    SQL
+    conn.update(sql, 'VueScaffold link secret') # (update, not exec_update: it clears the query cache)
+    stored = model.unscoped.where(model.primary_key => record.id).pick(column) # (another request may have made it first)
+    secret = meta_of(stored, [ col ], secrets: true).dig(col, LINK_SECRET)
+    entry = (meta(record, col) || {}).merge(LINK_SECRET => secret)
+    write_meta(record, col, entry)
+    record.clear_attribute_changes([ column ])
+    secret
   end
 
   def column?(model, col) = columns(model).key?(col.to_s)
@@ -159,23 +216,35 @@ module VueScaffold::Attachments
   # record's column only: whoever has it downloads the file, signed in or
   # not, with no permission check (uploads and removals still need them). It
   # lasts until it expires (expires_in:, expires_at:; none by default) or
-  # the app's secret_key_base changes.
+  # the file's link secret is reset (reset_public_links), and serves the
+  # column's file of the moment. No file: no public link (nil).
   def url(record, col, inline: false, public: false, expires_in: nil, expires_at: nil, locale: I18n.locale)
     token = public_token(record, col, expires_in: expires_in, expires_at: expires_at) if public
+    return nil if public && token.nil?
     "#{record.class.vs_member_path('attachment', id: record.id, locale: locale)}?column=#{CGI.escape(col.to_s)}#{'&inline=1' if inline}#{"&token=#{token}" if token}"
   end
 
-  # The token of a public link: the record's model, id and column, signed
+  # The token of a public link: the record's model, id and column and the
+  # file's link secret, signed (nil: no file to link to)
   def public_token(record, col, expires_in: nil, expires_at: nil)
-    verifier.generate([ record.class.name, record.id.to_s, col.to_s ], purpose: :vs_attachment, expires_in: expires_in, expires_at: expires_at)
+    secret = link_secret(record, col.to_s)
+    return nil unless secret
+    verifier.generate([ record.class.name, record.id.to_s, col.to_s, secret ], purpose: :vs_attachment, expires_in: expires_in, expires_at: expires_at)
   end
 
-  # [model name, id, column] of a valid token (nil: forged, altered or expired)
+  # [model name, id, column, link secret] of a valid token (nil: forged,
+  # altered or expired)
   def public_target(token)
     target = verifier.verified(token.to_s, purpose: :vs_attachment)
-    target if target.is_a?(Array) && target.size == 3
+    target if target.is_a?(Array) && target.size == 4 && target.all? { |v| v.is_a?(String) }
   rescue ArgumentError
     nil
+  end
+
+  # Whether a token's link secret is still the file's
+  def link_secret_valid?(record, col, secret)
+    current = meta(record, col)&.dig(LINK_SECRET).to_s
+    current.present? && ActiveSupport::SecurityUtils.secure_compare(current, secret.to_s)
   end
 
   def verifier
@@ -265,8 +334,11 @@ module VueScaffold::Attachments
     end
     data = upload['bytes'].to_s.b
     record[col] = settings['storage'] == 'binary' ? data : Base64.strict_encode64(data)
+    # a new file keeps the column's link secret, if it has one (its public
+    # links serve the new file); one is made only for a public link
+    secret = meta(record, col)&.dig(LINK_SECRET).presence
     write_meta(record, col, { 'filename' => upload['filename'].presence || filename(record, col, detect(data, nil)),
-                              'content_type' => detect(data, upload['filename']), 'size' => data.bytesize })
+                              'content_type' => detect(data, upload['filename']), 'size' => data.bytesize, LINK_SECRET => secret }.compact)
   end
 
   # bytea values in JSON (the audit trail, exports) as base64: their bytes

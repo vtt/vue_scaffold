@@ -221,7 +221,7 @@ module VueScaffold::Serialization
         end
         imported_files = VueScaffold::Attachments.columns(model).keys & attributes.keys
         then_meta = VueScaffold::Attachments.meta_of(attributes[VueScaffold::Auditable::COLUMN])
-        imported_files.each { |col| VueScaffold::Attachments.write_meta(record, col, then_meta[col]) }
+        imported_files.each { |col| VueScaffold::Attachments.write_copied_meta(record, col, then_meta[col]) }
         link.each { |column, value| record[column] = value }
         return error(model, attributes, I18n.t('serialization.unauthorized')) if (new_record || record.parent_change_pending?) && !placement_allowed?(record)
         begin
