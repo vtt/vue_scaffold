@@ -77,7 +77,8 @@ module VueScaffold
     def prepare
       @config = @model.vs_normalized_config.deep_dup
       if params[:id] && params[:id].to_s != '0' && !@action.include?('recycle_')
-        @record = @model.find_by(id: params[:id])
+        # a download reads its file in pieces later: the record without its files
+        @record = @action == 'attachment' && @verb == 'GET' ? VueScaffold::Attachments.find_without_files(@model, params[:id]) : @model.find_by(id: params[:id])
         return halt(:not_found) unless @record
       end
       decode_batch_marks
@@ -342,10 +343,9 @@ module VueScaffold
       return halt(:not_found) unless attachment_reachable?(col, %w[list show create update])
       return unauthorized unless @model.show_authorized_for?(@user, @record, { nesting: @nesting })
       return unauthorized unless attachment_column_allowed?(col, 'read')
-      data = VueScaffold::Attachments.bytes(@record, col)
-      return halt(:not_found) unless data
-      info = VueScaffold::Attachments.info(@record, col)
-      respond({ '_attachment_' => { 'data' => data, 'filename' => info['filename'], 'content_type' => info['content_type'] } }, :ok)
+      file = VueScaffold::Attachments.download(@record, col)
+      return halt(:not_found) unless file
+      respond({ '_attachment_' => file }, :ok)
     end
 
     def attachment_change(col)

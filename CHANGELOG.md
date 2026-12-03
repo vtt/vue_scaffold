@@ -88,7 +88,8 @@ The first release.
   helpers `vs_attachment_url`/`vs_attachment`. Served as the screens are:
   the model's rules (admins only without rules), the record's and column's
   permissions, columns the screens show (or `options: { http: true }`);
-  oversized requests are refused (413) before their body is read. `public: true` on them makes
+  oversized requests are refused (413) before their body is read. Large
+  uncompressed `bytea` files stream in 1 MB pieces. `public: true` on them makes
   a signed link visitors download from (that record's column only; optional
   expiry), carrying the file's random link secret (`__vs_data__`, made for
   the first public link); `Attachments.reset_public_links` ends every link

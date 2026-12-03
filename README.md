@@ -753,7 +753,17 @@ columns: {
   loading the file. Downloads are HTTP (below). Only PNG, JPEG, GIF, WebP
   and AVIF images are ever shown in the page (`&inline=1`, the form's
   preview); everything else is a download, served sandboxed.
-- File columns are never searched, sorted or batch-edited.
+- **Large files stream.** A download never loads the file with its record:
+  a `bytea` file over 2 MB is sent in 1 MB pieces, each read alone from the
+  database, so a server holds one piece, not the file. A file changed while
+  it streams stops short rather than mixing two. Pieces are read cheaply
+  only from a value PostgreSQL keeps uncompressed: most files (images, PDF,
+  zip, office documents) are compressed already, so keep the column so
+  (`ALTER TABLE documents ALTER COLUMN body SET STORAGE EXTERNAL`, or
+  `change_column :documents, :body, :binary` then that statement in a
+  migration). A compressed value, and a file in base64, is read whole.
+- File columns are searched by having one or not (never as text), and never
+  sorted or batch-edited.
 - The audit trail keeps `bytea` values in base64 (a file in a `text` column
   is base64 already) and `__vs_data__` with the row, so restoring a version
   brings its file back with its name and type (`created_by`/`updated_by`

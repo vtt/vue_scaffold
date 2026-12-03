@@ -236,6 +236,35 @@ class AttachmentApiTest < ScaffoldTestCase
     assert_equal :too_large, VueScaffold::Attachments.upload(big_file, max: 1024) # by its size, unread
   end
 
+  test 'a large file streams in pieces, each read alone; a compressed one comes whole' do
+    sign_in(data.admin)
+    big = SecureRandom.random_bytes(3 * 1024 * 1024 + 123) # random: PostgreSQL keeps it uncompressed
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'big.bin', 'bytes' => big })
+    project.save!
+    pieces = 0
+    counter = ->(*, payload) { pieces += 1 if payload[:sql].to_s.include?('substring(') }
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { get path }
+    assert_response :ok
+    assert_equal [ big.bytesize.to_s, big ], [ response.headers['Content-Length'], response.body.b ]
+    assert_operator pieces, :>=, 4 # a first look at its type, then 1 MB pieces
+    plain = 'a' * (3 * 1024 * 1024) # compressible: kept compressed, read whole
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'plain.txt', 'bytes' => plain })
+    project.save!
+    file = VueScaffold::Attachments.download(VueScaffold::Attachments.find_without_files(Project, project.id), 'brief')
+    assert_equal [ plain, nil ], [ file['data'], file['chunks'] ]
+  end
+
+  test 'a file changed while it streams stops short, never a mix of two' do
+    big = SecureRandom.random_bytes(3 * 1024 * 1024)
+    VueScaffold::Attachments.assign(project, :brief, { 'filename' => 'big.bin', 'bytes' => big })
+    project.save!
+    chunks = VueScaffold::Attachments.download(VueScaffold::Attachments.find_without_files(Project, project.id), 'brief')['chunks']
+    first = chunks.next
+    assert_equal big.byteslice(0, first.bytesize), first
+    project.reload.update!(name: 'Changed') # (lock_version moves on)
+    assert_raises(StopIteration) { chunks.next }
+  end
+
   test 'the audit trail keeps no public link secrets' do
     sign_in(data.admin)
     post path, params: { file: pdf }

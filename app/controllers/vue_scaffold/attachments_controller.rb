@@ -48,8 +48,17 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
     inline = params[:inline].present? && VueScaffold::Attachments::INLINE_TYPES.include?(file['content_type'])
     response.headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
     response.headers['Cache-Control'] = 'private, no-store'
-    send_data file['data'], filename: file['filename'], type: inline ? file['content_type'] : (file['content_type'].presence || 'application/octet-stream'),
-                            disposition: inline ? 'inline' : 'attachment'
+    type = inline ? file['content_type'] : (file['content_type'].presence || 'application/octet-stream')
+    disposition = ActionDispatch::Http::ContentDisposition.format(disposition: inline ? 'inline' : 'attachment', filename: file['filename'])
+    if file['chunks'] # a large file, in pieces as they are read
+      response.headers['Content-Type'] = type
+      response.headers['Content-Disposition'] = disposition
+      response.headers['Content-Length'] = file['size'].to_s
+      response.headers['X-Content-Type-Options'] = 'nosniff'
+      self.response_body = file['chunks']
+    else
+      send_data file['data'], filename: file['filename'], type: type, disposition: inline ? 'inline' : 'attachment'
+    end
   end
 
   def change
@@ -86,9 +95,9 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
     target = VueScaffold::Paths.resolve(request.path, 'GET')
     return nil unless model_name && target&.action == 'attachment' && target.model.name == model_name && target.id.to_s == id && params[:column].to_s == col
     return nil unless VueScaffold::Attachments.column?(target.model, col) && !target.model.vs_secret_columns.include?(col)
-    record = target.model.find_by(id: id)
+    record = VueScaffold::Attachments.find_without_files(target.model, id)
     return nil unless record && VueScaffold::Attachments.link_secret_valid?(record, col, secret) # (reset: links given out before end)
-    VueScaffold::Attachments.read(record, col)
+    VueScaffold::Attachments.download(record, col)
   end
 
   def run(verb)

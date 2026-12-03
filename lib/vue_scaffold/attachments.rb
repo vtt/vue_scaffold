@@ -261,7 +261,73 @@ module VueScaffold::Attachments
                                                      digest: 'SHA256', serializer: JSON, url_safe: true)
   end
 
-  # The file of a record (no permission check: the app's own code):
+  # Downloads stream a large bytea file in pieces of this size, each read
+  # alone (substring): memory holds one piece, not the file
+  STREAM_CHUNK = 1024 * 1024
+
+  # The record without its files (their sizes in their place): what a
+  # download loads before it reads the file itself
+  def find_without_files(model, id)
+    list_select(model.unscoped, model, columns(model).keys).find_by(model.primary_key => id)
+  end
+
+  def quoted_column(model, col) = "#{model.quoted_table_name}.#{model.connection.quote_column_name(col)}"
+
+  # Part of a stored file (bytea: its bytes from offset; length nil: to the
+  # end), or the whole of a base64 one, read from the row; nil if it changed
+  # (lock_version) or is gone
+  def fetch(model, id, col, offset: 0, length: nil, lock_version: nil)
+    scope = model.unscoped.where(model.primary_key => id)
+    scope = scope.where(model.locking_column => lock_version) if lock_version && model.locking_enabled?
+    if columns(model).dig(col, 'storage') == 'binary'
+      expression = length ? "substring(#{quoted_column(model, col)} from #{offset.to_i + 1} for #{length.to_i})" : quoted_column(model, col)
+      scope.pick(Arel.sql(expression))&.b
+    else
+      text = scope.pick(Arel.sql(quoted_column(model, col)))
+      text && (Base64.decode64(text) rescue nil)
+    end
+  end
+
+  # Whether PostgreSQL keeps the value compressed (then a piece from its
+  # middle is read by decompressing from its start: not streamed)
+  def compressed?(model, id, col)
+    model.unscoped.where(model.primary_key => id).pick(Arel.sql("pg_column_compression(#{quoted_column(model, col)})")).present?
+  rescue ActiveRecord::StatementInvalid # (PostgreSQL before 14)
+    true
+  end
+
+  # A download of a record loaded without its files: { 'filename',
+  # 'content_type', 'size', and 'data' (the file) or 'chunks' (an Enumerator
+  # of its pieces, for a large uncompressed bytea) }, or nil (no file)
+  def download(record, col)
+    model = record.class
+    size = size(record, col)
+    return nil if size.nil?
+    meta = meta(record, col) || {}
+    lock = record.try(:lock_version) if model.locking_enabled?
+    content_type = meta['content_type'].presence
+    content_type ||= detect(fetch(model, record.id, col, length: 4096), nil) if columns(model).dig(col, 'storage') == 'binary'
+    file = { 'size' => size }
+    if columns(model).dig(col, 'storage') == 'binary' && size > 2 * STREAM_CHUNK && !compressed?(model, record.id, col)
+      id = record.id
+      file['chunks'] = Enumerator.new do |out|
+        offset = 0
+        while offset < size
+          piece = fetch(model, id, col, offset: offset, length: STREAM_CHUNK, lock_version: lock)
+          break if piece.nil? || piece.empty? # changed or gone meanwhile: the download stops short
+          out << piece
+          offset += piece.bytesize
+        end
+      end
+    else
+      data = fetch(model, record.id, col)
+      return nil unless data
+      file['data'] = data
+      file['size'] = data.bytesize
+      content_type ||= detect(data, nil)
+    end
+    file.merge('content_type' => content_type, 'filename' => meta['filename'].presence || filename(record, col, content_type))
+  end
   # { 'data', 'filename', 'content_type', 'size' }, or nil
   #   file = VueScaffold::Attachments.read(project, :contract)
   #   send_data file['data'], filename: file['filename'], type: file['content_type']
