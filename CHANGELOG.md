@@ -64,6 +64,14 @@ The first release.
   `max_size` can only lower it. The audit trail and exports keep `bytea` in
   base64 (and exports the files' entries of `__vs_data__`), so restores, the
   recycle bin and imports bring files back with their names and types.
+- **PostgreSQL types.** `timestamptz` is a date-time like `timestamp`;
+  PostgreSQL enums are selects of their values; `money` is a decimal (2
+  places, searched as a number); `citext` is text (in the text search too);
+  `xml` is long text; `oid` an integer; `bit(n)`/`bit varying(n)` are checked
+  (0s and 1s, their length). Generated columns are shown, never written.
+  `json`, `hstore`, `tsvector` and geometric types are left out of default
+  lists and forms, like `jsonb`. A model without a `list:` config lists its
+  columns again (it listed only associations and files).
 - **More column types.** Rails enums are selects of their keys (labels from
   translations). `interval` columns, and integer columns set to `form_ui:
   :duration`, are edited in hours, minutes and seconds and saved as seconds.

@@ -835,13 +835,16 @@ module VueScaffold
     # [message] for those that don't fit. Rails would drop a bad IP or UUID
     # (nil) or the database refuse it; this says why instead.
     FORMAT_CHECKS = {
-      'inet' => ->(v) { (IPAddr.new(v) rescue nil).present? },
-      'cidr' => ->(v) { ip = (IPAddr.new(v) rescue nil); ip.present? && ip.to_s == (IPAddr.new(v.split('/').first) rescue nil).to_s }, # no host bits
-      'macaddr' => ->(v) { v.match?(/\A\h{2}([:-]?\h{2}){5}\z|\A\h{4}\.\h{4}\.\h{4}\z/) },
-      'uuid' => ->(v) { v.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/) },
-      'url' => ->(v) { uri = (URI.parse(v) rescue nil); uri.is_a?(URI::HTTP) && uri.host.present? },
-      'color' => ->(v) { v.match?(/\A#\h{6}\z/) },
-      'tel' => ->(v) { v.match?(/\A\+?[\d\s().\/-]{3,}\z/) }
+      'inet' => ->(v, _o) { (IPAddr.new(v) rescue nil).present? },
+      'cidr' => ->(v, _o) { ip = (IPAddr.new(v) rescue nil); ip.present? && ip.to_s == (IPAddr.new(v.split('/').first) rescue nil).to_s }, # no host bits
+      'macaddr' => ->(v, _o) { v.match?(/\A\h{2}([:-]?\h{2}){5}\z|\A\h{4}\.\h{4}\.\h{4}\z/) },
+      'uuid' => ->(v, _o) { v.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/) },
+      'url' => ->(v, _o) { uri = (URI.parse(v) rescue nil); uri.is_a?(URI::HTTP) && uri.host.present? },
+      'color' => ->(v, _o) { v.match?(/\A#\h{6}\z/) },
+      'tel' => ->(v, _o) { v.match?(/\A\+?[\d\s().\/-]{3,}\z/) },
+      # bit(n): exactly n 0s and 1s; bit varying(n): at most n
+      'bit' => ->(v, o) { v.match?(/\A[01]+\z/) && (o['bit_length'].nil? || v.length == o['bit_length'].to_i) },
+      'bit_varying' => ->(v, o) { v.match?(/\A[01]+\z/) && (o['bit_length'].nil? || v.length <= o['bit_length'].to_i) }
     }.freeze
 
     def format_errors(values, uploads = {}, creating: false)
@@ -849,7 +852,9 @@ module VueScaffold
         options = @config.dig('columns', col.to_s, 'options') || {}
         format = options['format'] || %w[url color tel].find { |f| options[f] }
         next if format.nil? || value.blank? || !FORMAT_CHECKS.key?(format)
-        errors[col.to_s] = [ I18n.t("scaffold.errors.formats.#{format}") ] unless FORMAT_CHECKS[format].call(value.to_s.strip)
+        next if FORMAT_CHECKS[format].call(value.to_s.strip, options)
+        key = format == 'bit_varying' && options['bit_length'].nil? ? 'bits' : format
+        errors[col.to_s] = [ I18n.t("scaffold.errors.formats.#{key}", length: options['bit_length']) ]
       end
       # files: too large, of a type not accepted, or missing where required
       uploads.each do |col, upload|
@@ -876,6 +881,7 @@ module VueScaffold
     # is a list of one, so a value never reaches the database as text it
     # would read as an array literal.
     def permitted_params(keys)
+      keys = keys.reject { |k| @config.dig('columns', k.to_s, 'generated') } # computed by the database
       arrays, scalars = keys.partition { |k| @model.columns_hash[k.to_s].try(:array) }
       arrays.each do |k|
         value = params[k]

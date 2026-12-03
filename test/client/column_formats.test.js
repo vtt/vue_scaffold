@@ -27,6 +27,11 @@ describe('formats.js', () => {
     const options = (f) => [ 'url', 'color', 'tel' ].includes(f) ? { [f]: true } : { format: f }
     for (const [ f, values ] of Object.entries(ok)) for (const v of values) expect(fits(options(f), v), `${f} ${v}`).toBe(true)
     for (const [ f, values ] of Object.entries(bad)) for (const v of values) expect(fits(options(f), v), `${f} ${v}`).toBe(false)
+    expect(fits({ format: 'bit', bit_length: 4 }, '1010')).toBe(true)
+    expect(fits({ format: 'bit', bit_length: 4 }, '101')).toBe(false)
+    expect(fits({ format: 'bit_varying', bit_length: 8 }, '101')).toBe(true)
+    expect(fits({ format: 'bit_varying', bit_length: 2 }, '101')).toBe(false)
+    expect(fits({ format: 'bit_varying' }, '102')).toBe(false)
     expect(fits({ format: 'inet' }, '')).toBe(true)
     expect(fits({ format: 'inet' }, null)).toBe(true)
   })

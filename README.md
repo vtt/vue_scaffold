@@ -551,13 +551,13 @@ end
 
 | Key | Default when omitted |
 | --- | --- |
-| `list.columns` | every column except `id`, `*_id`, `lock_version`, timestamps and `jsonb`, plus associations |
+| `list.columns` | every column except `id`, `*_id`, `lock_version`, timestamps and custom types (below), plus associations |
 | `show.columns` | `id` + the list columns |
-| `create.columns` | every editable column (not `id`, `lock_version`, timestamps, `jsonb`) |
+| `create.columns` | every editable column (not `id`, `lock_version`, timestamps, generated columns, custom types) |
 | `update.columns` | the create columns |
 | `batch.columns` | the update columns that are neither unique nor associations |
 | `search.columns` | list columns that have a `search_sql` |
-| `search.text` | string and text columns among the list columns (searched by the text box) |
+| `search.text` | string, `citext` and text columns among the list columns (searched by the text box) |
 | `search.optional_columns` | none; extra fields a user can add to the advanced search |
 
 A name in a column list doesn't have to be a database column. Associations
@@ -633,13 +633,13 @@ columns: {
 
 | `form_ui` | Use |
 | --- | --- |
-| `:string` | one-line text (default for strings) |
-| `:text` | multi-line text |
+| `:string` | one-line text (default for strings and `citext`) |
+| `:text` | multi-line text (default for `text` and `xml`) |
 | `:editor` | rich text (Tiptap): headings, lists, links, tables, images, code, YouTube |
-| `:integer`, `:decimal` | numbers |
-| `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type. A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
+| `:integer`, `:decimal` | numbers (`oid` an integer; `money` a decimal shown with 2 places, searched as a number) |
+| `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type (`timestamp` and `timestamptz` alike). A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
 | `:checkbox` | booleans |
-| `:select` | a choice list (default for `belongs_to` and Rails enums) |
+| `:select` | a choice list (default for `belongs_to`, Rails enums and PostgreSQL enums) |
 | `:file` | a file: its name (a download link), size and, for an image, a small preview; buttons to choose another and to remove it (default for `bytea` columns; set it on a `text` column to keep the file there in base64) |
 | `:duration` | hours, minutes and seconds boxes, for a number of seconds (default for `interval` columns; set it on an integer column that holds seconds) |
 | `:password` | password with confirmation (`options: { match: :password }`) |
@@ -656,13 +656,30 @@ their keys, in forms and the search, labeled by the translation
 `activerecord.attributes.<model>.<enum plural>.<key>` (`statuses.draft`) or
 the key humanized. Values go in and out as keys, as Rails gives them.
 
+**PostgreSQL enums** (`create_enum :mood, %w[sad ok happy]`, `t.enum :mood,
+enum_type: :mood`) are selects of the type's values in their order, read from
+the database, labeled like Rails enums (`moods.happy`) or the value
+humanized.
+
+**Generated columns** (`t.virtual :total, as: 'price * qty', stored: true`)
+are computed by the database: lists and the Properties view show them; they
+are left out of forms (read-only if a form lists them) and a value sent for
+one is dropped.
+
+**Custom types.** `jsonb`, `json`, `hstore`, `tsvector` and the geometric
+types (`point`, `line`, `lseg`, `box`, `path`, `polygon`, `circle`) hold
+structures or computed values: they are left out of default lists and forms.
+List one in the config and give it its input with [column
+hooks](#column-hooks-computed-values-and-custom-inputs).
+
 **Durations.** A `:duration` input sends seconds; an `interval` column takes
 them as they are and sends its value back in seconds. Lists show `1:30:00`.
 
-**Formats.** Network addresses (`inet`, `cidr`), MAC addresses (`macaddr`)
-and UUIDs (`uuid`) are checked as typed and again on save, with a message
-under the field for a value that is not one (`192.168.1.500`, a `cidr` with
-host bits like `10.0.0.5/8`). Three options do the same for string columns:
+**Formats.** Network addresses (`inet`, `cidr`), MAC addresses (`macaddr`),
+UUIDs (`uuid`) and bit strings (`bit(n)`: exactly *n* 0s and 1s; `bit
+varying(n)`: at most *n*) are checked as typed and again on save, with a
+message under the field for a value that is not one (`192.168.1.500`, a
+`cidr` with host bits like `10.0.0.5/8`). Three options do the same for string columns:
 `url: true` (an http or https address, opened in a new tab from lists),
 `tel: true` (a phone number, a `tel:` link in lists) and `color: true` (the
 browser's color picker, `#rrggbb`, shown with a swatch). A save with a value

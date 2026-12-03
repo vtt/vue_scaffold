@@ -40,9 +40,9 @@ module VueScaffold
             # process advanced search options
             @searching['columns'].each do |k,v|
               json_type = case @model.columns_hash[k].try(:type)
-              when :float, :integer
+              when :float, :integer, :bigint, :decimal, :money, :oid
                 'NUMERIC'
-              when :datetime, :date, :time
+              when :datetime, :timestamptz, :date, :time
                 'TIMESTAMP'
               else
                 'TEXT'

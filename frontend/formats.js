@@ -1,7 +1,8 @@
 // Values with a format of their own, checked as they are typed (the server
 // checks them again: VueScaffold::Handler::FORMAT_CHECKS). A column's
-// options give the format: format ('inet', 'cidr', 'macaddr', 'uuid', from
-// its database type), or url, color, tel (declared in vs_config).
+// options give the format: format ('inet', 'cidr', 'macaddr', 'uuid', 'bit',
+// 'bit_varying', from its database type), or url, color, tel (declared in
+// vs_config).
 
 const ipv4 = (text) => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(text) && text.split('.').every((n) => Number(n) <= 255)
 
@@ -26,7 +27,10 @@ export const CHECKS = {
   uuid: (text) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text),
   url: (text) => { try { const u = new URL(text); return (u.protocol == 'http:' || u.protocol == 'https:') && !!u.hostname } catch (e) { return false } },
   color: (text) => /^#[0-9a-f]{6}$/i.test(text),
-  tel: (text) => /^\+?[\d\s().\/-]{3,}$/.test(text)
+  tel: (text) => /^\+?[\d\s().\/-]{3,}$/.test(text),
+  // bit(n): exactly n 0s and 1s (options.bit_length); bit varying(n): at most n
+  bit: (text, options) => /^[01]+$/.test(text) && (options.bit_length == null || text.length == options.bit_length),
+  bit_varying: (text, options) => /^[01]+$/.test(text) && (options.bit_length == null || text.length <= options.bit_length)
 }
 
 // the format a column's options give, or null
@@ -40,5 +44,5 @@ export function formatOf(options) {
 export function fits(options, value) {
   const format = formatOf(options)
   if (!format || value == null || String(value).trim() === '') return true
-  return CHECKS[format](String(value).trim())
+  return CHECKS[format](String(value).trim(), options)
 }

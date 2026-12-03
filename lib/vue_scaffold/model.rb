@@ -46,6 +46,19 @@ module VueScaffold
     SERIALIZATION_ACTIONS = %w[serialize serialize_all deserialize deserialize_overwrite].freeze
 
     # Maps a controller/route action name to its scaffold action.
+    # Column types left out of default forms and lists: their values are
+    # structures (JSON, key/value pairs, geometry) or computed (a search
+    # vector). Show and edit them with column hooks.
+    CUSTOM_TYPES = %i[jsonb json hstore tsvector point line lseg box path polygon circle].freeze
+
+    # Types that take another type's input (and search, and output).
+    TYPE_ALIASES = { timestamptz: :datetime, citext: :string, money: :decimal, oid: :integer, xml: :text }.freeze
+
+    # A PostgreSQL enum type's values, in their order
+    def self.pg_enum_values(connection, sql_type)
+      connection.select_values(ActiveRecord::Base.sanitize_sql([ 'SELECT enumlabel FROM pg_enum WHERE enumtypid = to_regtype(?)::oid ORDER BY enumsortorder', sql_type ]))
+    end
+
     def self.vs_action(action_name)
       case action_name.to_s
       when 'index' then 'list'
@@ -295,7 +308,10 @@ module VueScaffold
             next if k == VueScaffold::Auditable::COLUMN # the gem's own (who created/updated, files' names and types), never on screen
             config['columns'][k] ||= {}
             config['columns'][k]['unique'] = unique_columns.include?(k)
-            config['columns'][k]['type'] = v.type
+            # types that take another's input: timestamptz a date-time, citext
+            # text, money a decimal (2 places), oid an integer, xml long text
+            type = VueScaffold::Model::TYPE_ALIASES[v.type] || v.type
+            config['columns'][k]['type'] = type
             config['columns'][k]['array'] = v.array
             config['columns'][k]['required'] = !v.null
             # arrays are searched as their values joined by spaces
@@ -314,6 +330,13 @@ module VueScaffold
               config['columns'][k]['form_ui'] = :select
               config['columns'][k]['search_ui'] ||= :select
               column_options.call['select'] ||= enum.keys.to_h { |key| [ key, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{key}", default: key.humanize) ] }
+            elsif v.type == :enum && !v.array && !config['columns'][k].key?('form_ui')
+              # a PostgreSQL enum: a select of its values (in their order),
+              # labeled like a Rails enum's; compared as text
+              config['columns'][k]['form_ui'] = :select
+              config['columns'][k]['search_ui'] ||= :select
+              column_options.call['select'] ||= VueScaffold::Model.pg_enum_values(model.connection, v.sql_type).to_h { |value| [ value, I18n.t("activerecord.attributes.#{model.model_name.i18n_key}.#{k.pluralize}.#{value}", default: value.humanize) ] }
+              config['columns'][k]['search_sql'] = "#{model.table_name}.#{k}::text" if config['columns'][k]['search_sql'] == "#{model.table_name}.#{k}"
             elsif v.type == :interval && !config['columns'][k].key?('form_ui')
               # an interval: hours, minutes and seconds; searched in seconds
               config['columns'][k]['form_ui'] = :duration
@@ -327,8 +350,23 @@ module VueScaffold
             end
             # values with a format of their own: checked as typed and on save
             column_options.call['format'] ||= v.type.to_s if %i[inet cidr macaddr uuid].include?(v.type) && !v.array
+            if %i[bit bit_varying].include?(v.type) && !v.array
+              # 0s and 1s: bit(n) exactly n of them, bit varying(n) at most n
+              column_options.call['format'] ||= v.type.to_s
+              column_options.call['bit_length'] ||= v.limit if v.limit
+            end
+            if v.type == :money
+              column_options.call['precision'] ||= 2
+              config['columns'][k]['search_sql'] = "#{model.table_name}.#{k}::numeric" if config['columns'][k]['search_sql'] == "#{model.table_name}.#{k}" # compared with numbers
+            end
+            # a generated column (GENERATED ALWAYS AS ... STORED): computed by
+            # the database, never written (left out of forms, refused if sent)
+            if v.respond_to?(:virtual?) && v.virtual?
+              config['columns'][k]['generated'] = true
+              column_options.call['readonly'] = true
+            end
             unless config['columns'][k].key?('form_ui')
-              config['columns'][k]['form_ui'] = case v.type
+              config['columns'][k]['form_ui'] = case type
               when :float, :decimal
                 :decimal
               when :integer, :bigint
@@ -349,7 +387,7 @@ module VueScaffold
             # number inputs search with number operators (between, =, >, ...)
             config['columns'][k]['search_ui'] = :number if %w[integer decimal].include?(config['columns'][k]['search_ui'].to_s)
             if config['columns'][k]['search_ui'].nil?
-              config['columns'][k]['search_ui'] = case v.type
+              config['columns'][k]['search_ui'] = case type
               when :float, :decimal, :integer, :bigint
                 :number
               when :date
@@ -398,7 +436,7 @@ module VueScaffold
           unless config['create'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || VueScaffold::Model::CUSTOM_TYPES.include?(col_params['type']) || col_params['generated'] || model.vs_secret_columns.include?(col)
               cols << col.to_sym if col_params.key?('form_ui')
             end
             config['create']['columns'] = cols
@@ -420,8 +458,8 @@ module VueScaffold
           unless config['list'].key?('columns')
             cols = []
             config['columns'].each do |col, col_params|
-              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || col_params['type'] == :jsonb || model.vs_secret_columns.include?(col)
-              cols << col.to_sym if col_params.key?('ui')
+              next if ['id', 'lock_version', 'created_at', 'updated_at'].include?(col) || col.ends_with?('_id') || VueScaffold::Model::CUSTOM_TYPES.include?(col_params['type']) || model.vs_secret_columns.include?(col)
+              cols << col.to_sym if col_params.key?('ui') || col_params.key?('form_ui') # (a column's ui comes from its form_ui further down)
             end
             config['list']['columns'] = cols
           end

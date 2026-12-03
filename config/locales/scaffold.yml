@@ -64,6 +64,9 @@ en:
         not_accepted: 'Not a file of the kind it takes (%{accept})'
         too_large: 'The file is too large (at most %{size})'
       formats:
+        bit: 'Only 0s and 1s, exactly %{length} of them'
+        bit_varying: 'Only 0s and 1s, at most %{length} of them'
+        bits: Only 0s and 1s
         cidr: Not a network address (e.g. 192.168.1.0/24, with no host bits)
         color: Not a color (e.g. #1a2b3c)
         inet: Not an IP address (e.g. 192.168.1.5 or 2001:db8::1)
