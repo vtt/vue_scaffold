@@ -174,7 +174,8 @@ module VueScaffold::Models::User
          ]
         },
         list: {
-          columns: [ :picture, :login, :name, :email, :admin, :immutable, :enabled, :memberships, :permissions, :comments ]
+          # immutable users: their login in red (user_login_column), no column of its own
+          columns: [ :picture, :login, :name, :email, :admin, :enabled, :memberships, :permissions, :comments ]
         },
         show: {
           columns: [:id, :picture, :login, :name, :email, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
@@ -348,6 +349,15 @@ module VueScaffold::Models::User
 
   # Form column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
+    # List: an immutable user's login stands out (red, bold, saying why when
+    # pointed at), in place of an Immutable column.
+    def user_login_column(record, config)
+      return { style: nil, value: record.login } unless record.try(:immutable)
+      title = "#{VueScaffold::User.human_attribute_name(:immutable)}: #{I18n.t('security.texts.immutable')}"
+      { style: 'color: #e0294d; font-weight: 600', value: record.login, sort_value: record.login,
+        html: %(<span title="#{ERB::Util.h(title)}">#{ERB::Util.h(record.login)}</span>) }
+    end
+
     # Admin, in the forms of site admins: unticked and disabled while the
     # user is immutable (never both); its value still goes with the form.
     def user_admin_form_column(record, config)

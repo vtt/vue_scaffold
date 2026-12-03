@@ -17,7 +17,13 @@ class ImmutableUsersTest < ScaffoldTestCase
     sign_in(data.admin)
     assert_includes form_columns('/en/users/new'), 'immutable'
     assert_includes form_columns("/en/users/#{@kiosk.id}/edit"), 'immutable'
-    assert_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'list', 'columns'), 'immutable'
+    list = scaffold(:get, '/en/users').body.dig('_scaffold_')
+    assert_not_includes list.dig('config', 'list', 'columns'), 'immutable' # no column: the login stands out
+    kiosk = list['items'].find { |i| i.dig('login', 'value') == 'kiosk' }['login']
+    plain = list['items'].find { |i| i.dig('login', 'value') == data.admin.login }['login']
+    assert_match(/color: #e0294d/, kiosk['style'])
+    assert_match(/<span title="Immutable: Only site admins see/, kiosk['html'])
+    assert_equal [ nil, nil ], plain.values_at('style', 'html')
     result = scaffold(:post, '/en/users', { login: 'scanner', name: 'Scanner', email: 'scanner@example.org', password: 'scanner-pass-1', password_confirmation: 'scanner-pass-1', immutable: true, enabled: true })
     assert_equal 201, result.status
     assert VueScaffold::User.find_by!(login: 'scanner').immutable

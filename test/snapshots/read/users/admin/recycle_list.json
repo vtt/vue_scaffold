@@ -69,7 +69,6 @@
             "name",
             "email",
             "admin",
-            "immutable",
             "enabled",
             "memberships",
             "permissions",
@@ -122,21 +121,6 @@
             "ui": "file",
             "search_ui": "file",
             "label": "Picture"
-          },
-          "immutable": {
-            "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
-            "options": {
-              "dependencies": [
-                "admin"
-              ]
-            },
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "search_ui": "checkbox",
-            "label": "Immutable",
-            "ui": "checkbox",
-            "css_class": "vs-center"
           },
           "admin": {
             "array": false,
@@ -267,7 +251,6 @@
             "name",
             "email",
             "admin",
-            "immutable",
             "enabled",
             "updated_at",
             "deleted_at"
