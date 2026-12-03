@@ -18,7 +18,8 @@
 # GET <record's path>/attachment?column=<column> (the record's read
 # permission and the column's).
 #
-# Lists never load the files: their sizes come from the database.
+# Lists never load the files: their sizes come from the database. The audit
+# trail and exports keep bytea values in base64 (JSON has no bytes).
 module VueScaffold::Attachments
   # images a browser may show in the page (inline); anything else is a download
   INLINE_TYPES = %w[image/png image/jpeg image/gif image/webp image/avif].freeze
@@ -64,7 +65,9 @@ module VueScaffold::Attachments
       options[key] ||= "#{col}_#{part}" if model.columns_hash.key?("#{col}_#{part}")
       options.delete(key) unless options[key] && model.columns_hash.key?(options[key])
     end
-    options['max_size'] = (options['max_size'] || VueScaffold.config.attachment_max_size).to_i
+    # the global limit, or a smaller one of the column's own
+    limit = VueScaffold.config.attachment_max_size.to_i
+    options['max_size'] = [ (options['max_size'] || limit).to_i, limit ].min
     config['ui'] ||= :file
     config.delete('search_sql') # not searched (nor in the text search)
     config['sortable'] = false
@@ -195,36 +198,25 @@ module VueScaffold::Attachments
     record[settings['content_type_column']] = detect(upload['bytes'], upload['filename']) if settings['content_type_column']
   end
 
-  # In the audit trail a file is described (name, size, digest), not kept:
-  # a change to another column would copy it again each time. A deleted
-  # record keeps it (full: true), so the recycle bin can bring it back.
-  def audit_value(model, col, value, full: false)
-    binary = binary?(model, col)
-    return value if value.nil? || !(binary || column?(model, col))
-    data = binary ? value.to_s.b : (Base64.decode64(value.to_s) rescue '')
-    described = { 'file' => true, 'size' => data.bytesize, 'sha256' => Digest::SHA256.hexdigest(data) }
-    full ? described.merge('base64' => Base64.strict_encode64(data)) : described
+  # bytea values in JSON (the audit trail, exports) as base64: their bytes
+  # are not text. (A file in a text column is base64 already.)
+  def json_value(model, col, value)
+    value.is_a?(String) && binary?(model, col) ? Base64.strict_encode64(value.b) : value
   end
 
-  # Attributes from the trail (or an export) back as the columns take them:
-  # a kept file decoded; a described one (no content) left out.
+  # Attributes from JSON (the trail, an export) back as the columns take
+  # them: bytea values decoded.
   def restore_attributes(model, attributes)
     return attributes unless attributes.is_a?(Hash)
-    cols = columns(model)
-    attributes.each_with_object({}) do |(col, value), result|
-      if (cols.key?(col) || binary?(model, col)) && value.is_a?(Hash) && value['file']
-        next unless value.key?('base64')
-        result[col] = binary?(model, col) ? Base64.strict_decode64(value['base64'].to_s) : value['base64']
-      else
-        result[col] = value
-      end
+    attributes.to_h do |col, value|
+      [ col, value.is_a?(String) && binary?(model, col) ? (Base64.strict_decode64(value) rescue value) : value ]
     end
   end
 
-  # bytea values in JSON (an export): base64, as the trail keeps them
-  def export_value(model, col, value)
-    return value unless value.is_a?(String) && binary?(model, col)
-    { 'file' => true, 'base64' => Base64.strict_encode64(value.b) }
+  # A file's value as a restore's preview shows it: its size
+  def describe(model, col, value)
+    data = binary?(model, col) ? value.to_s.b : (Base64.decode64(value.to_s) rescue '')
+    value.nil? || value == '' ? nil : ActiveSupport::NumberHelper.number_to_human_size(data.bytesize)
   end
 
   def binary?(model, col) = model.columns_hash[col.to_s]&.type == :binary

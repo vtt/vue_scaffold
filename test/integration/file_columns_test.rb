@@ -84,14 +84,14 @@ class FileColumnsTest < ScaffoldTestCase
     assert_nil gadget.reload.contract
   end
 
-  test 'the audit trail describes a file; the recycle bin brings a deleted one back' do
+  test 'the audit trail keeps bytea in base64; the recycle bin brings a deleted file back' do
     create(contract: file('terms.pdf', PDF), photo: file('me.png', PNG))
     gadget = Gadget.last
     created = VueScaffold::Audit.where(item_type: 'Gadget', item_id: gadget.id, event: 'created').last
-    assert_equal({ 'file' => true, 'size' => PDF.bytesize, 'sha256' => Digest::SHA256.hexdigest(PDF) }, created.data.dig('attributes', 'contract'))
+    assert_equal [ Base64.strict_encode64(PDF), Base64.strict_encode64(PNG) ], created.data['attributes'].values_at('contract', 'photo') # (a text column holds base64 already)
     update(gadget, contract: file('scan.png', PNG))
     changes = VueScaffold::Audit.where(item_type: 'Gadget', item_id: gadget.id, event: 'updated').last.data['changes']['contract']
-    assert_equal [ PDF.bytesize, PNG.bytesize ], changes.map { |c| c['size'] }
+    assert_equal [ PDF, PNG ], changes.map { |c| Base64.strict_decode64(c) }
     assert_equal 200, scaffold(:delete, "/en/gadgets/#{gadget.id}", { lock_version: gadget.reload.lock_version }).status
     deleted = VueScaffold::Audit.where(item_type: 'Gadget', item_id: gadget.id, event: 'deleted').last
     listed = items(scaffold(:get, '/en/gadgets/recycle_list')).find { |i| i['id'] == deleted.id }
@@ -101,16 +101,37 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ PNG, Base64.strict_encode64(PNG), 'scan.png' ], [ back.contract, back.photo, back.contract_filename ]
   end
 
-  test 'a restore from the trail leaves files as they are' do
+  test 'restoring a version brings its file back; the preview shows sizes' do
     create(contract: file('terms.pdf', PDF))
     gadget = Gadget.last
-    assert_not_includes VueScaffold::Audit.restorable_columns(data.admin, Gadget), 'contract'
+    update(gadget, contract: file('scan.png', PNG))
+    created = VueScaffold::Audit.where(item_type: 'Gadget', item_id: gadget.id, event: 'created').last
+    nesting = { _nesting_: { parent: 'Gadget', parent_id: gadget.id, association: 'audits' } }
+    preview = scaffold(:put, "/en/audits/#{created.id}/restore", nesting.merge(_preview_: true))
+    assert_equal 200, preview.status
+    text = preview.body.dig('_preview_', 'text')
+    assert_includes text, "#{PNG.bytesize} Bytes"
+    assert_includes text, "#{PDF.bytesize} Bytes"
+    assert_equal 200, scaffold(:put, "/en/audits/#{created.id}/restore", nesting).status
+    assert_equal [ PDF, 'terms.pdf', 'application/pdf' ], gadget.reload.values_at(:contract, :contract_filename, :contract_content_type)
+  end
+
+  test 'a column may take less than the global limit, never more' do
+    previous = VueScaffold.config.attachment_max_size
+    VueScaffold.config.attachment_max_size = 512.kilobytes
+    VueScaffold::Model.clear_configs
+    assert_equal [ 512.kilobytes, 512.kilobytes ], %w[contract photo].map { |c| Gadget.vs_normalized_config.dig('columns', c, 'options', 'max_size') } # contract asks for 1 MB
+    VueScaffold.config.attachment_max_size = 20.megabytes
+    VueScaffold::Model.clear_configs
+    assert_equal [ 1.megabyte, 20.megabytes ], %w[contract photo].map { |c| Gadget.vs_normalized_config.dig('columns', c, 'options', 'max_size') }
+  ensure
+    VueScaffold.config.attachment_max_size = previous
+    VueScaffold::Model.clear_configs
   end
 
   test 'exports keep bytea as base64 and imports decode it' do
-    exported = VueScaffold::Attachments.export_value(Gadget, 'contract', PNG)
-    assert_equal Base64.strict_encode64(PNG), exported['base64']
-    assert_equal PNG, VueScaffold::Attachments.restore_attributes(Gadget, { 'contract' => exported, 'name' => 'x' })['contract']
-    assert_equal({ 'name' => 'x' }, VueScaffold::Attachments.restore_attributes(Gadget, { 'contract' => { 'file' => true, 'size' => 3 }, 'name' => 'x' })) # described only: left out
+    exported = VueScaffold::Attachments.json_value(Gadget, 'contract', PNG)
+    assert_equal Base64.strict_encode64(PNG), exported
+    assert_equal({ 'contract' => PNG, 'name' => 'x' }, VueScaffold::Attachments.restore_attributes(Gadget, { 'contract' => exported, 'name' => 'x' }))
   end
 end

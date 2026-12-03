@@ -112,7 +112,7 @@ module VueScaffold::Serialization
       return nil unless @seen.add?([ record.class.name, record.id ]) # each record once (trees, cycles)
       model = record.class
       skip = VueScaffold::Serialization.skip_columns(model)
-      hash = record.attributes.except(*skip).to_h { |column, value| [ column, VueScaffold::Attachments.export_value(model, column, value) ] }
+      hash = record.attributes.except(*skip).to_h { |column, value| [ column, VueScaffold::Attachments.json_value(model, column, value) ] }
       model.reflect_on_all_associations(:belongs_to).each do |assoc|
         fk = assoc.foreign_key.to_s
         next if hash[fk].nil? || skip.include?(fk)

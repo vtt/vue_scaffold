@@ -686,9 +686,11 @@ columns: {
   forms and lists leave them out. Other names: `options: { filename_column:,
   content_type_column: }`. Without them the name is made from the record's
   label and the type found from the file's bytes.
-- `max_size:` (bytes; default `config.attachment_max_size`, 10 MB) and
-  `accept:` (as the file input has it: `.pdf`, `image/png`, `image/*`) are
-  checked when a file is chosen and again on save (refused with 406 and a
+- `config.attachment_max_size` (10 MB by default) is the largest file any
+  column takes; a column's `max_size:` (bytes) can only lower it. `accept:`
+  lists the extensions and MIME types a column takes, as the file input
+  has it (`.pdf`, `image/png`, `image/*`). Both are checked when a file is
+  chosen and again on save (refused with 406 and a
   message under the field). A form sends a new file over the WebSocket in
   base64, a third larger than the file; a WebSocket message is at most 64 MB.
 - Lists show the file's name and size, read from the database without
@@ -698,10 +700,10 @@ columns: {
   ever shown in the page (`&inline=1`, the form's preview); everything else
   is a download, served sandboxed.
 - File columns are never searched, sorted or batch-edited.
-- The audit trail describes a file (size and SHA-256), not its content, so
-  a change to another column does not copy it again; restoring a version
-  leaves files as they are. A deleted record's entry keeps its files, so the
-  recycle bin brings them back. Exports carry `bytea` values in base64.
+- The audit trail keeps `bytea` values in base64 (a file in a `text` column
+  is base64 already), so restoring a version brings its file back, with its
+  name and type, and the recycle bin brings back a deleted record's files.
+  A restore's preview shows file sizes. Exports carry `bytea` in base64 too.
 
 **Search inputs (`search_ui`)** follow the form input. Number columns get
 number operators (=, >, between, ...), dates and times get ranges, and

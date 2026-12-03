@@ -84,14 +84,13 @@ module VueScaffold::Auditable
   SECRET = '[secret]'
 
   # The row as the audit trail keeps it: without the model's secret columns
-  # (vs_config secrets:), its files described (VueScaffold::Attachments) or,
-  # for a deleted row (full: true), kept so the recycle bin can recover them.
-  def vs_audit_attributes(full: false)
+  # (vs_config secrets:), bytea values in base64 (VueScaffold::Attachments).
+  def vs_audit_attributes
     secrets = vs_audit_secrets
     values = secrets.empty? ? attributes : attributes.except(*secrets)
     files = vs_audit_files
     return values if files.empty?
-    values.to_h { |column, value| [ column, files.include?(column) ? VueScaffold::Attachments.audit_value(self.class, column, value, full: full) : value ] }
+    values.to_h { |column, value| [ column, files.include?(column) ? VueScaffold::Attachments.json_value(self.class, column, value) : value ] }
   end
 
   def vs_audit_changes
@@ -100,7 +99,7 @@ module VueScaffold::Auditable
     return changes if secrets.empty? && files.empty?
     changes.to_h do |column, values|
       if secrets.include?(column) then [ column, [ SECRET, SECRET ] ]
-      elsif files.include?(column) then [ column, values.map { |v| VueScaffold::Attachments.audit_value(self.class, column, v) } ]
+      elsif files.include?(column) then [ column, values.map { |v| VueScaffold::Attachments.json_value(self.class, column, v) } ]
       else [ column, values ]
       end
     end
@@ -110,13 +109,8 @@ module VueScaffold::Auditable
 
   def vs_audit_secrets = self.class.respond_to?(:vs_secret_columns) ? self.class.vs_secret_columns : []
 
-  # file columns, and any bytea column (its bytes are not JSON)
-  # (the model's config only for a model that may have them: saving a record
-  # never builds it otherwise)
-  def vs_audit_files
-    return [] unless VueScaffold::Attachments.any?(self.class)
-    self.class.columns_hash.filter_map { |name, column| name if column.type == :binary } | VueScaffold::Attachments.columns(self.class).keys
-  end
+  # bytea columns (their bytes are not JSON)
+  def vs_audit_files = self.class.columns_hash.filter_map { |name, column| name if column.type == :binary }
 
   def vs_audit_value(key)
     self[COLUMN][key] if has_attribute?(COLUMN) && self[COLUMN].is_a?(Hash)
@@ -169,7 +163,7 @@ module VueScaffold::Auditable
     return if @audit_destroys[record.class.name].include?(record.id)
     @audit_destroys[record.class.name] << record.id
     @audit_destroy_records << record unless record.equal?(self)
-    audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes(full: true) }, persisted: false)
+    audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
     @audit_creates << audit
     record.class.reflect_on_all_associations.each do |assoc|
       next unless ['ActiveRecord::Reflection::HasOneReflection', 'ActiveRecord::Reflection::HasManyReflection'].include?(assoc.class.name)

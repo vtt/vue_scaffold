@@ -205,7 +205,7 @@ module VueScaffold::Models::Audit
     # values that differ from the record now, in the columns restorable for
     # this user.
     def restore_values(user, record, item = record.item)
-      snapshot = record.data.is_a?(Hash) ? record.data['attributes'] : nil
+      snapshot = record.data.is_a?(Hash) ? VueScaffold::Attachments.restore_attributes(record.item_type.safe_constantize || item.class, record.data['attributes']) : nil
       return {} unless item && snapshot.is_a?(Hash)
       model = item.class
       snapshot.slice(*restorable_columns(user, model)).reject { |column, value| item[column] == model.type_for_attribute(column).cast(value) }
@@ -213,19 +213,22 @@ module VueScaffold::Models::Audit
 
     # What a restore may put back: the columns of the model's update form
     # (belongs_to as their foreign keys) that this user may change and that
-    # still exist; never secrets, ids, timestamps or the lock version.
+    # still exist (a file's name and type columns with it); never secrets,
+    # ids, timestamps or the lock version.
     def restorable_columns(user, model)
       config = model.vs_normalized_config
       columns = (config.dig('update', 'columns') || []).map do |col|
         assoc = model.reflections[col.to_s]
         assoc && assoc.macro == :belongs_to ? assoc.foreign_key.to_s : col.to_s
       end
-      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns +
-             VueScaffold::Attachments.columns(model).keys # the trail describes files, it does not keep them
-      columns.uniq.select do |column|
+      skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
+      allowed = columns.uniq.select do |column|
         model.columns_hash.key?(column) && !skip.include?(column) &&
           !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(user, 'update', column))
       end
+      # a file comes back with its name and type
+      files = VueScaffold::Attachments.columns(model).slice(*allowed).values
+      (allowed + files.flat_map { |f| f.values_at('filename_column', 'content_type_column') }.compact).uniq
     end
 
     def vs_config
@@ -292,7 +295,7 @@ module VueScaffold::Models::Audit
 
   def reify
     return nil unless self.data.key?('attributes')
-    @item ||= self.item_type.constantize.new(self.data['attributes']) rescue nil
+    @item ||= (model = self.item_type.constantize; model.new(VueScaffold::Attachments.restore_attributes(model, self.data['attributes']))) rescue nil
     @item
   end
 
@@ -447,6 +450,7 @@ module VueScaffold::Models::Audit
     # A value as people read it: the label of the record a key points to,
     # lists joined, nothing shown as "—", long text shortened.
     def vs_restore_value(model, column, value)
+      return VueScaffold::Attachments.describe(model, column, value) || '—' if VueScaffold::Attachments.binary?(model, column) || VueScaffold::Attachments.column?(model, column) # a file: its size
       assoc = model.reflect_on_all_associations(:belongs_to).find { |a| a.foreign_key.to_s == column && !a.polymorphic? }
       value = assoc.klass.unscoped.find_by(assoc.klass.primary_key => value)&.to_label || value if assoc && value.present?
       return I18n.t(value ? 'audit.texts.restore_yes' : 'audit.texts.restore_no') if value == true || value == false

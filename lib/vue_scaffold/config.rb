@@ -59,8 +59,8 @@ module VueScaffold
     # site_theme setting accepts: the gem's blue and gold, plus any the app
     # defines in CSS ([data-vs-theme="name"], README: Color themes).
     attr_accessor :themes
-    # The largest file a file column takes (a column's options max_size:
-    # sets its own), in bytes: 10 MB by default. Files go over the socket in
+    # The largest file any file column takes, in bytes: 10 MB by default (a
+    # column's options max_size: can only lower it). Files go over the socket in
     # base64, a third larger, and a WebSocket message is at most 64 MB.
     attr_accessor :attachment_max_size
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
