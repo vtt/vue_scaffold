@@ -141,8 +141,11 @@ module VueScaffold::Models::Session
     # (config.dashboard), or one of them (widget=<id>, to refresh it); or the
     # status report with ?stat (config.status_report).
     def action_root
-      return halt(:forbidden) if @current_user.nil? || @current_user.immutable
+      # the dashboard permission (site-wide): without it, no widgets and no status report
+      allowed = @user.respond_to?(:site_permission?) && @user.site_permission?('dashboard')
+      return halt(:forbidden) if params.key?('stat') && !allowed
       return respond(@json.merge('stats' => VueScaffold.config.status_report&.call(self, :text))) if params.key?('stat')
+      return respond(@json.merge('_dashboard_' => { 'widgets' => [] })) unless allowed
       widgets = VueScaffold.config.dashboard&.payload(@user, id: params['widget'].presence) || []
       respond(@json.merge('_dashboard_' => { 'widgets' => widgets, 'widget' => params['widget'].presence }.compact))
     end

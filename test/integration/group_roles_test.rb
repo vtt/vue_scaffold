@@ -192,6 +192,7 @@ class UserRoleTest < ScaffoldTestCase
     menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: VueScaffold::Membership::MANAGER, enabled: true, public: true)
     help = VueScaffold::Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', role: VueScaffold::Membership::MANAGER)
     user = data.member
+    grant_site('help')
     assert_not menu.accessible?(user)
     assert_not help.accessible?(user)
     sign_in(user)

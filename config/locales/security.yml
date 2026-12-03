@@ -65,6 +65,7 @@ en:
       reset_password_help: Reset password token has been sent to the given email address. (don't forget to check the SPAM folder)
       reset_password_token_expired: Reset password token expired. Please try again.
       reset_password_token_failed: Invalid reset password token
+      site_wide_permissions: "dashboard and help are for the whole site: they take no model or record."
       session_ended: Session has ended. Please login again
       session_expiring_title: Session expiring soon
       session_expiring_text: Your session will expire in %{timeout} seconds due to inactivity

@@ -12,7 +12,7 @@
       <a class="vs-navbar-control vs-navbar-burger" :class="{ 'is-active': burger_active }" @click="burger_active = !burger_active">
         <span class="icon"><i class="fas" :class="burger_active ? 'fa-times' : 'fa-bars'"></i></span>
       </a>
-      <a class="vs-navbar-control" @click.prevent.stop="$emit('help')">
+      <a v-if="data.help !== false" class="vs-navbar-control" @click.prevent.stop="$emit('help')">
         <span class="icon"><i class="fas fa-question"></i></span>
         <span class="vs-navbar-text">{{ $i18n.translate('scaffold', 'texts.help', 'Help') }}</span>
       </a>

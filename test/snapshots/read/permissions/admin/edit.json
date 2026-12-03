@@ -74,10 +74,12 @@
               "recover": "recover",
               "serialize": "serialize",
               "deserialize": "deserialize",
-              "comment": "comment"
+              "comment": "comment",
+              "dashboard": "dashboard",
+              "help": "help"
             },
             "placeholder": "",
-            "description": null,
+            "description": "dashboard and help are for the whole site: they take no model or record.",
             "required": true,
             "error": null,
             "input": false
@@ -91,7 +93,7 @@
           "value": "Project",
           "ui": "select",
           "options": {
-            "required": true,
+            "required": false,
             "error": null,
             "input": false,
             "column": "item_type",

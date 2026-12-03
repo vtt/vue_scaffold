@@ -264,6 +264,18 @@ module VueScaffold::Models::User
     end
   end
 
+  # A site-wide permission (VueScaffold::Permission::SITE_WIDE: dashboard,
+  # help): granted to one of the user's groups, with no model. Site admins
+  # hold them all; the user an admin simulates decides while simulating.
+  def site_permission?(name)
+    user = simulated_user || self
+    return false unless user.enabled
+    return true if user.admin?
+    VueScaffold.cache_fetch('site_permission', name.to_s, user.authorization_cache_key) do
+      VueScaffold::Permission.unscoped.where(enabled: true, permissible_self: true, name: name.to_s, item_type: nil, group_id: user.group_ids).exists?
+    end
+  end
+
   # the highest role of the user's active memberships in active groups
   # (Membership::MEMBER without any): what menus and helps with a role
   # require

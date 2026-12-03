@@ -43,7 +43,9 @@
               "recover": "recover",
               "serialize": "serialize",
               "deserialize": "deserialize",
-              "comment": "comment"
+              "comment": "comment",
+              "dashboard": "dashboard",
+              "help": "help"
             },
             "placeholder": "",
             "readonly": true

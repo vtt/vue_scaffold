@@ -36,7 +36,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     respond_to do |format|
       format.html do
         if params.key?('stat')
-          return (head :no_content) if current_user.nil? || current_user.immutable
+          return (head :no_content) unless current_user&.site_permission?('dashboard')
           render html: VueScaffold.config.status_report&.call(self, :html).to_s.html_safe
         else
           render html: '', layout: VueScaffold.config.layout

@@ -70,8 +70,9 @@ module VueScaffold::Models::Help
       }
     end
 
+    # the help permission (site-wide)
     def fetch_authorized_for?(user, record = nil, options = {})
-      user.try(:enabled) && !user.try(:immutable)
+      !!user.try(:site_permission?, 'help')
     end
   end
 

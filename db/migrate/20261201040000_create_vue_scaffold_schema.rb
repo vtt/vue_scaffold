@@ -71,7 +71,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     create(:permissions) do |t|
       t.uuid :group_id, null: false
       t.uuid :item_id
-      t.string :item_type, null: false
+      t.string :item_type # none: a site-wide permission (dashboard, help)
       t.string :name, null: false
       t.string :description
       t.boolean :enabled, null: false, default: true

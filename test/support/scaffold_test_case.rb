@@ -41,6 +41,12 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
 
   def items(result) = result.body.dig('_scaffold_', 'items')
 
+  # a site-wide permission (dashboard, help) for a group, its members' caches renewed
+  def grant_site(name, group = data[:group])
+    group.permissions.create!(name: name)
+    group.users.each { |u| bump(u) }
+  end
+
   def assert_scaffold_snapshot(name, result) = assert_snapshot(name, result.to_snapshot)
 
   # a user of the dummy app (not in any group)

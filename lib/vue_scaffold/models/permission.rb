@@ -17,6 +17,11 @@ module VueScaffold::Models::Permission
 
     validates :name, uniqueness: { scope: [ :group_id, :item_type, :item_id ] }
 
+    # site-wide permissions (dashboard, help) are for no model or record, and
+    # grant themselves (self); every other permission names a model
+    before_validation :site_wide_grant, if: :site_wide?
+    validates :item_type, presence: true, unless: :site_wide?
+
     # group admins grant a child group no more than its parent holds (VueScaffold::Delegation)
     validate :covered_by_parent_group, if: -> { enabled && (new_record? || grant_changing?) && VueScaffold::Delegation.capped_operator? }
 
@@ -85,6 +90,7 @@ module VueScaffold::Models::Permission
           item_type: { css_class: 'vs-center' },
           name: {
             css_class: 'vs-center',
+            description: :'security.texts.site_wide_permissions',
             form_ui: :select,
             options: {
               dependencies: [ :permissible_self ],
@@ -104,7 +110,11 @@ module VueScaffold::Models::Permission
 
   NON_PERMISSIBLES = VueScaffold::NON_PERMISSIBLES
 
-  NAMES = ['create', 'read', 'update', 'delete', 'recycle', 'expunge', 'recover', 'serialize', 'deserialize', 'comment'].freeze
+  # site-wide permissions: given to a group with no model or record
+  # (VueScaffold::User#site_permission?)
+  SITE_WIDE = %w[dashboard help].freeze
+
+  NAMES = ([ 'create', 'read', 'update', 'delete', 'recycle', 'expunge', 'recover', 'serialize', 'deserialize', 'comment' ] + SITE_WIDE).freeze
 
   # Permission names offered on the Permissions screen: the built-in ones, the
   # app's own (VueScaffold.config.permissions), and those its models' custom
@@ -118,6 +128,15 @@ module VueScaffold::Models::Permission
       []
     end
     (NAMES + Array(VueScaffold.config.permissions).map(&:to_s) + declared).uniq
+  end
+
+  def site_wide? = SITE_WIDE.include?(name.to_s)
+
+  def site_wide_grant
+    self.item_type = nil
+    self.item_id = nil
+    self.permissible_self = true
+    self.permissible_descendants = false
   end
 
   def authorized_for?(user, permission = 'read', options = {})

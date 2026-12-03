@@ -38,6 +38,7 @@ class DashboardTest < ScaffoldTestCase
   end
 
   test 'others see only what is meant for them; admin-only data is never computed for them' do
+    grant_site('dashboard')
     sign_in(data.member)
     assert_equal %w[broken recent_activity members_only sizes], widgets.map { |w| w['id'] } # no admin widget, no settings list
     assert_empty @calls

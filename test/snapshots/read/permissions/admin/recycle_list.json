@@ -55,7 +55,7 @@
           "item_type": {
             "css_class": "vs-center",
             "array": false,
-            "required": true,
+            "required": false,
             "sortable": true,
             "search_ui": "string",
             "label": "Item type",
@@ -66,6 +66,7 @@
           },
           "name": {
             "css_class": "vs-center",
+            "description": "dashboard and help are for the whole site: they take no model or record.",
             "options": {
               "dependencies": [
                 "permissible_self"
@@ -80,7 +81,9 @@
                 "recover": "recover",
                 "serialize": "serialize",
                 "deserialize": "deserialize",
-                "comment": "comment"
+                "comment": "comment",
+                "dashboard": "dashboard",
+                "help": "help"
               },
               "placeholder": ""
             },

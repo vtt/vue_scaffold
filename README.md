@@ -1634,6 +1634,7 @@ The built-in names:
 | `serialize` | export records with everything below them (see [Export and import](#export-and-import)) |
 | `deserialize` | import (restore) them |
 | `comment` | add comments to a record, and replies to its comments (see [Comments](#comments)) |
+| `dashboard`, `help` | site-wide, for no model or record: see the dashboard (and its status report), and the help pages and Help button. Site admins hold both; nobody else until a group is given them |
 
 Say projects can be archived, and only some people may do it:
 
@@ -2634,7 +2635,8 @@ The boot sync is skipped in rake tasks and tests; seeds should call
 ## Dashboard
 
 The gem's root, its mount path (`/admin` by default), shows widgets you
-declare in the initializer:
+declare in the initializer, to users holding the site-wide `dashboard`
+permission (site admins always; see [Your own permissions](#your-own-permissions)):
 
 ```ruby
 VueScaffold.configure do |config|
@@ -3010,7 +3012,7 @@ module.
 | `VueScaffold::Configuration` | settings (`VueScaffold::Configuration['name', default]`) |
 | `VueScaffold::Language`, `VueScaffold::Translation` | database translations |
 | `VueScaffold::Menu` | navigation |
-| `VueScaffold::Help` | in-app help pages (a tree, shown from the Help menu) |
+| `VueScaffold::Help` | in-app help pages (a tree, shown from the Help button to holders of the `help` permission) |
 
 `VueScaffold::NON_PERMISSIBLES` (`User`, `Group`, `Membership`, `Permission`,
 `Session`, `Audit` and `Comment`, all `VueScaffold::`) use built-in rules instead of permission
