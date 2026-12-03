@@ -18,7 +18,8 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   password". The user gives their login and email, and a token is emailed
   (valid `session_reset_password_expiry` minutes; turned off with
   `session_reset_password_enabled`). Entering it lets them set
-  a new password, which signs them in and emails a notice. A token guessed
+  a new password, which signs them in, signs them out of every other
+  session, and emails a notice. A token guessed
   wrong `session_lockout_attempts` times stops working; a new one can be
   asked for after `session_lockout_expiry`.
   An IP address that types a login and email that don't belong together
@@ -50,7 +51,10 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   groups; only site admins put them in groups. In their groups they hold
   what the groups grant, like any user, but they can't change their own
   account or reset its password, and their sessions never time out, expire
-  or lock.
+  or lock. Wrong passwords never lock their account either (an attacker
+  could lock a kiosk out): they count against the IP address that typed
+  them, which gets no more tries at immutable users for
+  `session_lockout_expiry` after `session_lockout_attempts` of them.
 - **Sessions:** each login is a `Session` record, listed on the Sessions
   screen. Users in at least one group see every session but immutable
   users', read only: they can log out only the session they're using (users

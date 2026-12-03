@@ -20,8 +20,10 @@ module VueScaffold::Cable
   def session_record(cookie_value)
     return if cookie_value.blank?
     sid = Rack::Session::SessionId.new(cookie_value)
+    # (the public id only for sessions stored before private ids; never a
+    # stored private id handed in as the cookie, like the store itself)
     ActiveRecord::SessionStore::Session.find_by(session_id: sid.private_id) ||
-      ActiveRecord::SessionStore::Session.find_by(session_id: sid.public_id)
+      (ActiveRecord::SessionStore::Session.find_by(session_id: sid.public_id) unless sid.public_id.start_with?('2::'))
   end
 
   # The user a session record authenticates, applying the same rules as an

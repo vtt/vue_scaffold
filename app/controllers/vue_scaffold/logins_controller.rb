@@ -14,6 +14,7 @@
 # who is signing in, never a password.
 class VueScaffold::LoginsController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  include VueScaffold::OriginCheck # (whether or not the app's base controller has it: these forms sign in)
   allow_unauthenticated_access
 
   layout -> { VueScaffold.config.login_layout }
@@ -146,10 +147,12 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
       session.delete(:vs_pending_login)
       redirect_to after_sign_in_path, status: :see_other
     when :otp_required
+      authenticator.renew! # a password checked: a new session id before it remembers that
       session[:vs_pending_login] = { 'user_id' => outcome.user.id, 'at' => Time.now.to_i }
       redirect_to vs_path(:vue_scaffold_login_code_path), status: :see_other
     when :password_change
       session.delete(:vs_pending_login)
+      authenticator.renew! # the reset token goes in it: never in a session someone else may hold the id of
       session[:vs_password_change] = { 'login' => outcome.user.login, 'email' => outcome.user.email,
                                        'token' => outcome.data[:reset_password_token], 'at' => Time.now.to_i }
       redirect_to vs_path(:vue_scaffold_login_password_path), status: :see_other

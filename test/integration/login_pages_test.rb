@@ -154,6 +154,56 @@ class LoginPagesTest < ScaffoldTestCase
     assert_response :too_many_requests
   end
 
+  test 'a checked password gets a new session id before a step is kept in it (no taking over a forced change)' do
+    user.update_columns(force_password_change: true)
+    get '/en/login'
+    planted = session_cookie
+    sign_in_page
+    assert_redirected_to '/en/login/password'
+    assert_not_equal planted, session_cookie
+    attacker = open_session
+    attacker.cookies[VueScaffold::Cable.session_key] = planted
+    attacker.get '/en/login/password'
+    assert_equal '/en/login', URI(attacker.response.location).path # the planted session holds nothing
+  end
+
+  test 'immutable users are never locked, but their wrong passwords count against the IP address' do
+    kiosk = VueScaffold::User.create!(login: 'kiosk', name: 'Kiosk', email: 'kiosk@example.org', password: GemData::PASSWORD, enabled: true, immutable: true)
+    VueScaffold::Security.lockout_attempts.times { sign_in_page(login: 'kiosk', password: 'wrong-password') }
+    assert_nil kiosk.reload.counters['password_attempts'] # the account itself: never locked
+    sign_in_page(login: 'kiosk')
+    assert_response :unprocessable_content
+    assert_select '.vs-alert', /Too many failed attempts/
+    sign_in_page # another user, from here: their own lockout only
+    assert_redirected_to '/'
+    travel(VueScaffold::Security.lockout_expiry + 1.second) do
+      reset!
+      sign_in_page(login: 'kiosk')
+      assert_redirected_to '/'
+    end
+  end
+
+  test 'a new password clears the failed attempts, and signs the user out everywhere else' do
+    elsewhere = open_session
+    elsewhere.post '/en/login', params: { login: user.login, password: GemData::PASSWORD }
+    elsewhere.get '/secret'
+    assert_equal 'secret member', elsewhere.response.body
+    user.reload.update_columns(counters: user.counters.merge('password_attempts' => VueScaffold::Security.lockout_attempts - 1))
+    post '/en/login/reset', params: { login: user.login, email: user.email }
+    post '/en/login/password', params: { reset_password_token: user.reload.tokens['reset'] }
+    post '/en/login/password', params: { password: 'brand-new-pass-1', password_confirmation: 'brand-new-pass-1' }
+    assert_equal 0, user.reload.counters['password_attempts']
+    elsewhere.get '/secret'
+    assert_equal [ 303, '/en/login' ], [ elsewhere.response.status, URI(elsewhere.response.location).path ] # signed out there
+  end
+
+  test 'the socket takes a session cookie, never a stored session id handed in as one' do
+    sign_in_page
+    stored = VueScaffold::Cable.session_record(session_cookie).session_id
+    assert stored.start_with?('2::')
+    assert_nil VueScaffold::Cable.session_record(stored)
+  end
+
   test 'signing out: a new session, then the sign-in page or the page given' do
     sign_in_page
     before = session_cookie

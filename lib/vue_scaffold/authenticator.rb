@@ -42,8 +42,12 @@ class VueScaffold::Authenticator
   # A login and password (and a one-time password code when the user has one)
   def password(login, password, otp: nil)
     user = VueScaffold::User.find_by(login: login.to_s.downcase)
-    return Outcome.new(status: :unknown) unless user
+    unless user
+      BCrypt::Password.new(self.class.dummy_digest).is_password?(password.to_s) # as long as a real check: no telling logins apart by time
+      return Outcome.new(status: :unknown)
+    end
     return Outcome.new(status: :locked, user: user) if locked?(user)
+    return Outcome.new(status: :locked, user: user) if user.immutable && immutable_throttled?
     VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
     unless user.password_digest && user.try(:authenticate, password.to_s)
       failed_password(user)
@@ -56,6 +60,9 @@ class VueScaffold::Authenticator
     end
     signed_in(user)
   end
+
+  # A digest of nothing, checked for unknown logins (made once, at bcrypt's cost)
+  def self.dummy_digest = (@dummy_digest ||= BCrypt::Password.create(SecureRandom.hex(16)).to_s)
 
   # The sign-in pages' second step: the code of a user whose password checked
   # out moments before (kept in the session, never the password)
@@ -151,6 +158,8 @@ class VueScaffold::Authenticator
     end
     user.tokens.delete('otp_pending')
     user.counters['reset_attempts'] = 0
+    user.counters['password_attempts'] = 0 # (else one wrong password locks it again)
+    user.counters['otp_attempts'] = 0
     user.force_password_change = false
     user.password = password
     user.timestamps['locked'] = 0
@@ -158,6 +167,7 @@ class VueScaffold::Authenticator
     VueScaffold::Audit.disable { user.save(validate: false) }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_success')
     VueScaffold::SecurityMailer.password_update_notice(Time.now.utc.to_s, user.email, user.login, *notice_details).deliver_later
+    end_other_sessions!(user) # a new password: signed out everywhere else
     start_session!(user, 'local')
     Outcome.new(status: :ok, user: user)
   end
@@ -202,6 +212,24 @@ class VueScaffold::Authenticator
     self.class.local_path(configured) || '/'
   end
 
+  # A new session id, keeping the session's data (a sign-in step about to
+  # be kept in it: never in a session someone else may hold the id of)
+  def renew!
+    data = session.to_hash.except('session_id')
+    @controller.send(:reset_session)
+    data.each { |key, value| session[key] = value }
+  end
+
+  # Signs the user out of every session but this request's (their sockets dropped)
+  def end_other_sessions!(user)
+    current = session_id
+    sessions = ActiveRecord::SessionStore::Session.where("data->>'user_id' = ?", user.id.to_s)
+    sessions = sessions.where.not(session_id: current) if current
+    ids = sessions.pluck(:session_id)
+    VueScaffold::Cable.disconnect_sessions(ids)
+    sessions.delete_all
+  end
+
   # Signs the session out (it ends a simulation first when one is active:
   # returns :simulation then) and drops its sockets
   def sign_out!
@@ -241,6 +269,14 @@ class VueScaffold::Authenticator
 
   def throttle_store = Rails.cache.is_a?(ActiveSupport::Cache::NullStore) ? THROTTLE_FALLBACK : Rails.cache
   def reset_failures_key = "vue_scaffold/reset_failures/#{ip}"
+  def immutable_failures_key = "vue_scaffold/immutable_failures/#{ip}"
+
+  # Immutable users are never locked (an attacker could lock a kiosk out):
+  # their wrong passwords count against the IP address instead, which gets
+  # no more tries at them until lockout_expiry has passed
+  def immutable_throttled?
+    throttle_store.read(immutable_failures_key, raw: true).to_i >= VueScaffold::Security.lockout_attempts
+  end
 
   def reset_failed!
     throttle_store.increment(reset_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry)
@@ -289,7 +325,8 @@ class VueScaffold::Authenticator
   end
 
   def failed_password(user)
-    return if user.immutable || user.password_digest.nil?
+    return throttle_store.increment(immutable_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry) if user.immutable
+    return if user.password_digest.nil?
     user.counters['password_attempts'] = user.counters['password_attempts'].to_i + 1
     user.counters['password_failures'] = user.counters['password_failures'].to_i + 1
     locked = user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
@@ -322,12 +359,15 @@ class VueScaffold::Authenticator
   end
 
   # A current code (30 s either side) not used before: each code works once.
+  # Under a row lock: two requests sent together with one code can't both pass.
   def otp_valid?(user, secret, code)
     return false if secret.blank? || code.blank?
-    at = ROTP::TOTP.new(secret.to_s, issuer: @request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
-    return false unless at
-    user.timestamps['otp_used'] = at
-    VueScaffold::Audit.disable { user.save(validate: false) }
-    true
+    user.with_lock do
+      at = ROTP::TOTP.new(secret.to_s, issuer: @request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
+      next false unless at
+      user.timestamps['otp_used'] = at
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      true
+    end
   end
 end

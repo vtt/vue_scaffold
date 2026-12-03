@@ -101,9 +101,11 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_includes [ 403, 404 ], scaffold(:put, "/en/users/#{@kiosk.id}", { name: 'Me', lock_version: @kiosk.reload.lock_version }).status # not itself
   end
 
-  test 'wrong passwords never lock an immutable user' do
+  test 'wrong passwords never lock an immutable user: the address that guessed waits instead' do
     (VueScaffold::Security.lockout_attempts + 2).times { post '/en/sessions', params: { login: 'kiosk', password: 'wrong' }, as: :json }
     post '/en/sessions', params: { login: 'kiosk', password: GemData::PASSWORD }, as: :json
-    assert_equal 200, response.status
+    assert_equal 423, response.status # from here, for lockout_expiry
+    post '/en/sessions', params: { login: 'kiosk', password: GemData::PASSWORD }, as: :json, env: { 'REMOTE_ADDR' => '10.9.8.7' }
+    assert_equal 200, response.status # the account itself: never locked
   end
 end
