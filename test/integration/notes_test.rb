@@ -88,6 +88,16 @@ class NotesTest < ScaffoldTestCase
     assert_not_includes scaffold(:get, '/en/groups').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'
   end
 
+  test "a plain member comments on their own user record, and replies to others' comments there" do
+    by_admin = VueScaffold::Comment.create!(user: data.admin, commentable: data.member, text: 'Welcome aboard')
+    sign_in(data.member)
+    own = { _nesting_: { parent: 'VueScaffold::User', parent_id: data.member.id, association: 'notes' }, text: 'Thanks', commentable_id: data.member.id, commentable_type: 'VueScaffold::User' }
+    assert_equal 201, scaffold(:post, '/en/comments', own).status
+    reply = { _nesting_: { parent: 'VueScaffold::Comment', parent_id: by_admin.id, association: 'notes' }, text: 'Glad to be here', commentable_id: by_admin.id, commentable_type: 'VueScaffold::Comment' }
+    assert_equal 201, scaffold(:post, '/en/comments', reply).status
+    assert_equal [ data.member ], VueScaffold::Comment.where(commentable: by_admin).map(&:user)
+  end
+
   test 'the Comments screen itself offers no New: notes are added on their record' do
     sign_in(data.admin)
     assert_not scaffold(:get, '/en/comments').body.dig('_scaffold_', 'config', 'actions').key?('create')
