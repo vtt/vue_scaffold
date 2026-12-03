@@ -23,14 +23,14 @@
         "style": null,
         "value": "Kick-off notes"
       },
-      "audits": {
-        "style": null,
-        "value": 1,
-        "link": true
-      },
       "notes": {
         "style": null,
         "value": 0,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 1,
         "link": true
       },
       "updated_by": {

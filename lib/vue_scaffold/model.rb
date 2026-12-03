@@ -330,8 +330,8 @@ module VueScaffold
       #
       # Their list columns come after the model's own. Without a list order of
       # the model's (vs_config list: columns), the list ends with Notes,
-      # updated_by, updated_at; with one, its columns stay where it puts them
-      # and only the columns added here follow, in that order.
+      # audits, updated_by, updated_at; with one, its columns stay where it
+      # puts them and only the columns added here follow, in that order.
       def vs_config_merge(config)
         listed = config['list']['columns'].map(&:to_s)
         config = (VueScaffold::Model::Recyclable.vs_config_merge(config) rescue config) if vs_features.include?(:auditing)
@@ -743,10 +743,11 @@ module VueScaffold
       end
     end
 
-    # The default list ends with Notes, then who last updated the record and
-    # when (updated_by, updated_at), in that order (the recycle bin adds
-    # Deleted at after them). Users reorder lists as they like (Columns).
-    TRAILING_LIST_COLUMNS = %w[notes updated_by updated_at].freeze
+    # The default list ends with Notes, then the record's history together:
+    # its audits, who last updated it and when (updated_by, updated_at), in
+    # that order (the recycle bin adds Deleted at after them). Users reorder
+    # lists as they like (Columns).
+    TRAILING_LIST_COLUMNS = %w[notes audits updated_by updated_at].freeze
 
     def self.trailing_order(columns)
       trailing = TRAILING_LIST_COLUMNS.filter_map { |name| columns.find { |col| col.to_s == name } }

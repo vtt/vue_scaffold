@@ -1,6 +1,6 @@
 require 'test_helper'
 
-# The default list order: Notes, then updated_by and updated_at, last (the
+# The default list order: Notes, then audits, updated_by and updated_at, last (the
 # recycle bin adds Deleted at after them). A list order in the model's
 # vs_config is kept as written, the columns the gem adds following it.
 class ListColumnOrderTest < ActiveSupport::TestCase
@@ -13,17 +13,17 @@ class ListColumnOrderTest < ActiveSupport::TestCase
     Project.singleton_class.remove_method(:vs_list_order?)
   end
 
-  test 'without a list order of the model: Notes, updated_by, updated_at last' do
-    assert_equal %w[name budget audits notes updated_by updated_at], merged(%w[name updated_at budget notes], configured: false)
+  test 'without a list order of the model: Notes, audits, updated_by, updated_at last' do
+    assert_equal %w[name budget notes audits updated_by updated_at], merged(%w[name updated_at budget notes], configured: false)
   end
 
   test 'with one: its columns where it puts them, the added ones after, in that order' do
-    assert_equal %w[updated_at name budget audits notes updated_by], merged(%w[updated_at name budget], configured: true)
+    assert_equal %w[updated_at name budget notes audits updated_by], merged(%w[updated_at name budget], configured: true)
     assert_equal %w[name notes budget audits updated_by updated_at], merged(%w[name notes budget], configured: true)
   end
 
-  test 'the gem models list their own columns, then audits, notes, updated_by, updated_at' do
-    assert_equal %w[audits notes updated_by updated_at], VueScaffold::Group.vs_normalized_config['list']['columns'].last(4)
+  test 'the gem models list their own columns, then notes, audits, updated_by, updated_at' do
+    assert_equal %w[notes audits updated_by updated_at], VueScaffold::Group.vs_normalized_config['list']['columns'].last(4)
     assert_equal 'updated_at', VueScaffold::Audit.vs_normalized_config['list']['columns'].first # (its own order)
   end
 

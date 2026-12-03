@@ -124,8 +124,8 @@
             "active",
             "tasks",
             "permissions",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]
@@ -304,12 +304,12 @@
             "value": 7,
             "link": true
           },
-          "audits": {
+          "notes": {
             "style": null,
             "value": 1,
             "link": true
           },
-          "notes": {
+          "audits": {
             "style": null,
             "value": 1,
             "link": true

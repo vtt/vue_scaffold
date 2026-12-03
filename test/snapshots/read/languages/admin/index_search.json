@@ -12,8 +12,8 @@
             "enabled",
             "translations",
             "permissions",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]

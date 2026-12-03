@@ -9,8 +9,8 @@
             "user",
             "commentable",
             "text",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]

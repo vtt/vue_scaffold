@@ -139,8 +139,8 @@
             "memberships",
             "permissions",
             "comments",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]
@@ -380,14 +380,14 @@
             "value": 1,
             "link": true
           },
-          "audits": {
-            "style": null,
-            "value": 2,
-            "link": true
-          },
           "notes": {
             "style": null,
             "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 2,
             "link": true
           },
           "updated_by": {
@@ -456,14 +456,14 @@
             "value": 0,
             "link": true
           },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
           "notes": {
             "style": null,
             "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
             "link": true
           },
           "updated_by": {

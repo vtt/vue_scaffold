@@ -31,14 +31,14 @@
         "value": 0,
         "link": true
       },
-      "audits": {
-        "style": null,
-        "value": 2,
-        "link": true
-      },
       "notes": {
         "style": null,
         "value": 0,
+        "link": true
+      },
+      "audits": {
+        "style": null,
+        "value": 2,
         "link": true
       },
       "updated_by": {

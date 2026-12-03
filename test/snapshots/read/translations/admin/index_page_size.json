@@ -10,8 +10,8 @@
             "key",
             "value",
             "permissions",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]
@@ -253,12 +253,12 @@
             "value": 0,
             "link": true
           },
-          "audits": {
+          "notes": {
             "style": null,
             "value": 0,
             "link": true
           },
-          "notes": {
+          "audits": {
             "style": null,
             "value": 0,
             "link": true
@@ -305,12 +305,12 @@
             "value": 0,
             "link": true
           },
-          "audits": {
+          "notes": {
             "style": null,
             "value": 0,
             "link": true
           },
-          "notes": {
+          "audits": {
             "style": null,
             "value": 0,
             "link": true

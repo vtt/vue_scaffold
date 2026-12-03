@@ -124,8 +124,8 @@
             "active",
             "tasks",
             "permissions",
-            "audits",
             "notes",
+            "audits",
             "updated_by",
             "updated_at"
           ]
@@ -304,14 +304,14 @@
             "value": 0,
             "link": true
           },
-          "audits": {
-            "style": null,
-            "value": 3,
-            "link": true
-          },
           "notes": {
             "style": null,
             "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 3,
             "link": true
           },
           "updated_by": {
@@ -366,14 +366,14 @@
             "value": 7,
             "link": true
           },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
           "notes": {
             "style": null,
             "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
             "link": true
           },
           "updated_by": {
@@ -428,12 +428,12 @@
             "value": 7,
             "link": true
           },
-          "audits": {
+          "notes": {
             "style": null,
             "value": 1,
             "link": true
           },
-          "notes": {
+          "audits": {
             "style": null,
             "value": 1,
             "link": true
