@@ -20,12 +20,12 @@
           </div>
         </div>
         <div class="control">
-          <div class="field has-addons vs-input-range-bounds">
+          <div :class="{ 'vs-input-range-wide': kind == 'datetime' }" class="field has-addons vs-input-range-bounds">
             <div class="control">
               <input @input="set('from', $event.target.value)" @blur="blur" :value="texts.from" :type="input_type" :step="step" :min="options.minimum ?? null" :max="options.maximum ?? null"
                      :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_start', 'From')" class="input" ref="from">
             </div>
-            <div class="control"><span class="button is-static">–</span></div>
+            <div class="control vs-input-range-dash"><span class="button is-static">–</span></div>
             <div class="control">
               <input @input="set('to', $event.target.value)" @blur="blur" :value="texts.to" :type="input_type" :step="step" :min="options.minimum ?? null" :max="options.maximum ?? null"
                      :class="css_class" :disabled="disabled" :placeholder="$i18n.translate('scaffold', 'texts.range_open', 'open')" :title="$i18n.translate('scaffold', 'texts.range_end', 'To')" class="input" ref="to">
@@ -127,5 +127,13 @@
 </script>
 <style>
 .vs-input-range-bounds .input { min-width: 8em }
+/* date-times are wide: on a phone, from and to each take a line */
+@media screen and (max-width: 600px) {
+  .vs-input-range-bounds.vs-input-range-wide { flex-wrap: wrap }
+  .vs-input-range-bounds.vs-input-range-wide > .control { flex: 1 1 100%; margin-right: 0 !important }
+  .vs-input-range-bounds.vs-input-range-wide > .control + .control { margin-top: 0.4em }
+  .vs-input-range-bounds.vs-input-range-wide > .vs-input-range-dash { display: none }
+  .vs-input-range-bounds.vs-input-range-wide .input { border-radius: 4px !important; width: 100% }
+}
 .vs-input-range-exclusive { display: inline-block; margin-top: 0.35em; font-size: 0.9em }
 </style>
