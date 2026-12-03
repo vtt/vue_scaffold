@@ -1,0 +1,15 @@
+<%# The card every sign-in page sits in: its title, the site, the messages
+    (flash alert and notice), then the page. Override this file
+    (app/views/vue_scaffold/logins/_frame.html.erb) to change them all. %>
+<% content_for :title, title %>
+<main class="vs-login">
+  <header class="vs-login-header">
+    <h1><%= title %></h1>
+    <p><%= request.host %></p>
+  </header>
+  <section class="vs-login-body">
+    <% if flash[:alert].present? %><div class="vs-alert" role="alert"><%= sanitize(flash[:alert].to_s, tags: %w[br]) %></div><% end %>
+    <% if flash[:notice].present? %><div class="vs-notice" role="status"><%= sanitize(flash[:notice].to_s, tags: %w[br]) %></div><% end %>
+    <%= yield %>
+  </section>
+</main>

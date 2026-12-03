@@ -32,6 +32,7 @@
 # ETag: a browser that has the file gets 304.
 class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  allow_unauthenticated_access # permissions checked per model and record (public models are open)
   include VueScaffold::ApiAuthentication::Token
 
   # an API token, when the request sends one (other programs: no origin to

@@ -44,6 +44,7 @@ module VueScaffold
   autoload :Security, 'vue_scaffold/security'
   autoload :SSO, 'vue_scaffold/sso'
   autoload :RequestContext, 'vue_scaffold/request_context'
+  autoload :Authenticator, 'vue_scaffold/authenticator'
   autoload :Authentication, 'vue_scaffold/authentication'
   autoload :Routes, 'vue_scaffold/routes'
   autoload :Translations, 'vue_scaffold/translations'

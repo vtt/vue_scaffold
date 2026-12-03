@@ -38,6 +38,22 @@ en:
       notice_password_update_subject: Notification of new password updated for login '%{login}'
       notice_referer: Referer
       notice_time: Time
+    pages:
+      back_to_login: Back to sign in
+      code_help: Enter the code your authenticator app shows.
+      continue: Continue
+      enable_otp_help: "Scan this QR code with an authenticator app, then enter the code it shows. Leave it unticked to go on without one."
+      forgot_password: Forgot your password?
+      or: or
+      otp_key: "Or type this key into the app:"
+      password_minimum: At least %{minimum} characters
+      reset_code_help: Enter the reset password token we emailed you.
+      reset_help: Enter your login and the email address of your account, and we will email you a reset password token.
+      save_password: Save and sign in
+      send_reset: Email me a token
+      signed_out: You are signed out.
+      submit: Sign in
+      verify: Verify
     roles:
       admin: Admin
       manager: Manager

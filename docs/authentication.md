@@ -1,6 +1,6 @@
 # Authentication
 
-Sessions, password reset, API tokens, single sign-on, and apps that already have users. Back to the [README](../README.md).
+Sessions, password reset, API tokens, single sign-on, sign-in pages for an app's own pages, and apps that already have users. Back to the [README](../README.md).
 
 ## Authentication
 
@@ -8,8 +8,10 @@ Who may sign in, and how: the gem's users, sessions and sign-in, single
 sign-on ([below](#single-sign-on)), and API tokens for an app's API. What
 a signed-in user may then do is [Authorization](authorization.md#authorization).
 
-- **Login:** a login form posts to `/admin/sessions` (under the mount
-  path). Passwords are stored with `has_secure_password` (bcrypt). Repeated
+- **Login:** the scaffold's login dialog posts to `/admin/sessions` (under
+  the mount path); an app's own pages use the [sign-in pages](#sign-in-pages-for-the-apps-own-pages).
+  Signing in gives the browser a new session (no session fixation); the
+  old session's sockets reconnect with it. Passwords are stored with `has_secure_password` (bcrypt). Repeated
   failures lock the account for a while (`session_lockout_attempts`,
   `session_lockout_expiry`).
 - **Password reset:** after a failed login the dialog offers "Reset your
@@ -78,6 +80,80 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
 
 The settings these use (lockout, timeouts, password length, password reset)
 are on the Configurations screen: see [Settings](reference.md#settings-the-configurations-screen).
+
+---
+
+## Sign-in pages for the app's own pages
+
+The scaffold's screens sign in with their dialog, in front of the screen,
+which stays where it was. An app's own pages (plain controllers and views)
+have no dialog: they require a signed-in user with one line, and the gem's
+sign-in pages (plain HTML, no Vue) send the user back once signed in.
+
+```ruby
+class ApplicationController < ActionController::Base
+  include VueScaffold::RequestContext
+  include VueScaffold::OriginCheck
+  include VueScaffold::Authentication   # every action from here on needs a signed-in user
+end
+
+class PagesController < ApplicationController
+  allow_unauthenticated_access only: %i[home about]   # these are open to anyone
+end
+```
+
+- **Not signed in** (or the session idled out): a page goes to the sign-in
+  page, then back to it; a form sent goes there too, then back to the page
+  it came from (the form is not sent again); JSON and XHR requests get 401.
+  Only a path of this site is ever gone back to.
+- **In views:** `current_user` (a `VueScaffold::User`) and `signed_in?`.
+  Sign-in and sign-out links:
+
+  ```erb
+  <% if signed_in? %>
+    <%= button_to 'Sign out', vue_scaffold_logout_path(return_to: request.path), method: :delete %>
+  <% else %>
+    <%= link_to 'Sign in', vue_scaffold_login_path(return_to: request.path) %>
+  <% end %>
+  ```
+
+- **The pages**, under the mount path (`/admin/login`, ...), with the login
+  dialog's rules (lockout, one-time passwords, login notices, the audit
+  trail): sign in; the one-time password, for users who have one; a new
+  password an admin forced (with one-time password setup, its QR code made
+  on the server); a password reset (the token emailed, then a new password);
+  single sign-on, when set up (the whole page goes to the provider and back);
+  and sign-out (`POST` or `DELETE /admin/logout`, `?return_to=` a path).
+- **After signing in** with no page to go back to: `config.after_login_path`
+  (a path, or a proc called with the controller; `/` by default).
+- **The scaffold's screens are unchanged**: the gem's own controllers never
+  send to the sign-in pages, even when they inherit the app's
+  `ApplicationController`, and neither does a controller that includes
+  `VueScaffold::Controller` (an app's scaffold HTTP routes check each
+  model's permissions themselves).
+
+### Making the pages look like the app
+
+From least to most:
+
+- **The site's color theme** (`site_theme`): the pages take it by default.
+- **The app's layout**: `config.login_layout = 'application'` shows the
+  pages inside it (default `'vue_scaffold/login'`, a page of its own that
+  needs none of the app's assets). The pages set `content_for :title`. To
+  keep the gem's look inside the app's layout, render its styles in the
+  layout's `<head>`: `<%= render 'vue_scaffold/logins/style' %>`; or leave
+  them out and style the pages' classes in the app's CSS: `.vs-login` (the
+  card), `.vs-login-header`, `.vs-login-body`, `.vs-field`, `.vs-help`,
+  `.vs-alert`, `.vs-notice`, `.vs-button`, `.vs-links`, `.vs-or`, `.vs-qr`,
+  `.vs-key`.
+- **The app's own views**: a file at the same path in the app wins over the
+  gem's. `bin/rails generate vue_scaffold:login_views` copies them all
+  (`--only style frame` for some) to `app/views/vue_scaffold/logins/` and
+  `app/views/layouts/vue_scaffold/login.html.erb`:
+  - `_style.html.erb`: the CSS (its colors are `--vs-login-*` variables);
+  - `_frame.html.erb`: the card every page sits in (title, site, messages);
+  - `new`, `code`, `password`, `reset`: the pages. Keep their forms' field
+    names and actions; the rest (markup, wording, extra links) is the app's.
 
 ---
 

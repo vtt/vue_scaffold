@@ -74,6 +74,37 @@ class SsoTest < ScaffoldTestCase
     assert_nil @authorize['prompt']
   end
 
+  # The sign-in pages (LoginsController#sso): the whole page goes to the
+  # provider, and comes back to the page that sent the user to sign in.
+  def start_page(params = {})
+    get '/en/login/sso', params: params
+    assert_response :redirect
+    uri = URI(response.location)
+    @authorize = Rack::Utils.parse_query(uri.query).merge('_url_' => "#{uri.scheme}://#{uri.host}#{uri.path}")
+  end
+
+  test 'from the sign-in pages: the page goes to the provider and back to the page, not to a popup' do
+    get '/en/login'
+    assert_select 'a[href=?]', '/en/login/sso'
+    get '/secret'
+    start_page
+    assert_equal "#{ISSUER}/authorize", @authorize['_url_']
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_redirected_to '/secret'
+    follow_redirect!
+    assert_equal "secret #{user.login}", response.body
+  end
+
+  test 'a single sign-on from the sign-in pages that fails: back to the sign-in page, saying why' do
+    start_page
+    get '/en/sessions/authorize', params: { state: 'someone-elses-state', code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_redirected_to '/en/login'
+    follow_redirect!
+    assert_select '.vs-alert', 'Single sign-on failed. Please try again.'
+    start # the dialog's popup still reports to the dialog
+    assert_equal 'failed', callback(state: 'another-state')
+  end
+
   test 'without config.sso there is no single sign-on' do
     VueScaffold.config.sso = nil
     get '/en/projects'

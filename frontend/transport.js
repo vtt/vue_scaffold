@@ -129,10 +129,13 @@ export function createCableTransport(consumer, { channel = 'VueScaffold::Scaffol
     })
   }
 
-  // Opens the socket again, e.g. after a login.
+  // Opens the socket again, e.g. after a login. A sign-in gives the browser
+  // a new session: a socket still open (a visitor's, on public models) is
+  // opened afresh, so it runs as the signed-in user.
   function reconnect() {
     ended = false
     if (!subscription) subscribe()
+    else if (ready && consumer.connection && consumer.connection.reopen) consumer.connection.reopen()
     else if (!ready) consumer.connect()
   }
 

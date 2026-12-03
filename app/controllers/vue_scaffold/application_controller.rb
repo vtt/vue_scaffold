@@ -4,4 +4,8 @@
 class VueScaffold::ApplicationController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
   include VueScaffold::Controller
+  # no sign-in required: the Vue client signs in with its dialog, in front of
+  # the screen (and the app's own pages, with VueScaffold::Authentication, must
+  # not send these to the sign-in page)
+  allow_unauthenticated_access
 end

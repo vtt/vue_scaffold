@@ -27,5 +27,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'marcel', '~> 1.0'                      # file types from their bytes (file columns)
   spec.add_dependency 'jwt', '~> 3.3'                         # single sign-on id tokens (JWKS)
   spec.add_dependency 'rotp', '~> 6.4'                        # one-time login codes
+  spec.add_dependency 'rqrcode_core', '~> 2.0'                # one-time password QR codes on the sign-in pages
   spec.add_dependency 'vite_rails', '~> 3.0'
 end

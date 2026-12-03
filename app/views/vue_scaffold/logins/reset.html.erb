@@ -1,0 +1,20 @@
+<%# Asks for a reset password token: login and email %>
+<%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.texts.reset_password') } do %>
+<% if vs_reset_enabled? %>
+  <p class="vs-help"><%= t('security.pages.reset_help') %></p>
+  <%= form_with url: vue_scaffold_login_reset_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
+    <div class="vs-field">
+      <label for="vs-login"><%= t('security.labels.login') %></label>
+      <input type="text" id="vs-login" name="login" value="<%= @login %>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    </div>
+    <div class="vs-field">
+      <label for="vs-email"><%= t('security.labels.email') %></label>
+      <input type="email" id="vs-email" name="email" value="<%= @email %>" autocomplete="email" required>
+    </div>
+    <button type="submit"><%= t('security.pages.send_reset') %></button>
+  <% end %>
+<% else %>
+  <div class="vs-alert" role="alert"><%= t('security.texts.reset_password_disabled') %></div>
+<% end %>
+<div class="vs-links"><a href="<%= vue_scaffold_login_path(locale: I18n.locale) %>"><%= t('security.pages.back_to_login') %></a></div>
+<% end %>

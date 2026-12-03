@@ -1,0 +1,49 @@
+<%# The sign-in pages' look: the site's color theme (data-vs-theme on <html>)
+    and the classes the pages use (.vs-login, .vs-field, .vs-alert, ...).
+    An app with its own layout (config.login_layout) renders this partial in
+    its <head> to keep the look, or styles those classes itself; to change
+    it, override this file (app/views/vue_scaffold/logins/_style.html.erb). %>
+<style>
+    :root { --vs-login-dark: #1B6C97; --vs-login-theme: #2183B8; --vs-login-accent: #3273dc; --vs-login-page: #e1efff;
+            --vs-login-card: #fff; --vs-login-text: #363636; --vs-login-muted: #6b7280; --vs-login-border: #d1d5db; --vs-login-danger: #c62d48; --vs-login-success: #257942; color-scheme: light }
+    [data-vs-theme="gold"] { --vs-login-dark: #8C6A10; --vs-login-theme: #B48A1E; --vs-login-accent: #9A7412; --vs-login-page: #FBF3DE }
+    [data-vs-theme="graphite"] { --vs-login-dark: #2F3640; --vs-login-theme: #46505C; --vs-login-accent: #4F6D8F; --vs-login-page: #ECEFF2 }
+    [data-vs-theme="forest"] { --vs-login-dark: #2E5E3E; --vs-login-theme: #3F7D52; --vs-login-accent: #2F7A4A; --vs-login-page: #E6F3E8 }
+    [data-vs-theme="burgundy"] { --vs-login-dark: #6E1E2A; --vs-login-theme: #8E2A38; --vs-login-accent: #8E2A38; --vs-login-page: #F8EBEC }
+    [data-vs-theme="dark"] { --vs-login-dark: #1A1F26; --vs-login-theme: #262D36; --vs-login-accent: #5B9BD5; --vs-login-page: #14171C;
+                             --vs-login-card: #1f252d; --vs-login-text: #e5e7eb; --vs-login-muted: #9ca3af; --vs-login-border: #3a434f; --vs-login-danger: #f2788c; --vs-login-success: #6fcf97; color-scheme: dark }
+    .vs-login, .vs-login * { box-sizing: border-box }
+    body.vs-login-page { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           padding: 24px 16px; background: linear-gradient(var(--vs-login-page), var(--vs-login-card)); color: var(--vs-login-text);
+           font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
+    .vs-login { width: 100%; margin: 0 auto; max-width: 400px; background: var(--vs-login-card); border: 1px solid var(--vs-login-border); border-radius: 10px;
+                box-shadow: 0 8px 28px rgba(0, 0, 0, .12); overflow: hidden }
+    .vs-login-header { background: linear-gradient(var(--vs-login-dark), var(--vs-login-theme)); color: #fff; padding: 14px 20px }
+    .vs-login-header h1 { margin: 0; font-size: 1.15rem; font-weight: 600 }
+    .vs-login-header p { margin: 2px 0 0; font-size: .85rem; opacity: .85 }
+    .vs-login-body { padding: 20px }
+    .vs-login p { margin: 0 0 14px }
+    .vs-help { color: var(--vs-login-muted); font-size: .92rem }
+    .vs-login label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px }
+    .vs-field { margin-bottom: 14px }
+    .vs-login input[type=text], .vs-login input[type=password], .vs-login input[type=email] {
+      width: 100%; padding: 9px 11px; font: inherit; color: var(--vs-login-text); background: var(--vs-login-card);
+      border: 1px solid var(--vs-login-border); border-radius: 6px }
+    .vs-login input:focus-visible, .vs-login button:focus-visible, .vs-login a:focus-visible { outline: 2px solid var(--vs-login-accent); outline-offset: 2px }
+    .vs-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400 }
+    .vs-check input { margin-top: 4px }
+    .vs-login button, .vs-login .vs-button { display: block; width: 100%; padding: 10px 14px; font: inherit; font-weight: 600; text-align: center;
+                         color: #fff; background: var(--vs-login-accent); border: 0; border-radius: 6px; cursor: pointer; text-decoration: none }
+    .vs-login button:hover, .vs-login .vs-button:hover { filter: brightness(1.08) }
+    .vs-button.vs-secondary { background: transparent; color: var(--vs-login-accent); border: 1px solid var(--vs-login-accent) }
+    .vs-alert, .vs-notice { padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; font-size: .92rem }
+    .vs-alert { color: var(--vs-login-danger); border: 1px solid var(--vs-login-danger) }
+    .vs-notice { color: var(--vs-login-success); border: 1px solid var(--vs-login-success) }
+    .vs-links { margin-top: 14px; text-align: center; font-size: .92rem }
+    .vs-links a { color: var(--vs-login-accent) }
+    .vs-or { display: flex; align-items: center; gap: 10px; color: var(--vs-login-muted); font-size: .85rem; margin: 16px 0 }
+    .vs-or::before, .vs-or::after { content: ""; flex: 1; border-top: 1px solid var(--vs-login-border) }
+    .vs-qr { text-align: center; margin: 10px 0 }
+    .vs-qr svg { width: 180px; height: 180px; border-radius: 6px }
+    .vs-key { font-family: ui-monospace, monospace; word-break: break-all; text-align: center; font-size: .9rem }
+</style>

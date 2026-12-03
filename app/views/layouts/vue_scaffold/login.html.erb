@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<%# The sign-in pages' own layout (config.login_layout): a page of its own, in
+    the site's color theme, needing nothing of the app's assets. An app
+    shows the pages in its own layout instead (config.login_layout =
+    'application'), or overrides this file
+    (app/views/layouts/vue_scaffold/login.html.erb). %>
+<html lang="<%= I18n.locale %>" data-vs-theme="<%= VueScaffold.site_theme %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= content_for?(:title) ? yield(:title) : t('security.actions.login') %> · <%= request.host %></title>
+  <%= csrf_meta_tags %>
+  <%= render 'vue_scaffold/logins/style' %>
+</head>
+<body class="vs-login-page">
+  <%= yield %>
+</body>
+</html>

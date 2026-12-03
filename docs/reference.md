@@ -131,6 +131,7 @@ records:
 | `bin/rails vue_scaffold:admin` | creates the first admin, the default language and the declared menus |
 | `bin/rails vue_scaffold:delegation:check` | lists child group permissions that exceed their parent group |
 | `bin/rails vue_scaffold:sessions:cleanup` | deletes expired sessions (what `VueScaffold::SessionsCleanupJob` does daily) |
+| `bin/rails generate vue_scaffold:login_views` | copies the sign-in pages' views into the app to customize them (`--only style frame` for some) |
 | `bin/rails vue_scaffold:files:prune` | removes files from the download cache written more than `attachment_cache_days` ago (`DAYS=` for another age; what `VueScaffold::AttachmentCacheCleanupJob` does daily) |
 | `bin/rails vue_scaffold:audits:partitions` | creates the audit trail's partitions for this month and the next ones, and lists them |
 

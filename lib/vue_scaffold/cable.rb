@@ -43,10 +43,11 @@ module VueScaffold::Cable
     (record&.data || {})['user_id'].present? && authenticate(record).nil?
   end
 
-  # Drops the sockets of the given sessions (stored session ids).
-  def disconnect_sessions(session_ids)
+  # Drops the sockets of the given sessions (stored session ids). reconnect:
+  # true lets the browser open them again (a sign-in: with its new session).
+  def disconnect_sessions(session_ids, reconnect: false)
     Array(session_ids).compact.each do |sid|
-      ActionCable.server.remote_connections.where(session_id: sid).disconnect(reconnect: false)
+      ActionCable.server.remote_connections.where(session_id: sid).disconnect(reconnect: reconnect)
     end
   rescue StandardError => e
     VueScaffold.debug("cable disconnect failed: #{e.message}")

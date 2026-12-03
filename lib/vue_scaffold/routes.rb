@@ -1,8 +1,8 @@
 # Route helpers for the host's config/routes.rb. Scaffold screens are not
 # routed one by one: VueScaffold::Paths addresses them by model, the socket
 # carries their commands, and one catch-all serves the page shell. Routes
-# remain only for what HTTP must do: login/logout, SSO, password reset,
-# downloads, uploads and links in emails.
+# remain only for what HTTP must do: login/logout, SSO, password reset, the
+# sign-in pages, downloads, uploads and links in emails.
 #
 # Everything is drawn under an optional locale and config.mount_path
 # ('/admin' by default), leaving the rest of the site to the app. It has its
@@ -34,6 +34,17 @@ module VueScaffold::Routes
 
   def vue_scaffold_routes
     get '/', to: 'vue_scaffold/sessions#root', as: :vue_scaffold_root # the dashboard
+    # the sign-in pages (HTML) for the app's own pages (VueScaffold::Authentication)
+    get 'login', to: 'vue_scaffold/logins#new', as: :vue_scaffold_login
+    post 'login', to: 'vue_scaffold/logins#create'
+    get 'login/code', to: 'vue_scaffold/logins#code', as: :vue_scaffold_login_code
+    post 'login/code', to: 'vue_scaffold/logins#verify_code'
+    get 'login/password', to: 'vue_scaffold/logins#password', as: :vue_scaffold_login_password
+    post 'login/password', to: 'vue_scaffold/logins#update_password'
+    get 'login/reset', to: 'vue_scaffold/logins#reset', as: :vue_scaffold_login_reset
+    post 'login/reset', to: 'vue_scaffold/logins#send_reset'
+    get 'login/sso', to: 'vue_scaffold/logins#sso', as: :vue_scaffold_login_sso
+    match 'logout', to: 'vue_scaffold/logins#destroy', via: %i[post delete], as: :vue_scaffold_logout
     resources :sessions, controller: 'vue_scaffold/sessions', only: %i[create destroy] do
       get 'sso', on: :collection
       get 'authorize', on: :collection

@@ -19,6 +19,12 @@ module VueScaffold
     attr_accessor :parent_controller, :parent_mailer
     # Layout for scaffold pages (the HTML shell that boots the Vue client).
     attr_accessor :layout
+    # The sign-in pages (VueScaffold::LoginsController, for the app's own pages
+    # that include VueScaffold::Authentication): their layout ('vue_scaffold/login',
+    # a page of its own, by default; the app's views override its pages at
+    # app/views/vue_scaffold/logins/), and where a sign-in goes when no page
+    # sent it there (a path, or a proc called with the controller; '/' by default).
+    attr_accessor :login_layout, :after_login_path
     # Single sign-on provider (VueScaffold::SSO): VueScaffold::SSO::OpenIDConnect
     # for any OpenID Connect provider, or an object with
     # authorize_url(request, attempt) and claims(code, request, attempt).
@@ -114,6 +120,8 @@ module VueScaffold
       @parent_controller = 'ApplicationController'
       @parent_mailer = 'ActionMailer::Base'
       @layout = 'application'
+      @login_layout = 'vue_scaffold/login'
+      @after_login_path = nil
       @sso = nil
       @sso_user = nil
       @sso_signup = false

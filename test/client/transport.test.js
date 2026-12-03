@@ -146,6 +146,15 @@ describe('createCableTransport', () => {
     expect((await promise).status).toBe(200)
   })
 
+  it('a sign-in with the socket open (a visitor on public models) opens it afresh: the session is new', () => {
+    const { consumer, transport, client } = setup()
+    consumer.connection = { reopens: 0, reopen() { this.reopens++ } }
+    client.get('/en/posts').catch(() => {})
+    consumer.subscription.connected()
+    transport.reconnect()
+    expect([ consumer.connection.reopens, consumer.connects ]).toEqual([ 1, 0 ])
+  })
+
   it('a dropped connection repeats unanswered GETs and fails the others (they may have been applied)', async () => {
     const { consumer, client } = setup()
     const get = client.get('/en/projects')

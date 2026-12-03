@@ -1,0 +1,307 @@
+# Every step of signing in and out (password, one-time password, password
+# reset, single sign-on, sign-out), for the login dialog (SessionsController,
+# JSON) and the sign-in pages (LoginsController, HTML): one set of rules for
+# both. (VueScaffold::Authentication requires a signed-in user in controllers;
+# VueScaffold::Session is a session's record.)
+#
+#   outcome = VueScaffold::Authenticator.new(controller).password(login, password, otp: code)
+#   outcome.status  # :ok (signed in), :password_change (a forced change: not
+#                   # signed in yet, data has the reset token), :unknown,
+#                   # :invalid, :locked, :disabled, :otp_required, :otp_invalid
+#
+# A failed password or code counts towards the lockout; a sign-in gives the
+# browser a new session (no session fixation) and drops the sockets of the
+# old one, which reconnect with the new.
+class VueScaffold::Authenticator
+  Outcome = Struct.new(:status, :user, :data, keyword_init: true) do
+    def ok? = status == :ok
+    def data = self[:data] || {}
+  end
+
+  # The dialog's answers (it reads the status)
+  STATUS_CODES = { ok: 200, password_change: 200, sent: 200, needs_password: 200, unknown: 403, invalid: 403,
+                   disabled: 406, no_user: 406, invalid_token: 406, expired: 408, same_password: 409,
+                   otp_required: 412, locked: 423, otp_invalid: 424, turned_off: 403 }.freeze
+
+  # A path of this site to go back to after signing in, or nil: never another
+  # site (//evil.example, \\evil.example, https://...), never a control character
+  def self.local_path(path)
+    path = path.to_s
+    return nil unless path.start_with?('/') && !path.start_with?('//') && !path.include?('\\') && !path.match?(/[[:cntrl:]]/)
+    uri = URI.parse(path)
+    uri.host.nil? && uri.scheme.nil? ? path : nil
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def initialize(controller)
+    @controller = controller
+    @request = controller.request
+  end
+
+  # A login and password (and a one-time password code when the user has one)
+  def password(login, password, otp: nil)
+    user = VueScaffold::User.find_by(login: login.to_s.downcase)
+    return Outcome.new(status: :unknown) unless user
+    return Outcome.new(status: :locked, user: user) if locked?(user)
+    VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
+    unless user.password_digest && user.try(:authenticate, password.to_s)
+      failed_password(user)
+      return Outcome.new(status: :invalid, user: user)
+    end
+    return Outcome.new(status: :disabled, user: user) unless user.enabled
+    if user.tokens['otp'].to_s.length > 0
+      return Outcome.new(status: :otp_required, user: user) if otp.nil?
+      return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp)
+    end
+    signed_in(user)
+  end
+
+  # The sign-in pages' second step: the code of a user whose password checked
+  # out moments before (kept in the session, never the password)
+  def one_time_password(user, otp)
+    return Outcome.new(status: :locked, user: user) if locked?(user)
+    return Outcome.new(status: :disabled, user: user) unless user.enabled
+    VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
+    return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp.to_s)
+    signed_in(user)
+  end
+
+  # The user a password reset is for (an immutable user resets nothing:
+  # answered as no such user)
+  def reset_user(login, email)
+    VueScaffold::User.find_by(enabled: true, immutable: false, login: login.to_s.downcase, email: email.to_s.downcase)
+  end
+
+  # Emails a reset token (valid reset_password_expiry), unless one is still
+  # current or guessing stopped them for a while
+  def send_reset_token(user)
+    VueScaffold::Audit.set(user_id: user.id, user_login: user.login, ip_address: ip)
+    locked = Time.now.to_i - user.timestamps['reset_locked'].to_i <= VueScaffold::Security.lockout_expiry.to_i
+    current = user.tokens['reset'].present? && Time.now.to_i - user.timestamps['reset'].to_i <= VueScaffold::Security.reset_password_expiry.to_i
+    unless locked || current
+      user.tokens['reset'] = SecureRandom.base58(10)
+      user.tokens.delete('otp_pending')
+      user.timestamps['reset'] = Time.now.to_i
+      user.counters['reset_attempts'] = 0
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_attempt')
+      VueScaffold::SecurityMailer.password_reset_notice(Time.now.utc.to_s, user.email, user.login, user.tokens['reset'], *notice_details).deliver_now
+    end
+    Outcome.new(status: :sent, user: user, data: { password_minimum_length: VueScaffold::Security.password_minimum_length })
+  end
+
+  # A reset token, then a new password: sets it and signs the user in. With
+  # the token alone (or a password too short): :needs_password, data saying
+  # what comes next (otp_required, or otp_secret to offer one). A user with a
+  # one-time password gives a code; enable_otp with a code from otp_secret
+  # turns one on. A token guessed wrong lockout_attempts times stops working.
+  def reset_password(user, token:, password:, otp: nil, enable_otp: false)
+    VueScaffold::Audit.set(user_id: user.id, user_login: user.login, ip_address: ip)
+    return Outcome.new(status: :invalid_token, user: user) if user.tokens['reset'].blank? # none asked for, used, or stopped after guessing
+    return Outcome.new(status: :expired, user: user) if Time.now.to_i - user.timestamps['reset'].to_i > VueScaffold::Security.reset_password_expiry.to_i
+    unless ActiveSupport::SecurityUtils.secure_compare(user.tokens['reset'].to_s, token.to_s)
+      user.counters['reset_attempts'] = user.counters['reset_attempts'].to_i + 1
+      user.counters['reset_failures'] = user.counters['reset_failures'].to_i + 1
+      locked = user.counters['reset_attempts'] >= VueScaffold::Security.lockout_attempts
+      if locked
+        user.tokens['reset'] = ''
+        user.timestamps['reset_locked'] = Time.now.to_i
+      end
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'reset_locked' : 'reset_failed')
+      return Outcome.new(status: :invalid_token, user: user)
+    end
+    otp_on = user.tokens['otp'].present?
+    password = password.to_s
+    if password.length < VueScaffold::Security.password_minimum_length
+      return Outcome.new(status: :needs_password, user: user,
+                         data: { password_minimum_length: VueScaffold::Security.password_minimum_length, otp_required: otp_on,
+                                 otp_secret: (pending_otp_secret(user) unless otp_on) }.compact)
+    end
+    return Outcome.new(status: :same_password, user: user) if user.password_digest && user.try(:authenticate, password)
+    if otp_on
+      return Outcome.new(status: :locked, user: user) if locked?(user)
+      return Outcome.new(status: :otp_required, user: user) if otp.blank?
+      return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp)
+    elsif ActiveModel::Type::Boolean.new.cast(enable_otp)
+      # turning one-time passwords on: a code from the secret offered proves the app has it
+      secret = user.tokens['otp_pending']
+      return Outcome.new(status: :otp_invalid, user: user) unless secret.present? && otp_valid?(user, secret, otp)
+      user.tokens['otp'] = secret
+    end
+    user.tokens.delete('otp_pending')
+    user.counters['reset_attempts'] = 0
+    user.force_password_change = false
+    user.password = password
+    user.timestamps['locked'] = 0
+    user.tokens['reset'] = ''
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_success')
+    VueScaffold::SecurityMailer.password_update_notice(Time.now.utc.to_s, user.email, user.login, *notice_details).deliver_later
+    start_session!(user, 'local')
+    Outcome.new(status: :ok, user: user)
+  end
+
+  # Single sign-on, back from the provider: 'ok' (signed in), 'noconsent',
+  # 'failed', 'unknown' or 'disabled'
+  def single_sign_on(params)
+    attempt = VueScaffold::SSO.finish!(session, params[:state])
+    return 'noconsent' if attempt && params[:error].present? # refused at the provider
+    return 'failed' unless attempt && params[:code].present? # no attempt of ours, or another state
+    claims = begin
+      VueScaffold::SSO.provider.claims(params[:code].to_s, @request, attempt)
+    rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
+      VueScaffold.debug("single sign-on refused: #{e.class}: #{e.message}")
+      nil
+    end
+    return 'failed' unless claims.is_a?(Hash)
+    VueScaffold::Audit.set(ip_address: ip, operator: nil)
+    user = VueScaffold::SSO.user_for(claims, @request)
+    return 'unknown' unless user.is_a?(VueScaffold::User)
+    return 'disabled' unless user.enabled
+    start_session!(user, 'sso')
+    user.ips['sso'] = ip
+    user.ips['sso_history'] ||= []
+    user.ips['sso_history'] << ip unless user.ips['sso_history'].include?(ip)
+    user.counters['sso'] = user.counters['sso'].to_i + 1
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso')
+    'ok'
+  end
+
+  # Where a sign-in goes on the sign-in pages: the page that sent the user
+  # there (a path of this site, never a sign-in page), else
+  # config.after_login_path, else /
+  def after_sign_in_path
+    login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
+    back = self.class.local_path(session.delete(:vs_return_to))
+    return back if back && !back.start_with?(login_page)
+    configured = VueScaffold.config.after_login_path
+    configured = configured.call(@controller) if configured.respond_to?(:call)
+    self.class.local_path(configured) || '/'
+  end
+
+  # Signs the session out (it ends a simulation first when one is active:
+  # returns :simulation then) and drops its sockets
+  def sign_out!
+    return :simulation if session.delete(:simulated_user_id)
+    old = session_id
+    renew_session!
+    VueScaffold::Cable.disconnect_sessions(old) if old
+    :signed_out
+  end
+
+  # The browser's new session, signed in (the old one's sockets dropped:
+  # they reconnect with the new session)
+  def start_session!(user, auth)
+    old = session_id
+    renew_session!
+    session[:auth] = auth
+    session[:user_id] = user.id
+    session[:login] = user.login
+    session[:name] = user.name
+    session[:timestamp] = Time.now.to_i
+    VueScaffold::Cable.disconnect_sessions(old, reconnect: true) if old
+  end
+
+  private
+
+  # What a new session keeps of the old: the page to go back to, and what
+  # RequestContext noted of this request (the Sessions screen shows it)
+  KEPT = %i[vs_return_to ip_address client url].freeze
+
+  def renew_session!
+    kept = KEPT.to_h { |key| [ key, session[key] ] }.compact
+    @controller.send(:reset_session)
+    kept.each { |key, value| session[key] = value }
+  end
+
+  def session = @controller.session
+  def ip = @request.remote_ip.to_s
+  def notice_details = [ @request.referer, ip, @request.env['HTTP_USER_AGENT'], I18n.locale.to_s ]
+  def locked?(user) = Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
+
+  # the stored id of the session (what its sockets are identified by)
+  def session_id
+    id = session.id
+    id.respond_to?(:private_id) ? id.private_id : id&.to_s.presence
+  end
+
+  # A password that checked out: the sign-in recorded, then the session,
+  # unless the user must change the password first (a reset token for it)
+  def signed_in(user)
+    reset_token = nil
+    unless user.immutable
+      user.ips['login_history'] ||= []
+      VueScaffold::SecurityMailer.login_notice(Time.now.utc.to_s, user.email, user.login, *notice_details).deliver_later unless user.tokens['otp'].to_s.length > 0 || user.ips['login_history'].include?(ip)
+      user.ips['login'] = ip
+      user.counters['login'] = user.counters['login'].to_i + 1
+      user.counters['otp_attempts'] = 0
+      user.counters['password_attempts'] = 0
+      user.counters['reset_attempts'] = 0
+      user.ips['login_history'] << ip unless user.ips['login_history'].include?(ip)
+      user.timestamps['login'] = Time.now.to_i
+      user.timestamps['locked'] = 0
+      user.tokens['reset'] = ''
+      if user.force_password_change
+        reset_token = SecureRandom.base58(10)
+        user.tokens['reset'] = reset_token
+        user.timestamps['reset'] = Time.now.to_i
+        user.tokens['otp_pending'] = ROTP::Base32.random if user.tokens['otp'].blank?
+      end
+      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_success')
+    end
+    if reset_token
+      return Outcome.new(status: :password_change, user: user,
+                         data: { reset_password_token: reset_token, email: user.email, otp_secret: user.tokens['otp_pending'] })
+    end
+    start_session!(user, 'local')
+    Outcome.new(status: :ok, user: user)
+  end
+
+  def failed_password(user)
+    return if user.immutable || user.password_digest.nil?
+    user.counters['password_attempts'] = user.counters['password_attempts'].to_i + 1
+    user.counters['password_failures'] = user.counters['password_failures'].to_i + 1
+    locked = user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
+    user.timestamps['locked'] = Time.now.to_i if locked
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_password' : 'failed_password')
+  end
+
+  # The one-time password secret offered while a password is (re)set, made
+  # here (never by the browser) and kept until it is turned on or a new
+  # reset starts.
+  def pending_otp_secret(user)
+    return user.tokens['otp_pending'] if user.tokens['otp_pending'].present?
+    user.tokens['otp_pending'] = ROTP::Base32.random
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    user.tokens['otp_pending']
+  end
+
+  # A code from the user's own one-time password, counted like a sign-in:
+  # wrong codes add up to the lockout.
+  def otp_sign_in(user, code)
+    return true if otp_valid?(user, user.tokens['otp'], code)
+    user.counters['otp_failures'] = user.counters['otp_failures'].to_i + 1
+    user.counters['otp_attempts'] = user.counters['otp_attempts'].to_i + 1
+    locked = user.counters['otp_attempts'] >= VueScaffold::Security.lockout_attempts
+    user.timestamps['locked'] = Time.now.to_i if locked
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_one_time_password' : 'failed_one_time_password')
+    false
+  end
+
+  # A current code (30 s either side) not used before: each code works once.
+  def otp_valid?(user, secret, code)
+    return false if secret.blank? || code.blank?
+    at = ROTP::TOTP.new(secret.to_s, issuer: @request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
+    return false unless at
+    user.timestamps['otp_used'] = at
+    VueScaffold::Audit.disable { user.save(validate: false) }
+    true
+  end
+end

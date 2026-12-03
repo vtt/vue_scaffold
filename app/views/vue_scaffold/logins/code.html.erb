@@ -1,0 +1,12 @@
+<%# The one-time password, after the password checked out %>
+<%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.labels.one_time_password') } do %>
+<p class="vs-help"><%= t('security.pages.code_help') %></p>
+<%= form_with url: vue_scaffold_login_code_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
+  <div class="vs-field">
+    <label for="vs-otp"><%= t('security.labels.one_time_password') %></label>
+    <input type="text" id="vs-otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" required autofocus>
+  </div>
+  <button type="submit"><%= t('security.pages.verify') %></button>
+<% end %>
+<div class="vs-links"><a href="<%= vue_scaffold_login_path(locale: I18n.locale) %>"><%= t('security.pages.back_to_login') %></a></div>
+<% end %>

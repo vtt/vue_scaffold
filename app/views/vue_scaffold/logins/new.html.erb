@@ -1,0 +1,21 @@
+<%# Sign in: login and password; a password reset, single sign-on %>
+<%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.actions.login') } do %>
+<%= form_with url: vue_scaffold_login_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
+  <div class="vs-field">
+    <label for="vs-login"><%= t('security.labels.login') %></label>
+    <input type="text" id="vs-login" name="login" value="<%= @login %>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+  </div>
+  <div class="vs-field">
+    <label for="vs-password"><%= t('security.labels.password') %></label>
+    <input type="password" id="vs-password" name="password" autocomplete="current-password" required>
+  </div>
+  <button type="submit"><%= t('security.pages.submit') %></button>
+<% end %>
+<% if vs_sso_enabled? %>
+  <div class="vs-or"><%= t('security.pages.or') %></div>
+  <a class="vs-button vs-secondary" href="<%= vue_scaffold_login_sso_path(locale: I18n.locale) %>"><%= t('security.texts.sso_connect') %></a>
+<% end %>
+<% if vs_reset_enabled? %>
+  <div class="vs-links"><a href="<%= vue_scaffold_login_reset_path(locale: I18n.locale) %>"><%= t('security.pages.forgot_password') %></a></div>
+<% end %>
+<% end %>
