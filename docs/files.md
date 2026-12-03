@@ -49,8 +49,13 @@ columns: {
   (`ALTER TABLE documents ALTER COLUMN body SET STORAGE EXTERNAL`, or
   `change_column :documents, :body, :binary` then that statement in a
   migration). A compressed value, and a file in base64, is read whole.
-- File columns are searched by having one or not (never as text), and never
-  sorted or batch-edited.
+- File columns are searched by having one or not, by name (contains, is),
+  by type (is, is not: image, PDF, document, spreadsheet, presentation,
+  text, archive, audio, video) and by size (larger than, smaller than,
+  between, in B, KB, MB or GB), never as text. These read `__vs_data__`,
+  never the file: a large table can index the entry it is searched by
+  (`CREATE INDEX ON documents ((__vs_data__ -> 'files' -> 'body' ->> 'filename'))`).
+  File columns are never sorted or batch-edited.
 - The audit trail keeps `bytea` values in base64 (a file in a `text` column
   is base64 already) and `__vs_data__` with the row, so restoring a version
   brings its file back with its name and type (`created_by`/`updated_by`

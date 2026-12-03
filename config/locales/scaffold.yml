@@ -113,6 +113,24 @@ en:
       ends_with: Ends with
       eq: "="
       equals: Equals
+      file_name_contains: Name contains
+      file_name_equals: Name is
+      file_size_between: Size between
+      file_size_gt: Larger than
+      file_size_lt: Smaller than
+      file_type_is: Type is
+      file_type_is_not: Type is not
+      file_types:
+        archive: Archive (zip, ...)
+        audio: Audio
+        document: Document (Word, ...)
+        image: Image
+        pdf: PDF
+        presentation: Presentation
+        spreadsheet: Spreadsheet (Excel, CSV, ...)
+        text: Text
+        video: Video
+      file_size_unit: Unit
       gt: ">"
       gte: ">="
       has_file: Has a file

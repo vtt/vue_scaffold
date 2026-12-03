@@ -1223,7 +1223,8 @@ module VueScaffold
     end
 
     # Searches of their own: a range (contains a value, overlaps a span), an
-    # array (has an item), a file (has one, or none); nil for the others.
+    # array (has an item), a file (has one or none; its name, type, size);
+    # nil for the others.
     def typed_search_condition(query, col, v)
       ui = @config['columns'][col]['search_ui'].to_s
       return nil unless %w[range array file].include?(ui) && @model.columns_hash.key?(col)
@@ -1232,8 +1233,8 @@ module VueScaffold
       operator = v['operator'].to_s
       return query.where("#{column} IS NULL") if operator == 'is_null'
       return query.where("#{column} IS NOT NULL") if operator == 'is_not_null'
-      return query if ui == 'file'
       value1, value2 = v['value1'].to_s, v['value2'].to_s
+      return file_search_condition(query, col, column, operator, value1, value2, v['unit'].to_s) if ui == 'file'
       kind = ui == 'range' ? options['range_of'].to_s : options['array_of'].to_s
       bound_ui = { 'integer' => 'number', 'decimal' => 'number', 'date' => 'date', 'datetime' => 'datetime' }[kind]
       bound = ->(text, upper: false) { bound_ui ? search_value(bound_ui, text, upper: upper) : text }
@@ -1267,6 +1268,37 @@ module VueScaffold
           query.where("NOT (? = ANY (COALESCE(#{column}, '{}')))", bound.(value1))
         else search_condition(query, search_sql_for(col), v, 'string') # contains, begins with, ...: its items as text
         end
+      end
+    end
+
+    FILE_SIZE_UNITS = { 'B' => 1, 'KB' => 1024, 'MB' => 1024**2, 'GB' => 1024**3 }.freeze
+
+    # A file's name (contains, equals), size (larger, smaller, between: in the
+    # unit chosen, MB by default) or type (is, is not: a kind of
+    # Attachments::FILE_TYPES), from its entry in __vs_data__; each needs a
+    # file.
+    def file_search_condition(query, col, column, operator, value1, value2, unit)
+      name = VueScaffold::Attachments.entry_sql(@model, col, 'filename')
+      size = VueScaffold::Attachments.size_search_sql(@model, col)
+      bytes = ->(text) do
+        number = Float(text.strip, exception: false)
+        number && number.finite? && number >= 0 && number < 1e15 ? (number * (FILE_SIZE_UNITS[unit.upcase] || FILE_SIZE_UNITS['MB'])).round : nil
+      end
+      query = query.where("#{column} IS NOT NULL") if operator.start_with?('file_')
+      case operator
+      when 'file_name_contains'
+        value1.present? ? query.where("#{name} ILIKE ?", "%#{ActiveRecord::Base.sanitize_sql_like(value1)}%") : query
+      when 'file_name_equals'
+        value1.present? ? query.where("lower(#{name}) = lower(?)", value1) : query
+      when 'file_size_gt' then bytes.(value1) ? query.where("#{size} > ?", bytes.(value1)) : query
+      when 'file_size_lt' then bytes.(value1) ? query.where("#{size} < ?", bytes.(value1)) : query
+      when 'file_size_between'
+        query = query.where("#{size} >= ?", bytes.(value1)) if bytes.(value1)
+        bytes.(value2) ? query.where("#{size} <= ?", bytes.(value2)) : query
+      when 'file_type_is', 'file_type_is_not'
+        sql = VueScaffold::Attachments.type_sql(@model, col, value1) or return query
+        operator == 'file_type_is' ? query.where(sql) : query.where("NOT COALESCE(#{sql}, false)")
+      else query
       end
     end
 

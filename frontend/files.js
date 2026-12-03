@@ -28,6 +28,14 @@ export function accepted(accept, file) {
 }
 
 // images the page may show (the server serves only these inline)
+// kinds of file a search offers (VueScaffold::Attachments::FILE_TYPES)
+// (scaffold.search.file_types.<kind>; these when it is missing)
+export const FILE_TYPES = {
+  image: 'Image', pdf: 'PDF', document: 'Document (Word, ...)', spreadsheet: 'Spreadsheet (Excel, CSV, ...)',
+  presentation: 'Presentation', text: 'Text', archive: 'Archive (zip, ...)', audio: 'Audio', video: 'Video'
+}
+export const SIZE_UNITS = [ 'B', 'KB', 'MB', 'GB' ]
+
 export const PREVIEWABLE = [ 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif' ]
 
 // A chosen file as a form sends it: { filename, content_type, size, data (base64) }

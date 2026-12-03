@@ -174,6 +174,50 @@ module VueScaffold::Attachments
 
   def size_alias(col) = "#{col}__vs_size"
 
+  # Searches on a file's entry (Handler#file_search_condition): its name,
+  # its type and its size, read from __vs_data__ (never the file; a file
+  # without an entry has its size from the stored value's header).
+  def entry_sql(model, col, key)
+    conn = model.connection
+    "(#{model.quoted_table_name}.#{conn.quote_column_name(VueScaffold::Auditable::COLUMN)} -> #{conn.quote(META)} -> #{conn.quote(col.to_s)} ->> #{conn.quote(key)})"
+  end
+
+  def size_search_sql(model, col)
+    conn = model.connection
+    entry = "(#{model.quoted_table_name}.#{conn.quote_column_name(VueScaffold::Auditable::COLUMN)} -> #{conn.quote(META)} -> #{conn.quote(col.to_s)} -> 'size')"
+    "COALESCE(CASE WHEN jsonb_typeof(#{entry}) = 'number' THEN (#{entry})::text::numeric END, #{size_sql(model, col.to_s)})"
+  end
+
+  # Kinds of file a search offers ("Type is PDF"), by content type: prefixes
+  # (image/...), types, and types a prefix leaves to another kind
+  FILE_TYPES = {
+    'image' => { prefixes: %w[image/] },
+    'video' => { prefixes: %w[video/] },
+    'audio' => { prefixes: %w[audio/] },
+    'pdf' => { types: %w[application/pdf] },
+    'text' => { prefixes: %w[text/], except: %w[text/csv text/rtf] },
+    'document' => { types: %w[application/msword application/vnd.openxmlformats-officedocument.wordprocessingml.document
+                              application/vnd.oasis.opendocument.text application/rtf text/rtf] },
+    'spreadsheet' => { types: %w[application/vnd.ms-excel application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                                 application/vnd.oasis.opendocument.spreadsheet text/csv] },
+    'presentation' => { types: %w[application/vnd.ms-powerpoint application/vnd.openxmlformats-officedocument.presentationml.presentation
+                                  application/vnd.oasis.opendocument.presentation] },
+    'archive' => { types: %w[application/zip application/gzip application/x-gzip application/x-tar application/x-7z-compressed
+                             application/vnd.rar application/x-rar-compressed application/x-bzip2 application/x-xz] }
+  }.freeze
+
+  # SQL true when the file's type is of that kind (nil: no such kind)
+  def type_sql(model, col, kind)
+    spec = FILE_TYPES[kind.to_s] or return nil
+    conn = model.connection
+    type = "lower(#{entry_sql(model, col, 'content_type')})"
+    parts = Array(spec[:prefixes]).map { |prefix| "#{type} LIKE #{conn.quote("#{prefix}%")}" }
+    parts << "#{type} IN (#{spec[:types].map { |t| conn.quote(t) }.join(', ')})" if spec[:types]
+    sql = "(#{parts.join(' OR ')})"
+    sql = "(#{sql} AND #{type} NOT IN (#{spec[:except].map { |t| conn.quote(t) }.join(', ')}))" if spec[:except]
+    sql
+  end
+
   # A list query that leaves the files out (their sizes in their place),
   # unless it chooses its own columns.
   def list_select(query, model, cols)

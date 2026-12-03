@@ -45,4 +45,32 @@ class TypedSearchTest < ScaffoldTestCase
     assert_equal [ 'Plain' ], search('/en/badges', 'image', 'is_null')
     assert_not_includes Badge.vs_normalized_config.dig('search', 'text').map(&:to_s), 'image'
   end
+
+  def search_file(operator, value1 = '', value2 = '', unit = nil)
+    condition = { 'operator' => operator, 'value1' => value1, 'value2' => value2 }
+    condition['unit'] = unit if unit
+    params = { _searching_: { text: '', columns: { 'image' => condition } } }
+    items(scaffold(:get, '/en/badges', params)).map { |i| i.dig('name', 'value') }.sort
+  end
+
+  test 'files: by name, type and size, from their entries' do
+    { 'Photo' => [ 'Holiday.PNG', 'x' * 3000 ], 'Report' => [ 'report-2026.pdf', '%PDF-1.4' + 'y' * 100 ], 'Sheet' => [ 'data.csv', "a,b\n1,2\n" ] }.each do |name, (filename, bytes)|
+      badge = Badge.create!(name: name)
+      VueScaffold::Attachments.assign(badge, :image, { 'filename' => filename, 'bytes' => bytes })
+      badge.save!
+    end
+    Badge.create!(name: 'Plain')
+    assert_equal [ 'Report' ], search_file('file_name_contains', '2026')
+    assert_equal [ 'Photo' ], search_file('file_name_equals', 'holiday.png') # any case
+    assert_equal [ 'Report' ], search_file('file_type_is', 'pdf')
+    assert_equal [ 'Sheet' ], search_file('file_type_is', 'spreadsheet') # text/csv: not text
+    assert_equal [], search_file('file_type_is', 'text')
+    assert_equal %w[Photo Sheet], search_file('file_type_is_not', 'pdf') # needs a file: not Plain
+    assert_equal [ 'Photo' ], search_file('file_size_gt', '2', '', 'KB')
+    assert_equal %w[Report Sheet], search_file('file_size_lt', '2', '', 'KB')
+    assert_equal [ 'Report' ], search_file('file_size_between', '50', '1000', 'B')
+    assert_equal [], search_file('file_size_gt', '1') # MB by default
+    assert_equal %w[Photo Report Sheet], search_file('file_type_is', 'nonsense') # unknown kind: any file
+    assert_equal %w[Photo Report Sheet], search_file('file_size_gt', '1e400') # not a size: any file
+  end
 end

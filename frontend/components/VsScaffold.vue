@@ -95,7 +95,7 @@
                 <div class="field is-grouped">
                   <div class="control vs-search_operator">
                     <div class="select is-fullwidth">
-                      <select v-model="searching.columns[col].operator">
+                      <select v-model="searching.columns[col].operator" @change="search_operator_changed(col)" :aria-label="scaffold.config.columns[col].label">
                         <option v-for="op in searching.operators[col]" :value="op.value" :key="op.label">{{ op.label }}</option>
                       </select>
                     </div>
@@ -121,12 +121,19 @@
                       <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
                       <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                     </div>
-                    <div v-if="['between', 'range_overlaps'].includes(searching.columns[col].operator)" class="control">
+                    <div v-if="['between', 'range_overlaps', 'file_size_between'].includes(searching.columns[col].operator)" class="control">
                       <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
                       <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                       <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                       <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
                       <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
+                    </div>
+                    <div v-if="search_unit(col)" class="control">
+                      <div class="select">
+                        <select v-model="searching.columns[col].unit" :aria-label="$i18n.translate('scaffold', 'search.file_size_unit', 'Unit')">
+                          <option v-for="u in size_units" :value="u" :key="u">{{ u }}</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -144,7 +151,7 @@
                   <div class="field is-grouped">
                     <div class="control vs-search_operator">
                       <div class="select is-fullwidth">
-                        <select v-model="searching.columns[col].operator">
+                        <select v-model="searching.columns[col].operator" @change="search_operator_changed(col)" :aria-label="scaffold.config.columns[col].label">
                           <option v-for="op in searching.operators[col]" :value="op.value" :key="'search_operator_' + col + '_' + op.value">{{ op.label }}</option>
                         </select>
                       </div>
@@ -161,7 +168,7 @@
                         <div v-else-if="search_kind(col) == 'select'" class="select is-fullwidth">
                           <select v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0">
                             <option value="">{{ $i18n.translate('scaffold', 'select.placeholder', '- select -') }}</option>
-                            <option v-for="(label, value) in scaffold.config.columns[col].options.select" :value="value" :key="'search_select_option_' + value">{{ choice[1] }}</option>
+                            <option v-for="choice in search_choices(col)" :value="choice[0]" :key="'search_select_option_' + choice[0]">{{ choice[1] }}</option>
                           </select>
                         </div>
                         <vs-duration v-else-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value1"></vs-duration>
@@ -170,12 +177,19 @@
                         <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
                         <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                       </div>
-                      <div v-if="['between', 'range_overlaps'].includes(searching.columns[col].operator)" class="control">
+                      <div v-if="['between', 'range_overlaps', 'file_size_between'].includes(searching.columns[col].operator)" class="control">
                         <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
                         <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                         <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                         <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value2" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
                         <input v-else v-model="searching.columns[col].value2" @keyup.enter="search" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
+                      </div>
+                      <div v-if="search_unit(col)" class="control">
+                        <div class="select">
+                          <select v-model="searching.columns[col].unit" :aria-label="$i18n.translate('scaffold', 'search.file_size_unit', 'Unit')">
+                            <option v-for="u in size_units" :value="u" :key="u">{{ u }}</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -313,6 +327,7 @@
   import VsTooltip from './VsTooltip.vue'
   import VsWindow from './VsWindow.vue'
   import { legacyParamsSerializer } from '../transport'
+  import { FILE_TYPES, SIZE_UNITS } from '../files'
   import { toRaw } from 'vue'
   // a nested panel's or list's identity, kept while it moves between its row and a window
   const nest_keys = new WeakMap();
@@ -536,6 +551,7 @@
       this.refresh();
     },
     computed: {
+      size_units: function() { return SIZE_UNITS },
       popped: function() {
         return !!(this.vs_window && this.vs_window.popped);
       },
@@ -644,14 +660,19 @@
             value2 = null;
           }
           else if (search_col['value1'] == '') continue;
-          else if (this.search_kind(col) == 'datetime') {
+          else if (this.search_kind(col, search_col['operator']) == 'datetime') {
             if (value1 && value1.length > 0) value1 = new Date(value1);
             if (value2 && value2.length > 0) value2 = new Date(value2);
           }
-          else if (this.search_kind(col) == 'select') {
+          else if (this.search_kind(col, search_col['operator']) == 'select') {
             const choice = this.search_choices(col).find((c) => String(c[0]) == String(value1));
             value1 = choice ? choice[1] : value1;
             if (search_col['operator'] != 'range_overlaps') value2 = null;
+          }
+          else if (this.scaffold.config.columns[col].search_ui == 'file' && this.search_kind(col, search_col['operator']) == 'number') {
+            const unit = search_col['unit'] || 'MB';
+            if (value1 !== '' && value1 != null) value1 = value1 + ' ' + unit;
+            if (value2 !== '' && value2 != null) value2 = value2 + ' ' + unit;
           }
           const op = this.search_operators(col).find((o) => o.value == search_col['operator']); // (its label as the column offers it: "has a file")
           params.push({ label: this.scaffold.config.columns[col].label, operator: (op ? op.label : this.$i18n.translate('scaffold', 'search.' + search_col['operator'], search_col['operator'])).toLowerCase(), value1: value1, value2: value2 });
@@ -1194,27 +1215,41 @@
       // the input a search value gets: a column's own (checkbox, select,
       // number, date, ...), a range's bounds, an array's items (for Has item;
       // text for Contains), none for a file
-      search_kind: function(col) {
+      search_kind: function(col, operator) {
         const column = this.scaffold.config.columns[col] || {};
         const options = column.options || {};
-        const operator = (this.searching.columns[col] || {}).operator;
+        if (operator === undefined) operator = (this.searching.columns[col] || {}).operator; // (else: a search made)
         const typed = { integer: 'number', decimal: 'number', date: 'date', datetime: 'datetime', time: 'time', select: 'select' };
-        if (column.search_ui == 'file') return 'none';
+        if (column.search_ui == 'file') { // by what is searched: the name, the size, the type
+          if ([ 'file_name_contains', 'file_name_equals' ].includes(operator)) return 'text';
+          if ([ 'file_size_gt', 'file_size_lt', 'file_size_between' ].includes(operator)) return 'number';
+          if ([ 'file_type_is', 'file_type_is_not' ].includes(operator)) return 'select';
+          return 'none';
+        }
         if (column.search_ui == 'range') return typed[options.range_of] || 'number';
         if (column.search_ui == 'array') return [ 'has_item', 'not_has_item' ].includes(operator) ? (typed[options.array_of] || 'text') : 'text';
         return column.search_ui;
       },
       // a select's choices as [ value, label ] (options.select: an object or pairs)
       search_choices: function(col) {
+        if (this.scaffold.config.columns[col].search_ui == 'file') return Object.entries(FILE_TYPES).map(([ kind, label ]) => [ kind, this.$i18n.translate('scaffold', 'search.file_types.' + kind, label) ]);
         const select = (this.scaffold.config.columns[col].options || {}).select || {};
         return Array.isArray(select) ? select : Object.entries(select);
       },
       search_operators: function(col) {
         var operators = [];
         const ui = this.scaffold.config.columns[col].search_ui;
-        if (ui == 'file') { // has a file, or none
-          operators.push({ value: 'is_not_null', label: this.$i18n.translate('scaffold', 'search.has_file', 'Has a file') });
-          operators.push({ value: 'is_null', label: this.$i18n.translate('scaffold', 'search.no_file', 'No file') });
+        if (ui == 'file') { // has a file, or none; its name, size, type
+          const t = (key, fallback) => this.$i18n.translate('scaffold', 'search.' + key, fallback);
+          operators.push({ value: 'is_not_null', label: t('has_file', 'Has a file') });
+          operators.push({ value: 'is_null', label: t('no_file', 'No file') });
+          operators.push({ value: 'file_name_contains', label: t('file_name_contains', 'Name contains') });
+          operators.push({ value: 'file_name_equals', label: t('file_name_equals', 'Name is') });
+          operators.push({ value: 'file_type_is', label: t('file_type_is', 'Type is') });
+          operators.push({ value: 'file_type_is_not', label: t('file_type_is_not', 'Type is not') });
+          operators.push({ value: 'file_size_gt', label: t('file_size_gt', 'Larger than') });
+          operators.push({ value: 'file_size_lt', label: t('file_size_lt', 'Smaller than') });
+          operators.push({ value: 'file_size_between', label: t('file_size_between', 'Size between') });
           return operators;
         } else if (ui == 'range') { // a value in it, a span it overlaps
           operators.push({ value: 'range_contains', label: this.$i18n.translate('scaffold', 'search.range_contains', 'Contains') });
@@ -1247,16 +1282,28 @@
         }
         return operators;
       },
+      // a file size's unit (B, KB, MB, GB), for the size operators
+      search_unit: function(col) {
+        return this.scaffold.config.columns[col].search_ui == 'file' && this.search_kind(col) == 'number';
+      },
+      // another operator of a file column searches something else (a name, a
+      // size, a type): its values start over
+      search_operator_changed: function(col) {
+        if (this.scaffold.config.columns[col].search_ui != 'file') return;
+        const condition = this.searching.columns[col];
+        condition.value1 = '';
+        condition.value2 = '';
+      },
       search_reset: function(refresh, e) {
         let operators = {};
         let search_columns = {};
         for (let col of this.scaffold.config.search.columns) {
           operators[col] = this.search_operators(col);
-          search_columns[col] = { operator: operators[col][0].value, value1: '', value2: '' };
+          search_columns[col] = { operator: operators[col][0].value, value1: '', value2: '', unit: 'MB' };
         }
         for (let col of this.scaffold.config.search.optional_columns) {
           operators[col] = this.search_operators(col);
-          search_columns[col] = { operator: operators[col][0].value, value1: '', value2: '' };
+          search_columns[col] = { operator: operators[col][0].value, value1: '', value2: '', unit: 'MB' };
         }
         this.searching.columns = search_columns;
         this.searching.operators = operators;

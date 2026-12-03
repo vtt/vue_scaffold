@@ -26,8 +26,8 @@ lists and forms; list one in the config to show it.
 | `xml` | multi-line text | text | contains, ... |
 | arrays (`type[]`) | a list editor, items of the type's input | tags | has item (its type), contains |
 | ranges (`int4range`, `int8range`, `numrange`, `daterange`, `tsrange`, `tstzrange`) | from and to, either open | `1 – 10`, `from 5` | contains a value, overlaps a span |
-| `bytea` | a file ([Files](files.md)) | name and size, a download link | has a file / no file |
-| `text` with `form_ui: :file` | a file in base64 | name and size | has a file / no file |
+| `bytea` | a file ([Files](files.md)) | name and size, a download link | has a file / no file; name, type, size |
+| `text` with `form_ui: :file` | a file in base64 | name and size | has a file / no file; name, type, size |
 | `json`, `jsonb` (*custom*) | listed: JSON text, checked | compact JSON | contains |
 | `hstore`, `tsvector`, geometric types (*custom*) | a [column hook](screens.md#column-hooks-computed-values-and-custom-inputs) of your own | | |
 | generated columns (`GENERATED ALWAYS AS`) | none (read-only) | its value | as its type |
