@@ -2077,8 +2077,13 @@ goes.
 
 `scaffold :commenting` turns it on for a model. It adds a **Notes** column
 (`scaffold.texts.notes`) with the number of comments the user may read on
-each record. Clicking it opens the record's comments, like any nested list
-(in a pop-out window, or under the row):
+each record, for users who may comment in that model: site admins, users
+whose groups hold the `comment` permission somewhere in it, everyone on a
+public model, or whoever the model's own rules allow. Others don't see the
+column (in lists or Properties). The gem's own models (users, groups,
+memberships, ...) take no permissions, so their Notes are for site admins.
+Clicking the count opens the record's comments, like any nested list (in a
+pop-out window, or under the row):
 
 - **New** adds a comment. It needs the `comment` permission on the record;
   the author is whoever is signed in.

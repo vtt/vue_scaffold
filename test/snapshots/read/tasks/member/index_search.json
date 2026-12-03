@@ -85,8 +85,7 @@
             "labels",
             "audits",
             "updated_by",
-            "updated_at",
-            "notes"
+            "updated_at"
           ]
         },
         "columns": {
@@ -177,18 +176,6 @@
             "sortable": true,
             "options": {}
           },
-          "notes": {
-            "label": "Notes",
-            "ui": "string",
-            "association": {
-              "multiple": true,
-              "route_path": "/en/comments",
-              "model": "VueScaffold::Comment"
-            },
-            "css_class": "vs-center",
-            "sortable": true,
-            "options": {}
-          },
           "updated_by": {
             "css_class": "vs-center",
             "label": "Updated by",
@@ -264,11 +251,6 @@
           "updated_at": {
             "style": null,
             "value": "<time>"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": false
           },
           "_actions_": {
             "complete": true,

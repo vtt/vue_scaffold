@@ -587,6 +587,11 @@ module VueScaffold
           @list_config['columns'].delete(col)
         end
       end
+      if notes_hidden? # no comment permission on this model: no Notes column
+        @list_config['list']['columns'].delete('notes')
+        %w[columns optional_columns text].each { |k| @list_config['search'][k]&.delete('notes') }
+        @list_config['columns'].delete('notes')
+      end
       markable = false
       # remove unauthorized actions
       @config['actions'].each do |action, v|
@@ -653,6 +658,7 @@ module VueScaffold
         next if ui.nil? || col == @nesting_parent_inverse_association_column
         next if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
         next if col == 'permissions' && !@user.try(:admin?) && !%w[VueScaffold::Group VueScaffold::User].include?(@model.name)
+        next if col == 'notes' && notes_hidden?
         options = @config['columns'][col]['options'] || {}
         options['readonly'] = true
         if respond_to?("#{@model.model_name.singular}_#{col}_show_column")  # model column show value
@@ -811,6 +817,15 @@ module VueScaffold
     # depending on another field): the nesting it was opened in, which
     # authorization may need (a new note is allowed in a record's notes).
     def form_refresh_params = @nesting ? { '_nesting_' => @nesting } : {}
+
+    # The Notes column (scaffold :commenting) goes with the comment
+    # permission: shown to users who may comment somewhere in the model
+    # (site admins, a group granted comment, a public model, the model's own
+    # rules), not to everyone who may read its records.
+    def notes_hidden?
+      return @notes_hidden unless @notes_hidden.nil?
+      @notes_hidden = @model.include?(VueScaffold::Commentable) && @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'comment')
+    end
 
     def sort_tie_breakers = @model.vs_sort_tie_breakers
 

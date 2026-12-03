@@ -19,10 +19,26 @@ class NotesTest < ScaffoldTestCase
   def nested_actions(params) = scaffold(:get, '/en/comments', { _nesting_: params }).body.dig('_scaffold_', 'config', 'actions')
 
   test 'the list counts the notes a user may read' do
+    grant_comment
     sign_in(data.member)
     cell = row('/en/projects', project.id)['notes']
     assert_equal 1, cell['value'] # the admin's note on the project
     assert cell['link']           # opens them
+  end
+
+  test 'the Notes column shows only to users who may comment in the model' do
+    sign_in(data.member) # reads projects, comments nowhere
+    config = scaffold(:get, '/en/projects').body.dig('_scaffold_', 'config')
+    assert_not_includes config['list']['columns'], 'notes'
+    assert_not config['columns'].key?('notes')
+    assert_nil row('/en/projects', project.id)['notes']
+    show = scaffold(:get, "/en/projects/#{project.id}").body.dig('_panel_', 'components').map { |c| c['column'] }
+    assert_not_includes show, 'notes'
+    assert_not_includes scaffold(:get, '/en/groups').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes' # the gem's models: site admins only
+    grant_comment # on one project: the column comes back for the model
+    assert_includes scaffold(:get, '/en/projects').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'
+    reset!; sign_in(data.admin)
+    assert_includes scaffold(:get, '/en/groups').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'
   end
 
   test 'adding a note needs the comment permission on the record' do
@@ -61,10 +77,13 @@ class NotesTest < ScaffoldTestCase
 
   test 'a record with no notes yet still opens them when the user may add one' do
     VueScaffold::Comment.where(commentable: project).delete_all
+    grant_comment # on Apollo only
     sign_in(data.member)
-    assert_not row('/en/projects', project.id)['notes']['link']
-    grant_comment
     assert row('/en/projects', project.id)['notes']['link']
+    gemini = data[:other_project]
+    data[:group].permissions.create!(name: 'read', item: gemini, permissible_self: true, permissible_descendants: false)
+    bump(data.member)
+    assert_not row('/en/projects', gemini.id)['notes']['link'] # read, no comment: nothing to open
   end
 
   test 'authors edit their own notes, always; others need update on the record' do

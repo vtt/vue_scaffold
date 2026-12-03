@@ -45,11 +45,6 @@
         "style": null,
         "value": "<time>"
       },
-      "notes": {
-        "style": null,
-        "value": 0,
-        "link": false
-      },
       "_actions_": {
         "complete": true,
         "update": true,

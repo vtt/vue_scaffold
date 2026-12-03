@@ -45,6 +45,8 @@ The first release.
   the audit trail, wrong tokens audited and locking the login for API use.
 - **Turning off password reset.** The `session_reset_password_enabled`
   setting hides the login dialog's reset link and refuses reset requests.
+- **The Notes column follows the comment permission:** it shows only to
+  users who may comment in the model.
 - **Immutable users** (service accounts): site admins mark them on the Users
   screen; nobody else sees, changes or groups them, they can't reset their
   password, and their sessions never time out or lock.
