@@ -181,13 +181,12 @@ module VueScaffold::Models::Membership
       return false if self.user.try(:immutable)
       return user.managing_group_ids(true).include?(self.group_id)
     when 'read'
-      # operator cannot read memberships of immutable users
+      # as the list shows them (authorized_query): never immutable users';
+      # managers, those of the groups they manage; members, the active ones
+      # of their groups
       return false if self.user.try(:immutable)
-      # operator with group manging role can read memberships of all other users
-      return true if user.managing_group_ids.count > 0
-      # operator can read memberships belong to same group scopes
-      return true if user.group_ids(true).include?(self.group_id)
-      return false
+      return true unless self.persisted?
+      return self.class.authorized_query(user, 'read').exists?(id: self.id)
     when 'update', 'delete', 'expunge'
       # operator cannot update/delete/expunge memberships of admin users & immutable users
       return false if self.user.try(:admin) || self.user.try(:immutable)

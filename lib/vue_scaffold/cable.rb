@@ -167,7 +167,7 @@ module VueScaffold::Cable
       VueScaffold::AuditPartitions.ensure_daily! # months ahead
 
       store = SessionStore.new(@session_record)
-      user = current_user && store['simulated_user_id'] ? (VueScaffold::User.find_by(id: store['simulated_user_id']) || current_user) : current_user
+      user = VueScaffold::User.simulation_target(current_user, store['simulated_user_id']) || current_user # (an admin no more: no simulation)
       current_user.simulated_user = user if current_user && user != current_user
       all_params = ActionController::Parameters.new(params.to_h.merge({ id: target.id, locale: target.locale }.compact).deep_stringify_keys)
       locale = target.locale.presence || I18n.default_locale

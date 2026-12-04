@@ -162,6 +162,14 @@ module VueScaffold::Models::User
       user.is_a?(VueScaffold::User) && user.enabled
     end
 
+    # The user a site admin simulates (the session's simulated_user_id), or
+    # nil: only while the person signed in is still a site admin, and the
+    # user one they may still simulate (enabled, neither admin nor immutable).
+    def simulation_target(current_user, id)
+      return nil unless current_user.is_a?(VueScaffold::User) && current_user.admin && current_user.enabled && id.present?
+      unscoped.find_by(id: id.to_s, enabled: true, admin: false, immutable: false)
+    end
+
     def simulate_authorized_for?(user, record = nil, options = {})
       return false if record.try(:id) == user.try(:id)
       return false if record && (!record.enabled || record.admin || record.immutable)

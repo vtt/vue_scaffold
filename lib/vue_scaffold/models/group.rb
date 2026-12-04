@@ -130,7 +130,8 @@ module VueScaffold::Models::Group
     return false if user.immutable
     case permission.to_s
     when 'read'
-      true
+      # as the list shows them (authorized_query)
+      !self.persisted? || self.class.authorized_query(user, 'read').exists?(id: self.id)
     when 'create'
       # a child of a group the group admin administers (at any depth)
       !self.persisted? && self.parent_id.present? && user.administered_group_ids(true).include?(self.parent_id)
@@ -254,6 +255,8 @@ module VueScaffold::Models::Group
           if params['role'].present?
             new_membership.role = params['role'].to_i
           end
+          # the membership rules (never a site admin or an immutable user, in their groups, a role they may give)
+          return unauthorized unless new_membership.authorized_for?(@user, 'create')
           if new_membership.save
             @status = I18n.t('security.status.added_user', user_label: user.to_label, group_label: @record.to_label)
             updated_attributes = get_list_column_values(@record)
@@ -313,7 +316,7 @@ module VueScaffold::Models::Group
         new_user_columns = new_user_config['create']['columns'] rescue []
         roles = VueScaffold::Membership.assignable_roles(@user, @record.id)
         components << { 'label' => VueScaffold::Membership.human_attribute_name(:role), 'column' => 'role', 'value' => nil , 'ui' => 'select', 'options' => { 'select' => VueScaffold::Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) }, 'description' => I18n.t('security.texts.role_scope') }, 'validated' => true } if roles.any?
-        components << { 'label' => VueScaffold::User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => VueScaffold::User.authorized_query(@user).where.not(admin: true, id: VueScaffold::Membership.where(group_id: @record.id).pluck(:user_id)).reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
+        components << { 'label' => VueScaffold::User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => VueScaffold::User.authorized_query(@user).where(admin: false).where.not(id: VueScaffold::Membership.where(group_id: @record.id).select(:user_id)).reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
         groups = new_user_config['create']['groups']
         groups[0]['columns'].unshift('user')
         groups[1]['columns'].unshift('role')

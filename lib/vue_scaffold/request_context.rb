@@ -45,7 +45,7 @@ module VueScaffold::RequestContext
 
   def current_user
     @current_user ||= VueScaffold::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
-    @current_user.simulated_user = VueScaffold::User.find_by(id: session[:simulated_user_id]) if @current_user && session[:simulated_user_id]
+    @current_user.simulated_user = VueScaffold::User.simulation_target(@current_user, session[:simulated_user_id]) if @current_user && session[:simulated_user_id] # (an admin no more: none)
     Thread.current[:current_user] = @current_user
   end
 

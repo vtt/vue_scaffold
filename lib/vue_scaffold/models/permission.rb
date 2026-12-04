@@ -160,7 +160,8 @@ module VueScaffold::Models::Permission
     return false if user.immutable
     case permission.to_s
     when 'read'
-      true
+      # as the list shows them (authorized_query)
+      !self.persisted? || self.class.authorized_query(user, 'read').exists?(id: self.id)
     when 'create', 'update', 'delete'
       # in a group below the managed ones (before and after a change); what it
       # may grant is capped by the group's parent (validation)

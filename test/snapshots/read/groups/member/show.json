@@ -19,7 +19,7 @@
         {
           "column": "parent",
           "label": "Parent",
-          "value": "Projects: Administrators",
+          "value": null,
           "ui": "string",
           "options": {
             "readonly": true

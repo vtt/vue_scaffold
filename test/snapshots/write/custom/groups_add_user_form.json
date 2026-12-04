@@ -54,10 +54,7 @@
             ],
             "error": null,
             "placeholder": "- New User -",
-            "select": {
-              "<uuid:2>": "admin",
-              "<uuid:3>": "member"
-            }
+            "select": {}
           },
           "validated": true
         },

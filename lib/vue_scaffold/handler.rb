@@ -832,7 +832,13 @@ module VueScaffold
               dependencies: [ col ],
               select: assoc_names.sort.map { |m| [m, m] }
             }
-            select_model = poly_type.safe_constantize if poly_type
+            # only a type the form offers; its records only where the user
+            # may list them (admins: all; public models: everyone; others:
+            # a signed-in user, by the model's rules, none for a model with no rules)
+            select_model = poly_type.safe_constantize if poly_type && assoc_names.include?(poly_type)
+            if select_model && !VueScaffold.admin_user?(@user) && !VueScaffold.public_model?(select_model)
+              select_model = nil if !@user.is_a?(VueScaffold::User) || VueScaffold.unruled_model?(select_model) || !select_model.respond_to?(:authorized_query)
+            end
             components << { 'batched' => opt[:batch] ? '' : nil, 'column' => poly_column, 'label' => @model.human_attribute_name(poly_column) || poly_column.humanize, 'value' => poly_type, 'ui' => 'select', 'options' => poly_options, 'validated' => true }
             if select_model
               if select_model.respond_to?(:to_label)
