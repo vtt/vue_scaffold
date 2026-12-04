@@ -73,6 +73,17 @@ module VueScaffold::SafeHtml
     end
   end
 
+  # attributes for a write that skips callbacks (update_columns): its HTML
+  # columns sanitized
+  def self.clean_columns(klass, attributes)
+    return attributes unless klass.respond_to?(:vs_text_columns) && !VueScaffold::Serialization.importing?
+    columns = klass.vs_text_columns
+    attributes.to_h do |name, value|
+      next [ name, value ] unless columns.include?(name.to_s)
+      [ name, value.is_a?(Array) ? value.map { |v| editor(v) } : editor(value) ]
+    end
+  end
+
   private
 
   def vs_clean_text

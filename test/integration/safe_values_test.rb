@@ -58,6 +58,12 @@ class SafeValuesTest < ScaffoldTestCase
     assert_includes content, 'text-align:center'
   end
 
+  test 'update_columns sanitizes HTML columns too' do
+    help = VueScaffold::Help.create!(name: 'raw', title: 'Raw', content: '<p>x</p>')
+    help.update_columns(content: '<div class="modal is-active"><script>alert(1)</script>hi</div>')
+    assert_equal '<div>hi</div>', help.reload.content
+  end
+
   test 'translations keep their markup (html: true), without what runs' do
     translation = VueScaffold::Translation.unscoped.find_or_initialize_by(code: 'en', key: 'security.texts.login_locked')
     translation.update!(value: 'Too many failed attempts.<br>Account locked!<script>alert(1)</script>')

@@ -159,6 +159,16 @@ class SerializationTest < ScaffoldTestCase
     assert_equal '<b>as exported</b>', Task.find(task['id']).name
   end
 
+  test 'a model with rules of its own and no query exports only the records they allow' do
+    own_rules = Class.new(ActiveRecord::Base) do
+      self.table_name = 'tasks'
+      def self.name = 'OwnRulesTask'
+      def authorized_for?(user, permission = 'read', options = {}) = (name == 'Launch')
+    end
+    json = VueScaffold::Serialization::Exporter.new(data.member).export(own_rules, own_rules.all)
+    assert_equal [ 'Launch' ], unseal(JSON.parse(json))['records'].map { |r| r['name'] }
+  end
+
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
     VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret for this site, 32+ chars')
     VueScaffold.config.cache.clear

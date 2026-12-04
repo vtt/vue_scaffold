@@ -115,6 +115,39 @@ class WriteGuardTest < ScaffoldTestCase
     assert Task.exists?(data[:other_task].id)
   end
 
+  test "has_many / has_one dependents go with an authorized delete; a belongs_to's (a parent) doesn't" do
+    assert_includes ActiveRecord::Associations::HasManyAssociation.ancestors, VueScaffold::WriteGuard::Dependency
+    assert_includes ActiveRecord::Associations::HasOneAssociation.ancestors, VueScaffold::WriteGuard::Dependency
+    assert_not_includes ActiveRecord::Associations::BelongsToAssociation.ancestors, VueScaffold::WriteGuard::Dependency
+  end
+
+  test "children the system saves in an after_ callback stay the system's" do
+    Task.define_method(:guard_test_group) do
+      next unless name == 'With a group'
+      group = VueScaffold::Group.new(name: "Group of #{name}", enabled: true)
+      group.permissions.build(name: 'read', item: self, permissible_self: true) # (autosaved with the group)
+      group.save!
+    end
+    Task.after_create :guard_test_group
+    as_member { assert Task.create!(project: data[:project], name: 'With a group') } # (the member can't create groups or grants)
+    assert VueScaffold::Group.find_by!(name: 'Group of With a group').permissions.exists?(name: 'read')
+  ensure
+    Task.skip_callback(:create, :after, :guard_test_group, raise: false)
+    Task.send(:remove_method, :guard_test_group) if Task.method_defined?(:guard_test_group)
+  end
+
+  test "a custom action's permission doesn't move a record where the user can't create" do
+    data[:group].permissions.create!(name: 'archive', item_type: 'Task', permissible_self: true, permissible_descendants: true) # archive on every task
+    bump(data.member)
+    as_member do
+      VueScaffold::WriteGuard.with_action_permission(Task, 'archive') do
+        assert_raises(VueScaffold::WriteRefused) { Task.find(data[:task].id).update!(project: data[:other_project]) }             # moved where they can't create
+        assert Task.find(data[:other_task].id).update!(done: true)                                                              # archived where it is: yes
+      end
+    end
+    assert_equal data[:project].id, data[:task].reload.project_id
+  end
+
   test 'children a save stores with it (autosave) are checked as the user’s' do
     editors = VueScaffold::Group.create!(name: 'Editors', enabled: true) # update on projects, no create on tasks
     %w[read update].each { |n| editors.permissions.create!(name: n, item_type: 'Project', permissible_self: true, permissible_descendants: false) }

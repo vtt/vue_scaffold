@@ -10,6 +10,8 @@ module VueScaffold::RequestContext
 
   included do
     helper_method :current_user
+    # a write the person signed in may not make: 403 (VueScaffold::WriteGuard)
+    rescue_from(VueScaffold::WriteRefused) { head :forbidden }
     prepend_around_action :setup_session_and_thread_data
     prepend_before_action :set_locale
   end

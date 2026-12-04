@@ -401,12 +401,16 @@ Requests only set **the form's own fields**: its columns (a `belongs_to` as
 its foreign key and type) and the attributes it lists (a password). Other
 parameters are ignored. Association writers (`group_ids=`, `notes=`) are
 never called, because Rails writes them at once with SQL the checks above
-can't see. `update_all`, `delete_all`, bulk inserts and `touch` aren't
-checked either: keep them to code you trust.
+can't see. `update_all`, `delete_all`, bulk inserts, counters
+(`increment!`, `decrement!`, `update_counters`) and `touch` aren't checked
+either: keep them to code you trust.
 
 In your own controllers (on a base controller with
 `VueScaffold::RequestContext`) writes are judged as the person signed in;
-with `VueScaffold::ApiAuthentication`, as the token's user.
+with `VueScaffold::ApiAuthentication`, as the token's user. A refused write
+answers 403. An action that makes several writes wraps them in a
+transaction (`ActiveRecord::Base.transaction do ... end`), so a refused one
+undoes the others; the scaffold's own actions do this already.
 
 ### Simulating a user
 

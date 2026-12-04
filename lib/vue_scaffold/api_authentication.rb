@@ -26,6 +26,8 @@ module VueScaffold::ApiAuthentication
   included do
     include Token
     prepend_around_action :vs_authenticate_api_token
+    # a write the token's user may not make: 403 (VueScaffold::WriteGuard)
+    rescue_from(VueScaffold::WriteRefused) { head :forbidden }
     skip_origin_check if respond_to?(:skip_origin_check) # other programs call an API
   end
 

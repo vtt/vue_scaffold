@@ -28,9 +28,10 @@
 # VueScaffold.trusted_write { ... }. Code outside requests (the console,
 # jobs, seeds) is not restricted.
 #
-# Writes made with SQL (update_all, delete_all) skip model callbacks, so
-# they are not checked here: the handler only ever assigns a form's own
-# fields (Handler#form_fields), never an association writer.
+# Writes made with SQL (update_all, delete_all, bulk inserts), counters
+# (increment!, decrement!, update_counters) and touch are not checked here:
+# the handler only ever assigns a form's own fields (Handler#form_fields),
+# never an association writer.
 module VueScaffold::WriteGuard
   extend ActiveSupport::Concern
 
@@ -56,6 +57,7 @@ module VueScaffold::WriteGuard
   # written without callbacks (update_column too): checked like an update,
   # on a copy carrying the new values
   def update_columns(attributes)
+    attributes = VueScaffold::SafeHtml.clean_columns(self.class, attributes) # (HTML columns: sanitized, as on save)
     if VueScaffold::WriteGuard.active? && persisted?
       probe = self.class.unscoped.find_by(self.class.primary_key => id_in_database)
       if probe
@@ -75,6 +77,7 @@ module VueScaffold::WriteGuard
     super
   ensure
     Thread.current[:vs_after_write] = after
+    @vs_after_write_owner = nil
   end
 
   # Prepended to ActiveRecord::Persistence: runs right before the row is
@@ -97,6 +100,7 @@ module VueScaffold::WriteGuard
       VueScaffold::WriteGuard.check!(self, permission)
       result = yield
       Thread.current[:vs_after_write] = true # (until the save ends: create_or_update)
+      @vs_after_write_owner = true           # (its autosaved children: the user's, Autosave)
       result
     end
   end
@@ -104,8 +108,9 @@ module VueScaffold::WriteGuard
   # Prepended to ActiveRecord::AutosaveAssociation: the children a save
   # stores with it (has_many / has_one autosave, nested attributes) carry
   # what the user gave: checked as the user's, though Rails saves them in
-  # after_ callbacks. (Only the after_ callbacks' trust is lifted: code in
-  # VueScaffold.trusted_write, an import's trees, stays trusted.)
+  # after_ callbacks. Only the trust this record's own write gave is
+  # lifted: what the system writes in another record's after_ callbacks,
+  # and code in VueScaffold.trusted_write (an import's trees), stay trusted.
   module Autosave
     private
 
@@ -113,7 +118,7 @@ module VueScaffold::WriteGuard
     def save_has_one_association(...) = vs_users_children { super }
 
     def vs_users_children
-      return yield unless is_a?(VueScaffold::WriteGuard) && Thread.current[:vs_after_write]
+      return yield unless @vs_after_write_owner && Thread.current[:vs_after_write]
       begin
         Thread.current[:vs_after_write] = false
         yield
@@ -130,8 +135,10 @@ module VueScaffold::WriteGuard
     def rolledback!(...) = is_a?(VueScaffold::WriteGuard) ? VueScaffold.trusted_write { super } : super
   end
 
-  # Prepended to the associations: what a delete takes with it (dependent:
-  # :destroy, :delete_all, :nullify) goes with the authorized record.
+  # Prepended to has_many / has_one: the children a delete takes with it
+  # (dependent: :destroy, :delete_all, :nullify) go with the authorized
+  # record. (Not belongs_to: its dependent is the record pointed to, a
+  # parent, checked like any other delete.)
   module Dependency
     def handle_dependency = owner.is_a?(VueScaffold::WriteGuard) ? VueScaffold.trusted_write { super } : super
   end
@@ -139,8 +146,7 @@ module VueScaffold::WriteGuard
   ActiveRecord::Persistence.prepend(Persistence)
   ActiveRecord::AutosaveAssociation.prepend(Autosave)
   ActiveRecord::Transactions.prepend(Transactions)
-  [ ActiveRecord::Associations::HasManyAssociation, ActiveRecord::Associations::HasOneAssociation,
-    ActiveRecord::Associations::BelongsToAssociation ].each { |klass| klass.prepend(Dependency) }
+  [ ActiveRecord::Associations::HasManyAssociation, ActiveRecord::Associations::HasOneAssociation ].each { |klass| klass.prepend(Dependency) }
 
   class << self
     # Whether writes are checked now: during a request, outside trusted_write
@@ -199,7 +205,10 @@ module VueScaffold::WriteGuard
     def action_allowed?(record, user, permission)
       scope = Thread.current[:vs_write_permission]
       return false unless scope && %w[create update].include?(permission) && (scope[:model].nil? || record.is_a?(scope[:model])) && record.respond_to?(:authorized_for?)
-      record_allowed?(record, user, permission, as: scope[:permission])
+      return false unless record_allowed?(record, user, permission, as: scope[:permission])
+      # moving it under another parent is creating it there, whatever the action's permission
+      return true unless permission == 'update' && record.respond_to?(:parent_change_pending?) && record.parent_change_pending?
+      record.respond_to?(:placement_authorized_for?) && record.placement_authorized_for?(user, 'create')
     end
 
     def columns_allowed?(record, user, permission)

@@ -4,8 +4,6 @@ class HostProjectsController < ApplicationController
   def rename
     project = Project.unscoped.find(params[:id])
     project.update!(name: params[:name])
-    render json: { name: project.name }
-  rescue VueScaffold::WriteRefused
-    head :forbidden
+    render json: { name: project.name } # (a refused write: 403, RequestContext)
   end
 end
