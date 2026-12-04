@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying permissions 1-21 of 21",
+  "status_text": "Displaying permissions 1-23 of 23",
   "body": {
     "_scaffold_": {
       "config": {
@@ -1509,6 +1509,82 @@
           },
           "name": {
             "style": null,
+            "value": "dashboard"
+          },
+          "item_type": {
+            "style": null,
+            "value": null
+          },
+          "item": {
+            "style": null,
+            "value": null,
+            "id": null,
+            "link": null
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": false
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Translation: English /  ~  / dashboard",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:23>",
+          "group": {
+            "style": null,
+            "value": "Translation: English",
+            "id": "<uuid:20>",
+            "link": true
+          },
+          "name": {
+            "style": null,
             "value": "delete"
           },
           "item_type": {
@@ -1579,7 +1655,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:24>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1658,7 +1734,83 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:24>",
+          "id": "<uuid:25>",
+          "group": {
+            "style": null,
+            "value": "Translation: English",
+            "id": "<uuid:20>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "help"
+          },
+          "item_type": {
+            "style": null,
+            "value": null
+          },
+          "item": {
+            "style": null,
+            "value": null,
+            "id": null,
+            "link": null
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": false
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Translation: English /  ~  / help",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:26>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1737,7 +1889,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:27>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1816,7 +1968,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:26>",
+          "id": "<uuid:28>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1895,7 +2047,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:27>",
+          "id": "<uuid:29>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1978,7 +2130,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 21,
+        "total": 23,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

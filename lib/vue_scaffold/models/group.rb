@@ -126,6 +126,17 @@ module VueScaffold::Models::Group
   end
 
   # ids of this group and the groups above it
+  # The site-wide permissions (dashboard, help: VueScaffold::Permission::
+  # SITE_WIDE), for a group made by code (a language's translators, an
+  # app's per-record groups): its members get the dashboard and the help
+  # like everyone set up by hand. Those it has already stay as they are.
+  #   group.grant_site_permissions!
+  def grant_site_permissions!
+    VueScaffold::Permission::SITE_WIDE.each do |name|
+      VueScaffold::Permission.find_or_create_by!(group_id: id, item_type: nil, item_id: nil, name: name)
+    end
+  end
+
   def ancestor_and_self_ids(id = self.id)
     return [] if id.blank?
     VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))

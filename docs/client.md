@@ -21,6 +21,17 @@ In addition, translations live in the database:
 `/admin/translations/download` (under the mount path) exports a language as a
 YAML file.
 
+**Translator groups.** Adding a language (Languages screen) also creates its
+translators' group, **Translation: <English name>** ("Translation: French"),
+granted that language and its translations (create, read, update, delete,
+recycle, recover, expunge) and the site-wide `dashboard` and `help`: put a
+translator in it to let them translate that language and nothing else. It
+goes under a group named **Translation: Administrators** when the app has
+one (e.g. from its seeds, granted every language), which then gets
+`dashboard` and `help` too, since a child group never holds more than its
+parent. An app's own code that creates groups gives them the same with
+`group.grant_site_permissions!`.
+
 **Choosing a language.** A page's language is the path's first segment
 (`/vi/admin/users`); without one, the browser's preferred language is used.
 Once two or more languages are enabled on the Languages screen, the user

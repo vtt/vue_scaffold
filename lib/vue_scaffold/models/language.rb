@@ -67,11 +67,21 @@ module VueScaffold::Models::Language
     "#{self.code} : #{self.english_name}"
   end
 
+  # the group the languages' translator groups go under, when the app has it
+  TRANSLATION_ADMINISTRATORS = 'Translation: Administrators'
+
   private
 
+  # A new language gets its translators' group, "Translation: <English
+  # name>": its own language and translations to edit, the dashboard and the
+  # help. It goes under the app's "Translation: Administrators" group when
+  # there is one (which gets the dashboard and help too: a child group never
+  # holds more than its parent).
   def create_translation_group
-    pgroup = VueScaffold::Group.find_by(name: 'Translation: Adminstrators')
+    pgroup = VueScaffold::Group.find_by(name: TRANSLATION_ADMINISTRATORS)
+    pgroup&.grant_site_permissions!
     translator_group = VueScaffold::Group.find_or_create_by(parent_id: pgroup.try(:id), name: "Translation: #{self.english_name}")
+    translator_group.grant_site_permissions!
     translator_group.permissions.create(name: 'create', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
     translator_group.permissions.create(name: 'read', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
     translator_group.permissions.create(name: 'update', item_type: 'VueScaffold::Language', item_id: self.id, permissible_self: true, permissible_descendants: true)
