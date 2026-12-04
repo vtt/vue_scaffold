@@ -114,7 +114,7 @@ class NotesTest < ScaffoldTestCase
     assert_not row('/en/projects', gemini.id)['notes']['link'] # read, no comment: nothing to open
   end
 
-  test 'authors edit their own notes, always; others need update on the record' do
+  test 'only its author edits a note; whoever may change the record deletes it' do
     grant_comment
     sign_in(data.member)
     add_note('mine')
@@ -122,14 +122,31 @@ class NotesTest < ScaffoldTestCase
     theirs = data[:comment] # by the admin
     assert mine.authorized_for?(data.member, 'update')
     assert_equal true, mine.authorized_for?(data.member, 'delete')
-    # someone else's note: update on the record itself (the team's grant is for descendants only)
+    # someone else's note: never edited by another (site admins excepted)
     assert_not theirs.authorized_for?(data.member, 'update')
     assert theirs.authorized_for?(data.admin, 'update')
+    editor = user('editor')
+    editors = VueScaffold::Group.create!(name: 'Editors', enabled: true)
+    editors.permissions.create!(name: 'update', item: data[:project], permissible_self: true)
+    VueScaffold::Membership.create!(user: editor, group: editors, enabled: true)
+    assert_not theirs.authorized_for?(editor.reload, 'update')  # may change the record, not what the admin wrote
+    assert theirs.authorized_for?(editor, 'delete')             # but may remove it
     # authors stay in charge of their own notes
     data[:group].permissions.where(name: 'comment').destroy_all
     bump(data.member)
     assert mine.reload.authorized_for?(data.member.reload, 'update')
     assert_not mine.authorized_for?(data.member, 'comment') # but no more replies
+  end
+
+  test 'a user removes notes about themselves, but cannot rewrite them' do
+    loner = user('loner')
+    note = VueScaffold::Comment.create!(user: data.admin, commentable: loner, text: 'Admin note about loner')
+    sign_in(loner)
+    assert_includes [ 403, 404 ], scaffold(:put, "/en/comments/#{note.id}", { text: 'Rewritten' }).status
+    assert_equal 'Admin note about loner', note.reload.text
+    deleted = scaffold(:delete, "/en/comments/#{note.id}", { lock_version: note.reload.lock_version })
+    assert_equal 200, deleted.status
+    assert_not VueScaffold::Comment.exists?(note.id), deleted.body['_message_'].inspect
   end
 
   # --- replies: notes on notes, at any depth, from several users ---

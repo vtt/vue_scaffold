@@ -362,10 +362,15 @@ pop-out window, or under the row):
   the record at the top of the thread.
 - Whoever may read the record reads the whole thread, replies by others
   included.
-- Authors can always edit and delete their own comments. Changing or
-  deleting someone else's needs `update` or `delete` on the record at the
-  top of the thread. Deleting a comment deletes its replies, and both can be
-  recovered from the recycle bin.
+- Only its author edits a comment (site admins too): nobody rewrites what
+  someone else wrote. Its author deletes it, and so does whoever holds
+  `update` or `delete` on the record at the top of the thread: a user
+  removes comments about themselves (they may update their own user
+  record), a record's editors those on it. Deleting a comment deletes its
+  replies, and both can be recovered from the recycle bin.
+- The gem's users, groups, memberships and permissions take comments with
+  `update` on the record rather than `comment` (they have no `comment`
+  permission): a user adds comments about themselves.
 
 The column is called Notes so that a model listing comments of its own, like
 Users (the comments a user wrote), doesn't show two Comments columns. The

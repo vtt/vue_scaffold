@@ -83,8 +83,9 @@ module VueScaffold::Models::Comment
       parent.respond_to?(:authorized_for?) ? parent.authorized_for?(user, VueScaffold.comment_permission(parent.class)) : true # a public record: anyone, signed in or not
     end
 
-    # Authors edit and delete their own notes; others need update/delete on
-    # the record at the top of the thread.
+    # Authors edit their own notes, nobody else's; they delete them, and so
+    # does whoever may change or delete the record at the top of the thread
+    # (instance authorized_for?).
     # (a visitor: the record decides, public models only)
     def update_authorized_for?(user, record = nil, options = {})
       record ? record.authorized_for?(user, 'update', options) : user.nil? || (user.is_a?(VueScaffold::User) && user.enabled)
@@ -129,7 +130,9 @@ module VueScaffold::Models::Comment
 
   # Adding a note, or a reply to one at any depth ("comment" on a note):
   # the "comment" permission on the record at the top of the thread.
-  # Changing or deleting: the author, else update/delete there (super).
+  # Changing it: its author only (nobody rewrites what someone else wrote).
+  # Deleting it: its author, or whoever may change or delete that record
+  # (a user removes notes about themselves; a record's editors, those on it).
   def authorized_for?(user, permission = 'read', options = {})
     permission = permission.to_s
     return true if open_thread? # a record of a public model: everyone, signed in or not
@@ -137,13 +140,16 @@ module VueScaffold::Models::Comment
     return false unless user.is_a?(VueScaffold::User) && user.enabled
     effective = user.simulated_user || user
     return true if effective.admin?
+    author = persisted? && user_id == effective.id
     case permission
     when 'create'
       may_comment_on?(user, commentable)
     when 'comment'
       may_comment_on?(user, self) && authorized_for?(user, 'read')
-    else
-      (persisted? && user_id == effective.id) || super
+    when 'update'
+      author
+    else # delete
+      author || may_change_root?(user)
     end
   end
 
@@ -165,6 +171,13 @@ module VueScaffold::Models::Comment
   end
 
   private
+
+  # whether the user may change or delete the record at the top of the thread
+  def may_change_root?(user)
+    root = thread_root
+    return false unless root.respond_to?(:authorized_for?)
+    root.authorized_for?(user, 'update') || root.authorized_for?(user, 'delete')
+  end
 
   def may_comment_on?(user, target)
     root = target.is_a?(VueScaffold::Comment) ? target.thread_root : target
