@@ -355,22 +355,28 @@ permission a model asks).
 Clicking the count opens the record's comments, like any nested list (in a
 pop-out window, or under the row):
 
-- **New** adds a comment. It needs the `comment` permission on the record;
-  the author is whoever is signed in.
+- **New** adds a comment; the author is whoever is signed in.
 - Each comment has its own **Notes** count, which opens its replies the
-  same way, at any depth. Replying anywhere in a thread needs `comment` on
-  the record at the top of the thread.
-- Whoever may read the record reads the whole thread, replies by others
-  included.
-- Only its author edits a comment (site admins too): nobody rewrites what
-  someone else wrote. Its author deletes it, and so does whoever holds
-  `update` or `delete` on the record at the top of the thread: a user
-  removes comments about themselves (they may update their own user
-  record), a record's editors those on it. Deleting a comment deletes its
-  replies, and both can be recovered from the recycle bin.
-- The gem's users, groups, memberships and permissions take comments with
-  `update` on the record rather than `comment` (they have no `comment`
-  permission): a user adds comments about themselves.
+  same way, at any depth. A reply follows the rules of the record at the
+  top of its thread.
+- Deleting a comment deletes its replies, and both can be recovered from the
+  recycle bin.
+
+Who may do what with a comment (site admins anything):
+
+| | A model with permissions | The gem's users, groups, memberships, permissions | A public model |
+| --- | --- | --- | --- |
+| Read | read the record, and hold `comment` on it | read the record | everyone |
+| Add | `comment` on the record | `update` on the record | everyone |
+| Edit | its author, holding `comment` | its author | its author |
+| Delete | holding `comment`: its author, or who may delete the record | its author, who may delete the record, or the user it is about | its author |
+| Recycle bin (recover, expunge) | as delete | as delete | site admins |
+
+So without `comment` on a record, its comments don't exist for that person,
+their own included; nobody rewrites what someone else wrote; and a user
+reads, adds and removes comments about themselves (they may update their own
+user record), but never rewrites another's. A visitor's comment on a public
+model has no author: only site admins edit or remove it.
 
 The column is called Notes so that a model listing comments of its own, like
 Users (the comments a user wrote), doesn't show two Comments columns. The

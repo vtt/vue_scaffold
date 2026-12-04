@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying comment 1-1 of 1",
+  "status_text": "Displaying comments 0-0 of 0",
   "body": {
     "_scaffold_": {
       "config": {
@@ -165,65 +165,12 @@
           }
         }
       },
-      "items": [
-        {
-          "id": "<uuid:1>",
-          "user": {
-            "style": null,
-            "value": "Admin",
-            "id": "<uuid:2>",
-            "link": false
-          },
-          "_routes_": {
-            "commentable": "/en/projects"
-          },
-          "commentable": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "text": {
-            "style": null,
-            "value": "Kick-off notes"
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": false
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": false,
-            "delete": false,
-            "show": true
-          },
-          "_label_": "Kick-off notes",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        }
-      ],
+      "items": [],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 1,
+        "total": 0,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

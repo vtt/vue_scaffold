@@ -26,9 +26,11 @@ module VueScaffold::Models::Comment
   end
 
   class_methods do
-    # Notes the user may read (or update, delete: same rules with that
-    # permission): their own, the notes on records they hold the permission
-    # for, and every reply below those, at any depth (comments on comments).
+    # Notes the user may read (instance authorized_for? has the full rules):
+    # the notes of public models' records; on a permissible model's records
+    # those they may read and hold "comment" on; on the gem's users, groups,
+    # memberships and permissions those they may read; and every reply below
+    # those, at any depth. Update: their own among them (only authors edit).
     def authorized_query(user, permission = 'read', options = {})
       user = user.simulated_user if user.is_a?(VueScaffold::User) && user.simulated_user
       return with_replies(open_threads) unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: notes on public models
@@ -36,19 +38,41 @@ module VueScaffold::Models::Comment
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
         options[:descendants] ||= []
         options[:descendants] << self.name
-        threads = self.unscoped.where(user_id: user.id).or(open_threads)
+        threads = open_threads
         self.unscoped.distinct.pluck(:commentable_type).each do |commentable_type|
           next if commentable_type == self.name # replies: reached from their thread below
-          commentable_class = commentable_type.safe_constantize
-          if commentable_class.respond_to?(:authorized_query) && !options[:descendants].include?(commentable_type)
-            sub_query = commentable_class.authorized_query(user, permission, options)
-            next if VueScaffold.denied_query?(sub_query)
-            # attribute key: a 'comments.' hash key makes Rails alias joined admin.comments and breaks merges
-            threads = threads.or(self.unscoped.where(commentable_type: commentable_type).where("comments.commentable_id IN (#{sub_query.select(:id).to_sql})"))
-          end
+          klass = commentable_type.safe_constantize
+          next if klass.nil? || VueScaffold.public_model?(klass) || options[:descendants].include?(commentable_type) # (public: in open_threads)
+          roots = readable_roots_sql(klass, user, options)
+          # attribute key: a 'comments.' hash key makes Rails alias joined admin.comments and breaks merges
+          threads = threads.or(self.unscoped.where(commentable_type: commentable_type).where(roots)) if roots
         end
-        with_replies(threads)
+        notes = with_replies(threads)
+        permission.to_s == 'update' ? notes.where(user_id: user.id) : notes
       end
+    end
+
+    # SQL on comments.commentable_id: the records of `klass` whose notes the
+    # user reads (nil: none)
+    def readable_roots_sql(klass, user, options = {})
+      return nil unless klass.respond_to?(:authorized_query)
+      key = klass.primary_key
+      conditions = [ 'read' ]
+      conditions << 'comment' if VueScaffold.comment_permission(klass) == 'comment' # a permissible model: notes need "comment"
+      parts = conditions.map do |permission|
+        query = klass.authorized_query(user, permission, options)
+        return nil if VueScaffold.denied_query?(query)
+        "comments.commentable_id IN (#{query.unscope(:order).select(key).to_sql})"
+      end
+      parts.join(' AND ')
+    end
+
+    # Deleted notes in the recycle bin: those the user may still delete (the
+    # same rules: instance authorized_for? with recycle, recover, expunge)
+    def recycle_scope(user, audits, permission = 'recycle')
+      return audits if VueScaffold.admin_user?(user)
+      ids = audits.to_a.select { |audit| new((audit.data['attributes'] || {}).slice(*column_names)).authorized_for?(user, permission) }.map(&:id)
+      audits.where(id: ids)
     end
 
     # A visitor fills in a note's text and what it is about (never its
@@ -128,28 +152,39 @@ module VueScaffold::Models::Comment
     end
   end
 
-  # Adding a note, or a reply to one at any depth ("comment" on a note):
-  # the "comment" permission on the record at the top of the thread.
-  # Changing it: its author only (nobody rewrites what someone else wrote).
-  # Deleting it: its author, or whoever may change or delete that record
-  # (a user removes notes about themselves; a record's editors, those on it).
+  # Who may do what with a note (a reply: by the record at the top of its
+  # thread); site admins anything:
+  #
+  #             permissible model         users, groups, memberships,   public model
+  #                                       permissions
+  #   read      read it + "comment"       read it                        everyone
+  #   create    "comment"                 update it                      everyone
+  #   update    author + "comment"        author                         author
+  #   delete    "comment" + (author or    author, or delete it, or       author
+  #             delete it)                your own user record
+  #
+  # (recycle, recover, expunge: as delete; on public models site admins only)
+  NOTE_PERMISSIONS = %w[read create comment update delete recycle recover expunge].freeze
+
   def authorized_for?(user, permission = 'read', options = {})
     permission = permission.to_s
-    return true if open_thread? # a record of a public model: everyone, signed in or not
-    return super unless %w[create comment update delete].include?(permission)
-    return false unless user.is_a?(VueScaffold::User) && user.enabled
-    effective = user.simulated_user || user
-    return true if effective.admin?
-    author = persisted? && user_id == effective.id
+    return super unless NOTE_PERMISSIONS.include?(permission)
+    effective = user.is_a?(VueScaffold::User) ? (user.simulated_user || user) : nil
+    return true if effective && user.enabled && effective.admin?
+    root = thread_root
+    return false unless root
+    author = effective.present? && user_id.present? && user_id == effective.id
+    if VueScaffold.public_model?(root.class) # everyone reads and adds; authors edit and delete theirs; the bin: site admins only
+      return author if %w[update delete].include?(permission)
+      return %w[read create comment].include?(permission)
+    end
+    return false unless effective && user.enabled
     case permission
-    when 'create'
-      may_comment_on?(user, commentable)
-    when 'comment'
-      may_comment_on?(user, self) && authorized_for?(user, 'read')
-    when 'update'
-      author
-    else # delete
-      author || may_change_root?(user)
+    when 'read' then notes_readable?(user, root)
+    when 'create' then notes_addable?(user, root) && (!commentable.is_a?(VueScaffold::Comment) || commentable.authorized_for?(user, 'read'))
+    when 'comment' then notes_addable?(user, root) && notes_readable?(user, root) # a reply to this note
+    when 'update' then author && notes_readable?(user, root)
+    else notes_readable?(user, root) && (author || deletable?(user, root) || (root.is_a?(VueScaffold::User) && root.id == effective.id))
     end
   end
 
@@ -172,17 +207,21 @@ module VueScaffold::Models::Comment
 
   private
 
-  # whether the user may change or delete the record at the top of the thread
-  def may_change_root?(user)
-    root = thread_root
-    return false unless root.respond_to?(:authorized_for?)
-    root.authorized_for?(user, 'update') || root.authorized_for?(user, 'delete')
+  # a model without rules (scaffold :private, nothing defined): admins only
+  def notes_readable?(user, root)
+    return false if VueScaffold.unruled_model?(root.class)
+    return true unless root.respond_to?(:authorized_for?)
+    readable = root.authorized_for?(user, 'read')
+    VueScaffold.comment_permission(root.class) == 'comment' ? readable && root.authorized_for?(user, 'comment') : readable
   end
 
-  def may_comment_on?(user, target)
-    root = target.is_a?(VueScaffold::Comment) ? target.thread_root : target
-    root.respond_to?(:authorized_for?) ? root.authorized_for?(user, VueScaffold.comment_permission(root.class)) : root.present?
+  def notes_addable?(user, root)
+    return false if VueScaffold.unruled_model?(root.class)
+    return true unless root.respond_to?(:authorized_for?)
+    root.authorized_for?(user, VueScaffold.comment_permission(root.class))
   end
+
+  def deletable?(user, root) = root.respond_to?(:authorized_for?) && root.authorized_for?(user, 'delete')
 
   # List/show column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns

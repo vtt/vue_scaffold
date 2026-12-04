@@ -114,7 +114,7 @@ class NotesTest < ScaffoldTestCase
     assert_not row('/en/projects', gemini.id)['notes']['link'] # read, no comment: nothing to open
   end
 
-  test 'only its author edits a note; whoever may change the record deletes it' do
+  test 'only its author edits a note; who may delete the record (and comment) deletes it; without comment, no notes' do
     grant_comment
     sign_in(data.member)
     add_note('mine')
@@ -127,15 +127,43 @@ class NotesTest < ScaffoldTestCase
     assert theirs.authorized_for?(data.admin, 'update')
     editor = user('editor')
     editors = VueScaffold::Group.create!(name: 'Editors', enabled: true)
-    editors.permissions.create!(name: 'update', item: data[:project], permissible_self: true)
+    %w[read comment update].each { |name| editors.permissions.create!(name: name, item: data[:project], permissible_self: true) }
     VueScaffold::Membership.create!(user: editor, group: editors, enabled: true)
     assert_not theirs.authorized_for?(editor.reload, 'update')  # may change the record, not what the admin wrote
-    assert theirs.authorized_for?(editor, 'delete')             # but may remove it
-    # authors stay in charge of their own notes
+    assert_not theirs.authorized_for?(editor, 'delete')         # nor remove it: that takes delete on the record
+    editors.permissions.create!(name: 'delete', item: data[:project], permissible_self: true)
+    bump(editor)
+    assert theirs.authorized_for?(editor.reload, 'delete')
+    # without comment on the record, notes are closed to them, their own included
     data[:group].permissions.where(name: 'comment').destroy_all
     bump(data.member)
-    assert mine.reload.authorized_for?(data.member.reload, 'update')
-    assert_not mine.authorized_for?(data.member, 'comment') # but no more replies
+    member = data.member.reload
+    assert_not mine.reload.authorized_for?(member, 'update')
+    assert_not mine.authorized_for?(member, 'delete')
+    assert_not mine.authorized_for?(member, 'read')
+    assert_not_includes VueScaffold::Comment.authorized_query(member).pluck(:text), 'mine'
+  end
+
+  test "the gem's users: notes read by who reads the user, added by who may update them" do
+    loner = user('loner')
+    note = VueScaffold::Comment.create!(user: data.admin, commentable: data.member, text: 'Admin note about member')
+    teammate = user('teammate')
+    VueScaffold::Membership.create!(user: teammate, group: data[:group], enabled: true) # reads the member, may not update them
+    assert note.authorized_for?(teammate.reload, 'read')
+    assert_includes VueScaffold::Comment.authorized_query(teammate).pluck(:text), 'Admin note about member'
+    assert_not VueScaffold::Comment.new(commentable: data.member, text: 'x').authorized_for?(teammate, 'create')
+    assert VueScaffold::Comment.new(commentable: data.member, text: 'x').authorized_for?(data.member, 'create') # about themselves
+    assert_not note.authorized_for?(loner, 'read') # not in their groups
+  end
+
+  test "the comments' recycle bin shows only the deleted notes the user may still delete" do
+    grant_comment
+    theirs = VueScaffold::Comment.create!(user: data.admin, commentable: project, text: 'Admin note, deleted')
+    mine = VueScaffold::Comment.create!(user: data.member, commentable: project, text: 'Member note, deleted')
+    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: data.admin) { theirs.destroy!; mine.destroy! }
+    deleted = ->(user) { items(as(user) && scaffold(:get, '/en/comments/recycle_list')).to_a.map { |row| row.dig('text', 'value') } }
+    assert_equal [ 'Member note, deleted' ], deleted.(data.member) # their own; not the admin's (they may not delete the project)
+    assert_equal [ 'Admin note, deleted', 'Member note, deleted' ], deleted.(data.admin).sort
   end
 
   test 'a user removes notes about themselves, but cannot rewrite them' do
@@ -187,18 +215,18 @@ class NotesTest < ScaffoldTestCase
     assert_equal [ 'admin answers the member' ], replies.first.notes.map(&:text)
   end
 
-  test 'whoever may read the record reads the whole thread, also replies added later' do
+  test 'whoever may read the record (and comment) reads the whole thread, also replies added later' do
     grant_comment
     sign_in(data.member)
     reply(data[:comment], 'early reply')
     assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'early reply' # someone else's reply
     reply(VueScaffold::Comment.find_by!(text: 'early reply'), 'late reply')
     assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'late reply'  # no stale cache
-    # reading is not replying: the team's comment grant goes, reading stays
+    # the team's comment grant goes: the thread goes with it (a permissible model's notes need comment)
     data[:group].permissions.where(name: 'comment').destroy_all
     bump(reader)
     assert_not VueScaffold::Comment.find_by!(text: 'late reply').authorized_for?(reader.reload, 'comment')
-    assert_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'late reply'
+    assert_not_includes VueScaffold::Comment.authorized_query(reader).pluck(:text), 'late reply'
   end
 
   test 'the thread stays hidden from those who may not read the record' do

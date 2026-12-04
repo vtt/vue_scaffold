@@ -95,8 +95,19 @@ class OpenModelTest < ScaffoldTestCase
       notes = call.(:get, '/en/comments', { _nesting_: nesting('notes') })
       assert_equal 200, notes.status
       assert_equal 2, items(notes).size
-      assert_equal 200, call.(:put, "/en/comments/#{other.id}", { text: 'edited', lock_version: other.lock_version }).status # anyone's
-      assert_equal 200, call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
+      assert_includes [ 401, 403, 404 ], call.(:put, "/en/comments/#{other.id}", { text: 'edited', lock_version: other.lock_version }).status # someone else's: only its author edits it
+      assert_equal 'by someone else', other.reload.text
+      if who != :visit # a signed-in author edits theirs (a visitor's note has no author: nobody but admins edits it)
+        assert_equal 200, call.(:put, "/en/comments/#{mine.id}", { text: 'mine, edited', lock_version: mine.reload.lock_version }).status
+      end
+      if who == :visit # a visitor's note has no author: only site admins remove it
+        assert_includes [ 401, 403, 404 ], call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
+        assert VueScaffold::Comment.exists?(mine.id)
+      else # an author deletes theirs, not someone else's
+        assert_includes [ 401, 403, 404 ], call.(:delete, "/en/comments/#{other.id}", { lock_version: other.reload.lock_version }).status
+        assert_equal 200, call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
+        assert_not VueScaffold::Comment.exists?(mine.id)
+      end
     end
   end
 

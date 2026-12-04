@@ -52,6 +52,8 @@ class AuditVisibilityTest < ScaffoldTestCase
   end
 
   test 'comment audits follow what the comments are about' do
+    data[:group].permissions.create!(name: 'comment', item: @project, permissible_self: true) # (a project's notes need comment)
+    bump(data.member)
     mine = VueScaffold::Comment.create!(user: data.admin, commentable: @project, text: 'mine')
     theirs = VueScaffold::Comment.create!(user: data.admin, commentable: @other, text: 'theirs')
     assert_not_empty visible(data.member, mine)

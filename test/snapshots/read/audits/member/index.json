@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying audits 1-14 of 14",
+  "status_text": "Displaying audits 1-13 of 13",
   "body": {
     "_scaffold_": {
       "config": {
@@ -618,7 +618,7 @@
           },
           "data": {
             "style": null,
-            "value": "Comment",
+            "value": "Task",
             "tooltip": {
               "url": "/en/audits/<uuid:22>/details"
             }
@@ -630,7 +630,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/VueScaffold::Comment/<uuid:23>",
+          "_label_": "created/Task/<uuid:23>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -659,7 +659,7 @@
           },
           "data": {
             "style": null,
-            "value": "Task",
+            "value": "Project",
             "tooltip": {
               "url": "/en/audits/<uuid:24>/details"
             }
@@ -671,48 +671,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "created/Task/<uuid:25>",
-          "_lock_version_": null,
-          "_highlight_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:26>",
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "location": {
-            "style": null,
-            "value": ""
-          },
-          "operator": {
-            "style": null,
-            "value": "System"
-          },
-          "event": {
-            "style": null,
-            "value": "created",
-            "html": "<span class=\"vs-tooltip-target\" title=\"created\">created</span>"
-          },
-          "data": {
-            "style": null,
-            "value": "Project",
-            "tooltip": {
-              "url": "/en/audits/<uuid:26>/details"
-            }
-          },
-          "children": {
-            "style": null,
-            "value": ""
-          },
-          "_actions_": {
-            "show": true
-          },
-          "_label_": "created/Project/<uuid:27>",
+          "_label_": "created/Project/<uuid:25>",
           "_lock_version_": null,
           "_highlight_": false,
           "_scaffold_": null,
@@ -725,7 +684,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 14,
+        "total": 13,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},
