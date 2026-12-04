@@ -11,7 +11,7 @@ en:
   configuration:
     descriptions:
       panel_popout: Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.
-      serialization_encryption_key: Key that encrypts sensitive fields in exports. An import needs the key the file was exported with.
+      serialization_encryption_key: "Key that encrypts exports (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
       session_expiry: Minutes a session lasts at most (60-1440).
       session_lockout_attempts: Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).
       session_lockout_expiry: Minutes a locked login stays locked (1-120).
@@ -43,7 +43,7 @@ vi:
   configuration:
     descriptions:
       panel_popout: Danh sách và biểu mẫu lồng nhau mở trong cửa sổ riêng (true; đầy màn hình trên điện thoại và máy tính bảng), hoặc ngay trong dòng của chúng (false). Các trang đang mở áp dụng thay đổi ngay.
-      serialization_encryption_key: Khóa mã hóa các trường nhạy cảm khi xuất dữ liệu. Khi nhập cần đúng khóa đã dùng lúc xuất tệp.
+      serialization_encryption_key: "Khóa mã hóa các tệp xuất (mọi tệp xuất đều được mã hóa; tự tạo khi để trống). Khi nhập cần đúng khóa đã dùng lúc xuất tệp."
       session_expiry: Số phút tối đa của một phiên làm việc (60-1440).
       session_lockout_attempts: Số lần đăng nhập, mã OTP hoặc mã đặt lại sai trước khi tài khoản bị khóa (3-10).
       session_lockout_expiry: Số phút một tài khoản bị khóa (1-120).

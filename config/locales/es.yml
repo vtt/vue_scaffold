@@ -175,7 +175,7 @@ es:
   configuration:
     descriptions:
       panel_popout: Las listas y formularios anidados se abren en ventanas aparte (true; a pantalla completa en teléfonos y tabletas) o dentro de su fila (false). Las páginas abiertas aplican el cambio de inmediato.
-      serialization_encryption_key: Clave que cifra los campos sensibles en las exportaciones. Una importación necesita la clave con la que se exportó el archivo.
+      serialization_encryption_key: "Clave que cifra las exportaciones (toda exportación se cifra; se crea una si está vacía). Una importación necesita la clave con la que se exportó el archivo."
       session_expiry: Duración máxima de una sesión, en minutos (60-1440).
       session_lockout_attempts: Intentos fallidos de inicio de sesión, contraseñas de un solo uso o códigos de restablecimiento antes de que se bloquee un usuario (3-10).
       session_lockout_expiry: Minutos que un usuario bloqueado permanece bloqueado (1-120).
@@ -511,6 +511,7 @@ es:
   serialization:
     counts: "%{created} añadidos, %{updated} actualizados, %{skipped} sin cambios"
     encryption_mismatch: No se puede descifrar. Compruebe el ajuste serialization_encryption_key en Configuraciones (debe ser el que se usó al exportar el archivo)
+    not_encrypted: "Este archivo no está cifrado. Solo se pueden importar archivos exportados por este sitio (cifrados con su ajuste serialization_encryption_key)"
     export: Exportar
     export_all: Exportar todo
     failure: Error en la importación

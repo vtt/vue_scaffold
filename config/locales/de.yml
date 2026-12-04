@@ -175,7 +175,7 @@ de:
   configuration:
     descriptions:
       panel_popout: Verschachtelte Listen und Formulare öffnen sich in eigenen Fenstern (true; auf Smartphones und Tablets bildschirmfüllend) oder innerhalb ihrer Zeile (false). Geöffnete Seiten übernehmen eine Änderung sofort.
-      serialization_encryption_key: Schlüssel, mit dem vertrauliche Felder in Exporten verschlüsselt werden. Ein Import benötigt den Schlüssel, mit dem die Datei exportiert wurde.
+      serialization_encryption_key: "Schlüssel, mit dem Exporte verschlüsselt werden (jeder Export wird verschlüsselt; ist er leer, wird einer erzeugt). Ein Import benötigt den Schlüssel, mit dem die Datei exportiert wurde."
       session_expiry: Maximale Dauer einer Sitzung in Minuten (60-1440).
       session_lockout_attempts: Fehlgeschlagene Anmeldungen, Einmalpasswörter oder Rücksetzcodes, bevor ein Benutzerkonto gesperrt wird (3-10).
       session_lockout_expiry: Minuten, die ein gesperrtes Benutzerkonto gesperrt bleibt (1-120).
@@ -511,6 +511,7 @@ de:
   serialization:
     counts: "%{created} hinzugefügt, %{updated} aktualisiert, %{skipped} unverändert belassen"
     encryption_mismatch: Entschlüsselung nicht möglich. Prüfen Sie die Einstellung serialization_encryption_key unter Konfigurationen (es muss der Schlüssel sein, mit dem die Datei exportiert wurde)
+    not_encrypted: "Diese Datei ist nicht verschlüsselt. Nur von dieser Website exportierte Dateien (verschlüsselt mit ihrer Einstellung serialization_encryption_key) können importiert werden"
     export: Exportieren
     export_all: Alle exportieren
     failure: Import fehlgeschlagen

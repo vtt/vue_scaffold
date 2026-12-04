@@ -1,15 +1,17 @@
 <template>
-  <div v-if="data.html_safe" v-html="value"></div>
+  <div v-if="data.html_safe" v-html="safe_html(value)"></div>
   <a v-else-if="link" :href="link" :target="options.url ? '_blank' : null" :rel="options.url ? 'noopener noreferrer' : null" @click.stop="" @dblclick.stop="">{{ value }}</a>
   <div v-else-if="swatch" class="vs-output-color"><span class="vs-output-swatch" :style="{ backgroundColor: data.value }"></span>{{ value }}</div>
   <div v-else>{{ value }}</div>
 </template>
 <script>
+  import { sanitizeHtml } from '../../sanitize'
   import { fits } from '../../formats'
 
   // Text; a web address (options url) or a phone number (tel) as a link, a
   // color (color) with a swatch: only when the value fits its format.
   export default {
+    methods: { safe_html: sanitizeHtml }, // what v-html renders (sanitize.js)
     props: [ 'data', 'options' ],
     computed: {
       value: function() {

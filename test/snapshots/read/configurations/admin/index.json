@@ -885,11 +885,11 @@
           },
           "description": {
             "style": null,
-            "value": "Key that encrypts sensitive fields in exports. An import needs the key the file was exported with."
+            "value": "Key that encrypts exports (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
           },
           "value": {
             "style": null,
-            "value": ""
+            "value": "<hex_key>"
           },
           "permissions": {
             "style": null,
@@ -921,7 +921,7 @@
             "serialize": true
           },
           "_label_": "serialization_encryption_key",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,

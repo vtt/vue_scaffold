@@ -13,6 +13,7 @@ module Snapshot
   ISO_TIME = /\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?: ?(?:[+-]\d{2}:?\d{2}|Z|UTC))?/
   RFC_TIME = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}(?::\d{2})? [+-]\d{4}/
   BCRYPT = /\$2[aby]\$\d{2}\$[.\/A-Za-z0-9]{53}/
+  HEX_KEY = /\b\h{64}\b/ # a generated key (serialization_encryption_key)
   SESSION_ID = /\b2::[0-9a-f]{64}\b/ # hashed private session id
 
   def assert_snapshot(name, data)
@@ -48,5 +49,6 @@ module Snapshot
        .gsub(RFC_TIME, '<time>')
        .gsub(BCRYPT, '<bcrypt>')
        .gsub(SESSION_ID, '<session_id>')
+       .gsub(HEX_KEY, '<hex_key>')
   end
 end

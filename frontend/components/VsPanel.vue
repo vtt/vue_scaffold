@@ -26,12 +26,13 @@
     </div>
     <div v-if="floating" class="vs-buttons-spacer" :style="{ height: bar_height + 'px' }"></div>
     <div class="vs-buttons" :class="{ 'is-floating': floating }" :style="floating ? float_style : null" ref="bar">
-      <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="button.label"></button>
+      <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
     </div>
   </div>
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
   import VsInput from './VsInput.vue'
   export default {
     emits: ['close'],
@@ -111,6 +112,7 @@
       this.resize_observer.disconnect();
     },
     methods: {
+      safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       // Keeps the form's buttons in reach: while the form runs past the bottom
       // of the visible area (and its top is on screen), the button bar is
       // pinned to the bottom of that area, at the form's width.

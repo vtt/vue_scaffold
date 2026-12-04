@@ -94,6 +94,11 @@ module VueScaffold
         return halt(:bad_request) unless @nesting_parent_record
         @nesting_parent_association = @nesting_parent_model.reflections[@nesting['association']]
         return halt(:bad_request) unless @nesting_parent_association
+        # a list of this screen's model, under a parent the user may read
+        # (else any association of any record could be listed or exported here)
+        listed = (@nesting_parent_association.klass rescue nil)
+        return halt(:bad_request) unless listed && (listed <= @model || @model <= listed)
+        return unauthorized if @nesting_parent_record.respond_to?(:authorized_for?) && !VueScaffold.public_model?(@nesting_parent_model) && !@nesting_parent_record.authorized_for?(@user, 'read')
         @nesting_parent_inverse_association = @nesting_parent_association.inverse_of
         @nesting_parent_inverse_association_column = @nesting_parent_inverse_association.name.to_s if @nesting_parent_inverse_association
       end

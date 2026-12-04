@@ -175,7 +175,7 @@ zh-CN:
   configuration:
     descriptions:
       panel_popout: 嵌套的列表和表单在弹出窗口中打开（true；在手机和平板上全屏显示），或在所在行内展开（false）。已打开的页面会立即应用更改。
-      serialization_encryption_key: 用于加密导出文件中敏感字段的密钥。导入时需要使用导出该文件时的密钥。
+      serialization_encryption_key: "用于加密导出文件的密钥（所有导出都会加密；为空时自动生成）。导入时需要使用导出该文件时的密钥。"
       session_expiry: 会话的最长持续时间（分钟，60-1440）。
       session_lockout_attempts: 登录、一次性密码或重置码错误多少次后锁定账户（3-10）。
       session_lockout_expiry: 账户被锁定的时长（分钟，1-120）。
@@ -511,6 +511,7 @@ zh-CN:
   serialization:
     counts: 新增 %{created} 条，更新 %{updated} 条，%{skipped} 条保持不变
     encryption_mismatch: 无法解密。请检查“配置”中的 serialization_encryption_key 设置（必须是导出该文件时使用的密钥）
+    not_encrypted: "此文件未加密。只能导入本站导出的文件（使用其 serialization_encryption_key 设置加密）"
     export: 导出
     export_all: 全部导出
     failure: 导入失败

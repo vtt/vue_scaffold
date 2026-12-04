@@ -238,15 +238,15 @@
               <td v-if="scaffold.config.actions.mark.enabled" class="vs-mark"><input @click="mark(item)" @dblclick.prevent.stop="" :disabled="item._mark_ == undefined" :checked="item._mark_" type="checkbox"></td>
               <td :class="['vs-td-' + col, scaffold.config.columns[col].css_class, item[col].value == null && !image_columns.includes(col) ? 'vs-center' : '', wide_columns.includes(col) ? 'vs-wide' : '', (item[col].value == null || item[col].value === '') && !item[col].html && !image_columns.includes(col) ? 'vs-blank' : '', image_columns.includes(col) ? 'vs-image' : '']" :style="item[col].style" :data-label="scaffold.config.columns[col].label" v-for="(col,col_index) in visible_columns" :key="'td_item_' + item.id + '_' + col_index">
                 <template v-if="item[col].html">
-                  <div v-html="item[col].html"></div>
+                  <div v-html="safe_html(item[col].html)"></div>
                 </template>
                 <template v-else-if="item[col].tooltip">
-                  <a v-if="scaffold.config.columns[col].association" @click.prevent="association(item, col, $event)" v-html="item[col].link ? item[col].link : item[col].value"></a>
-                  <span v-else class="vs-tooltip-target" @mouseover="tooltip_start(item[col].tooltip, $event)" @mouseleave="tooltip_stop" v-html="item[col].value"></span>
+                  <a v-if="scaffold.config.columns[col].association" @click.prevent="association(item, col, $event)" v-html="safe_html(item[col].link ? item[col].link : item[col].value)"></a>
+                  <span v-else class="vs-tooltip-target" @mouseover="tooltip_start(item[col].tooltip, $event)" @mouseleave="tooltip_stop" v-html="safe_html(item[col].value)"></span>
                 </template>
                 <template v-else-if="scaffold.config.columns[col].association">
-                  <a v-if="item[col].link" @click.prevent="association(item, col, $event)" v-html="typeof(item[col].link) == 'boolean' ? item[col].value : item[col].link"></a>
-                  <span v-else-if="item[col].html_safe" v-html="item[col].value"></span>
+                  <a v-if="item[col].link" @click.prevent="association(item, col, $event)" v-html="safe_html(typeof(item[col].link) == 'boolean' ? item[col].value : item[col].link)"></a>
+                  <span v-else-if="item[col].html_safe" v-html="safe_html(item[col].value)"></span>
                   <span v-else-if="item[col].value != null">{{ item[col].value }}</span>
                   <span v-else>-</span>
                 </template>
@@ -318,6 +318,7 @@
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
   import VsContextMenu from './VsContextMenu.vue'
   import VsDuration from './VsDuration.vue'
   import VsInput from './VsInput.vue'
@@ -749,6 +750,7 @@
       },
     },
     methods: {
+      safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       association: function(item, col, e) {
         if (!this.scaffold.config.columns[col].association) return;
         let url = this.scaffold.config.columns[col].association.route_path || item['_routes_'][col];

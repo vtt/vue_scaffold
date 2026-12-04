@@ -283,6 +283,9 @@ module VueScaffold
         return super unless permission
         user, record, options = args
         target = record || self
+        # export and import of the models outside the permission framework
+        # (NON_PERMISSIBLES: users, groups, notes, ...): site admins only
+        return VueScaffold.admin_user?(user) if %w[serialize deserialize].include?(permission) && VueScaffold::NON_PERMISSIBLES.include?(name)
         return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless target.respond_to?(:authorized_for?)

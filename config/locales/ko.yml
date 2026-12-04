@@ -175,7 +175,7 @@ ko:
   configuration:
     descriptions:
       panel_popout: 중첩된 목록과 양식을 팝업 창으로 열거나(true, 휴대폰과 태블릿에서는 화면 전체에 표시), 해당 행 안에 엽니다(false). 열려 있는 페이지에도 변경 사항이 즉시 반영됩니다.
-      serialization_encryption_key: 내보내기 파일에서 민감한 필드를 암호화하는 키입니다. 가져오기에는 파일을 내보낼 때 사용한 키가 필요합니다.
+      serialization_encryption_key: "내보내기를 암호화하는 키입니다(모든 내보내기는 암호화되며, 비어 있으면 자동으로 만들어집니다). 가져오기에는 파일을 내보낼 때 사용한 키가 필요합니다."
       session_expiry: 세션이 유지되는 최대 시간(분)입니다(60-1440).
       session_lockout_attempts: 로그인 ID가 잠기기 전까지 허용되는 로그인, 일회용 비밀번호 또는 재설정 코드 실패 횟수입니다(3-10).
       session_lockout_expiry: 잠긴 로그인 ID가 잠긴 상태로 유지되는 시간(분)입니다(1-120).
@@ -511,6 +511,7 @@ ko:
   serialization:
     counts: "%{created}개 추가, %{updated}개 업데이트, %{skipped}개 그대로 유지"
     encryption_mismatch: 복호화할 수 없습니다. 설정에서 serialization_encryption_key를 확인하십시오(파일을 내보낼 때 사용한 키여야 합니다)
+    not_encrypted: "이 파일은 암호화되지 않았습니다. 이 사이트에서 내보낸 파일(serialization_encryption_key 설정으로 암호화된 파일)만 가져올 수 있습니다"
     export: 내보내기
     export_all: 모두 내보내기
     failure: 가져오기 실패

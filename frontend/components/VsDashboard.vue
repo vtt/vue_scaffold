@@ -12,6 +12,7 @@
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
   // The dashboard at the root path: the widgets the app declares
   // (VueScaffold config.dashboard) that the user may see, in three areas: left
   // and right side panels (shown only when they hold a widget) around the
@@ -36,7 +37,7 @@
         case 'text':
           return h('pre', { class: 'vs-dashboard-text' }, w.data || '');
         case 'html':
-          return h('div', { class: 'vs-dashboard-html', innerHTML: w.data || '' });
+          return h('div', { class: 'vs-dashboard-html', innerHTML: sanitizeHtml(w.data) }); // (sanitize.js)
         case 'frame':
           return h('iframe', { class: 'vs-dashboard-frame', src: w.url });
         case 'scaffold':

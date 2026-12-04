@@ -7,8 +7,8 @@ require 'zlib'
 #
 #   {
 #     "format": "vue_scaffold", "version": 3, "model": "Project",
-#     "exported_at": "...", "exported_by": "admin", "count": 1, "encrypted": false,
-#     "records": [
+#     "exported_at": "...", "exported_by": "admin", "count": 1, "encrypted": true, "salt": "...",
+#     "records": "...encrypted..."   # decrypted: [
 #       { "id": "...", "name": "Apollo", ...every column...,
 #         "owner_id": { "_ref_": "User", "id": "...", "key": { "login": "alice" } },
 #         "_children_": { "tasks": [ { ...a task, with its own _children_... } ] } }
@@ -25,10 +25,16 @@ require 'zlib'
 #   grants on a record (they belong to the destination database), and the
 #   model's serialization_skip_associations.
 # - Only records the user may "serialize" are exported (admins: all); a
-#   grant with descendants on a parent covers its children.
-# - With the configuration setting serialization_encryption_key, "records"
-#   is encrypted (AES-256-GCM, key derived with PBKDF2 and a per-file salt);
-#   the rest stays readable.
+#   grant with descendants on a parent covers its children. The models
+#   outside the permission framework (VueScaffold::NON_PERMISSIBLES: users,
+#   groups, memberships, permissions, notes, ...) are exported by site
+#   admins only, also as a record's children.
+# - "records" is always encrypted with the configuration setting
+#   serialization_encryption_key (AES-256-GCM, key derived with PBKDF2 and a
+#   per-file salt; the rest stays readable). An empty key is replaced by a
+#   random one (at startup, or the first export). Imports take encrypted
+#   files only: a file can't be read for its secrets (password digests,
+#   tokens) or forged (notes' authors, ids) without the key.
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
   VERSION = 3
@@ -72,7 +78,23 @@ module VueScaffold::Serialization
     nil
   end
 
-  def encryption_key = VueScaffold::Configuration['serialization_encryption_key', ''].to_s
+  KEY_SETTING = 'serialization_encryption_key'.freeze
+
+  # The key exports are encrypted with; made when empty (ensure_encryption_key!).
+  def encryption_key
+    key = VueScaffold::Configuration[KEY_SETTING, ''].to_s
+    key.present? ? key : ensure_encryption_key!
+  end
+
+  # Stores a random key (SecureRandom.hex(32)) when the setting is empty:
+  # the first process to store one wins, the others read it. Written without
+  # an audit entry, so the key never shows in the audit trail.
+  def ensure_encryption_key!
+    VueScaffold::Configuration[KEY_SETTING, ''] # the setting's row
+    VueScaffold::Configuration.unscoped.where(name: KEY_SETTING).where("value IS NULL OR value = ''").update_all(value: SecureRandom.hex(32))
+    Rails.cache.delete("configurations/#{KEY_SETTING}")
+    VueScaffold::Configuration.unscoped.where(name: KEY_SETTING).pick(:value).to_s
+  end
 
   def encryptor(key, salt)
     secret = ActiveSupport::KeyGenerator.new(key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt, 32)
@@ -87,23 +109,27 @@ module VueScaffold::Serialization
 
     # JSON text of the records of `scope` the user may serialize.
     def export(model, scope)
+      raise ArgumentError, "#{scope.klass} records can't be exported as #{model}" unless scope.klass <= model || model <= scope.klass
       records = authorized(model, scope).to_a.filter_map { |record| record_hash(record) }
       document = { 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'exported_at' => Time.now.utc.iso8601,
                    'exported_by' => @user.try(:login), 'count' => records.size }
-      key = VueScaffold::Serialization.encryption_key
-      if key.present?
-        salt = SecureRandom.hex(16)
-        document.merge!('encrypted' => true, 'salt' => salt, 'records' => VueScaffold::Serialization.encryptor(key, salt).encrypt_and_sign(records.to_json))
-      else
-        document.merge!('encrypted' => false, 'records' => records)
-      end
+      salt = SecureRandom.hex(16)
+      document.merge!('encrypted' => true, 'salt' => salt, 'records' => VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, salt).encrypt_and_sign(records.to_json))
       JSON.pretty_generate(document)
     end
 
     private
 
+    # the models outside the permission framework (VueScaffold::
+    # NON_PERMISSIBLES: users, groups, memberships, permissions, notes, ...)
+    # are exported by site admins only, with a record too; every other model
+    # (the gem's languages, translations and menus included) as the
+    # "serialize" permission allows (given, or inherited from a parent with
+    # descendants)
     def authorized(model, scope)
-      return scope if VueScaffold::Serialization.admin?(@user) || !model.respond_to?(:authorized_query)
+      return scope if VueScaffold::Serialization.admin?(@user)
+      return scope.none if VueScaffold::NON_PERMISSIBLES.include?(model.name)
+      return scope unless model.respond_to?(:authorized_query)
       query = model.authorized_query(@user, 'serialize')
       VueScaffold.denied_query?(query) ? scope.none : scope.merge(query)
     end
@@ -186,15 +212,12 @@ module VueScaffold::Serialization
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
       raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
       raise Error, I18n.t('serialization.model_mismatch', model: model.model_name.human) unless document['model'] == model.name
-      records = document['records']
-      if document['encrypted']
-        key = VueScaffold::Serialization.encryption_key
-        raise Error, I18n.t('serialization.encryption_mismatch') if key.blank?
-        begin
-          records = JSON.parse(VueScaffold::Serialization.encryptor(key, document['salt'].to_s).decrypt_and_verify(records))
-        rescue ActiveSupport::MessageEncryptor::InvalidMessage, ActiveSupport::MessageVerifier::InvalidSignature, JSON::ParserError
-          raise Error, I18n.t('serialization.encryption_mismatch')
-        end
+      # encrypted files only: one written by hand (or changed) is refused
+      raise Error, I18n.t('serialization.not_encrypted') unless document['encrypted'] == true && document['records'].is_a?(String)
+      begin
+        records = JSON.parse(VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, document['salt'].to_s).decrypt_and_verify(document['records']))
+      rescue ActiveSupport::MessageEncryptor::InvalidMessage, ActiveSupport::MessageVerifier::InvalidSignature, JSON::ParserError
+        raise Error, I18n.t('serialization.encryption_mismatch')
       end
       raise Error, I18n.t('serialization.json_invalid') unless records.is_a?(Array)
       records

@@ -3,13 +3,13 @@
     <div class="modal-background"></div>
     <div class="modal-card vs-authentication">
       <header class="modal-card-head">
-        <p v-if="timeout.visible" class="modal-card-title" v-html="$i18n.translate('security', 'texts.session_expiring_title', 'Session expiring soon')"></p>
+        <p v-if="timeout.visible" class="modal-card-title" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_title', 'Session expiring soon'))"></p>
         <p v-else-if="reset_password > 0 || update_password" class="is-size-5">{{ reset_password > 0 ? $i18n.translate('security', 'texts.reset_password', 'Reset your password') : $i18n.translate('security', 'texts.update_password', 'Set a new password') }}</p>
         <img v-else src="../images/security-icon.png">
         <button v-if="!update_password" @click="close" class="delete"></button>
       </header>
       <div class="modal-card-body">
-        <div v-if="timeout.visible" v-html="$i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval)"></div>
+        <div v-if="timeout.visible" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval))"></div>
         <template v-else-if="update_password">
           <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
           </vs-input>
@@ -44,7 +44,7 @@
       </div>
       <footer class="modal-card-foot">
         <button v-if="timeout.visible" @click="extend_session" class="button is-link">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
-        <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="message"></span>
+        <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="safe_html(message)"></span>
         <a v-if="reset_enabled && (message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password'))" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
         <span v-else-if="reset_password == 0 && !timeout.visible && sso.url"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect">{{ $i18n.translate('security', 'texts.sso_connect', sso.label || 'Connect with single sign-on') }}</a></span>
       </footer>
@@ -53,6 +53,7 @@
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
   import security_icon from '../images/security-small.png'
   import VsInput from './VsInput.vue'
   export default {
@@ -202,6 +203,7 @@
       }
     },
     methods: {
+      safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       check_timeout: function() {
         if (this.visible || !this.timeout.enabled) return;
         var ms = this.timeout.expiry - new Date();

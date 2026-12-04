@@ -175,7 +175,7 @@ ja:
   configuration:
     descriptions:
       panel_popout: 入れ子のリストやフォームをポップアウトウィンドウで開く（true。スマートフォンやタブレットでは全画面表示）か、その行の中に開く（false）かを指定します。開いているページにもすぐに反映されます。
-      serialization_encryption_key: エクスポート時に機密項目を暗号化するキーです。インポートには、そのファイルをエクスポートしたときのキーが必要です。
+      serialization_encryption_key: "エクスポートを暗号化するキーです（エクスポートはすべて暗号化され、空の場合は自動で作成されます）。インポートには、そのファイルをエクスポートしたときのキーが必要です。"
       session_expiry: セッションの最大継続時間（分、60-1440）。
       session_lockout_attempts: ログイン、ワンタイムパスワード、リセットコードを何回誤るとアカウントをロックするか（3-10）。
       session_lockout_expiry: ロックされたアカウントがロックされたままになる時間（分、1-120）。
@@ -511,6 +511,7 @@ ja:
   serialization:
     counts: "%{created} 件追加、%{updated} 件更新、%{skipped} 件は変更なし"
     encryption_mismatch: 復号できません。「設定」の serialization_encryption_key を確認してください（ファイルをエクスポートしたときのキーである必要があります）
+    not_encrypted: "このファイルは暗号化されていません。インポートできるのは、このサイトからエクスポートされたファイル（serialization_encryption_key の設定で暗号化されたもの）だけです"
     export: エクスポート
     export_all: すべてエクスポート
     failure: インポートに失敗しました

@@ -160,7 +160,7 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal [ PDF, 'terms.pdf' ], [ gadget.reload.contract, meta(gadget, 'contract')['filename'] ]
     old_secret = VueScaffold::Attachments.public_target(link[/token=([^&]+)/, 1]).last
     assert_not VueScaffold::Attachments.link_secret_valid?(gadget, 'contract', old_secret) # (Gadget is public: its plain link serves anyone anyway)
-    document = Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id))
+    document = unseal(Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id))).to_json
     assert_not_includes document, 'link_secret'
   end
 
@@ -181,13 +181,13 @@ class FileColumnsTest < ScaffoldTestCase
     create(name: 'Exported', contract: file('terms.pdf', PDF), photo: file('me.png', PNG))
     gadget = Gadget.last
     Gadget.where(id: gadget.id).update_all(__vs_data__: gadget.__vs_data__.merge('created_by' => 'someone else'))
-    document = JSON.parse(Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id)))
+    document = unseal(Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: gadget.id)))
     record = document['records'].first
     assert_equal Base64.strict_encode64(PDF), record['contract']
     assert_equal({ 'files' => entries(gadget.reload) }, record['__vs_data__']) # only the files' entries (no link secrets)
     gadget.destroy
     result = nil
-    VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(document.to_json, user: data.admin) }
+    VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(seal(document).to_json, user: data.admin) }
     assert_empty result.errors
     back = Gadget.find_by!(name: 'Exported')
     assert_equal [ PDF, Base64.strict_encode64(PNG) ], [ back.contract, back.photo ]

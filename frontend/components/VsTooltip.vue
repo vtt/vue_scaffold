@@ -3,7 +3,7 @@
     <span v-if="data.text">{{ data.text }}</span>
     <table v-else-if="data.components">
       <tr v-for="comp in data.components" :key="comp.column">
-        <td style="white-space:nowrap" v-html="comp.label"></td>
+        <td style="white-space:nowrap" v-html="safe_html(comp.label)"></td>
         <td style="word-break:break-word">
           <vs-output :data="comp" :options="comp.options" :ui="comp.ui"></vs-output>
         </td>
@@ -12,8 +12,10 @@
   </div>
 </template>
 <script>
+  import { sanitizeHtml } from '../sanitize'
   import VsOutput from './VsOutput.vue'
   export default {
+    methods: { safe_html: sanitizeHtml }, // what v-html renders (sanitize.js)
     components: {
       'vs-output': VsOutput
     },

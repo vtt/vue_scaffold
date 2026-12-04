@@ -65,6 +65,7 @@ module VueScaffold::Models::Configuration
         next # created meanwhile by another process
       end
     end
+    VueScaffold::Serialization.ensure_encryption_key! # exports are always encrypted: a key from the start
   rescue ActiveRecord::ActiveRecordError => e
     VueScaffold.debug("configuration seed failed: #{e.message}")
   end

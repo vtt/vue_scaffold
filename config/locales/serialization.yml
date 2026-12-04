@@ -3,6 +3,7 @@ en:
   serialization:
     counts: "%{created} added, %{updated} updated, %{skipped} kept as they were"
     encryption_mismatch: Unable to decrypt. Check the serialization_encryption_key setting under Configurations (it must be the one the file was exported with)
+    not_encrypted: "This file is not encrypted. Only files exported by this site (encrypted with its serialization_encryption_key setting) can be imported"
     export: Export
     export_all: Export all
     failure: Import failed
@@ -20,6 +21,7 @@ vi:
   serialization:
     counts: "%{created} đã thêm, %{updated} đã cập nhật, %{skipped} giữ nguyên"
     encryption_mismatch: Không thể giải mã. Hãy kiểm tra thiết lập serialization_encryption_key trong Cấu hình (phải là khóa đã dùng khi xuất tệp)
+    not_encrypted: "Tệp này không được mã hóa. Chỉ có thể nhập các tệp được xuất từ trang này (mã hóa bằng thiết lập serialization_encryption_key)"
     export: Xuất
     export_all: Xuất tất cả
     failure: Nhập không thành công

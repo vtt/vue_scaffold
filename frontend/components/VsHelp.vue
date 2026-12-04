@@ -6,7 +6,7 @@
         <a class="vs-help-burger" :class="{ 'is-active': burger_active }" @click="burger_active = !burger_active">
           <span class="icon"><i class="fas" :class="burger_active ? 'fa-times' : 'fa-bars'"></i></span>
         </a>
-        <p class="modal-card-title noselection" v-html="title"></p>
+        <p class="modal-card-title noselection" v-html="safe_html(title)"></p>
         <button @click="$emit('close')" class="delete"></button>
       </header>
       <div class="modal-card-body">
@@ -29,7 +29,7 @@
               </ul>
             </div>
           </aside>
-          <div :class="this.title == this.home.title ? 'vs-help-home' : ''" class="vs-help-content content" v-html="content"></div>
+          <div :class="this.title == this.home.title ? 'vs-help-home' : ''" class="vs-help-content content" v-html="safe_html(content)"></div>
         </div>
       </div>
       <footer class="modal-card-foot">
@@ -39,6 +39,7 @@
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
   import VsHelpItem from './help/VsHelpItem.vue'
   export default {
     emits: ['close'],
@@ -66,6 +67,7 @@
       this.refresh();
     },
     methods: {
+      safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       refresh: function(query, e) {
         let url = this.$util.path('/helps/0/fetch', this.$i18n.locale);
         if (query && query.length > 0) url = url + '?query=' + query;

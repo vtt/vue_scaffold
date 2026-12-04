@@ -175,7 +175,7 @@ fr:
   configuration:
     descriptions:
       panel_popout: Les listes et formulaires imbriqués s'ouvrent dans des fenêtres séparées (true ; en plein écran sur téléphones et tablettes), ou dans leur ligne (false). Les pages ouvertes appliquent le changement immédiatement.
-      serialization_encryption_key: Clé qui chiffre les champs sensibles dans les exports. Un import nécessite la clé avec laquelle le fichier a été exporté.
+      serialization_encryption_key: "Clé qui chiffre les exports (tout export est chiffré ; une clé est créée si elle est vide). Un import nécessite la clé avec laquelle le fichier a été exporté."
       session_expiry: Durée maximale d'une session, en minutes (60-1440).
       session_lockout_attempts: Nombre d'échecs de connexion, de mots de passe à usage unique ou de codes de réinitialisation avant le blocage d'un identifiant (3-10).
       session_lockout_expiry: Durée de blocage d'un identifiant bloqué, en minutes (1-120).
@@ -511,6 +511,7 @@ fr:
   serialization:
     counts: "%{created} ajouté(s), %{updated} mis à jour, %{skipped} laissé(s) tel(s) quel(s)"
     encryption_mismatch: Déchiffrement impossible. Vérifiez le paramètre serialization_encryption_key dans Paramètres (ce doit être celui avec lequel le fichier a été exporté)
+    not_encrypted: "Ce fichier n'est pas chiffré. Seuls les fichiers exportés par ce site (chiffrés avec son paramètre serialization_encryption_key) peuvent être importés"
     export: Exporter
     export_all: Tout exporter
     failure: Échec de l'import

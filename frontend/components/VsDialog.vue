@@ -4,7 +4,7 @@
     <div class="modal-card" :style="{ width: data.width }" role="dialog" aria-modal="true" :aria-labelledby="title_id" tabindex="-1" ref="card">
       <template v-if="data.components">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" :id="title_id" v-html="data.label"></p>
+          <p class="modal-card-title noselection" :id="title_id" v-html="safe_html(data.label)"></p>
           <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
@@ -13,31 +13,31 @@
           </template>
         </div>
         <footer class="modal-card-foot">
-          <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="button.label"></button>
+          <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
         </footer>
       </template>
       <template v-else-if="data.promise">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" :id="title_id" v-html="data.label"></p>
+          <p class="modal-card-title noselection" :id="title_id" v-html="safe_html(data.label)"></p>
           <button @click="close" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
           <slot>
-            <div v-html="local_times(data.text)"></div>
+            <div v-html="safe_html(local_times(data.text))"></div>
           </slot>
         </div>
         <footer class="modal-card-foot">
-          <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="button.label"></button>
+          <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
         </footer>
       </template>
       <template v-else-if="data.text">
         <div class="modal-content">
           <div class="message" :class="data.css_class" role="alertdialog" :aria-describedby="title_id + '-text'">
             <header class="message-header">
-              <p :id="title_id" v-html="data.label"></p>
+              <p :id="title_id" v-html="safe_html(data.label)"></p>
               <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
             </header>
-            <div class="message-body" :id="title_id + '-text'" v-html="local_times(data.text)"></div>
+            <div class="message-body" :id="title_id + '-text'" v-html="safe_html(local_times(data.text))"></div>
           </div>
         </div>
       </template>
@@ -46,6 +46,7 @@
 </template>
 
 <script>
+  import { sanitizeHtml } from '../sanitize'
 import VsInput from './VsInput.vue'
   export default {
     emits: ['close'],
@@ -78,6 +79,7 @@ import VsInput from './VsInput.vue'
       }
     },
     methods: {
+      safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       // what Tab moves between, inside the dialog
       focusables: function() {
         if (!this.$el || !this.$el.querySelectorAll) return [];

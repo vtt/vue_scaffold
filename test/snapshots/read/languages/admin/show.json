@@ -58,7 +58,7 @@
         {
           "column": "translations",
           "label": "Translations",
-          "value": 564,
+          "value": 565,
           "ui": "string",
           "options": {
             "readonly": true

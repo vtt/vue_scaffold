@@ -56,6 +56,23 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
   # permissions changed in the database: the user's cached rules are stale
   def bump(user) = VueScaffold::User.where(id: user.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
 
+  # Export files are encrypted (serialization_encryption_key): an export
+  # with its records decrypted, and a document whose records are a list
+  # encrypted back, as an export would be.
+  def unseal(document)
+    document = JSON.parse(document) if document.is_a?(String)
+    return document unless document['encrypted']
+    records = VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, document['salt']).decrypt_and_verify(document['records'])
+    document.merge('records' => JSON.parse(records))
+  end
+
+  def seal(document)
+    return document unless document.is_a?(Hash) && document.deep_stringify_keys['records'].is_a?(Array)
+    document = document.deep_stringify_keys
+    salt = SecureRandom.hex(16)
+    document.merge('encrypted' => true, 'salt' => salt, 'records' => VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, salt).encrypt_and_sign(document['records'].to_json))
+  end
+
   private
 
   def dispatch(record, method, path, params, time_zone: nil)
