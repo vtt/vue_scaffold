@@ -443,7 +443,13 @@ and says, per model, what importing does:
   values are dropped.
 
 Continuing imports what both have in common; cancelling imports nothing. A
-file whose columns match imports straight away. Code calling
+file whose columns match imports straight away. While the question is open
+the server keeps the uploaded file (still encrypted) in the gem's file cache
+directory (`attachment_cache_path`, under `imports/`), for that user and
+model only, so continuing doesn't upload it again; it's deleted after the
+import, on cancel, or after an hour. With several servers, share that
+directory (as for attachments); otherwise a confirmation that reaches
+another server makes the browser send the file again. Code calling
 `serialization_import` itself can ask first with
 `Model.serialization_schema_changes(data, user:)`.
 

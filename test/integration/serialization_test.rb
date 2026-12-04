@@ -169,28 +169,48 @@ class SerializationTest < ScaffoldTestCase
     assert_equal [ 'Launch' ], unseal(JSON.parse(json))['records'].map { |r| r['name'] }
   end
 
-  test 'a file whose columns differ anywhere in its tree asks before importing, and says what that does' do
+  test 'a file whose columns differ anywhere in its tree asks before importing, says what that does, and is kept on the server for the answer' do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
     tree = document['records'].first['_children_']
-    tree['tasks'].each { |t| t.delete('priority'); t.delete('name'); t['name'] = "#{t['name']} (from the file)"; t['legacy_code'] = 'L1' } # a branch: priority made since, legacy_code dropped
+    tree['tasks'].each { |t| t.delete('priority'); t['name'] = "#{t['name']} (from the file)"; t['legacy_code'] = 'L1' } # a branch: priority made since, legacy_code dropped
     tree['notes'].each { |n| n['mood'] = 'happy' }                                    # a leaf: a column dropped since
-    post_file = ->(params = {}) do
+    upload = lambda do
       file = Tempfile.new([ 'export', '.json' ]); file.write(JSON.generate(seal(document))); file.close
-      post '/en/projects/deserialize_overwrite', params: params.merge(files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ])
-      JSON.parse(response.body)
+      post '/en/projects/deserialize_overwrite', params: { files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ] }
+      JSON.parse(response.body)['_confirm_']
     end
-    body = post_file.call
-    ask = body['_confirm_']
-    assert ask, body.inspect                                                         # asked first: nothing imported yet
+    answer = ->(params) { post('/en/projects/deserialize_overwrite', params: params); JSON.parse(response.body) }
+    ask = upload.call
+    assert ask                                                                       # asked first: nothing imported yet
     text = CGI.unescapeHTML(ask['text'])
     assert_includes text, '<li>Tasks<ul><li><b>priority</b> — New since the export'
     assert_includes text, '<li><b>legacy_code</b> — In the file but no longer in the database'
     assert_includes text, '<li>Comments<ul><li><b>mood</b> — In the file but no longer in the database' # the leaf too
     assert_equal 'Launch', data[:task].reload.name
-    body = post_file.call(_confirmed_: '1')                                          # continue: imported, the common columns restored
+    kept = Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*"))
+    assert_equal 2, kept.size                                                        # the file (as uploaded: encrypted) and who it is for
+    # someone else can't use it
+    grant('deserialize')                                                            # a member who may import here, all the same
+    as(data.member)
+    assert answer.(_upload_: ask['upload'])['_reupload_']                            # not theirs: as if gone
+    assert_equal 2, Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")).size
+    as(data.admin)
+    body = answer.(_upload_: ask['upload'])                                         # continue: no file sent again
     assert_equal 'is-success', body.dig('_message_', 'css_class')
     assert_match(/from the file/, data[:task].reload.name)
+    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")) # gone once imported
+    assert answer.(_upload_: ask['upload'])['_reupload_']                            # (once only)
+    # cancel: the file goes, nothing imported
+    ask = upload.call
+    answer.(_upload_: ask['upload'], _cancel_: '1')
+    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*"))
+    # unanswered for an hour: gone too (the client then sends the file again)
+    ask = upload.call
+    Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")).each { |f| File.utime(Time.now - 7200, Time.now - 7200, f) }
+    assert answer.(_upload_: ask['upload'])['_reupload_']
+    assert_equal 'is-success', (post_file = Tempfile.new([ 'e', '.json' ]); post_file.write(JSON.generate(seal(document))); post_file.close
+      post('/en/projects/deserialize_overwrite', params: { _confirmed_: '1', files: [ Rack::Test::UploadedFile.new(post_file.path, 'application/json') ] }); JSON.parse(response.body).dig('_message_', 'css_class'))
   end
 
   test "a required column made since the export is named: recreated records would fail" do

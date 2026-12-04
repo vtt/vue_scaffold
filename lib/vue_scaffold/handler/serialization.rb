@@ -25,6 +25,44 @@ module VueScaffold
 
       private
 
+      # Uploads waiting for a confirmation: in the gem's file cache directory
+      # (config.attachment_cache_path; shared by the app's servers, so the
+      # confirmation may reach any of them), else the app's tmp/. Each one
+      # belongs to the user and model it was uploaded for; it stays
+      # encrypted, as uploaded, and goes after the import, on cancel, or after
+      # PENDING_TTL.
+      def pending_upload_dir
+        base = VueScaffold::Attachments.cache_dir || Rails.root.join('tmp', 'cache')
+        base.join('imports').tap { |dir| FileUtils.mkdir_p(dir) }
+      end
+
+      def pending_upload_keep(file)
+        dir = pending_upload_dir
+        Dir.glob(dir.join('*')).each { |f| File.delete(f) if File.mtime(f) < Time.now - PENDING_TTL rescue nil } # (unanswered ones)
+        token = SecureRandom.hex(16)
+        source = file.respond_to?(:path) && file.path
+        source ? FileUtils.cp(source, dir.join("#{token}.json")) : File.binwrite(dir.join("#{token}.json"), file.read)
+        File.write(dir.join("#{token}.meta"), { 'user' => @user.try(:id).to_s, 'model' => @model.name }.to_json)
+        token
+      end
+
+      def pending_upload_read(token)
+        dir = pending_upload_dir
+        meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
+        return nil unless meta && meta['user'] == @user.try(:id).to_s && meta['model'] == @model.name # (someone else's, or another model's)
+        return nil if File.mtime(dir.join("#{token}.json")) < Time.now - PENDING_TTL
+        File.binread(dir.join("#{token}.json"))
+      rescue SystemCallError
+        nil
+      end
+
+      def pending_upload_delete(token)
+        dir = pending_upload_dir
+        meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
+        return unless meta && meta['user'] == @user.try(:id).to_s
+        [ "#{token}.json", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
+      end
+
       # the confirmation the client shows before importing a file whose
       # columns differ from this database's
       def serialization_schema_prompt(changes)
@@ -49,20 +87,38 @@ module VueScaffold
         respond(@json, :unprocessable_entity)
       end
 
+      PENDING_TTL = 3600 # seconds an upload waits for its confirmation
+
       def serialization_import(overwrite:)
-        file = Array(params['files']).first
-        return halt(:bad_request) unless file.respond_to?(:read)
-        data = file.read
+        # the answer to "the file's columns differ": cancel, or import the
+        # file kept on the server (it isn't uploaded twice)
+        token = params['_upload_'].to_s
+        if token.present?
+          return halt(:bad_request) unless token.match?(/\A\h{32}\z/)
+          return (pending_upload_delete(token); respond(@json, :ok)) if params['_cancel_'].present?
+          data = pending_upload_read(token)
+          return respond(@json.merge('_reupload_' => true), :ok) unless data # gone (expired, another server): the client sends it again
+          pending_upload_delete(token)
+          confirmed = true
+        else
+          file = Array(params['files']).first
+          return halt(:bad_request) unless file.respond_to?(:read)
+          data = file.read
+          confirmed = params['_confirmed_'].present?
+        end
         importer = VueScaffold::Serialization::Importer.new(@user, overwrite: overwrite) # (reads the file once for both)
-        # a schema changed since the export: say what that does, and import
-        # only once the user confirms (the same file, with _confirmed_)
-        unless params['_confirmed_'].present?
+        # a schema changed since the export: say what that does, keep the
+        # file, and import only once the user confirms
+        unless confirmed
           changes = begin
             importer.schema_changes(@model, data)
           rescue VueScaffold::Serialization::Error
             [] # (a file that can't be read: the import says why)
           end
-          return respond(@json.merge('_confirm_' => serialization_schema_prompt(changes)), :ok) if changes.any?
+          if changes.any?
+            prompt = serialization_schema_prompt(changes).merge('upload' => pending_upload_keep(file))
+            return respond(@json.merge('_confirm_' => prompt), :ok)
+          end
         end
         result = importer.import(@model, data, parent: @nesting_parent_record, association: @nesting_parent_association)
         if result.ok?

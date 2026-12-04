@@ -174,9 +174,9 @@ describe('VsContextMenu', () => {
     expect(form.has('none')).toBe(false)
   })
 
-  it('asks before an import the server says differs from the schema; continuing sends the same file, confirmed', async () => {
-    const ask = { label: 'Columns differ', text: '<ul><li>Tasks</li></ul>', button: 'Import anyway' }
-    const { wrapper, $http, $dialog } = setup([ { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import' } } ], [ { data: { _confirm_: ask } } ])
+  it('asks before an import the server says differs from the schema; continuing names the file the server kept (not sent twice)', async () => {
+    const ask = { label: 'Columns differ', text: '<ul><li>Tasks</li></ul>', button: 'Import anyway', upload: 'a'.repeat(32) }
+    const { wrapper, $http, $dialog } = setup([ { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import', params: { _nesting_: { parent: 'x' } } } } ], [ { data: { _confirm_: ask } } ])
     const input = wrapper.find('input[type=file]')
     Object.defineProperty(input.element, 'files', { value: [ new File([ '{}' ], 'projects.json') ] })
     await input.trigger('change')
@@ -187,17 +187,33 @@ describe('VsContextMenu', () => {
     await flushPromises()
     expect($http).toHaveBeenCalledTimes(2)
     const form = $http.mock.calls[1][0].data
+    expect([ form.get('_upload_'), form.has('files[]'), form.get('_nesting_') ]).toEqual([ 'a'.repeat(32), false, '{"parent":"x"}' ])
+  })
+
+  it('a file the server no longer has is sent again, confirmed', async () => {
+    const ask = { label: 'x', text: 'y', button: 'z', upload: 'b'.repeat(32) }
+    const { wrapper, $http, $dialog } = setup([ { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import' } } ], [ { data: { _confirm_: ask } }, { data: { _reupload_: true } } ])
+    const input = wrapper.find('input[type=file]')
+    Object.defineProperty(input.element, 'files', { value: [ new File([ '{}' ], 'projects.json') ] })
+    await input.trigger('change')
+    await flushPromises()
+    confirmYes($dialog)
+    await flushPromises()
+    expect($http).toHaveBeenCalledTimes(3)
+    const form = $http.mock.calls[2][0].data
     expect([ form.get('files[]').name, form.get('_confirmed_') ]).toEqual([ 'projects.json', '1' ])
   })
 
-  it('cancelling that question imports nothing', async () => {
-    const { wrapper, $http, $dialog } = setup([ { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import' } } ], [ { data: { _confirm_: { label: 'x', text: 'y', button: 'z' } } } ])
+  it('cancelling that question imports nothing, and the server drops the file it kept', async () => {
+    const { wrapper, $http, $dialog } = setup([ { label: 'Import', name: 'import', upload: true, action: { method: 'POST', url: '/en/projects/import' } } ], [ { data: { _confirm_: { label: 'x', text: 'y', button: 'z', upload: 'c'.repeat(32) } } } ])
     const input = wrapper.find('input[type=file]')
     Object.defineProperty(input.element, 'files', { value: [ new File([ '{}' ], 'projects.json') ] })
     await input.trigger('change')
     await flushPromises()
     confirmNo($dialog)
     await flushPromises()
-    expect($http).toHaveBeenCalledTimes(1)
+    expect($http).toHaveBeenCalledTimes(2)
+    const form = $http.mock.calls[1][0].data
+    expect([ form.get('_upload_'), form.get('_cancel_'), form.has('files[]') ]).toEqual([ 'c'.repeat(32), '1', false ])
   })
 })

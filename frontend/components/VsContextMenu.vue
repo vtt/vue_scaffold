@@ -109,32 +109,44 @@
         });
       },
       fileupload: function(item, e) {
-        let form_data = new FormData();
+        const form = (extra) => {
+          const form_data = new FormData();
+          // the action's parameters (the nesting: an import under a parent row lands there)
+          for (const [key, value] of Object.entries(Object.assign({}, item.action.params || {}, extra))) {
+            if (value === null || value === undefined) continue;
+            form_data.append(key, typeof value === 'object' ? JSON.stringify(value) : value);
+          }
+          return form_data;
+        };
+        const files = form();
         if (item.upload_multiple) {
-          for (var i = 0; i < e.target.files.length; i++) form_data.append('files[]', e.target.files[i]);
-        } else form_data.append('files[]', e.target.files[0]);
-        // the action's parameters (the nesting: an import under a parent row lands there)
-        for (const [key, value] of Object.entries(item.action.params || {})) {
-          if (value === null || value === undefined) continue;
-          form_data.append(key, typeof value === 'object' ? JSON.stringify(value) : value);
-        }
-        const send = () => this.$http({
+          for (var i = 0; i < e.target.files.length; i++) files.append('files[]', e.target.files[i]);
+        } else files.append('files[]', e.target.files[0]);
+        const send = (form_data) => this.$http({
           method: item.action.method || 'POST',
           url: item.action.url.replace(':id', item.action.id || 0),
           headers: { 'Content-Type': 'multipart/form-data', 'vs-id': this.vsid },
           data: form_data
         });
-        send().then((result) => {
+        send(files).then((result) => {
           this.$emit('close');
           // the server asks first (an import whose file differs from the
-          // schema): continuing sends the same file again, confirmed
+          // schema) and keeps the file: the answer names it (upload), so the
+          // file isn't sent twice; one the server no longer has (_reupload_)
+          // is sent again
           const ask = result && result.data && result.data._confirm_;
           if (!ask) return;
           this.$dialog.confirm(ask.label, ask.text, ask.button, this.$i18n.translate('scaffold', 'buttons.cancel', 'Cancel'), 'is-warning').then(([ee, f]) => {
-            form_data.set('_confirmed_', '1');
             this.$http.indicator = ee;
-            send().then((confirmed) => { f(confirmed) }).catch(() => { f() });
-          }).catch((reason) => { if (Array.isArray(reason) && reason[1]) reason[1]() });
+            send(form(ask.upload ? { _upload_: ask.upload } : {})).then((confirmed) => {
+              if (!(confirmed && confirmed.data && confirmed.data._reupload_) && ask.upload) return f(confirmed);
+              files.set('_confirmed_', '1');
+              send(files).then((again) => { f(again) }).catch(() => { f() });
+            }).catch(() => { f() });
+          }).catch((reason) => {
+            if (ask.upload) send(form({ _upload_: ask.upload, _cancel_: '1' })).catch(() => {}); // the server drops the file
+            if (Array.isArray(reason) && reason[1]) reason[1]();
+          });
         }).catch((error) => {}).finally(() => { e.target.value = ''; });
       },
       // An action with preview: true is first asked what it would do (the
