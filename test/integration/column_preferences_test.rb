@@ -35,6 +35,15 @@ class ColumnPreferencesTest < ScaffoldTestCase
     assert_equal({ 'column_order' => nil }, { 'column_order' => hide.body['_preferences_']['column_order'] })
   end
 
+  test "the recycle bin's Deleted at can be hidden too (the bin shares the list's preferences)" do
+    sign_in(data.admin)
+    result = hide('deleted_at', 'budget')
+    assert_equal({ 'hidden_columns' => %w[budget deleted_at] }, result.body['_preferences_'].transform_values(&:sort))
+    bin = scaffold(:get, '/en/projects/recycle_list').body['_scaffold_']
+    assert_includes bin['preferences']['hidden_columns'], 'deleted_at'
+    assert_includes bin.dig('config', 'list', 'columns'), 'deleted_at' # (the client hides it)
+  end
+
   test 'one column always stays' do
     sign_in(data.admin)
     columns = scaffold(:get, '/en/projects').body.dig('_scaffold_', 'config', 'list', 'columns')

@@ -168,6 +168,7 @@ module VueScaffold
               items: items,
               nesting: @nesting,
               pagination: @pagination,
+              preferences: scaffold_preferences, # (the list's: hidden columns, their order)
               searching: @searching,
               sorting: @sorting
             }

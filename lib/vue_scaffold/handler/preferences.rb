@@ -11,11 +11,13 @@ module VueScaffold
       def action_preferences
         return halt(:method_not_allowed) unless @verb == 'PUT'
         return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'read')
-        columns = filter_list_config['list']['columns'] # those this person sees
+        listed = filter_list_config['list']['columns'] # those this person sees
+        # the recycle bin shares them, and adds Deleted at (ignored by the list)
+        columns = @list_config.key?('recycle') && !listed.include?('deleted_at') ? listed + [ 'deleted_at' ] : listed
         preferences = scaffold_preferences
         if params.key?('hidden_columns')
           hidden = Array(params['hidden_columns']).map(&:to_s).uniq & columns
-          return halt(:bad_request) if hidden.size >= columns.size # one column stays
+          return halt(:bad_request) if (hidden & listed).size >= listed.size # one column of the list stays
           hidden.empty? ? preferences.delete('hidden_columns') : preferences['hidden_columns'] = hidden
         end
         if params.key?('column_order') # the order they dragged the columns into (none: the screen's)

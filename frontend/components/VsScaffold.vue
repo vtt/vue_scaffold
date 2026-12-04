@@ -15,7 +15,7 @@
         <div @dblclick.prevent.stop="" @contextmenu.stop="">
           <div class="field has-addons">
             <div v-if="'recycle' in scaffold.config" class="control">
-              <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin.visible }" class="button is-small fas fa-recycle"></button>
+              <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin_open }" class="button is-small fas fa-recycle"></button>
             </div>
             <div v-if="scaffold.config.search.text.length > 0" class="control has-icons-left has-icons-right vs-search-text">
               <input v-model="searching.text" @input="search_debounce" :placeholder="$i18n.translate('scaffold', 'texts.text_search', 'Text search')" type="text" class="input is-small">
@@ -204,9 +204,8 @@
           <button class="button" @click="searching.visible = false">{{ $i18n.translate('scaffold', 'buttons.close', 'Close') }}</button>
         </div>
       </div>
-      <div v-if="recyclebin.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-recyclebin vs-view">
-        <vs-scaffold @refresh="refresh(false)" @close="recyclebin.visible = false" :level="level + 1" :data="recyclebin.scaffold"></vs-scaffold>
-      </div>
+      <!-- the recycle bin, docked here (or popped out: a window, like a nested list) -->
+      <div v-if="recyclebin.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-recyclebin vs-view" :data-vs-nest="nest_cell(recyclebin_id)"></div>
     </div>
     <div class="vs-table-container">
       <table @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
@@ -310,7 +309,7 @@
     <template v-for="nest in nests" :key="nest.key">
       <vs-window :to="'[data-vs-nest=\'' + nest_cell(nest.item_id) + '\']'" :popped="nest.popped" :focus="nest.focus || 0" :restorable="nest_restorable(nest)" :context="nest.context" @popout="nest_popout(nest)" @restore="nest_restore(nest)" @close="nest_close(nest, $event)">
         <vs-panel v-if="nest.kind == 'panel'" @close="nest_close(nest)" :data="nest.data" :marks="marks" :vsid="vsid" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'"></vs-panel>
-        <vs-scaffold v-else @refresh="refresh" @close="nest_close(nest, $event)" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
+        <vs-scaffold v-else @refresh="nest.item_id == recyclebin_id ? refresh(false) : refresh()" @close="nest_close(nest, $event)" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
       </vs-window>
     </template>
     <vs-contextmenu v-if="contextmenu.visible" :data="contextmenu" :vsid="vsid" @close="contextmenu_close"></vs-contextmenu>
@@ -332,6 +331,7 @@
   // a nested panel's or list's identity, kept while it moves between its row and a window
   const nest_keys = new WeakMap();
   let nest_count = 0;
+  const RECYCLEBIN = '_recyclebin_' // the recycle bin's place among the nests (no row of the list)
   function nest_key(data) {
     const raw = toRaw(data);
     if (!nest_keys.has(raw)) nest_keys.set(raw, ++nest_count);
@@ -552,6 +552,11 @@
     },
     computed: {
       size_units: function() { return SIZE_UNITS },
+      // the recycle bin: a nest of its own (docked above the list, or a window)
+      recyclebin_id: function() { return RECYCLEBIN },
+      recyclebin_open: function() {
+        return this.recyclebin.visible || this.windows.some((w) => w.item_id == RECYCLEBIN);
+      },
       // file columns shown as their pictures (options.image): a picture, or
       // "no image", never a blank cell
       image_columns: function() {
@@ -572,6 +577,7 @@
         // record: the record this list is nested in.
         const list = [];
         if (this.panel) list.push({ key: nest_key(this.panel), kind: 'panel', data: this.panel, item_id: null, popped: false, context: this.parent_label });
+        if (this.recyclebin.visible && this.recyclebin.scaffold) list.push({ key: nest_key(this.recyclebin.scaffold), kind: 'scaffold', data: this.recyclebin.scaffold, item_id: this.recyclebin_id, popped: false, context: this.parent_label });
         for (const item of (this.scaffold && this.scaffold.items) || []) {
           if (item._panel_) list.push({ key: nest_key(item._panel_), kind: 'panel', data: item._panel_, item_id: item.id, popped: false, context: item._label_ });
           else if (item._scaffold_) list.push({ key: nest_key(item._scaffold_), kind: 'scaffold', data: item._scaffold_, item_id: item.id, popped: false, context: this.nest_context(item, 'scaffold') });
@@ -799,12 +805,13 @@
         return ((this.scaffold && this.scaffold.items) || []).find((i) => i.id == item_id);
       },
       nest_restorable: function(nest) {
-        return nest.item_id == null || !!this.nest_item(nest.item_id);
+        return nest.item_id == null || nest.item_id == RECYCLEBIN || !!this.nest_item(nest.item_id);
       },
       // into a window: the row can open another nested panel or list
       nest_popout: function(nest) {
         const item = this.nest_item(nest.item_id);
-        if (nest.item_id == null) this.panel = null;
+        if (nest.item_id == RECYCLEBIN) this.recyclebin.visible = false;
+        else if (nest.item_id == null) this.panel = null;
         else if (nest.kind == 'panel') item._panel_ = null;
         else item._scaffold_ = null;
         if (this.nest_window_focus(nest.kind, nest.item_id, nest.data)) return; // the same is in a window already: that one
@@ -813,13 +820,15 @@
       // back into its row, in place of what the row shows there now
       nest_restore: function(nest) {
         const item = this.nest_item(nest.item_id);
-        if (nest.item_id != null && !item) return;
+        if (nest.item_id != null && nest.item_id != RECYCLEBIN && !item) return;
         this.windows = this.windows.filter((w) => nest_key(w.data) != nest.key);
-        if (nest.item_id == null) this.panel = nest.data;
+        if (nest.item_id == RECYCLEBIN) { this.recyclebin.scaffold = nest.data; this.recyclebin.visible = true; }
+        else if (nest.item_id == null) this.panel = nest.data;
         else if (nest.kind == 'panel') { item._scaffold_ = null; item._panel_ = nest.data; }
         else { item._panel_ = null; item._scaffold_ = nest.data; }
       },
       nest_close: function(nest, e) {
+        if (nest.item_id == RECYCLEBIN) return this.recyclebin_close(); // (no row to recount)
         if (nest.popped) {
           this.windows = this.windows.filter((w) => nest_key(w.data) != nest.key);
           if (nest.kind == 'scaffold' && nest.item_id != null) this.nesting_close(nest.item_id, e, true); // the row's counts; what the row shows stays
@@ -921,18 +930,27 @@
           }).catch((error) => {});
         }
       },
+      // the recycle bin, like a nested list: in a window (config panel_popout)
+      // or docked above the list; again: closed (a window: brought to the front)
       toggle_recyclebin: function(e) {
         e.target.blur();
-        if (this.recyclebin.visible) this.recyclebin.visible = false;
-        else {
-          this.$http.indicator = e;
-          this.$http({ url: this.scaffold.config.route_path + '/recycle_list', params: { '_nesting_': this.scaffold.nesting }}).then((response) => {
-            if (response.data._scaffold_) {
-              this.recyclebin.scaffold  = { url: this.scaffold.config.route_path + '/recycle_list', prefetch: { scaffold: response.data._scaffold_, execjs: response.data._execjs_ } };
-              this.recyclebin.visible = true;
-            }
-          }).catch((error) => {});
-        }
+        if (this.recyclebin.visible) return this.recyclebin_close();
+        const open = this.windows.find((w) => w.item_id == RECYCLEBIN);
+        if (open) { open.focus = (open.focus || 0) + 1; return; }
+        this.$http.indicator = e;
+        this.$http({ url: this.scaffold.config.route_path + '/recycle_list', params: { '_nesting_': this.scaffold.nesting }}).then((response) => {
+          if (!response.data._scaffold_) return;
+          const data = { url: this.scaffold.config.route_path + '/recycle_list', prefetch: { scaffold: response.data._scaffold_, execjs: response.data._execjs_ } };
+          if (this.popout_default()) this.windows.push({ kind: 'scaffold', data: data, item_id: RECYCLEBIN, context: this.recyclebin_context() });
+          else { this.recyclebin.scaffold = data; this.recyclebin.visible = true; }
+        }).catch((error) => {});
+      },
+      recyclebin_context: function() {
+        return this.$i18n.translate('scaffold', 'texts.recyclebin', 'Recycle Bin') + ' (' + this.scaffold.config.label + ')';
+      },
+      recyclebin_close: function() {
+        this.recyclebin.visible = false;
+        this.windows = this.windows.filter((w) => w.item_id != RECYCLEBIN);
       },
       toggle_search: function(e) {
         e.target.blur();
@@ -941,7 +959,7 @@
       reset: function() {
         this.resetting = false;
         this.panel = null;
-        this.recyclebin.visible = false;
+        this.recyclebin_close();
         this.marks = {};
         this.search_reset();
         this.search_text_reset();
