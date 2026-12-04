@@ -223,6 +223,24 @@ class SerializationTest < ScaffoldTestCase
     assert signals.any? { |m| m['type'] == 'import' && m['state'] == 'running' && m['percent'].is_a?(Integer) } # progress, as it read the file
   end
 
+  test 'a dump with one bad chunk is refused whole: nothing is imported, not even the chunks before it' do
+    Task.insert_all((1..2500).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Bulk #{i}", created_at: Time.now, updated_at: Time.now } })
+    sign_in(data.admin)
+    lines = export_file("/en/projects/#{project.id}/serialize").lines # header, schema, 3 record chunks, end
+    VueScaffold::Audit.disable { Task.where(project_id: project.id).delete_all }
+    edited = lines.dup.tap { |l| l[4] = l[4].sub(/.{8}$/) { |tail| tail.reverse } }         # the third record chunk changed
+    moved = lines.dup.tap { |l| l[3], l[4] = l[4], l[3] }                                   # two chunks swapped
+    foreign = lines.dup.tap { |l| l[4] = export_file("/en/projects/#{data[:other_project].id}/serialize").lines[2] } # one from another file
+    cut = lines[0..-2]                                                                      # no end
+    { edited: edited, moved: moved, foreign: foreign, cut: cut }.each do |name, file|
+      body = import('/en/projects/deserialize', file.join)
+      assert_equal 'is-danger', body.dig('_message_', 'css_class'), name
+      assert_equal 0, Task.where(project_id: project.id).count, name                       # the chunks before it: rolled back too
+    end
+    assert_equal 'is-success', import('/en/projects/deserialize', lines.join).dig('_message_', 'css_class') # the dump as exported: whole
+    assert_equal 2501, Task.where(project_id: project.id).count
+  end
+
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do
     previous = VueScaffold.config.import_queue_adapter
     VueScaffold.config.import_queue_adapter = :async
