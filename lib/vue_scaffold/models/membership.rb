@@ -209,12 +209,14 @@ module VueScaffold::Models::Membership
 
   private
 
-  # Changes the user's authorization cache key so cached permissions are
+  # Changes the authorization cache key of the user (and of the one it was
+  # taken from, when the membership changed hands) so cached permissions are
   # rebuilt (update_all: update_columns is guarded by lock_version since
   # Rails 7.1 and silently skips stale objects).
   def update_user_and_authorization_cache_key
-    return unless VueScaffold::User.unscoped.where(id: user_id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP) > 0
-    VueScaffold::Live.permissions_changed(user_id)
+    user_ids = [ user_id, *previous_changes['user_id'] ].compact.uniq
+    return unless VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP) > 0
+    VueScaffold::Live.permissions_changed(user_ids)
   end
 
   # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).

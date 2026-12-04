@@ -17,7 +17,11 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
   periodically :close_if_idle, every: IDLE_CHECK_INTERVAL
 
   def subscribed
-    stream_for connection.current_user if connection.current_user # a visitor has no user stream
+    # a visitor has no user stream; rights that change drop the model streams
+    # the user may list no more (the client reloads, and watches again)
+    if connection.current_user
+      stream_for(connection.current_user, coder: ActiveSupport::JSON) { |message| user_signal(message) }
+    end
     stream_from VueScaffold::Live::SETTINGS_STREAM # client settings, for everyone
     @watched = []
     @origin = SecureRandom.hex(8)
@@ -25,11 +29,13 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
   end
 
   # Streams change signals for the given models, limited to models the user
-  # may list; models no longer given stop streaming.
+  # may list (as stored now; the one a site admin simulates, if any); models
+  # no longer given stop streaming.
   def watch(data)
     record = ActiveRecord::SessionStore::Session.find_by(id: connection.session_record.id)
     user = VueScaffold::Cable.authenticate(record) # nil: a visitor (public models)
     return connection.close(reason: 'unauthorized', reconnect: false) if record.nil? || (user.nil? && VueScaffold::Cable.signed_out?(record))
+    user = VueScaffold::User.simulation_target(user, record.data['simulated_user_id']) || user
     models = Array(data['models']).map { |name| name.to_s.safe_constantize }.select do |model|
       model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded? && model.list_authorized_for?(user)
     end.map(&:name).uniq
@@ -81,6 +87,11 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     Rails.error.report(error, handled: true, context: { path: data['path'], method: data['method'] })
     logger.error("#{error.class}: #{error.message}\n#{Array(error.backtrace).first(10).join("\n")}")
     transmit({ id: data['id'], status: 500, status_text: nil, json: nil, headers: {} })
+  end
+
+  def user_signal(message)
+    watch('models' => @watched) if message['type'] == 'permissions'
+    transmit message
   end
 
   def dispatcher

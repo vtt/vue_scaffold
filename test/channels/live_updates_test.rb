@@ -116,4 +116,22 @@ class LiveWatchTest < ActionCable::Channel::TestCase
     assert_has_stream VueScaffold::Live.stream_for_model('Project')
     assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('Task')
   end
+
+  test 'rights that change drop the model streams the user may list no more' do
+    connect_as(@data.member)
+    perform :watch, { 'models' => [ 'Task' ] }
+    assert_has_stream VueScaffold::Live.stream_for_model('Task')
+    @data[:membership].update!(enabled: false) # (signals { type: 'permissions' } on the user's stream)
+    subscription.send(:user_signal, { 'type' => 'permissions' })
+    assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('Task')
+    assert_equal 'permissions', transmissions.last['type'] # (passed on: the client reloads)
+  end
+
+  test 'a site admin simulating someone watches what that user may list' do
+    record = connect_as(@data.admin)
+    VueScaffold::Cable::SessionStore.new(record).merge!(simulated_user_id: @data.member.id)
+    perform :watch, { 'models' => [ 'Task', 'VueScaffold::Configuration' ] }
+    assert_has_stream VueScaffold::Live.stream_for_model('Task')
+    assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('VueScaffold::Configuration')
+  end
 end
