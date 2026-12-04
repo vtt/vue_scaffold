@@ -139,13 +139,19 @@ module VueScaffold
 
     # Whether `user` keeps preferences (theme, language, list layouts) in its
     # record: signed-in users but immutable ones (service accounts, which
-    # have none: the site's theme and language, layouts for the session).
+    # have no preferences: what they choose lasts for the session).
     def preferences_user?(user) = user.is_a?(VueScaffold::User) && !user.immutable
 
+    # A user's own choice of `name` ('theme', 'locale'): from their
+    # preferences, an immutable user's from the session.
+    def user_choice(user, name, session = nil)
+      return user.data.to_h.dig('preferences', name).to_s if preferences_user?(user)
+      user.is_a?(VueScaffold::User) && session ? session["vs_#{name}"].to_s : ''
+    end
+
     # A user's own color theme (their preference, when still offered), or nil.
-    def user_theme(user)
-      return nil unless preferences_user?(user)
-      name = user.try(:data).try(:dig, 'preferences', 'theme').to_s
+    def user_theme(user, session = nil)
+      name = user_choice(user, 'theme', session)
       config.themes.include?(name) ? name : nil
     end
 
@@ -159,14 +165,13 @@ module VueScaffold
     end
 
     # A user's own language (their preference, when still available), or nil.
-    def user_locale(user)
-      return nil unless preferences_user?(user)
-      code = user.try(:data).try(:dig, 'preferences', 'locale').to_s
+    def user_locale(user, session = nil)
+      code = user_choice(user, 'locale', session)
       I18n.available_locales.map(&:to_s).include?(code) ? code : nil
     end
 
     # The theme a page shows: the user's own, else the site's.
-    def theme_for(user) = user_theme(user) || site_theme
+    def theme_for(user, session = nil) = user_theme(user, session) || site_theme
 
     # A model class its name leads back to (a constant): not a class built at
     # runtime, which can't be addressed by name or marshaled into a cache.

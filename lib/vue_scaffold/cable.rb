@@ -193,7 +193,7 @@ module VueScaffold::Cable
       handler = VueScaffold::Handler.new(model: model, action: action, params: params, session: store,
                                          path: path.split('?').first, verb: verb, user: user, current_user: current_user)
       result = handler.prepare || handler.perform(action)
-      json = result.json && VueScaffold::ClientPayload.build(user: user, current_user: current_user,
+      json = result.json && VueScaffold::ClientPayload.build(user: user, current_user: current_user, session: store,
                                                              navbar_cache_key: navbar_cache_key, i18n_cache_key: i18n_cache_key).merge(result.json)
       headers = { 'vs-user' => user&.login.to_s, 'vs-env' => Rails.env.to_s, 'vs-locale' => I18n.locale.to_s,
                   'vs-session-login' => current_user&.login.to_s, 'vs-session-timeout' => VueScaffold::Security.timeout.to_i.to_s }

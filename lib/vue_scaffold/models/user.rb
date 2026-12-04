@@ -410,14 +410,10 @@ module VueScaffold::Models::User
     def action_theme
       user = @current_user || @user # the person signed in (@user is the one simulated, if any)
       return halt(:unauthorized) unless user
-      return halt(:forbidden) unless VueScaffold.preferences_user?(user) # an immutable user has no preferences
       name = params['name'].to_s
       return halt(:bad_request) unless name.empty? || VueScaffold.config.themes.include?(name)
-      data = (user.data || {}).deep_dup
-      preferences = (data['preferences'] ||= {})
-      name.empty? ? preferences.delete('theme') : preferences['theme'] = name
-      user.update_columns(data: data)
-      @json['_theme_'] = { 'user' => VueScaffold.user_theme(user), 'site' => VueScaffold.site_theme }
+      keep_choice(user, 'theme', name)
+      @json['_theme_'] = { 'user' => VueScaffold.user_theme(user, session), 'site' => VueScaffold.site_theme }
       respond(@json, :ok)
     end
 
@@ -427,13 +423,24 @@ module VueScaffold::Models::User
     def action_language
       user = @current_user || @user # the person signed in (@user is the one simulated, if any)
       return halt(:unauthorized) unless user
-      return halt(:forbidden) unless VueScaffold.preferences_user?(user) # an immutable user has no preferences
       code = params['code'].to_s
       return halt(:bad_request) unless I18n.available_locales.map(&:to_s).include?(code)
-      data = (user.data || {}).deep_dup
-      (data['preferences'] ||= {})['locale'] = code
-      user.update_columns(data: data)
+      keep_choice(user, 'locale', code)
       respond(@json.merge('_locale_' => code), :ok)
+    end
+
+    # Keeps a display choice ('theme', 'locale'; empty: none) in the user's
+    # preferences; an immutable user has none: in the session, for as long as
+    # it lasts (VueScaffold.user_choice).
+    def keep_choice(user, name, value)
+      if VueScaffold.preferences_user?(user)
+        data = (user.data || {}).deep_dup
+        preferences = (data['preferences'] ||= {})
+        value.empty? ? preferences.delete(name) : preferences[name] = value
+        user.update_columns(data: data)
+      else
+        session["vs_#{name}"] = value.presence
+      end
     end
 
     def action_profile

@@ -30,7 +30,7 @@ module VueScaffold::ClientPayload
     { label: I18n.t('scaffold.texts.language', default: 'Language'), icon: 'fa-language', enabled: true, display: 0, nohistory: true, url: nil, items: items }
   end
 
-  def build(user:, current_user:, navbar_cache_key: nil, i18n_cache_key: nil)
+  def build(user:, current_user:, session: nil, navbar_cache_key: nil, i18n_cache_key: nil)
     json = {}
     version = VueScaffold.config.cache_version.call
     navbar_key = "#{I18n.locale}/#{version}/#{user.try(:login)}/#{user == current_user}/#{user.try(:authorization_cache_key)}/#{VueScaffold::Menu.unscoped.pluck(Arel.sql("count(*),max(updated_at)")).first.map(&:to_i).join('/')}"
@@ -39,16 +39,16 @@ module VueScaffold::ClientPayload
         # a visitor: the profile answers 401, which opens the login dialog
         { label: I18n.t('security.actions.login'), icon: 'fa-sign-in-alt', enabled: true, display: 0, nohistory: true, url: VueScaffold::User.vs_collection_path('profile') }
       else
-        # an immutable user: no profile, theme or language (it has no preferences), only signing out
-        own = VueScaffold.preferences_user?(user)
-        { label: user.try(:name), icon: (user == current_user ? 'fa-user-cog' : 'fa-user-ninja'), enabled: true, display: 0, nohistory: true, url: (VueScaffold::User.vs_collection_path('profile') if own),
-          items: [ (theme_menu if own), (language_menu if own), { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ].compact }
+        # an immutable user: its name, opening no profile (no access to its record)
+        profile = VueScaffold::User.vs_collection_path('profile') unless user.immutable
+        { label: user.try(:name), icon: (user == current_user ? 'fa-user-cog' : 'fa-user-ninja'), enabled: true, display: 0, nohistory: true, url: profile,
+          items: [ theme_menu, language_menu, { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ].compact }
       end
       { cache_key: navbar_key, start: VueScaffold::Menu.generate(user, VueScaffold::Menu.unscoped.where(enabled: true).to_a)[0] + [ profile_menu ],
         help: !!user.try(:site_permission?, 'help') } # the Help button: the help permission
     end unless navbar_key == navbar_cache_key
     # the theme the page shows (not cached: it follows the user's choice and the site setting)
-    json['_navbar_'] = json['_navbar_'].merge(theme: { user: VueScaffold.user_theme(current_user), site: VueScaffold.site_theme }) if json['_navbar_']
+    json['_navbar_'] = json['_navbar_'].merge(theme: { user: VueScaffold.user_theme(current_user, session), site: VueScaffold.site_theme }) if json['_navbar_']
     i18n_key = "#{I18n.locale}/#{version}"
     json['_i18n_'] = VueScaffold.cache_fetch("scaffold_i18n", i18n_key) do
       scaffold_translations = I18n.t('scaffold', locale: 'en')

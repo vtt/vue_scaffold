@@ -51,8 +51,9 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   groups; only site admins put them in groups. In their groups they hold
   what the groups grant, like any user, but they have no access to the
   platform's own screens (Users, their own record included, so no profile;
-  Groups, Memberships, Permissions, Sessions) and no preferences: the
-  site's theme and language, list layouts kept only for the session. They
+  Groups, Memberships, Permissions, Sessions): the navbar shows their name,
+  which opens no profile. They have no preferences: the theme, language and
+  list layouts they choose last only for the session. They
   can't reset their password, and their sessions never time out, expire
   or lock. Wrong passwords never lock their account either (an attacker
   could lock a kiosk out): they count against the IP address that typed

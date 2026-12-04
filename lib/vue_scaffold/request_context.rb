@@ -73,7 +73,7 @@ module VueScaffold::RequestContext
     default_locale = nil
     locale = params[:locale].to_s
     # no locale in the path: the signed-in user's own language, else the browser's
-    locale = VueScaffold.user_locale(current_user).to_s if locale.empty?
+    locale = VueScaffold.user_locale(current_user, session).to_s if locale.empty?
     if locale.length == 0
       default_locale = I18n.default_locale.to_s
       langs = request.env['HTTP_ACCEPT_LANGUAGE'].to_s.split(',').map do |lang|

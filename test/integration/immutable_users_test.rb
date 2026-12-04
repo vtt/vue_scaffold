@@ -109,25 +109,30 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal 200, response.status # the account itself: never locked
   end
 
-  test "an immutable user has no profile, no preferences in its record, and none of the platform's screens" do
+  test "an immutable user has no profile, nor preferences in its record, and none of the platform's screens" do
     sign_in(@kiosk)
     assert_equal 403, scaffold(:get, '/en/users/profile').status
-    assert_equal 403, scaffold(:get, '/en/users/theme', { name: '' }).status
-    assert_equal 403, scaffold(:get, '/en/users/language', { code: 'en' }).status
     VueScaffold.config.cache.clear
     profile = scaffold(:get, '/en/projects').body.dig('_navbar_', 'start').last
     assert_equal 'Kiosk', profile['label']                                        # its own name
     assert_nil profile['url']                                                     # which opens no profile
-    assert_equal [ 'fa-sign-out-alt' ], profile['items'].map { |i| i['icon'] }   # only signing out
+    assert_equal %w[fa-palette fa-sign-out-alt], profile['items'].map { |i| i['icon'] } # a theme to choose, signing out (one language here)
     %w[users groups memberships permissions sessions].each do |path|
       result = scaffold(:get, "/en/#{path}")
       assert(result.status != 200 || items(result).empty?, "an immutable user sees no #{path}")
     end
-    # list layouts: kept for the session, never in its record
+    # a theme, a language and list layouts are kept for the session, never in its record
+    theme = VueScaffold.config.themes.last
+    assert_equal theme, scaffold(:get, '/en/users/theme', { name: theme }).body.dig('_theme_', 'user')
+    assert_equal theme, scaffold(:get, '/en/projects').body.dig('_navbar_', 'theme', 'user')
+    assert_equal 200, scaffold(:get, '/en/users/language', { code: 'en' }).status
     assert_equal 200, scaffold(:put, '/en/projects/preferences', { hidden_columns: [ 'description' ] }).status
     assert_nil @kiosk.reload.data.to_h['preferences']
-    @kiosk.update_columns(data: { 'preferences' => { 'theme' => VueScaffold.config.themes.last, 'locale' => 'en' } })
+    @kiosk.update_columns(data: { 'preferences' => { 'theme' => theme, 'locale' => 'en' } }) # (were there any: ignored)
     assert_nil VueScaffold.user_theme(@kiosk)
     assert_nil VueScaffold.user_locale(@kiosk)
+    reset!
+    sign_in(@kiosk) # a new session: the site's again
+    assert_nil scaffold(:get, '/en/projects').body.dig('_navbar_', 'theme', 'user')
   end
 end

@@ -7,7 +7,7 @@ module VueScaffold::ViewHelper
   # else the site's (site_theme).
   def vue_scaffold_theme
     user = controller.respond_to?(:current_user, true) ? controller.send(:current_user) : nil
-    VueScaffold.theme_for(user)
+    VueScaffold.theme_for(user, session)
   end
 
   def vue_scaffold_meta_tags
