@@ -81,6 +81,12 @@ module VueScaffold
     # (VueScaffold::AttachmentCacheCleanupJob, daily); a file downloaded later
     # is written again. 90 by default.
     attr_accessor :attachment_cache_days
+    # The Active Job adapter imports run on (VueScaffold::ImportJob). :async
+    # by default: a thread in the web process, nothing to set up (an import
+    # stopped by a restart rolls back whole). nil: the app's own adapter
+    # (Solid Queue, Sidekiq, ...; its workers must reach the file cache
+    # directory, attachment_cache_path, where uploads wait).
+    attr_accessor :import_queue_adapter
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
     # (docs/authentication.md: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
@@ -135,6 +141,7 @@ module VueScaffold
       @attachment_max_size = 10 * 1024 * 1024
       @attachment_cache_path = :default
       @attachment_cache_days = 90
+      @import_queue_adapter = :async
       @mount_path = '/admin'
       @cable_path = nil
     end

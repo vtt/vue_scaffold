@@ -1,19 +1,29 @@
 require 'zlib'
 
-# Backup and restore of records with everything below them (format version 3), for
+# Backup and restore of records with everything below them (format version 4), for
 # moving data between databases. Driven by the built-in actions Export
 # (permission "serialize") and Import (permission "deserialize"); see
 # VueScaffold::Serializable for the model API.
 #
-#   {
-#     "format": "vue_scaffold", "version": 3, "model": "Project",
-#     "exported_at": "...", "exported_by": "admin", "count": 1, "encrypted": true, "salt": "...",
-#     "records": "...encrypted..."   # decrypted: [
-#       { "id": "...", "name": "Apollo", ...every column...,
-#         "owner_id": { "_ref_": "User", "id": "...", "key": { "login": "alice" } },
-#         "_children_": { "tasks": [ { ...a task, with its own _children_... } ] } }
-#     ]
-#   }
+# A file is lines, read and written one at a time, whatever its size:
+#
+#   {"format":"vue_scaffold","version":4,"model":"Project","file":"<id>","salt":"...",
+#    "exported_at":"...","exported_by":"admin","encrypted":true,"compression":"deflate"}
+#   <chunk 0>   { "schema": { "Project": { "columns": [...], "associations": [...] }, "Task": {...} } }
+#   <chunk 1>   { "records": [ ...up to CHUNK_SIZE records... ] }
+#   ...
+#   <chunk n>   { "end": { "chunks": n - 1, "records": 123456 } }
+#
+# Every chunk is deflated, then encrypted and signed (AES-256-GCM, a key
+# derived from the serialization_encryption_key setting with PBKDF2 and the
+# file's salt, its own IV), with the file id and its number bound in: a
+# chunk can't be read, changed, moved or taken from another file without
+# the key, and a file cut short has no end. Records are flat, parents before
+# their children:
+#
+#   { "_model": "Project", "id": "...", "name": "Apollo", ...every column...,
+#     "owner_id": { "_ref_": "User", "id": "...", "key": { "login": "alice" } } }
+#   { "_model": "Task", "_parent": { "model": "Project", "id": "...", "association": "tasks" }, ... }
 #
 # - Columns are kept as they are, ids and timestamps included, except
 #   lock_version, authorization_cache_key and the model's
@@ -35,18 +45,24 @@ require 'zlib'
 #   with it for everyone. An import checks
 #   "deserialize" on the file's records only, then restores their trees at
 #   raw speed (no grants, validations or cleaning per child).
-# - "records" is always encrypted with the configuration setting
-#   serialization_encryption_key (AES-256-GCM, key derived with PBKDF2 and a
-#   per-file salt; the rest stays readable). An empty key is replaced by a
-#   random one at startup; a key shorter than 32 characters (or none) stops
-#   every export and import, and can't be saved. Imports take encrypted
-#   files only: a file can't be read for its secrets (password digests,
-#   tokens) or forged (notes' authors, ids) without the key.
+# - The chunks are always encrypted with the configuration setting
+#   serialization_encryption_key (the header stays readable). An empty key
+#   is replaced by a random one at startup; a key shorter than 32
+#   characters (or none) stops every export and import, and can't be saved.
+#   Imports take encrypted files only: a file can't be read for its secrets
+#   (password digests, tokens) or forged (notes' authors, ids) without the
+#   key.
+# - Export streams the file while it reads the database; an import runs as
+#   a background job (VueScaffold::ImportJob) reading the uploaded file from
+#   disk, its progress and result sent to the user's socket. Memory holds a
+#   chunk at a time.
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
-  VERSION = 3
+  VERSION = 4
+  CHUNK_SIZE = 1000 # records per chunk
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
   SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze
+  ENTRY_KEYS = %w[_model _parent].freeze
 
   class Error < StandardError; end
   # stops a restore at its first problem (everything is rolled back)
@@ -57,6 +73,9 @@ module VueScaffold::Serialization
   def admin?(user) = user.respond_to?(:admin?) && user.admin?
 
   def skip_columns(model) = SKIP_COLUMNS + Array(model.try(:serialization_skip_columns)).map(&:to_s)
+
+  # the columns an export writes for a model
+  def exported_columns(model) = model.column_names - skip_columns(model)
 
   # Associations whose records are exported with a record.
   def child_associations(model)
@@ -69,8 +88,6 @@ module VueScaffold::Serialization
     end
   end
 
-  # Unique columns (other than the primary key) identifying `record` in
-  # another database, or nil.
   # A model's unique columns (each index's, without the primary key), read
   # from the database once per model (cleared with the configs).
   def unique_indexes(model)
@@ -83,6 +100,8 @@ module VueScaffold::Serialization
     end
   end
 
+  # Unique columns (other than the primary key) identifying `record` in
+  # another database, or nil.
   def unique_key(record)
     return nil unless record
     model = record.class
@@ -123,29 +142,115 @@ module VueScaffold::Serialization
   # validated or cleaned again (VueScaffold::SafeHtml).
   def importing? = Thread.current[:vs_importing] == true
 
-  def encryptor(key, salt)
-    secret = ActiveSupport::KeyGenerator.new(key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt, 32)
-    ActiveSupport::MessageEncryptor.new(secret, cipher: 'aes-256-gcm')
+  # the file's chunk key: the setting's key stretched with the file's salt
+  def chunk_key(salt) = ActiveSupport::KeyGenerator.new(encryption_key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt.to_s, 32)
+
+  # A chunk as a line: its payload deflated, encrypted and signed with the
+  # file id and its number bound in (moved or taken from another file, it
+  # fails to open).
+  def seal_chunk(key, file_id, index, payload)
+    cipher = OpenSSL::Cipher.new('aes-256-gcm').encrypt
+    cipher.key = key
+    iv = cipher.random_iv
+    cipher.auth_data = "#{file_id}:#{index}"
+    body = cipher.update(Zlib::Deflate.deflate(payload.to_json)) + cipher.final
+    Base64.strict_encode64(iv + body + cipher.auth_tag)
+  end
+
+  def open_chunk(key, file_id, index, line)
+    raw = Base64.strict_decode64(line.to_s.strip)
+    raise ArgumentError if raw.bytesize < 28
+    cipher = OpenSSL::Cipher.new('aes-256-gcm').decrypt
+    cipher.key = key
+    cipher.iv = raw.byteslice(0, 12)
+    cipher.auth_tag = raw.byteslice(-16, 16)
+    cipher.auth_data = "#{file_id}:#{index}"
+    JSON.parse(Zlib::Inflate.inflate(cipher.update(raw.byteslice(12, raw.bytesize - 28)) + cipher.final))
+  rescue ArgumentError, OpenSSL::Cipher::CipherError, Zlib::Error, JSON::ParserError
+    raise Error, I18n.t('serialization.encryption_mismatch')
   end
 
   class Exporter
     def initialize(user)
       @user = user
-      @seen = Set.new
     end
 
-    # JSON text of the records of `scope` the user may serialize.
-    def export(model, scope)
+    # The file, line by line (yields each with its newline), as it reads the
+    # records of `scope` the user may serialize, each with its tree.
+    def each_line(model, scope)
       raise ArgumentError, "#{scope.klass} records can't be exported as #{model}" unless scope.klass <= model || model <= scope.klass
-      records = authorized(model, scope).to_a.filter_map { |record| record_hash(record) }
-      document = { 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'exported_at' => Time.now.utc.iso8601,
-                   'exported_by' => @user.try(:login), 'count' => records.size }
       salt = SecureRandom.hex(16)
-      document.merge!('encrypted' => true, 'salt' => salt, 'records' => VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, salt).encrypt_and_sign(records.to_json))
-      JSON.pretty_generate(document)
+      @file_id = SecureRandom.hex(16)
+      @key = VueScaffold::Serialization.chunk_key(salt)
+      @out = ->(line) { yield "#{line}\n" }
+      @buffer = []
+      @index = 0
+      @records = 0
+      @references = {}
+      @out.({ 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'file' => @file_id, 'salt' => salt, 'exported_at' => Time.now.utc.iso8601,
+              'exported_by' => @user.try(:login), 'encrypted' => true, 'compression' => 'deflate' }.to_json)
+      chunk('schema' => schema(model))
+      each_record(authorized(model, scope)) { |record| emit(record, nil, []) }
+      flush
+      chunk('end' => { 'chunks' => @index - 1, 'records' => @records })
+    end
+
+    # the whole file as a string (small exports, tests)
+    def export(model, scope)
+      out = +''
+      each_line(model, scope) { |line| out << line }
+      out
     end
 
     private
+
+    def chunk(payload)
+      @out.(VueScaffold::Serialization.seal_chunk(@key, @file_id, @index, payload))
+      @index += 1
+    end
+
+    def flush
+      return if @buffer.empty?
+      chunk('records' => @buffer)
+      @buffer = []
+    end
+
+    def each_record(scope, &block)
+      return scope.each(&block) if scope.is_a?(Array)
+      scope.find_each(batch_size: CHUNK_SIZE, &block)
+    end
+
+    # the columns and associations of every model the tree may hold
+    def schema(model, result = {})
+      return result if result.key?(model.name)
+      result[model.name] = { 'columns' => VueScaffold::Serialization.exported_columns(model), 'associations' => [] }
+      VueScaffold::Serialization.child_associations(model).each do |assoc|
+        next unless child_model_allowed?(assoc.klass)
+        result[model.name]['associations'] << assoc.name.to_s
+        schema(assoc.klass, result)
+      end
+      result
+    end
+
+    # a record, then its tree (each record once on its own branch: a cycle stops)
+    def emit(record, parent, path)
+      here = [ record.class.name, record.id ]
+      return if path.include?(here)
+      entry = record_hash(record)
+      entry['_model'] = record.class.name
+      entry['_parent'] = parent if parent
+      @buffer << entry
+      @records += 1
+      flush if @buffer.size >= CHUNK_SIZE
+      model = record.class
+      VueScaffold::Serialization.child_associations(model).each do |assoc|
+        next unless child_model_allowed?(assoc.klass)
+        scope = assoc.klass.unscoped.where(assoc.foreign_key => record[assoc.active_record_primary_key])
+        scope = scope.where(assoc.type => model.polymorphic_name) if assoc.type
+        link = { 'model' => model.name, 'id' => record.id, 'association' => assoc.name.to_s }
+        each_record(scope) { |child| emit(child, link, path + [ here ]) } # the whole tree (the root was authorized)
+      end
+    end
 
     # the models outside the permission framework (VueScaffold::
     # NON_PERMISSIBLES: users, groups, memberships, permissions, notes, ...)
@@ -173,16 +278,16 @@ module VueScaffold::Serialization
     end
 
     # a belongs_to value: the target's model, id and unique key (each target
-    # read once per export: a project's 1000 tasks name it once)
+    # read once, for the last 10,000 named: a project's tasks name it once)
     def reference(target_class, id)
-      (@references ||= {})[[ target_class.name, id ]] ||= begin
+      @references.clear if @references.size > 10_000
+      @references[[ target_class.name, id ]] ||= begin
         target = target_class.unscoped.find_by(target_class.primary_key => id)
         { '_ref_' => target_class.name, 'id' => id, 'key' => VueScaffold::Serialization.unique_key(target) }.compact
       end
     end
 
     def record_hash(record)
-      return nil unless @seen.add?([ record.class.name, record.id ]) # each record once (trees, cycles)
       model = record.class
       skip = VueScaffold::Serialization.skip_columns(model)
       hash = record.attributes.except(*skip).to_h { |column, value| [ column, VueScaffold::Attachments.json_value(model, column, value) ] }
@@ -196,16 +301,6 @@ module VueScaffold::Serialization
         next unless target_class
         hash[fk] = reference(target_class, hash[fk])
       end
-      children = {}
-      VueScaffold::Serialization.child_associations(model).each do |assoc|
-        next unless child_model_allowed?(assoc.klass)
-        scope = assoc.klass.unscoped.where(assoc.foreign_key => record[assoc.active_record_primary_key])
-        scope = scope.where(assoc.type => model.polymorphic_name) if assoc.type
-        scope = scope.order(:created_at) if assoc.klass.column_names.include?('created_at')
-        list = scope.to_a.filter_map { |child| record_hash(child) } # the whole tree (the root was authorized)
-        children[assoc.name.to_s] = list if list.any?
-      end
-      hash['_children_'] = children if children.any?
       hash
     end
   end
@@ -216,70 +311,74 @@ module VueScaffold::Serialization
       def total = counts.values.sum { |c| c[:created] + c[:updated] }
     end
 
-    def initialize(user, overwrite: false)
+    # progress: called after each chunk with (fraction read 0..1, records so far)
+    def initialize(user, overwrite: false, progress: nil)
       @user = user
       @overwrite = overwrite
+      @progress = progress
     end
 
     # How the file's columns differ from this database's, before anything is
-    # restored: [{ model:, added:, removed:, required: }] per model with
-    # records in the file (empty: they match). added: columns made since the
-    # export (existing rows keep their value, new ones get the default);
-    # removed: columns in the file this database no longer has (their values
+    # restored (it reads the file's header and schema only): [{ model:,
+    # added:, removed:, required: }] per model of the file's tree (empty:
+    # they match). added: columns made since the export (existing rows keep
+    # their value, new ones get the default); removed: columns (and
+    # associations) in the file this database no longer has (their values
     # are dropped); required: added ones that are NOT NULL without a default
-    # (a recreated record fails). An association the model no longer has is
-    # reported as removed too (the import fails on it).
-    def schema_changes(model, data)
-      seen = Hash.new { |h, k| h[k] = Set.new }
-      walk = lambda do |klass, list|
-        Array(list).each do |hash|
-          next unless hash.is_a?(Hash)
-          seen[klass].merge(hash.keys - [ '_children_' ])
-          (hash['_children_'] || {}).each do |name, children|
-            assoc = klass.reflect_on_association(name.to_sym)
-            assoc ? walk.(assoc.klass, children) : seen[klass] << "#{name} (#{I18n.t('serialization.association')})"
+    # (a recreated record fails). source: the file's path, an IO, or its text.
+    def schema_changes(model, source)
+      reader(source) do |lines|
+        header(lines, model)
+        schema = next_chunk(lines)['schema']
+        raise Error, I18n.t('serialization.json_invalid') unless schema.is_a?(Hash)
+        schema.filter_map do |name, info|
+          klass = name.safe_constantize
+          next { model: name, added: [], removed: [ I18n.t('serialization.association') ], required: [] } unless klass.is_a?(Class) && klass < ActiveRecord::Base
+          columns = Array(info['columns'])
+          added = VueScaffold::Serialization.exported_columns(klass) - columns
+          removed = columns - klass.column_names
+          removed += Array(info['associations']).reject { |a| klass.reflect_on_association(a.to_sym) }.map { |a| "#{a} (#{I18n.t('serialization.association')})" }
+          next if added.empty? && removed.empty?
+          required = added.select do |column_name|
+            column = klass.columns_hash[column_name]
+            !column.null && column.default.nil? && column.default_function.nil? && column_name != klass.primary_key
           end
+          { model: klass, added: added, removed: removed, required: required }
         end
-      end
-      walk.(model, read(model, data))
-      seen.filter_map do |klass, keys|
-        expected = klass.column_names - VueScaffold::Serialization.skip_columns(klass)
-        added = expected - keys.to_a
-        removed = keys.to_a - klass.column_names - [ VueScaffold::Auditable::COLUMN ]
-        next if added.empty? && removed.empty?
-        required = added.select do |name|
-          column = klass.columns_hash[name]
-          !column.null && column.default.nil? && column.default_function.nil? && name != klass.primary_key
-        end
-        { model: klass, added: added, removed: removed, required: required }
       end
     end
 
-    # Restores the records of a document into `model` (under `parent`, through
-    # its has_many `association`, when given). All or nothing.
-    def import(model, data, parent: nil, association: nil)
+    # Restores the records of a file into `model` (under `parent`, through its
+    # has_many `association`, when given). All or nothing. source: the
+    # file's path, an IO, or its text.
+    def import(model, source, parent: nil, association: nil)
+      @model = model
       @counts = Hash.new { |h, k| h[k] = { created: 0, updated: 0, skipped: 0 } }
       @errors = []
-      @imported = {} # [model name, id in the file] => id here
-      records = read(model, data)
-      link = {}
+      @remapped = {}  # [model name, id in the file] => id here, when they differ
+      @parents = {}   # [model name, id here, column] => a parent's key column (associations on another primary key)
+      @link = {}
       if parent && association
-        link[association.foreign_key.to_s] = parent[association.active_record_primary_key]
-        link[association.type.to_s] = parent.class.polymorphic_name if association.type
+        @link[association.foreign_key.to_s] = parent[association.active_record_primary_key]
+        @link[association.type.to_s] = parent.class.polymorphic_name if association.type
       end
       begin
-        # a savepoint when called inside a transaction: only the restore is undone
-        ActiveRecord::Base.transaction(requires_new: true) do
-          ActiveRecord::Base.no_touching do
-            VueScaffold::Audit.set(message: 'import') if defined?(VueScaffold::Audit) && VueScaffold::Audit.respond_to?(:set)
-            # the file's records with the import permission (WriteGuard); the
-            # trees below them as exported (import_record)
-            VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
-              importing = Thread.current[:vs_importing]
-              Thread.current[:vs_importing] = true
-              records.each { |hash| import_record(model, hash, link, root: true) }
-            ensure
-              Thread.current[:vs_importing] = importing
+        reader(source) do |lines|
+          header(lines, model)
+          next_chunk(lines) # (the schema: compared before, schema_changes)
+          # a savepoint when called inside a transaction: only the restore is undone
+          ActiveRecord::Base.transaction(requires_new: true) do
+            ActiveRecord::Base.no_touching do
+              VueScaffold::Audit.set(message: 'import') if defined?(VueScaffold::Audit) && VueScaffold::Audit.respond_to?(:set)
+              # the file's records with the import permission (WriteGuard); the
+              # trees below them as exported (import_entry)
+              VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
+                importing = Thread.current[:vs_importing]
+                Thread.current[:vs_importing] = true
+                restore(lines)
+              ensure
+                Thread.current[:vs_importing] = importing
+              end
             end
           end
         end
@@ -289,43 +388,110 @@ module VueScaffold::Serialization
       end
       Result.new(counts: @counts, errors: @errors)
     rescue Error => e
-      Result.new(counts: @counts || {}, errors: [ e.message ])
+      Result.new(counts: {}, errors: [ e.message ])
     end
 
     private
 
-    # (the records of a file read once per importer: checking its schema,
-    # then importing it, decrypts and parses it once)
-    def read(model, data)
-      return @read[1] if @read && @read[0].equal?(data)
-      @read = [ data, read!(model, data) ]
-      @read[1]
+    # The file's lines (gzipped files too), with how far it has been read.
+    def reader(source)
+      io = case source
+           when Pathname then File.open(source, 'rb')
+           when String then (source.include?("\n") || source.start_with?('{', "\x1F\x8B".b) ? StringIO.new(source.b) : File.open(source, 'rb'))
+           else source
+           end
+      size = (io.respond_to?(:size) && io.size) || 0
+      raw = io
+      gzip = io.read(2) == "\x1F\x8B".b
+      io.rewind
+      io = Zlib::GzipReader.new(io) if gzip
+      @index = 0
+      @size = size
+      @raw = raw
+      yield io.each_line
+    rescue Errno::ENOENT
+      raise Error, I18n.t('serialization.json_invalid')
+    ensure
+      io.close if io.respond_to?(:close) && !source.is_a?(IO) && !source.is_a?(StringIO) rescue nil
     end
 
-    def read!(model, data)
-      data = data.to_s.b
-      data = Zlib.gunzip(data) if data.start_with?("\x1F\x8B".b)
-      document = JSON.parse(data.force_encoding('UTF-8')) rescue raise(Error, I18n.t('serialization.json_invalid'))
+    def header(lines, model)
+      line = (lines.next rescue nil)
+      document = (JSON.parse(line.to_s) rescue nil)
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
       raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
       raise Error, I18n.t('serialization.model_mismatch', model: model.model_name.human) unless document['model'] == model.name
       # encrypted files only: one written by hand (or changed) is refused
-      raise Error, I18n.t('serialization.not_encrypted') unless document['encrypted'] == true && document['records'].is_a?(String)
-      begin
-        records = JSON.parse(VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, document['salt'].to_s).decrypt_and_verify(document['records']))
-      rescue ActiveSupport::MessageEncryptor::InvalidMessage, ActiveSupport::MessageVerifier::InvalidSignature, JSON::ParserError
-        raise Error, I18n.t('serialization.encryption_mismatch')
+      raise Error, I18n.t('serialization.not_encrypted') unless document['encrypted'] == true && document['file'].to_s.match?(/\A\h{32}\z/)
+      @file_id = document['file']
+      @key = VueScaffold::Serialization.chunk_key(document['salt'])
+    end
+
+    # the next chunk, opened (nil at the end of the file)
+    def next_chunk(lines)
+      line = lines.next
+      payload = VueScaffold::Serialization.open_chunk(@key, @file_id, @index, line)
+      @index += 1
+      payload
+    rescue StopIteration
+      nil
+    end
+
+    def restore(lines)
+      records = 0
+      loop do
+        payload = next_chunk(lines)
+        raise Error, I18n.t('serialization.truncated') unless payload.is_a?(Hash) # no end: cut short
+        if payload.key?('end')
+          ending = payload['end']
+          raise Error, I18n.t('serialization.truncated') unless ending.is_a?(Hash) && ending['records'] == records && ending['chunks'] == @index - 2
+          raise Error, I18n.t('serialization.truncated') unless next_chunk(lines).nil? # (nothing after the end)
+          break
+        end
+        Array(payload['records']).each { |entry| import_entry(entry); records += 1 }
+        @progress&.call(@size.to_i > 0 && @raw.respond_to?(:pos) ? [ @raw.pos.to_f / @size, 1.0 ].min : 0.0, records)
       end
-      raise Error, I18n.t('serialization.json_invalid') unless records.is_a?(Array)
-      records
+    end
+
+    # A record of the file: a root (no _parent: its grants are checked) or a
+    # child, landing under the record it is nested in.
+    def import_entry(entry)
+      raise Error, I18n.t('serialization.json_invalid') unless entry.is_a?(Hash)
+      parent = entry['_parent']
+      if parent
+        parent_model = parent['model'].to_s.safe_constantize
+        assoc = parent_model.respond_to?(:reflect_on_association) && parent_model.reflect_on_association(parent['association'].to_s.to_sym)
+        error(parent_model || @model, entry, I18n.t('serialization.unknown_association', name: parent['association'])) unless assoc
+        model = entry_model(entry, assoc.klass)
+        link = { assoc.foreign_key.to_s => parent_key(parent_model, parent['id'], assoc.active_record_primary_key) }
+        link[assoc.type.to_s] = parent_model.polymorphic_name if assoc.type
+        import_record(model, entry, link)
+      else
+        import_record(entry_model(entry, @model), entry, @link, root: true)
+      end
+    end
+
+    # the entry's model: the expected one, or one of its subclasses (STI)
+    def entry_model(entry, expected)
+      model = entry['_model'].to_s.safe_constantize
+      return model if model.is_a?(Class) && model <= expected
+      error(expected, entry, I18n.t('serialization.unknown_association', name: entry['_model']))
+    end
+
+    # the value a child's foreign key takes: the parent's id here (or the
+    # column the association uses)
+    def parent_key(parent_model, file_id, column)
+      id = @remapped[[ parent_model.name, file_id.to_s ]] || file_id
+      return id if column.to_s == parent_model.primary_key
+      @parents.clear if @parents.size > 10_000
+      @parents[[ parent_model.name, id, column ]] ||= parent_model.unscoped.where(parent_model.primary_key => id).pick(column)
     end
 
     # root: a record of the file (its grants are checked); below it, its tree
     # as exported: the encrypted file guarantees it, and each child lands
     # under the record it is nested in, whatever its file says.
-    def import_record(model, hash, link, root: false)
-      return unless hash.is_a?(Hash)
-      attributes = VueScaffold::Attachments.restore_attributes(model, hash.except('_children_'))
+    def import_record(model, entry, link, root: false)
+      attributes = VueScaffold::Attachments.restore_attributes(model, entry.except(*ENTRY_KEYS))
       file_id = attributes[model.primary_key]
       record = existing(model, attributes)
       if record && !@overwrite
@@ -359,14 +525,7 @@ module VueScaffold::Serialization
         end
         @counts[model.name][new_record ? :created : :updated] += 1
       end
-      @imported[[ model.name, file_id.to_s ]] = record.id
-      (hash['_children_'] || {}).each do |name, list|
-        assoc = model.reflect_on_association(name.to_sym)
-        error(model, attributes, I18n.t('serialization.unknown_association', name: name)) unless assoc
-        child_link = { assoc.foreign_key.to_s => record[assoc.active_record_primary_key] }
-        child_link[assoc.type.to_s] = model.polymorphic_name if assoc.type
-        Array(list).each { |child| import_record(assoc.klass, child, child_link) }
-      end
+      @remapped[[ model.name, file_id.to_s ]] = record.id if file_id && record.id.to_s != file_id.to_s
     end
 
     # The record this one is in the database already: same id, else same
@@ -374,7 +533,7 @@ module VueScaffold::Serialization
     def existing(model, attributes)
       found = model.unscoped.find_by(model.primary_key => attributes[model.primary_key]) if attributes[model.primary_key]
       return found if found
-      unique_keys(model).each do |columns|
+      VueScaffold::Serialization.unique_indexes(model).each do |columns|
         next if columns.any? { |c| !attributes.key?(c) || attributes[c].nil? || attributes[c].is_a?(Hash) }
         found = model.unscoped.find_by(columns.to_h { |c| [ c, attributes[c] ] })
         return found if found
@@ -382,15 +541,12 @@ module VueScaffold::Serialization
       nil
     end
 
-    # a model's unique columns (single-column indexes and composite ones)
-    def unique_keys(model) = VueScaffold::Serialization.unique_indexes(model)
-
     # The id here of the record a reference names.
     def resolve(model, column, reference)
       target = reference['_ref_'].to_s.safe_constantize
       id = reference['id']
       if target
-        mapped = @imported[[ target.name, id.to_s ]]
+        mapped = @remapped[[ target.name, id.to_s ]]
         return mapped if mapped
         return id if target.unscoped.exists?(target.primary_key => id)
         if reference['key'].is_a?(Hash) && reference['key'].any?
@@ -420,8 +576,8 @@ module VueScaffold::Serialization
     end
 
     def error(model, attributes, message)
-      label = attributes['name'] || attributes['login'] || attributes['title'] || attributes[model.primary_key]
-      @errors << "#{model.model_name.human} #{label}: #{message}"
+      label = attributes['name'] || attributes['login'] || attributes['title'] || attributes[model.primary_key] if attributes.is_a?(Hash)
+      @errors << "#{model.model_name.human} #{label}: #{message}".squeeze(' ')
       raise Abort
     end
 
@@ -430,6 +586,60 @@ module VueScaffold::Serialization
         model = name.safe_constantize
         model.connection.reset_pk_sequence!(model.table_name) if model && model.columns_hash[model.primary_key]&.type == :integer
       end
+    end
+  end
+
+  # Uploaded files waiting to be imported (for the schema question, then the
+  # background job): in the gem's file cache directory
+  # (config.attachment_cache_path; share it between the app's servers and
+  # its job workers), else the app's tmp/. Each belongs to the user and
+  # model it was uploaded for; it stays encrypted, as uploaded, and goes
+  # after the import, on cancel, or after TTL unanswered.
+  module Pending
+    TTL = 3600 # seconds an upload waits for its confirmation
+    TOKEN = /\A\h{32}\z/
+
+    module_function
+
+    def dir
+      base = VueScaffold::Attachments.cache_dir || Rails.root.join('tmp', 'cache')
+      base.join('imports').tap { |path| FileUtils.mkdir_p(path) }
+    end
+
+    def path(token) = dir.join("#{token}.dump")
+
+    # keeps an upload (copied from its temporary file: never read whole);
+    # returns its token
+    def keep(file, user:, model:)
+      sweep
+      token = SecureRandom.hex(16)
+      source = file.respond_to?(:path) && file.path
+      source ? FileUtils.cp(source, path(token)) : File.binwrite(path(token), file.read)
+      File.write(dir.join("#{token}.meta"), { 'user' => user.try(:id).to_s, 'model' => model.name }.to_json)
+      token
+    end
+
+    # its path, for that user and model only (nil: someone else's, gone or expired)
+    def find(token, user:, model:)
+      return nil unless token.to_s.match?(TOKEN)
+      meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
+      return nil unless meta && meta['user'] == user.try(:id).to_s && meta['model'] == model.name
+      return nil unless File.exist?(path(token)) && File.mtime(path(token)) >= Time.now - TTL
+      path(token)
+    end
+
+    def delete(token, user: nil)
+      return unless token.to_s.match?(TOKEN)
+      if user
+        meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
+        return unless meta && meta['user'] == user.try(:id).to_s
+      end
+      [ "#{token}.dump", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
+    end
+
+    # (unanswered ones)
+    def sweep
+      Dir.glob(dir.join('*')).each { |f| File.delete(f) if File.mtime(f) < Time.now - TTL rescue nil }
     end
   end
 end

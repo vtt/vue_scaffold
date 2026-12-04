@@ -416,6 +416,7 @@ ko:
       'true': 참
       record_deleted: "'%{label}'이(가) 삭제되었습니다. 이 레코드에 대해 열려 있던 항목을 닫았습니다."
       record_deleted_title: 레코드가 삭제됨
+      importing: "가져오는 중"
     view:
       pagination: "%{page}페이지 (%{start}-%{stop}/%{total})"
   security:
@@ -522,6 +523,9 @@ ko:
     json_invalid: 이 애플리케이션의 내보내기 파일이 아닙니다
     model_mismatch: 이 파일에는 %{model}이(가) 아닌 다른 종류의 레코드가 들어 있습니다
     nothing_changed: 이 문제로 가져오기가 중단되었습니다. 아무것도 가져오지 않았으며 데이터베이스는 변경되지 않았습니다.
+    import_started: "가져오기를 시작했습니다: 진행 상황은 페이지 아래쪽에 표시됩니다"
+    truncated: "파일이 마지막 부분 전에 끝납니다: 잘린 파일이라 아무것도 가져오지 않았습니다"
+    upload_gone: "업로드한 파일이 더 이상 서버에 없습니다(만료됨): 다시 선택하십시오"
     association: "연관"
     schema_added: "내보낸 후 추가됨: 기존 레코드는 값을 유지하고 새 레코드는 기본값을 받습니다"
     schema_changed: "이 파일은 스키마가 바뀌기 전에 내보낸 것입니다. 가져오면 양쪽에 공통된 부분이 복원됩니다:"

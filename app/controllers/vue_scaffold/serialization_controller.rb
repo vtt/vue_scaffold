@@ -25,11 +25,25 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
     result = handler.prepare || handler.perform(target.action)
     download = result.json.is_a?(Hash) && result.json['_download_']
     if download
-      send_data download['data'], filename: download['filename'], type: 'application/json', disposition: 'attachment'
+      stream_download(download)
     elsif result.json
       render json: result.json, status: result.status
     else
       head result.status
     end
+  end
+
+  private
+
+  # The export, sent as it is written (a line at a time: never whole in
+  # memory). Nothing buffers it on the way: no ETag, no proxy buffering.
+  def stream_download(download)
+    headers['Content-Type'] = 'application/octet-stream'
+    headers['Content-Disposition'] = ActionDispatch::Http::ContentDisposition.format(disposition: 'attachment', filename: download['filename'])
+    headers['Cache-Control'] = 'no-cache'
+    headers['X-Accel-Buffering'] = 'no'
+    headers['Last-Modified'] = Time.now.httpdate
+    headers.delete('Content-Length')
+    self.response_body = Enumerator.new { |out| download['stream'].call(out) }
   end
 end

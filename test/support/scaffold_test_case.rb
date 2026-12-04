@@ -4,6 +4,8 @@ require_relative 'snapshot'
 # dispatcher (as the browser's do), with the session an HTTP login created, or
 # with a visitor's session (no user).
 class ScaffoldTestCase < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  include ActionCable::TestHelper
   include Snapshot
 
   # client payload (navigation, translations): left out of snapshots
@@ -56,21 +58,84 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
   # permissions changed in the database: the user's cached rules are stale
   def bump(user) = VueScaffold::User.where(id: user.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
 
-  # Export files are encrypted (serialization_encryption_key): an export
-  # with its records decrypted, and a document whose records are a list
-  # encrypted back, as an export would be.
-  def unseal(document)
-    document = JSON.parse(document) if document.is_a?(String)
-    return document unless document['encrypted']
-    records = VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, document['salt']).decrypt_and_verify(document['records'])
-    document.merge('records' => JSON.parse(records))
+  # Export files (format 4: a header line, then encrypted chunks) as a
+  # document to read and change in tests: the header's fields, 'schema', and
+  # 'records' as a tree again (each record with its '_model' and its
+  # '_children_' by association), as format 3 had them; seal writes such a
+  # document back as a file (the schema taken from the records it holds).
+  # Uploads a file to an import action; an import queued (the background
+  # job) is run, and its result, sent to the user's socket, returned as the
+  # response's '_message_' (other answers as they are: a question, a 403).
+  def import_file(path, file, params = {})
+    upload = Tempfile.new([ 'export', '.vsdump' ])
+    upload.binmode
+    upload.write(file.is_a?(String) ? file : seal(file))
+    upload.close
+    post path, params: params.merge(files: [ Rack::Test::UploadedFile.new(upload.path, 'application/octet-stream') ])
+    import_answer
+  ensure
+    upload&.unlink
+  end
+
+  # the answer to an import request (a file, or the token of one kept)
+  def import_answer
+    body = response.body.present? ? (JSON.parse(response.body) rescue {}) : {}
+    queued = body['_import_']
+    return body unless queued
+    perform_enqueued_jobs(only: VueScaffold::ImportJob)
+    signals = ActionCable.server.pubsub.instance_variable_get(:@channels_data).to_h.values.flatten.map { |m| JSON.parse(m) rescue {} }
+    done = signals.reverse.find { |m| m['type'] == 'import' && m['id'] == queued['id'] && m['state'] == 'done' }
+    body.merge('_message_' => done&.dig('message'), '_done_' => done)
+  end
+
+  def unseal(file)
+    return file if file.is_a?(Hash)
+    lines = file.to_s.lines
+    header = JSON.parse(lines.shift)
+    key = VueScaffold::Serialization.chunk_key(header['salt'])
+    payloads = lines.each_with_index.map { |line, i| VueScaffold::Serialization.open_chunk(key, header['file'], i, line) }
+    nodes = {}
+    roots = []
+    payloads.each do |payload|
+      Array(payload['records']).each do |entry|
+        node = entry.except('_parent')
+        nodes[[ entry['_model'], entry['id'].to_s ]] = node
+        parent = entry['_parent']
+        next roots << node unless parent
+        owner = nodes[[ parent['model'], parent['id'].to_s ]] || nodes.values.find { |n| n['id'].to_s == parent['id'].to_s }
+        ((owner['_children_'] ||= {})[parent['association']] ||= []) << node
+      end
+    end
+    header.merge('schema' => payloads.first['schema'], 'records' => roots, 'count' => roots.size, 'lines' => lines.size)
   end
 
   def seal(document)
-    return document unless document.is_a?(Hash) && document.deep_stringify_keys['records'].is_a?(Array)
+    return document if document.is_a?(String)
     document = document.deep_stringify_keys
+    model = document['model']
+    file_id = SecureRandom.hex(16)
     salt = SecureRandom.hex(16)
-    document.merge('encrypted' => true, 'salt' => salt, 'records' => VueScaffold::Serialization.encryptor(VueScaffold::Serialization.encryption_key, salt).encrypt_and_sign(document['records'].to_json))
+    key = VueScaffold::Serialization.chunk_key(salt)
+    entries = []
+    schema = (document['schema'] || {}).deep_dup
+    seen = Hash.new { |h, k| h[k] = { 'columns' => [], 'associations' => [] } }
+    walk = lambda do |node, parent|
+      name = node['_model'] || model
+      entry = node.except('_children_').merge('_model' => name)
+      entry['_parent'] = parent if parent
+      entries << entry
+      seen[name]['columns'] |= node.keys - [ '_children_', '_model', VueScaffold::Auditable::COLUMN ]
+      (node['_children_'] || {}).each do |assoc, children|
+        seen[name]['associations'] |= [ assoc ]
+        children.each { |child| walk.(child, { 'model' => name, 'id' => node['id'], 'association' => assoc }) }
+      end
+    end
+    Array(document['records']).each { |node| walk.(node, nil) }
+    seen.each { |name, info| schema[name] = info.merge('associations' => info['associations'] | Array(schema.dig(name, 'associations'))) } # (what the records hold)
+    chunks = [ { 'schema' => schema } ] + entries.each_slice(VueScaffold::Serialization::CHUNK_SIZE).map { |slice| { 'records' => slice } }
+    chunks << { 'end' => { 'chunks' => chunks.size - 1, 'records' => entries.size } }
+    header = { 'format' => 'vue_scaffold', 'version' => VueScaffold::Serialization::VERSION, 'model' => model, 'file' => file_id, 'salt' => salt, 'encrypted' => true, 'compression' => 'deflate' }
+    ([ header.to_json ] + chunks.each_with_index.map { |payload, i| VueScaffold::Serialization.seal_chunk(key, file_id, i, payload) }).join("\n") + "\n"
   end
 
   private

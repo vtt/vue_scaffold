@@ -416,6 +416,7 @@ fr:
       'true': Vrai
       record_deleted: "« %{label} » a été supprimé : ce qui était ouvert pour cet enregistrement a été fermé."
       record_deleted_title: Enregistrement supprimé
+      importing: "Import en cours"
     view:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
   security:
@@ -522,6 +523,9 @@ fr:
     json_invalid: Ce n'est pas un fichier d'export de cette application
     model_mismatch: Ce fichier contient des enregistrements d'un autre type que %{model}
     nothing_changed: L'import s'est arrêté sur ce problème ; rien n'a été importé, la base de données est inchangée.
+    import_started: "Import lancé : sa progression s'affiche en bas de la page"
+    truncated: "Le fichier se termine avant sa dernière partie : il est tronqué, rien n'a été importé"
+    upload_gone: "Le fichier envoyé n'est plus sur le serveur (expiré) : choisissez-le à nouveau"
     association: "association"
     schema_added: "Nouvelles depuis l'export : les enregistrements existants gardent leur valeur, les nouveaux reçoivent la valeur par défaut"
     schema_changed: "Ce fichier a été exporté avant la modification du schéma. L'import restaure ce que les deux ont en commun :"

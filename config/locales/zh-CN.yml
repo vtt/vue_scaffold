@@ -416,6 +416,7 @@ zh-CN:
       'true': 是
       record_deleted: "“%{label}”已被删除：为此记录打开的内容已关闭。"
       record_deleted_title: 记录已删除
+      importing: "正在导入"
     view:
       pagination: 第 %{page} 页（%{start}-%{stop}/%{total}）
   security:
@@ -522,6 +523,9 @@ zh-CN:
     json_invalid: 不是本应用的导出文件
     model_mismatch: 此文件包含的记录不属于%{model}类型
     nothing_changed: 导入因此问题而中止；未导入任何内容，数据库未发生更改。
+    import_started: "导入已开始：进度显示在页面底部"
+    truncated: "文件在最后一部分之前结束：文件不完整，未导入任何内容"
+    upload_gone: "上传的文件已不在服务器上（已过期）：请重新选择"
     association: "关联"
     schema_added: "导出后新增：现有记录保留其值，新记录使用默认值"
     schema_changed: "此文件是在架构更改之前导出的。导入时将恢复两者共有的部分："

@@ -187,7 +187,7 @@ class FileColumnsTest < ScaffoldTestCase
     assert_equal({ 'files' => entries(gadget.reload) }, record['__vs_data__']) # only the files' entries (no link secrets)
     gadget.destroy
     result = nil
-    VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(seal(document).to_json, user: data.admin) }
+    VueScaffold::Audit.set(operator: 'importer') { result = Gadget.serialization_import(seal(document), user: data.admin) }
     assert_empty result.errors
     back = Gadget.find_by!(name: 'Exported')
     assert_equal [ PDF, Base64.strict_encode64(PNG) ], [ back.contract, back.photo ]

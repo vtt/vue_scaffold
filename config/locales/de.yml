@@ -416,6 +416,7 @@ de:
       'true': Wahr
       record_deleted: "„%{label}“ wurde gelöscht: Was für diesen Datensatz geöffnet war, wurde geschlossen."
       record_deleted_title: Datensatz gelöscht
+      importing: "Import läuft"
     view:
       pagination: Seite %{page} (%{start}-%{stop}/%{total})
   security:
@@ -522,6 +523,9 @@ de:
     json_invalid: Keine Exportdatei dieser Anwendung
     model_mismatch: Diese Datei enthält Datensätze einer anderen Art als %{model}
     nothing_changed: Der Import wurde bei diesem Problem abgebrochen; es wurde nichts importiert, die Datenbank ist unverändert.
+    import_started: "Import gestartet: der Fortschritt erscheint unten auf der Seite"
+    truncated: "Die Datei endet vor ihrem letzten Teil: sie wurde abgeschnitten, nichts wurde importiert"
+    upload_gone: "Die hochgeladene Datei ist nicht mehr auf dem Server (abgelaufen): wählen Sie sie erneut"
     association: "Verknüpfung"
     schema_added: "Seit dem Export neu: vorhandene Datensätze behalten ihren Wert, neue erhalten den Standardwert"
     schema_changed: "Diese Datei wurde exportiert, bevor sich das Schema geändert hat. Beim Import wird wiederhergestellt, was beide gemeinsam haben:"

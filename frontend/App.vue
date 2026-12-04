@@ -14,6 +14,11 @@
     <vs-help v-if="$i18n.locale && help.opened" @close="help.visible=false" :visible="help.visible"></vs-help>
     <vs-dialog v-if="dialog.visible" :data="dialog" @close="dialog.visible = false"></vs-dialog>
     <div class="vs-statusbar">
+      <!-- imports running in the background (their progress comes over the socket) -->
+      <div v-for="(job, id) in imports" :key="'import_' + id" class="vs-import notification is-info is-light" role="status">
+        <span>{{ $i18n.translate('scaffold', 'texts.importing', 'Importing') }}: {{ job.percent }}%<template v-if="job.records"> ({{ job.records }})</template></span>
+        <progress class="progress is-small is-info" :value="job.percent" max="100">{{ job.percent }}%</progress>
+      </div>
       <div id="vs-taskbar" class="vs-taskbar"></div>
       <vs-status v-if="status.timestamp" :status="status"></vs-status>
     </div>
@@ -47,6 +52,7 @@
         if (e.detail.type === 'permissions' && this.view === 'scaffold' && this.$refs.scaffold) this.$refs.scaffold.live_reload();
         // a client setting changed (Configurations): applies at once
         if (e.detail.type === 'settings') Object.assign(this.$util.shared.settings, e.detail.settings);
+        if (e.detail.type === 'import') this.import_signal(e.detail);
       });
       try {
         const meta = document.querySelector('meta[name=vs-settings]');
@@ -96,6 +102,8 @@
         }
         if (response.data['_i18n_']) Object.assign(this.$i18n.data, response.data['_i18n_']);
         if (response.data['_reload_']) location.reload();
+        // an import queued: its progress shows until its result comes (import_signal)
+        if (response.data['_import_']) this.imports[response.data['_import_'].id] = { percent: 0, records: 0 };
         return response;
       }, (error) => {
         if (!error.response) return Promise.reject(error); // no answer (connection, or a client error): pass it on as it is
@@ -115,6 +123,7 @@
           visible: false
         },
         scaffold: {},
+        imports: {}, // id => { percent, records }: imports running in the background
         screen: {
           width: 0,
           height: 0
@@ -147,6 +156,17 @@
       }
     },
     methods: {
+      // An import's progress and result, sent to this user's socket by the
+      // background job (VueScaffold::ImportJob)
+      import_signal: function(signal) {
+        if (signal.state === 'running') {
+          this.imports[signal.id] = { percent: signal.percent || 0, records: signal.records || 0 };
+          return;
+        }
+        delete this.imports[signal.id];
+        if (signal.message) this.$dialog.alert(signal.message.label, signal.message.text, signal.message.css_class);
+        if (signal.ok && this.view === 'scaffold' && this.$refs.scaffold && this.$refs.scaffold.live_reload) this.$refs.scaffold.live_reload();
+      },
       disable_double_click: function(e) {
         // this is to prevent 'select all' with Chrome on double clicks
         if (e.detail > 1) e.preventDefault();
@@ -203,6 +223,15 @@
   .vs-statusbar {
     display: flex;
     flex-direction: column; /* minimized windows: a line above the status */
+  }
+  .vs-import {
+    margin: 0 0.5rem 0.25rem auto !important;
+    padding: 0.4rem 0.75rem;
+    min-width: 16rem;
+    font-size: 0.85rem;
+  }
+  .vs-import .progress {
+    margin-top: 0.25rem;
   }
   .vs-background {
     background-image: var(--vs-background-image, none);

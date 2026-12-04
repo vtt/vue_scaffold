@@ -30,5 +30,6 @@ Rails.application.config.action_mailer.default_url_options = { host: 'www.exampl
 VueScaffold.config.cache.clear
 # downloads' disk cache: a folder of this run's (each file once, by digest)
 VueScaffold.config.attachment_cache_path = Dir.mktmpdir('vs_files')
+VueScaffold.config.import_queue_adapter = nil # imports on the app's (test) adapter: perform_enqueued_jobs runs them
 at_exit { FileUtils.rm_rf(VueScaffold.config.attachment_cache_path) if VueScaffold.config.attachment_cache_path.to_s.include?('vs_files') }
 VueScaffold::Menus.sync! # the declared menus (the host's boot does this; the test database is new)

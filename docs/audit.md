@@ -447,9 +447,10 @@ file whose columns match imports straight away. While the question is open
 the server keeps the uploaded file (still encrypted) in the gem's file cache
 directory (`attachment_cache_path`, under `imports/`), for that user and
 model only, so continuing doesn't upload it again; it's deleted after the
-import, on cancel, or after an hour. With several servers, share that
-directory (as for attachments); otherwise a confirmation that reaches
-another server makes the browser send the file again. Code calling
+import, on cancel, or after an hour. With several servers (or job workers
+elsewhere), share that directory (as for attachments); otherwise a
+confirmation that reaches another server makes the browser send the file
+again. Code calling
 `serialization_import` itself can ask first with
 `Model.serialization_schema_changes(data, user:)`.
 
@@ -483,44 +484,60 @@ another server makes the browser send the file again. Code calling
 
 **Encryption.** Every export encrypts its records (AES-256-GCM, with a key
 derived from the `serialization_encryption_key` setting and a salt per
-file); the model name and version stay readable. When the setting is empty
-the gem fills it with a random key (`SecureRandom.hex(32)`) at startup,
-without an audit entry. A key must be at least 32 characters: a shorter one
-(or an empty one) can't be saved, and if the setting holds one anyway, every
-export and import is refused until it's fixed. Imports take encrypted files only, with the same
-key: a file can't be read for its secrets, nor changed or written by hand
-(say, to put a note under someone else's name). The setting, like all the
-gem's settings, shows to site admins only (see Settings in the reference). To move data between sites (production
-to staging, say), a site admin gives both the same key on their
-Configurations screens.
+file); the header (model, version, when and by whom) stays readable. When
+the setting is empty the gem fills it with a random key
+(`SecureRandom.hex(32)`) at startup, without an audit entry. A key must be
+at least 32 characters: a shorter one (or an empty one) can't be saved, and
+if the setting holds one anyway, every export and import is refused until
+it's fixed. Imports take encrypted files only, with the same key: a file
+can't be read for its secrets, nor changed, reordered, cut short or written
+by hand (say, to put a note under someone else's name). The setting, like
+all the gem's settings, shows to site admins only (see Settings in the
+reference). To move data between sites (production to staging, say), a
+site admin gives both the same key on their Configurations screens.
 
-**The format** (version 3) is one readable JSON document; gzipped files are
-accepted on import:
+**Any size.** An export streams to the download while it reads the
+database, and an import reads the uploaded file from disk a part at a time,
+so memory stays the same for a hundred records or a hundred million. The
+records are compressed (deflate) before they're encrypted: a file is several
+times smaller than its records' JSON.
 
-```json
-{
-  "format": "vue_scaffold", "version": 3, "model": "Project",
-  "exported_at": "2026-12-01T08:00:00Z", "exported_by": "admin", "count": 1, "encrypted": true, "salt": "…",
-  "records": "…"
-}
+**Imports run in the background.** Once the file is uploaded (and the
+schema question answered), the import runs as a job
+(`VueScaffold::ImportJob`) and the page shows its progress at the bottom;
+its result appears when it's done. It runs on `config.import_queue_adapter`:
+`:async` by default, a thread in the web process with nothing to set up (a
+restart stops it, and the whole import rolls back). An app with its own job
+workers sets `nil` to use its adapter (Solid Queue, Sidekiq, ...); its
+workers must then reach the gem's file cache directory, where uploads wait.
+
+**The format** (version 4, `.vsdump`) is lines: a readable header, then
+chunks, each deflated, encrypted and signed with the file's id and its
+number. Gzipped files are accepted on import.
+
+```
+{"format":"vue_scaffold","version":4,"model":"Project","file":"9f2c…","salt":"…","exported_at":"…","exported_by":"admin","encrypted":true,"compression":"deflate"}
+<chunk 0: the schema: every model of the tree with its columns and associations>
+<chunk 1: up to 1,000 records>
+…
+<last chunk: the end, with the number of chunks and records>
 ```
 
-Decrypted, `records` is:
+Opened, the records are flat, each parent before its children:
 
 ```json
-{
-  "records": [
-    {
-      "id": "0195…", "name": "Apollo", "due_on": "2026-12-31", "data": { "created_by": "admin" },
-      "owner_id": { "_ref_": "User", "id": "0193…", "key": { "email": "alice@example.com" } },
-      "_children_": { "tasks": [ { "id": "…", "name": "Launch", "project_id": { "_ref_": "Project", "id": "0195…" } } ] }
-    }
-  ]
-}
+{ "records": [
+  { "_model": "Project", "id": "0195…", "name": "Apollo", "due_on": "2026-12-31",
+    "owner_id": { "_ref_": "User", "id": "0193…", "key": { "email": "alice@example.com" } } },
+  { "_model": "Task", "_parent": { "model": "Project", "id": "0195…", "association": "tasks" },
+    "id": "…", "name": "Launch", "project_id": { "_ref_": "Project", "id": "0195…" } }
+] }
 ```
 
 In code: `Project.serialization_export(user:, scope: Project.where(...))`
-returns the JSON text (encrypted), and `Project.serialization_import(text, user:, overwrite: false)`
-returns a result with `ok?`, `counts` and `errors`. The menu entries are
-built-in actions named `serialize`, `serialize_all`, `deserialize` and
+returns the file as text (`VueScaffold::Serialization::Exporter#each_line`
+streams it), and `Project.serialization_import(file, user:, overwrite: false)`
+(the file's text, its path or an IO) restores it right away and returns a
+result with `ok?`, `counts` and `errors`. The menu entries are built-in
+actions named `serialize`, `serialize_all`, `deserialize` and
 `deserialize_overwrite`; turn one off with `actions: { deserialize_overwrite: false }`.

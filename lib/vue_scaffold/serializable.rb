@@ -17,24 +17,29 @@ module VueScaffold::Serializable
   end
 
   class_methods do
-    # JSON text of the records of `scope` (default: all) that `user` may serialize.
+    # The export file (VueScaffold::Serialization, format 4) of the records
+    # of `scope` (default: all) that `user` may serialize, as text; for a
+    # large export, stream it with Serialization::Exporter#each_line.
     def serialization_export(user:, scope: nil)
       VueScaffold::Serialization::Exporter.new(user).export(self, scope || unscoped)
     end
 
-    # Restores a document; all or nothing. `overwrite`: update records that
-    # exist already (else they are kept and counted as skipped). `parent` and
-    # `association` (the parent's has_many reflection) place the records under
-    # that parent. Returns a result with counts per model and errors.
-    # How the document's columns differ from this database's (see
-    # Serialization::Importer#schema_changes); raises Serialization::Error
-    # for a file that can't be read.
-    def serialization_schema_changes(data, user:)
-      VueScaffold::Serialization::Importer.new(user).schema_changes(self, data)
+    # How a file's columns differ from this database's (see
+    # Serialization::Importer#schema_changes: it reads the file's header and
+    # schema only); raises Serialization::Error for a file that can't be read.
+    # file: its text, its path (a Pathname) or an IO.
+    def serialization_schema_changes(file, user:)
+      VueScaffold::Serialization::Importer.new(user).schema_changes(self, file)
     end
 
-    def serialization_import(data, user:, overwrite: false, parent: nil, association: nil)
-      VueScaffold::Serialization::Importer.new(user, overwrite: overwrite).import(self, data, parent: parent, association: association)
+    # Restores a file right away (the Import action runs this in a background
+    # job, VueScaffold::ImportJob); all or nothing. `overwrite`: update
+    # records that exist already (else they are kept and counted as skipped).
+    # `parent` and `association` (the parent's has_many reflection) place the
+    # records under that parent. Returns a result with counts per model and
+    # errors. file: its text, its path (a Pathname) or an IO.
+    def serialization_import(file, user:, overwrite: false, parent: nil, association: nil)
+      VueScaffold::Serialization::Importer.new(user, overwrite: overwrite).import(self, file, parent: parent, association: association)
     end
   end
 end

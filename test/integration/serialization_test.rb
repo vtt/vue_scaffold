@@ -6,26 +6,18 @@ require 'test_helper'
 class SerializationTest < ScaffoldTestCase
   def project = data[:project]
 
-  # the file as downloaded (its records encrypted)
+  # the file as downloaded (its chunks encrypted)
   def export_file(path, params = {})
     get path, params: params
     assert_response :ok
-    assert_match(/attachment; filename="projects-.*\.json"/, response.headers['Content-Disposition'])
-    JSON.parse(response.body)
+    assert_match(/attachment; filename="projects-.*\.vsdump"/, response.headers['Content-Disposition'])
+    response.body
   end
 
-  # with its records decrypted (import encrypts them back: seal)
+  # with its records decrypted, as a tree (seal writes it back)
   def export(path, params = {}) = unseal(export_file(path, params))
 
-  def import(path, document)
-    file = Tempfile.new([ 'export', '.json' ])
-    file.write(document.is_a?(String) ? document : JSON.generate(seal(document)))
-    file.close
-    post path, params: { files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ] }
-    JSON.parse(response.body) if response.body.present?
-  ensure
-    file&.unlink
-  end
+  def import(path, document, params = {}) = import_file(path, document, params)
 
   def grant(name)
     data[:group].permissions.create!(name: name, item: project, permissible_self: true, permissible_descendants: true)
@@ -35,7 +27,7 @@ class SerializationTest < ScaffoldTestCase
   test 'export: a record with everything below it' do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
-    assert_equal [ 'vue_scaffold', 3, 'Project', 1, true ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
+    assert_equal [ 'vue_scaffold', 4, 'Project', 1, true ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
     record = document['records'].first
     assert_equal [ project.id, 'Apollo' ], record.values_at('id', 'name')
     assert_not record.key?('lock_version')
@@ -166,7 +158,7 @@ class SerializationTest < ScaffoldTestCase
       def authorized_for?(user, permission = 'read', options = {}) = (name == 'Launch')
     end
     json = VueScaffold::Serialization::Exporter.new(data.member).export(own_rules, own_rules.all)
-    assert_equal [ 'Launch' ], unseal(JSON.parse(json))['records'].map { |r| r['name'] }
+    assert_equal [ 'Launch' ], unseal(json)['records'].map { |r| r['name'] }
   end
 
   test 'a file whose columns differ anywhere in its tree asks before importing, says what that does, and is kept on the server for the answer' do
@@ -175,12 +167,8 @@ class SerializationTest < ScaffoldTestCase
     tree = document['records'].first['_children_']
     tree['tasks'].each { |t| t.delete('priority'); t['name'] = "#{t['name']} (from the file)"; t['legacy_code'] = 'L1' } # a branch: priority made since, legacy_code dropped
     tree['notes'].each { |n| n['mood'] = 'happy' }                                    # a leaf: a column dropped since
-    upload = lambda do
-      file = Tempfile.new([ 'export', '.json' ]); file.write(JSON.generate(seal(document))); file.close
-      post '/en/projects/deserialize_overwrite', params: { files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ] }
-      JSON.parse(response.body)['_confirm_']
-    end
-    answer = ->(params) { post('/en/projects/deserialize_overwrite', params: params); JSON.parse(response.body) }
+    upload = -> { import('/en/projects/deserialize_overwrite', document)['_confirm_'] }
+    answer = ->(params) { post('/en/projects/deserialize_overwrite', params: params); import_answer }
     ask = upload.call
     assert ask                                                                       # asked first: nothing imported yet
     text = CGI.unescapeHTML(ask['text'])
@@ -209,32 +197,55 @@ class SerializationTest < ScaffoldTestCase
     ask = upload.call
     Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")).each { |f| File.utime(Time.now - 7200, Time.now - 7200, f) }
     assert answer.(_upload_: ask['upload'])['_reupload_']
-    assert_equal 'is-success', (post_file = Tempfile.new([ 'e', '.json' ]); post_file.write(JSON.generate(seal(document))); post_file.close
-      post('/en/projects/deserialize_overwrite', params: { _confirmed_: '1', files: [ Rack::Test::UploadedFile.new(post_file.path, 'application/json') ] }); JSON.parse(response.body).dig('_message_', 'css_class'))
+    assert_equal 'is-success', import('/en/projects/deserialize_overwrite', document, _confirmed_: '1').dig('_message_', 'css_class')
   end
 
   test "a required column made since the export is named: recreated records would fail" do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
     document['records'].first['_children_']['tasks'].each { |t| t.delete('name') } # (tasks.name: NOT NULL, no default)
-    file = Tempfile.new([ 'export', '.json' ]); file.write(JSON.generate(seal(document))); file.close
-    post '/en/projects/deserialize', params: { files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ] }
-    assert_includes CGI.unescapeHTML(JSON.parse(response.body).dig('_confirm_', 'text')), '<b>name</b> — New and required with no default'
+    assert_includes CGI.unescapeHTML(import('/en/projects/deserialize', document).dig('_confirm_', 'text')), '<b>name</b> — New and required with no default'
+  end
+
+  test 'a tree bigger than a chunk streams out in chunks and comes back whole, its progress sent to the socket' do
+    rows = (1..2500).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Bulk #{i}", priority: i % 5, created_at: Time.now, updated_at: Time.now } }
+    Task.insert_all(rows)
+    sign_in(data.admin)
+    file = export_file("/en/projects/#{project.id}/serialize")
+    lines = file.lines
+    assert_equal 1 + 1 + 3 + 1, lines.size                                   # header, schema, 2,501 tasks + the project + its note in 3 chunks, end
+    assert file.bytesize < 2500 * 60                                          # deflated (the tasks' JSON alone: ~250 bytes each)
+    VueScaffold::Audit.disable { Task.where(project_id: project.id).delete_all }
+    body = import('/en/projects/deserialize', file)
+    assert_equal 'is-success', body.dig('_message_', 'css_class')
+    assert_equal 2501, Task.where(project_id: project.id).count
+    signals = ActionCable.server.pubsub.instance_variable_get(:@channels_data).to_h.values.flatten.map { |m| JSON.parse(m) rescue {} }
+    assert signals.any? { |m| m['type'] == 'import' && m['state'] == 'running' && m['percent'].is_a?(Integer) } # progress, as it read the file
+  end
+
+  test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do
+    previous = VueScaffold.config.import_queue_adapter
+    VueScaffold.config.import_queue_adapter = :async
+    assert_kind_of ActiveJob::QueueAdapters::AsyncAdapter, VueScaffold::ImportJob.queue_adapter
+    assert_kind_of ActiveJob::QueueAdapters::TestAdapter, VueScaffold::TranslationsJob.queue_adapter # (the gem's other jobs, and the app's: the app's adapter)
+    VueScaffold.config.import_queue_adapter = nil
+    assert_kind_of ActiveJob::QueueAdapters::TestAdapter, VueScaffold::ImportJob.queue_adapter
+  ensure
+    VueScaffold.config.import_queue_adapter = previous
   end
 
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
     VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret for this site, 32+ chars')
     VueScaffold.config.cache.clear
     sign_in(data.admin)
-    document = export_file("/en/projects/#{project.id}/serialize")
-    assert document['encrypted']
-    assert_kind_of String, document['records']
-    assert_not_includes document['records'], project.name
+    file = export_file("/en/projects/#{project.id}/serialize")
+    assert JSON.parse(file.lines.first)['encrypted']                          # a readable header, then encrypted chunks
+    assert_not_includes file, project.name
     VueScaffold::Audit.disable { Task.where(id: data[:task].id).delete_all }
-    assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
+    assert_equal 'is-success', import('/en/projects/deserialize', file)['_message_']['css_class']
     VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').update!(value: 'another secret, also 32+ characters')
     VueScaffold.config.cache.clear
-    assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
+    assert_match(/decrypt/, import('/en/projects/deserialize', file)['_message_']['text'])
   end
 
   test 'notes and their replies travel with the record' do
@@ -259,7 +270,7 @@ class SerializationTest < ScaffoldTestCase
 
   test 'no export or import without a key of at least 32 characters' do
     sign_in(data.admin)
-    file = JSON.generate(seal(export("/en/projects/#{project.id}/serialize"))) # (sealed with the key it had)
+    file = seal(export("/en/projects/#{project.id}/serialize")) # (sealed with the key it had)
     [ '', ' ' * 40, 'x' * 31 ].each do |key|
       set_key(key)
       get "/en/projects/#{project.id}/serialize"
@@ -283,21 +294,25 @@ class SerializationTest < ScaffoldTestCase
     set_key('')
     VueScaffold::Models::Configuration.seed!(force: true)
     sign_in(data.admin)
-    document = export_file("/en/projects/#{project.id}/serialize")
+    file = export_file("/en/projects/#{project.id}/serialize")
     key = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').value
     assert_match(/\A\h{64}\z/, key)                                           # SecureRandom.hex(32)
-    assert_equal [ true, String ], [ document['encrypted'], document['records'].class ]
-    assert_not_includes document['records'], project.name
+    assert JSON.parse(file.lines.first)['encrypted']
+    assert_not_includes file, project.name
     assert_empty VueScaffold::Audit.unscoped.where(item_type: 'VueScaffold::Configuration').where("data::text LIKE ?", "%#{key}%") # never in the trail
     # a plain file (a forged note's author, say) is refused, nothing imported
-    plain = unseal(document)
+    plain = unseal(file)
     plain['records'].first['_children_']['notes'].first['user_id'] = { '_ref_' => 'VueScaffold::User', 'id' => data.member.id }
-    body = import('/en/projects/deserialize_overwrite', JSON.generate(plain.merge('encrypted' => false)))
+    header = JSON.parse(file.lines.first).merge('encrypted' => false)
+    body = import('/en/projects/deserialize_overwrite', ([ header.to_json ] + plain['records'].map(&:to_json)).join("\n") + "\n")
     assert_match(/not encrypted/, body['_message_']['text'])
     assert_equal data.admin, data[:comment].reload.user
-    # nor one whose encrypted records were changed
-    document['records'] = document['records'].reverse
-    assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
+    # nor one whose chunks were changed, moved, or cut short
+    lines = file.lines
+    changed = lines.dup.tap { |l| l[2] = l[2].sub(/.{8}$/) { |tail| tail.reverse } } # (a chunk's bytes)
+    moved = lines.dup.tap { |l| l[1], l[2] = l[2], l[1] }
+    [ changed, moved ].each { |l| assert_match(/decrypt/, import('/en/projects/deserialize', l.join)['_message_']['text']) }
+    assert_match(/cut short/, import('/en/projects/deserialize_overwrite', lines[0..-2].join)['_message_']['text'])
   end
 
   test "the gem's settings show to site admins only, also to users who may read, edit and export Configurations" do
@@ -323,7 +338,7 @@ class SerializationTest < ScaffoldTestCase
     assert_equal 'app_greeting', own.reload.name
     get '/en/configurations/serialize_all'
     assert_response :ok
-    assert_equal [ 'app_greeting' ], unseal(JSON.parse(response.body))['records'].map { |r| r['name'] }
+    assert_equal [ 'app_greeting' ], unseal(response.body)['records'].map { |r| r['name'] }
     as(data.admin)
     assert_equal 200, scaffold(:get, "/en/configurations/#{key.id}").status
   end
@@ -401,7 +416,7 @@ class SerializationTest < ScaffoldTestCase
     sign_in(data.member)
     get '/en/translations/serialize_all'
     assert_response :ok
-    assert unseal(JSON.parse(response.body))['records'].any?
+    assert unseal(response.body)['records'].any?
   end
 
   test 'a file for another model, or not an export, is refused' do

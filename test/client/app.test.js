@@ -132,4 +132,21 @@ describe('App', () => {
     expect(wrapper.vm.view).toBe('scaffold')
     expect(wrapper.vm.scaffold).toMatchObject({ url: '/en/projects', prefetch: { scaffold: { config: {} } } })
   })
+
+describe('App: imports in the background', () => {
+  it('shows an import from its queuing to its result, sent over the socket', async () => {
+    const { wrapper, globals } = setup({ answer: ok({ _import_: { id: 'job1' } }) })
+    await globals.$http({ url: '/en/projects/deserialize', method: 'POST' })
+    await nextTick()
+    expect(wrapper.find('.vs-import').text()).toContain('0%')                                   // queued
+    window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id: 'job1', state: 'running', percent: 42, records: 4200 } }))
+    await nextTick()
+    expect(wrapper.find('.vs-import').text()).toContain('42% (4200)')
+    expect(wrapper.find('.vs-import progress').attributes('value')).toBe('42')
+    window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id: 'job1', state: 'done', ok: true, message: { label: 'Import finished', text: '<ul><li>Tasks</li></ul>', css_class: 'is-success' } } }))
+    await nextTick()
+    expect(wrapper.find('.vs-import').exists()).toBe(false)                                     // gone, and its result said
+    expect([ globals.$dialog.data.label, globals.$dialog.data.css_class ]).toEqual([ 'Import finished', 'is-success' ])
+  })
+})
 })

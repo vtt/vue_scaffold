@@ -14,6 +14,9 @@ en:
     json_invalid: Not an export file of this application
     model_mismatch: This file holds records of another kind than %{model}
     nothing_changed: The import stopped at this problem; nothing was imported, the database is unchanged.
+    import_started: "Import started: its progress shows at the bottom of the page"
+    truncated: "The file ended before its last part: it was cut short, nothing was imported"
+    upload_gone: "The uploaded file is no longer on the server (it expired): choose it again"
     association: "association"
     schema_added: "New since the export: existing records keep their value, new ones get the default"
     schema_changed: "This file was exported before the schema changed. Importing it restores what both have in common:"
@@ -41,6 +44,9 @@ vi:
     json_invalid: Không phải tệp xuất của ứng dụng này
     model_mismatch: Tệp này chứa bản ghi thuộc loại khác với %{model}
     nothing_changed: Quá trình nhập đã dừng ở lỗi này; không có gì được nhập, cơ sở dữ liệu không thay đổi.
+    import_started: "Đã bắt đầu nhập: tiến độ hiển thị ở cuối trang"
+    truncated: "Tệp kết thúc trước phần cuối: tệp bị cắt ngắn, không có gì được nhập"
+    upload_gone: "Tệp đã tải lên không còn trên máy chủ (đã hết hạn): hãy chọn lại"
     association: "liên kết"
     schema_added: "Mới thêm sau khi xuất: bản ghi hiện có giữ giá trị, bản ghi mới nhận giá trị mặc định"
     schema_changed: "Tệp này được xuất trước khi lược đồ thay đổi. Khi nhập, chỉ phần chung của hai bên được khôi phục:"
