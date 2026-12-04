@@ -184,6 +184,13 @@ end
 - For an **association** column the hook may also return `link`: `true` to
   make the cell open the associated record (default: when the user may read
   it), `false` for plain text, or HTML to show as the link.
+- Every HTML the client shows (`html`, a link's HTML, messages, help pages,
+  dashboard widgets, translations) is sanitized in the browser first
+  (DOMPurify): markup and inline styles stay, scripts, event handlers and
+  `javascript:` links are removed, and embedded videos are kept from YouTube
+  only. A value that came from users can't run script in someone else's
+  browser, but escape it anyway when you build HTML around it
+  (`ERB::Util.h`), so it shows as typed.
 - To avoid one query per row, look at the whole page in `@records` once and
   memoize the result (`@counts ||= ...`).
 - A method named without the model prefix (`progress_column`) applies to

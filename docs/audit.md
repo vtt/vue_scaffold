@@ -110,8 +110,8 @@ A secret is then:
 
 The gem's `User` declares `password_digest` and `tokens` (API, password
 reset and one-time-password secrets). Export (backup) still includes
-secrets, so that a restored database keeps its passwords: set
-`serialization_encryption_key` to encrypt exports.
+secrets, so that a restored database keeps its passwords; exports are
+always encrypted (see Export and import).
 
 Entries recorded **before** a secret was declared still hold it. Remove it
 once, for example in a data migration:
@@ -434,15 +434,26 @@ may not import, or a constraint. Imported records get audit entries as usual.
 
 - Export includes only records the user holds `serialize` on. A grant with
   descendants on a parent covers what's below it.
+- The models outside the permission framework (users, groups, memberships,
+  permissions, comments: `VueScaffold::NON_PERMISSIBLES`) are exported and
+  imported by site admins only, also when they'd go along with a record (a
+  project's comments). The gem's other models (languages, translations,
+  menus, ...) follow `serialize` and `deserialize` like your own.
+- A nested list exports only its own model's records, under a parent row
+  the user can read.
 - Import needs `deserialize` where each record lands: on the record when it
   exists, otherwise on the place it's created (a model-wide grant, or the
   parent it lands under).
 - Admins may do everything.
 
-**Encryption.** Set `serialization_encryption_key` on the Configurations
-screen, and exports encrypt their records (AES-256-GCM, with a key derived
-from the setting and a salt per file). The model name and version stay
-readable. Importing needs the same key.
+**Encryption.** Every export encrypts its records (AES-256-GCM, with a key
+derived from the `serialization_encryption_key` setting and a salt per
+file); the model name and version stay readable. When the setting is empty
+the gem fills it with a random key (`SecureRandom.hex(32)`) at startup,
+without an audit entry. Imports take encrypted files only, with the same
+key: a file can't be read for its secrets, nor changed or written by hand
+(say, to put a note under someone else's name). To move data between two
+databases, give both the same key on their Configurations screens.
 
 **The format** (version 3) is one readable JSON document; gzipped files are
 accepted on import:
@@ -450,7 +461,15 @@ accepted on import:
 ```json
 {
   "format": "vue_scaffold", "version": 3, "model": "Project",
-  "exported_at": "2026-12-01T08:00:00Z", "exported_by": "admin", "count": 1, "encrypted": false,
+  "exported_at": "2026-12-01T08:00:00Z", "exported_by": "admin", "count": 1, "encrypted": true, "salt": "…",
+  "records": "…"
+}
+```
+
+Decrypted, `records` is:
+
+```json
+{
   "records": [
     {
       "id": "0195…", "name": "Apollo", "due_on": "2026-12-31", "data": { "created_by": "admin" },
@@ -462,7 +481,7 @@ accepted on import:
 ```
 
 In code: `Project.serialization_export(user:, scope: Project.where(...))`
-returns the JSON text, and `Project.serialization_import(text, user:, overwrite: false)`
+returns the JSON text (encrypted), and `Project.serialization_import(text, user:, overwrite: false)`
 returns a result with `ok?`, `counts` and `errors`. The menu entries are
 built-in actions named `serialize`, `serialize_all`, `deserialize` and
 `deserialize_overwrite`; turn one off with `actions: { deserialize_overwrite: false }`.
