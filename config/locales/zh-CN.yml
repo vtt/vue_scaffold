@@ -414,6 +414,8 @@ zh-CN:
       stale_record: 记录的值已被修改
       text_search: 文本搜索
       'true': 是
+      record_deleted: "“%{label}”已被删除：为此记录打开的内容已关闭。"
+      record_deleted_title: 记录已删除
     view:
       pagination: 第 %{page} 页（%{start}-%{stop}/%{total}）
   security:

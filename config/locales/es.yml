@@ -414,6 +414,8 @@ es:
       stale_record: El valor del registro ha sido modificado
       text_search: Búsqueda de texto
       'true': Verdadero
+      record_deleted: "«%{label}» se ha eliminado: lo que estaba abierto para este registro se ha cerrado."
+      record_deleted_title: Registro eliminado
     view:
       pagination: Página %{page} (%{start}-%{stop}/%{total})
   security:

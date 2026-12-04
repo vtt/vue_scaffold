@@ -414,6 +414,8 @@ de:
       stale_record: Der Wert des Datensatzes wurde geändert
       text_search: Textsuche
       'true': Wahr
+      record_deleted: "„%{label}“ wurde gelöscht: Was für diesen Datensatz geöffnet war, wurde geschlossen."
+      record_deleted_title: Datensatz gelöscht
     view:
       pagination: Seite %{page} (%{start}-%{stop}/%{total})
   security:

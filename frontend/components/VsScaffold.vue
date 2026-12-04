@@ -834,6 +834,20 @@
           else { const item = this.nest_item(nest.item_id); if (item && item._hidden_) { item._hidden_ = false; this.nesting_close(item.id); } }
         }
       },
+      // A record deleted elsewhere: everything open for it (its docked form
+      // or list, its windows, hidden ones too, and the windows below them)
+      // closes, and a dialog says so
+      nest_remove_deleted: function(id, item) {
+        const windows = this.windows.filter((w) => w.item_id == id);
+        const docked = item && (item._panel_ || item._scaffold_);
+        if (!windows.length && !docked) return;
+        const label = (item && item._label_) || (windows[0] && windows[0].context) || '';
+        this.windows = this.windows.filter((w) => w.item_id != id);
+        if (item) { item._panel_ = null; item._scaffold_ = null; item._hidden_ = false; }
+        const t = (key, fallback) => this.$i18n.translate('scaffold', key, fallback);
+        const escaped = String(label).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+        this.$dialog.alert(t('texts.record_deleted_title', 'Record deleted'), t('texts.record_deleted', "'%{label}' was deleted: what was open for it has been closed.").replace('%{label}', escaped), 'is-warning');
+      },
       // a window below docked back into a nested list that is hidden: shown,
       // and so are the hidden ones above it
       nest_reveal: function(nest) {
@@ -913,6 +927,7 @@
           for (const w of this.windows) if (w.kind == 'panel' && w.item_id == signal.id && w.data.lock_version !== undefined) w.data.conflict = true;
         }
         const item = (this.scaffold.items || []).find((i) => i.id == signal.id);
+        if (signal.action === 'deleted') this.nest_remove_deleted(signal.id, item); // what was open for it closes
         if (item) {
           if (signal.action === 'deleted') { item._deleted_ = true; return; }
           // someone changed the record open in an edit form here: warn, keep the form

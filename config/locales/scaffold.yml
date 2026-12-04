@@ -186,6 +186,8 @@ en:
       no_image: No image
       list_changed: List changed — click to refresh
       record_changed: This record was changed by someone else since you opened it. Close and reopen it to see the latest version.
+      record_deleted: "'%{label}' was deleted: what was open for it has been closed."
+      record_deleted_title: "Record deleted"
       advanced_search: Advanced search
       confirmation: Confirmation
       error: Error
@@ -397,6 +399,8 @@ vi:
       no_image: Không có ảnh
       list_changed: Danh sách đã thay đổi — nhấn để làm mới
       record_changed: Bản ghi này đã được người khác thay đổi kể từ khi bạn mở. Hãy đóng và mở lại để xem phiên bản mới nhất.
+      record_deleted: "'%{label}' đã bị xóa: những gì đang mở cho bản ghi này đã được đóng lại."
+      record_deleted_title: "Bản ghi đã bị xóa"
       advanced_search: Tìm kiếm nâng cao
       confirmation: Xác nhận
       error: Lỗi

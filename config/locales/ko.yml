@@ -414,6 +414,8 @@ ko:
       stale_record: 레코드 값이 변경되었습니다
       text_search: 텍스트 검색
       'true': 참
+      record_deleted: "'%{label}'이(가) 삭제되었습니다. 이 레코드에 대해 열려 있던 항목을 닫았습니다."
+      record_deleted_title: 레코드가 삭제됨
     view:
       pagination: "%{page}페이지 (%{start}-%{stop}/%{total})"
   security:

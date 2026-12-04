@@ -414,6 +414,8 @@ hi:
       stale_record: रिकॉर्ड का मान बदल दिया गया था
       text_search: टेक्स्ट खोज
       'true': सही
+      record_deleted: "'%{label}' हटा दिया गया है: इस रिकॉर्ड के लिए जो कुछ खुला था, वह बंद कर दिया गया है।"
+      record_deleted_title: रिकॉर्ड हटाया गया
     view:
       pagination: पेज %{page} (%{start}-%{stop}/%{total})
   security:

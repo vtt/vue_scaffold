@@ -414,6 +414,8 @@ ja:
       stale_record: レコードの値が変更されています
       text_search: テキスト検索
       'true': はい
+      record_deleted: "「%{label}」は削除されました。このレコードについて開いていた画面は閉じられました。"
+      record_deleted_title: レコードが削除されました
     view:
       pagination: "%{page} ページ（%{start}-%{stop}/%{total}）"
   security:

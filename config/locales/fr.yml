@@ -414,6 +414,8 @@ fr:
       stale_record: La valeur de l'enregistrement a été modifiée
       text_search: Recherche de texte
       'true': Vrai
+      record_deleted: "« %{label} » a été supprimé : ce qui était ouvert pour cet enregistrement a été fermé."
+      record_deleted_title: Enregistrement supprimé
     view:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
   security:
