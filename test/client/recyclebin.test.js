@@ -12,13 +12,13 @@ const RECYCLEBIN = VsScaffold.computed.recyclebin_id.call({})
 
 function list(popout) {
   const vm = reactive({
-    windows: [], recyclebin: { scaffold: null, visible: false },
+    windows: [], recyclebin: { scaffold: null, visible: false }, parent_label: 'Example.org (Domains)',
     scaffold: { config: { route_path: '/en/projects', label: 'Projects' }, nesting: null, items: [] },
     $util: { shared: { settings: { panel_popout: popout } } },
     $i18n: { translate: (scope, key, fallback) => fallback },
     $http: vi.fn(() => Promise.resolve({ data: { _scaffold_: { config: {} } } }))
   })
-  for (const name of [ 'toggle_recyclebin', 'recyclebin_close', 'recyclebin_context', 'popout_default', 'nest_popout', 'nest_restore', 'nest_close', 'nest_item', 'nest_window_focus', 'nest_identity' ]) vm[name] = (...a) => m[name].call(vm, ...a)
+  for (const name of [ 'toggle_recyclebin', 'recyclebin_close', 'popout_default', 'nest_popout', 'nest_restore', 'nest_close', 'nest_item', 'nest_window_focus', 'nest_identity' ]) vm[name] = (...a) => m[name].call(vm, ...a)
   Object.defineProperty(vm, 'recyclebin_open', { get: () => VsScaffold.computed.recyclebin_open.call(vm) })
   return vm
 }
@@ -26,11 +26,11 @@ const click = { target: { blur: () => {} } }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('VsScaffold recycle bin', () => {
-  it('opens in a window when panels pop out; again brings it to the front; closing it closes the window', async () => {
+  it('opens in a window when panels pop out, titled with the trail of the record it is nested in; again brings it to the front; closing it closes the window', async () => {
     const vm = list(true)
     vm.toggle_recyclebin(click)
     await settle()
-    expect(vm.windows.map((w) => [ w.item_id, w.context ])).toEqual([ [ RECYCLEBIN, 'Recycle Bin (Projects)' ] ])
+    expect(vm.windows.map((w) => [ w.item_id, w.context ])).toEqual([ [ RECYCLEBIN, 'Example.org (Domains)' ] ]) // the record the list is nested in (its title names the bin)
     expect([ vm.recyclebin.visible, vm.recyclebin_open ]).toEqual([ false, true ])
     vm.toggle_recyclebin(click)
     expect([ vm.windows.length, vm.windows[0].focus ]).toEqual([ 1, 1 ]) // not a second one

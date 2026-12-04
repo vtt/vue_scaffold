@@ -941,12 +941,10 @@
         this.$http({ url: this.scaffold.config.route_path + '/recycle_list', params: { '_nesting_': this.scaffold.nesting }}).then((response) => {
           if (!response.data._scaffold_) return;
           const data = { url: this.scaffold.config.route_path + '/recycle_list', prefetch: { scaffold: response.data._scaffold_, execjs: response.data._execjs_ } };
-          if (this.popout_default()) this.windows.push({ kind: 'scaffold', data: data, item_id: RECYCLEBIN, context: this.recyclebin_context() });
+          // its title says which bin; the context, the record this list is nested in (as for the list's own windows)
+          if (this.popout_default()) this.windows.push({ kind: 'scaffold', data: data, item_id: RECYCLEBIN, context: this.parent_label });
           else { this.recyclebin.scaffold = data; this.recyclebin.visible = true; }
         }).catch((error) => {});
-      },
-      recyclebin_context: function() {
-        return this.$i18n.translate('scaffold', 'texts.recyclebin', 'Recycle Bin') + ' (' + this.scaffold.config.label + ')';
       },
       recyclebin_close: function() {
         this.recyclebin.visible = false;
