@@ -134,7 +134,8 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
     seen.each { |name, info| schema[name] = info.merge('associations' => info['associations'] | Array(schema.dig(name, 'associations'))) } # (what the records hold)
     chunks = [ { 'schema' => schema } ] + entries.each_slice(VueScaffold::Serialization::CHUNK_SIZE).map { |slice| { 'records' => slice } }
     chunks << { 'end' => { 'chunks' => chunks.size - 1, 'records' => entries.size } }
-    header = { 'format' => 'vue_scaffold', 'version' => VueScaffold::Serialization::VERSION, 'model' => model, 'file' => file_id, 'salt' => salt, 'encrypted' => true, 'compression' => 'deflate' }
+    header = { 'format' => 'vue_scaffold', 'version' => VueScaffold::Serialization::VERSION, 'model' => model, 'file' => file_id, 'salt' => salt,
+               'check' => VueScaffold::Serialization.key_check(key, file_id), 'encrypted' => true, 'compression' => 'deflate' }
     ([ header.to_json ] + chunks.each_with_index.map { |payload, i| VueScaffold::Serialization.seal_chunk(key, file_id, i, payload) }).join("\n") + "\n"
   end
 

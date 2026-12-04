@@ -233,7 +233,9 @@ class SerializationTest < ScaffoldTestCase
     foreign = lines.dup.tap { |l| l[4] = export_file("/en/projects/#{data[:other_project].id}/serialize").lines[2] } # one from another file
     cut = lines[0..-2]                                                                      # no end
     schema_moved = lines.dup.tap { |l| l[1], l[2] = l[2], l[1] }                            # even the first two (not a key problem)
-    { edited: edited, moved: moved, foreign: foreign, schema_moved: schema_moved, cut: cut }.each do |name, file|
+    schema_far = lines.dup.tap { |l| l[1], l[4] = l[4], l[1] }                              # the first moved further down
+    schema_edited = lines.dup.tap { |l| l[1] = l[1].sub(/.{8}$/) { |tail| tail.reverse } }  # the first changed
+    { edited: edited, moved: moved, foreign: foreign, schema_moved: schema_moved, schema_far: schema_far, schema_edited: schema_edited, cut: cut }.each do |name, file|
       body = import('/en/projects/deserialize', file.join)
       assert_equal 'is-danger', body.dig('_message_', 'css_class'), name
       assert_match(name == :cut ? /incomplete/ : /changed or damaged since it was exported/, body.dig('_message_', 'text'), name) # said plainly

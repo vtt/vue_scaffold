@@ -7,7 +7,7 @@ require 'zlib'
 #
 # A file is lines, read and written one at a time, whatever its size:
 #
-#   {"format":"vue_scaffold","version":4,"model":"Project","file":"<id>","salt":"...",
+#   {"format":"vue_scaffold","version":4,"model":"Project","file":"<id>","salt":"...","check":"...",
 #    "exported_at":"...","exported_by":"admin","encrypted":true,"compression":"deflate"}
 #   <chunk 0>   { "schema": { "Project": { "columns": [...], "associations": [...] }, "Task": {...} } }
 #   <chunk 1>   { "records": [ ...up to CHUNK_SIZE records... ] }
@@ -145,6 +145,12 @@ module VueScaffold::Serialization
   # the file's chunk key: the setting's key stretched with the file's salt
   def chunk_key(salt) = ActiveSupport::KeyGenerator.new(encryption_key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt.to_s, 32)
 
+  # The header's key check: the file id signed with its chunk key. An
+  # import that matches it has the right key, so a chunk that fails to open
+  # was changed, not encrypted with another key. (It reveals nothing of the
+  # key.)
+  def key_check(key, file_id) = Base64.strict_encode64(OpenSSL::HMAC.digest('SHA256', key, "#{FORMAT}:#{file_id}"))
+
   # A chunk as a line: its payload deflated, encrypted and signed with the
   # file id and its number bound in (moved or taken from another file, it
   # fails to open).
@@ -187,8 +193,8 @@ module VueScaffold::Serialization
       @index = 0
       @records = 0
       @references = {}
-      @out.({ 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'file' => @file_id, 'salt' => salt, 'exported_at' => Time.now.utc.iso8601,
-              'exported_by' => @user.try(:login), 'encrypted' => true, 'compression' => 'deflate' }.to_json)
+      @out.({ 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'file' => @file_id, 'salt' => salt, 'check' => VueScaffold::Serialization.key_check(@key, @file_id),
+              'exported_at' => Time.now.utc.iso8601, 'exported_by' => @user.try(:login), 'encrypted' => true, 'compression' => 'deflate' }.to_json)
       chunk('schema' => schema(model))
       each_record(authorized(model, scope)) { |record| emit(record, nil, []) }
       flush
@@ -425,32 +431,25 @@ module VueScaffold::Serialization
       raise Error, I18n.t('serialization.not_encrypted') unless document['encrypted'] == true && document['file'].to_s.match?(/\A\h{32}\z/)
       @file_id = document['file']
       @key = VueScaffold::Serialization.chunk_key(document['salt'])
+      # another key (or a header changed): before any chunk is opened
+      raise Error, I18n.t('serialization.encryption_mismatch') unless ActiveSupport::SecurityUtils.secure_compare(document['check'].to_s, VueScaffold::Serialization.key_check(@key, @file_id))
     end
 
     # the next chunk, opened (nil at the end of the file)
-    # A chunk that fails to open: the first (the schema), most likely
-    # another key; a later one (the key opened the first), a file changed or
-    # damaged since it was exported.
+    # A chunk that fails to open, whichever it is: the key is right (the
+    # header's check), so the file was changed or damaged since it was
+    # exported.
     def next_chunk(lines)
       line = lines.next
       payload = begin
         VueScaffold::Serialization.open_chunk(@key, @file_id, @index, line)
       rescue Error
-        raise Error, I18n.t('serialization.tampered', part: @index + 1) unless @index.zero? && !reordered?(line)
-        raise
+        raise Error, I18n.t('serialization.tampered', part: @index + 1)
       end
       @index += 1
       payload
     rescue StopIteration
       nil
-    end
-
-    # a first chunk that opens as the second: the key is right, the file reordered
-    def reordered?(line)
-      VueScaffold::Serialization.open_chunk(@key, @file_id, 1, line)
-      true
-    rescue Error
-      false
     end
 
     def restore(lines)
