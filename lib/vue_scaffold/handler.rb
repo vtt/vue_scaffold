@@ -116,8 +116,17 @@ module VueScaffold
     def perform(name)
       method = "action_#{name}"
       raise ArgumentError, "unknown scaffold action #{name} for #{@model.name}" unless respond_to?(method, true)
-      send(method)
+      # a write the user may not make, anywhere in the action (a custom
+      # action, a hook): everything it wrote is rolled back, and it is refused
+      permission = @model.vs_action_permission("#{VueScaffold::Model.vs_action(@action)}_authorized_for?") if @model.respond_to?(:vs_action_permission)
+      VueScaffold::WriteGuard.with_action_permission(@model, permission) do
+        ActiveRecord::Base.transaction(requires_new: true) { send(method) }
+      end
       @result || respond(@json, :ok)
+    rescue VueScaffold::WriteRefused => e
+      write_refused(e)
+      @json = {}
+      unauthorized
     end
 
     # Marked rows (`_batch_`) arrive as objects in a body, but as JSON strings
@@ -405,14 +414,10 @@ module VueScaffold
       cancel_button = { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
       buttons = [ create_button, cancel_button ]
       opt = {}
-      if params['_refresh_']
-        hash = JSON.parse(params['_refresh_']) rescue {}
-        hash.each do |k,v|
-          next unless record.respond_to?("#{k}=") && !VueScaffold::Attachments.column?(@model, k) && v.is_a?(Hash)
-          record.send("#{k}=", v['value']) if v.key?('value')
-          opt[:offset] = v['offset'] if v.key?('offset')
-          opt[:search] = v['search'] if v.key?('search')
-        end
+      refresh_values('create').each do |k, v|
+        record.send("#{k}=", v['value']) if v.key?('value')
+        opt[:offset] = v['offset'] if v.key?('offset')
+        opt[:search] = v['search'] if v.key?('search')
       end
       @status = I18n.t('scaffold.status.creating', label: @model.model_name.human.downcase)
       @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, components: get_form_components(record, 'create', opt), label: "#{I18n.t('scaffold.actions.create')} (#{@model.model_name.human})", groups: @config['create']['groups'] }
@@ -421,22 +426,7 @@ module VueScaffold
 
     def action_create
       return unauthorized if @model.respond_to?(:authorized_for?) && !@model.authorized_for?(@user, 'create')
-      valid_columns = []
-      @config['create']['columns'].each do |col|
-        assoc = @model.reflections[col]
-        if assoc && assoc.macro == :belongs_to
-          valid_columns << assoc.foreign_key
-          valid_columns << assoc.foreign_type if assoc.foreign_type
-        else
-          valid_columns << col
-        end
-      end
-      authorized_params = []
-      params.keys.each do |k|
-        next unless valid_columns.include?(k)
-        next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'create', k)
-        authorized_params << k
-      end
+      authorized_params = form_fields('create') & params.keys
       uploads = file_uploads(authorized_params)
       documents = json_documents(authorized_params)
       authorized_params = permitted_params(authorized_params - uploads.keys - documents.keys)
@@ -446,7 +436,9 @@ module VueScaffold
       documents.each { |col, document| record[col] = document }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
       return unauthorized if unreadable_parent?(record)
-      if safe_save(record)
+      saved = safe_save(record)
+      return unauthorized if @write_refused
+      if saved
         @status = I18n.t('scaffold.status.created', label: "#{@model.model_name.human.downcase} '#{record.to_label}'")
         save_notice(record)
         @json['_refresh_'] = true
@@ -464,13 +456,7 @@ module VueScaffold
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        if params['_refresh_']
-          hash = JSON.parse(params['_refresh_']) rescue {}
-          hash.each do |k,v|
-            next unless @record.respond_to?("#{k}=") && !VueScaffold::Attachments.column?(@model, k) && v.is_a?(Hash)
-            @record.send("#{k}=", v['value']) if v.key?('value')
-          end
-        end
+        refresh_values('update').each { |k, v| @record.send("#{k}=", v['value']) if v.key?('value') }
         components = get_form_components(@record, 'update')
         @status = I18n.t('scaffold.status.editting', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
         @json['_panel_'] = { id: @record.id, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human})", components: components, groups: @config['update']['groups'] }
@@ -480,13 +466,7 @@ module VueScaffold
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: 0), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        if params['_refresh_']
-          hash = JSON.parse(params['_refresh_']) rescue {}
-          hash.each do |k,v|
-            next unless @model.columns_hash.key?(k)
-            instance_variable_set("@#{k}", v['value']) if v.key?('value')
-          end
-        end
+        @batch_values = refresh_values('batch').to_h { |k, v| [ k, v['value'] ] }
         @status = "#{I18n.t('scaffold.batch.label')}: #{I18n.t('scaffold.status.editting', label: @model.model_name.human.downcase)}"
         @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true), groups: @config['update']['groups'], batch: true }
       end
@@ -495,24 +475,11 @@ module VueScaffold
 
     def action_update
       authorized_params = []
-      valid_columns = []
       if @record
         # pre-change authorization check
         return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
-        @config['update']['columns'].each do |col|
-          assoc = @model.reflections[col]
-          if assoc && assoc.macro == :belongs_to
-            valid_columns << assoc.foreign_key.to_s
-          else
-            valid_columns << col
-          end
-        end
-        authorized_params << 'lock_version'
-        params.keys.each do |k|
-          next unless valid_columns.include?(k)
-          next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
-          authorized_params << k
-        end
+        authorized_params << 'lock_version' if @record.respond_to?(:lock_version)
+        authorized_params += form_fields('update') & params.keys
         uploads = file_uploads(authorized_params)
         documents = json_documents(authorized_params)
         update_data = permitted_params(authorized_params - uploads.keys - documents.keys)
@@ -524,7 +491,9 @@ module VueScaffold
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
           return unauthorized if unreadable_parent?(@record)
-          if safe_save(@record)
+          saved = safe_save(@record)
+          return unauthorized if @write_refused
+          if saved
             @status = I18n.t('scaffold.status.updated', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
             save_notice(@record)
             updated_attributes = get_list_column_values(@record)
@@ -543,20 +512,7 @@ module VueScaffold
           respond(@json, :conflict)
         end
       elsif params['_batch_'].is_a?(Array) # batch update
-        @config['batch']['columns'].each do |col|
-          next if VueScaffold::Attachments.column?(@model, col) # (files go through uploads, never a batch)
-          assoc = @model.reflections[col]
-          if assoc && assoc.macro == :belongs_to
-            valid_columns << assoc.foreign_key
-          else
-            valid_columns << col
-          end
-        end
-        params.keys.each do |k|
-          next unless valid_columns.include?(k)
-          next if @model.columns_hash.key?(k) && @model.respond_to?(:authorized_column_for?) && !@model.authorized_column_for?(@user, 'update', k)
-          authorized_params << k
-        end
+        authorized_params = form_fields('batch') & params.keys
         batch_update_data = permitted_params(authorized_params)
         return format_refused(batch_update_data) if format_errors(batch_update_data).any?
         errors = []
@@ -572,6 +528,9 @@ module VueScaffold
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
           elsif safe_save(record)
             count = count + 1
+          elsif @write_refused # a row the user may not write: skipped, the others go on
+            @write_refused = false
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
           else
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence.presence || I18n.t('scaffold.errors.update'))
           end
@@ -594,6 +553,8 @@ module VueScaffold
         elsif safe_destroy(@record)
           @json['_refresh_'] = true
           @status = I18n.t('scaffold.status.deleted', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
+        elsif @write_refused
+          return unauthorized
         else
           @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: [ @record.to_label, @record.errors.full_messages.to_sentence.presence ].compact.join(': ') }
         end
@@ -611,6 +572,9 @@ module VueScaffold
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
           elsif safe_destroy(record)
             count = count + 1
+          elsif @write_refused
+            @write_refused = false
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
           else
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence.presence || I18n.t('scaffold.errors.delete'))
           end
@@ -823,7 +787,7 @@ module VueScaffold
               names
             end
             poly_column = @model.reflections[col].foreign_type
-            poly_type = record ? record[poly_column] : instance_variable_get("@#{poly_column}")
+            poly_type = record ? record[poly_column] : @batch_values&.dig(poly_column)
             poly_options = {
               required: options['required'] || !@model.columns_hash[poly_column].null,
               error: nil,
@@ -1010,6 +974,8 @@ module VueScaffold
       saved = false
       record.class.transaction(requires_new: true) { saved = record.save }
       saved
+    rescue VueScaffold::WriteRefused => e
+      write_refused(e)
     rescue ActiveRecord::StatementInvalid, ActiveModel::RangeError => e
       database_refusal(record, e)
       false
@@ -1019,8 +985,19 @@ module VueScaffold
       destroyed = false
       record.class.transaction(requires_new: true) { destroyed = record.destroy }
       destroyed
+    rescue VueScaffold::WriteRefused => e
+      write_refused(e)
     rescue ActiveRecord::StatementInvalid => e
       database_refusal(record, e)
+      false
+    end
+
+    # A write the user may not make (VueScaffold::WriteGuard), on this record
+    # or any other its save touches: rolled back with the savepoint; the
+    # action answers 403 (a batch skips the row).
+    def write_refused(error)
+      VueScaffold.debug("write refused: #{error.message}")
+      @write_refused = true
       false
     end
 
@@ -1125,6 +1102,38 @@ module VueScaffold
         params[k] = Array(value).map { |v| v.is_a?(String) ? v.strip : v }.reject { |v| v.nil? || v == '' }
       end
       params.permit(*scalars, arrays.to_h { |k| [ k, [] ] })
+    end
+
+    # The fields a form takes for `action` ('create', 'update', 'batch'), the
+    # only request values ever assigned to a record: the form's columns (a
+    # belongs_to as its foreign key and type), less those the user may not
+    # write and files (uploads). Never another association's writer
+    # (group_ids=, memberships=, notes=): those write at once, past every
+    # check. The write itself is authorized again when saved (WriteGuard).
+    def form_fields(action)
+      permission = action == 'create' ? 'create' : 'update'
+      collections = @model.reflect_on_all_associations.reject { |a| a.macro == :belongs_to }.flat_map { |a| [ a.name.to_s, "#{a.name.to_s.singularize}_ids" ] }
+      maintained = [ @model.primary_key, 'created_at', 'updated_at', 'lock_version', VueScaffold::Auditable::COLUMN ]
+      fields = (@config.dig(action, 'columns') || []).flat_map do |col|
+        assoc = @model.reflections[col.to_s]
+        next [] if assoc && assoc.macro != :belongs_to
+        assoc ? [ assoc.foreign_key.to_s, (assoc.foreign_type.to_s if assoc.foreign_type) ].compact : [ col.to_s ]
+      end
+      fields.uniq.select do |k|
+        next false if collections.include?(k) || maintained.include?(k) || VueScaffold::Attachments.column?(@model, k) && action == 'batch'
+        next false unless @model.columns_hash.key?(k) || @model.method_defined?("#{k}=")
+        !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, permission, k)
+      end
+    end
+
+    # A form refresh's values (`_refresh_`: field => { value: }), only for
+    # the form's own fields; files never (a refresh does not carry them).
+    def refresh_values(action)
+      return {} unless params['_refresh_']
+      hash = params['_refresh_'].is_a?(String) ? (JSON.parse(params['_refresh_']) rescue {}) : params['_refresh_'].to_unsafe_h rescue {}
+      return {} unless hash.is_a?(Hash)
+      fields = form_fields(action)
+      hash.select { |k, v| fields.include?(k.to_s) && v.is_a?(Hash) && !VueScaffold::Attachments.column?(@model, k) }
     end
 
     # What a form's field refreshes send back besides the values (a select

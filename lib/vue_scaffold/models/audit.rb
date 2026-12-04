@@ -139,7 +139,7 @@ module VueScaffold::Models::Audit
       audit.message = message if message
       audit.data = object_data if object_data
       audit.meta = meta if meta
-      audit.save! if persisted
+      VueScaffold.trusted_write { audit.save! } if persisted # the trail, written by the platform
       self.data[:message] = nil
       self.data[:last] = audit
     end

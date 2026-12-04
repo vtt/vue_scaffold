@@ -30,6 +30,7 @@ module VueScaffold
   autoload :Controller, 'vue_scaffold/controller'
   autoload :ApiAuthentication, 'vue_scaffold/api_authentication'
   autoload :Authorizable, 'vue_scaffold/authorizable'
+  autoload :WriteGuard, 'vue_scaffold/write_guard'
   autoload :Auditable, 'vue_scaffold/auditable'
   autoload :Commentable, 'vue_scaffold/commentable'
   autoload :Serializable, 'vue_scaffold/serializable'
@@ -53,8 +54,31 @@ module VueScaffold
   autoload :Connection, 'vue_scaffold/connection'
   autoload :Live, 'vue_scaffold/live'
 
+  # A write the signed-in user may not make (VueScaffold::WriteGuard).
+  class WriteRefused < StandardError
+    attr_reader :record, :permission
+
+    def initialize(record, permission)
+      @record = record
+      @permission = permission
+      super("#{permission} refused: #{record.class.name} #{record.id_in_database || '(new)'}")
+    end
+  end
+
   class << self
     def config = (@config ||= Config.new)
+
+    # Runs writes the platform makes on its own behalf during a request (the
+    # audit trail, sessions, sign-in counters, preferences) without the
+    # signed-in user's write checks (VueScaffold::WriteGuard). Host code uses
+    # it the same way, for writes of its own that no user makes.
+    def trusted_write
+      previous = Thread.current[:vs_trusted_write]
+      Thread.current[:vs_trusted_write] = true
+      yield
+    ensure
+      Thread.current[:vs_trusted_write] = previous
+    end
     def configure
       yield(config)
       apply_user_alias! if @code_ready

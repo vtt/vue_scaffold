@@ -47,16 +47,35 @@ module VueScaffold::ApiAuthentication
         elsif token.length >= MINIMUM_TOKEN_LENGTH && ActiveSupport::SecurityUtils.secure_compare(token, request.headers['Token-Key'].to_s)
           if user.counters['api_attempts'].to_i > 0
             user.counters['api_attempts'] = 0
-            VueScaffold::Audit.disable { user.save(validate: false) }
+            VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
           end
           @current_api_user = user
           operator = request.headers['Token-Operator'].present? ? "#{user.login} (#{request.headers['Token-Operator']})" : user.login
-          VueScaffold::Audit.set(user_login: operator)
-          action.call
+          vs_as_api_user(user) do
+            VueScaffold::Audit.set(ip_address: request.remote_ip.to_s, user_id: user.id, user_login: operator, api: request.path)
+            action.call
+          end
         else
           vs_count_api_failure(user)
           head :forbidden
         end
+      end
+    end
+
+    # The request runs as the token's user: what it writes is authorized for
+    # that user (VueScaffold::WriteGuard), in a controller with the platform's
+    # request context or without one (ActionController::API).
+    def vs_as_api_user(user)
+      if VueScaffold::RequestContext.active?
+        before = Thread.current[:current_user]
+        begin
+          Thread.current[:current_user] = user
+          yield
+        ensure
+          Thread.current[:current_user] = before
+        end
+      else
+        VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: {}, user: user) { yield }
       end
     end
 
@@ -76,7 +95,7 @@ module VueScaffold::ApiAuthentication
       user.counters['api_failures'] = user.counters['api_failures'].to_i + 1
       locked = user.counters['api_attempts'] >= VueScaffold::Security.lockout_attempts
       user.timestamps['api_locked'] = Time.now.to_i if locked
-      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
       VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_api' : 'failed_api')
     end
   end

@@ -59,7 +59,7 @@ module VueScaffold::Models::Configuration
     return unless VueScaffold::Configuration.table_exists? && VueScaffold::Configuration.column_names.include?('category')
     @seeded = true
     existing = VueScaffold::Configuration.unscoped.where(name: SETTINGS.keys).pluck(:name, :description).to_h
-    VueScaffold::Audit.disable do
+    VueScaffold.trusted_write { VueScaffold::Audit.disable do
       SETTINGS.each do |name, setting|
         key = setting[:description].to_s
         if !existing.key?(name)
@@ -71,7 +71,7 @@ module VueScaffold::Models::Configuration
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
         next # created meanwhile by another process
       end
-    end
+    end }
     VueScaffold::Serialization.ensure_encryption_key! # exports are always encrypted: a key from the start
   rescue ActiveRecord::ActiveRecordError => e
     VueScaffold.debug("configuration seed failed: #{e.message}")
@@ -161,7 +161,7 @@ module VueScaffold::Models::Configuration
         unless config
           category ||= VueScaffold::Models::Configuration.category_for(default)
           value = category == 'json' && !default.is_a?(String) ? default.to_json : default
-          VueScaffold::Audit.disable { config = VueScaffold::Configuration.create!(name: name, value: value, category: category, description: DESCRIPTIONS[name.to_s]) }
+          VueScaffold.trusted_write { VueScaffold::Audit.disable { config = VueScaffold::Configuration.create!(name: name, value: value, category: category, description: DESCRIPTIONS[name.to_s]) } }
         end
         config.value
       end

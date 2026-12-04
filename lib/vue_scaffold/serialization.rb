@@ -191,7 +191,10 @@ module VueScaffold::Serialization
         ActiveRecord::Base.transaction(requires_new: true) do
           ActiveRecord::Base.no_touching do
             VueScaffold::Audit.set(message: 'import') if defined?(VueScaffold::Audit) && VueScaffold::Audit.respond_to?(:set)
-            records.each { |hash| import_record(model, hash, link) }
+            # written with the import permission, record by record (WriteGuard)
+            VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
+              records.each { |hash| import_record(model, hash, link) }
+            end
           end
         end
         reset_sequences
@@ -250,6 +253,8 @@ module VueScaffold::Serialization
         begin
           record.skip_callbacks = true if record.respond_to?(:skip_callbacks=)
           record.save!(validate: false)
+        rescue VueScaffold::WriteRefused
+          return error(model, attributes, I18n.t('serialization.unauthorized'))
         rescue ActiveRecord::ActiveRecordError => e
           return error(model, attributes, e.message)
         ensure

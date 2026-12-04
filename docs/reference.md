@@ -303,6 +303,8 @@ the app.
 | `scaffold :public and :private exclude each other` | pick one (`:public`: everyone; `:private`: the model's own rules) |
 | `a public model (scaffold :public) must not include VueScaffold::Authorizable` | remove the include, or drop `:public` |
 | A `:private` model is only usable by admins | it defines no rules (`authorized_query` / `authorized_for?`): see [Your own authorization](authorization.md#your-own-authorization-scaffold-private) |
+| `VueScaffold::WriteRefused` (or a 403) from code that writes during a request | the user signed in may not make that write: grant the permission, or wrap writes your app makes for itself in `VueScaffold.trusted_write` (see [Every write is checked](authorization.md#every-write-is-checked)) |
+| A form field's value is ignored when saved | the field isn't one of the form's columns for that action (create, update, batch), or the user may not write it |
 | A `:private` model's recycle bin is empty for non-admins | define `self.recycle_scope(user, audits, permission)` |
 | The page loads but shows "not logged in" | the WebSocket can't connect: check that the routes draw `vue_scaffold` (it mounts the socket at `config.cable_path`), the cable adapter, and `config.action_cable.allowed_request_origins` in production |
 | POST/PUT/DELETE over HTTP answer 403 | the Origin check: the request didn't come from your site; add trusted origins to `config.allowed_origins` |

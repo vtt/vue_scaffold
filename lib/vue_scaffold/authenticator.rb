@@ -110,7 +110,7 @@ class VueScaffold::Authenticator
       user.tokens.delete('otp_pending')
       user.timestamps['reset'] = Time.now.to_i
       user.counters['reset_attempts'] = 0
-      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
       VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_attempt')
       VueScaffold::SecurityMailer.password_reset_notice(Time.now.utc.to_s, user.email, user.login, user.tokens['reset'], *notice_details).deliver_now
     end
@@ -134,7 +134,7 @@ class VueScaffold::Authenticator
         user.tokens['reset'] = ''
         user.timestamps['reset_locked'] = Time.now.to_i
       end
-      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
       VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'reset_locked' : 'reset_failed')
       return Outcome.new(status: :invalid_token, user: user)
     end
@@ -164,7 +164,7 @@ class VueScaffold::Authenticator
     user.password = password
     user.timestamps['locked'] = 0
     user.tokens['reset'] = ''
-    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_password_success')
     VueScaffold::SecurityMailer.password_update_notice(Time.now.utc.to_s, user.email, user.login, *notice_details).deliver_later
     end_other_sessions!(user) # a new password: signed out everywhere else
@@ -194,7 +194,7 @@ class VueScaffold::Authenticator
     user.ips['sso_history'] ||= []
     user.ips['sso_history'] << ip unless user.ips['sso_history'].include?(ip)
     user.counters['sso'] = user.counters['sso'].to_i + 1
-    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso')
     'ok'
@@ -313,7 +313,7 @@ class VueScaffold::Authenticator
         user.timestamps['reset'] = Time.now.to_i
         user.tokens['otp_pending'] = ROTP::Base32.random if user.tokens['otp'].blank?
       end
-      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
       VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_success')
     end
     if reset_token
@@ -331,7 +331,7 @@ class VueScaffold::Authenticator
     user.counters['password_failures'] = user.counters['password_failures'].to_i + 1
     locked = user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
     user.timestamps['locked'] = Time.now.to_i if locked
-    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_password' : 'failed_password')
   end
 
@@ -341,7 +341,7 @@ class VueScaffold::Authenticator
   def pending_otp_secret(user)
     return user.tokens['otp_pending'] if user.tokens['otp_pending'].present?
     user.tokens['otp_pending'] = ROTP::Base32.random
-    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     user.tokens['otp_pending']
   end
 
@@ -353,7 +353,7 @@ class VueScaffold::Authenticator
     user.counters['otp_attempts'] = user.counters['otp_attempts'].to_i + 1
     locked = user.counters['otp_attempts'] >= VueScaffold::Security.lockout_attempts
     user.timestamps['locked'] = Time.now.to_i if locked
-    VueScaffold::Audit.disable { user.save(validate: false) }
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_one_time_password' : 'failed_one_time_password')
     false
   end
@@ -366,7 +366,7 @@ class VueScaffold::Authenticator
       at = ROTP::TOTP.new(secret.to_s, issuer: @request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
       next false unless at
       user.timestamps['otp_used'] = at
-      VueScaffold::Audit.disable { user.save(validate: false) }
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
       true
     end
   end

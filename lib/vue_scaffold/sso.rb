@@ -99,7 +99,7 @@ module VueScaffold::SSO
     login = email.split('@').first
     10.times do |retry_count|
       candidate = retry_count.zero? ? login : "#{login}_#{retry_count}"
-      user = VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate)
+      user = VueScaffold.trusted_write { VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate) }
       return user if user.persisted?
     end
     nil

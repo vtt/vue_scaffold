@@ -161,6 +161,8 @@ module VueScaffold
         # the audit trail (who created/updated each record: the gem's
         # __vs_data__ column, added to the table here when missing) and the
         # recycle bin
+        # every write during a request authorized for the user signed in
+        include VueScaffold::WriteGuard unless include?(VueScaffold::WriteGuard)
         include VueScaffold::Auditable if @vs_features.include?(:auditing) && !include?(VueScaffold::Auditable)
         extend VueScaffold::Model::Recyclable if @vs_features.include?(:auditing)
         # comments on records (the "notes" association)

@@ -45,7 +45,7 @@ class LiveSignalsTest < ActiveSupport::TestCase
   test 'changes made during a request carry the session token' do
     session = { 'x' => 1 }
     def session.id = Rack::Session::SessionId.new('public-id')
-    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: session) do
+    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: session, user: @data.admin) do
       token = VueScaffold::Live.current_token
       assert_equal VueScaffold::Live.session_token(Rack::Session::SessionId.new('public-id').private_id), token
       assert_broadcast_on(stream('Task'), { type: 'change', model: 'Task', id: @data[:task].id, action: 'updated', by: token, view: nil }) do

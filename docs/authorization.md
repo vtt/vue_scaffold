@@ -345,6 +345,46 @@ vue_scaffold:delegation:check` lists them too. "Beyond" is about reach: a
 child group may hold `read` on one record while its parent holds `read` on
 every record of the model, not the other way round.
 
+### Every write is checked
+
+The rules above apply to **every write made during a request**, not only to
+the scaffold's forms. Before any scaffolded record is saved or deleted, by a
+form, a batch, a custom action, a column hook, a callback or an
+association, the gem checks it for the person signed in:
+
+| Write | Allowed when the user |
+| --- | --- |
+| create | may create the record where it is placed, and may write each column it sets |
+| update | may update the record as it was (the stored row) and as it will be (a new parent is like creating it there), and may write each column that changes |
+| delete | may delete it; records its associations delete with it (`dependent: :destroy`) go with it |
+
+A refused write raises `VueScaffold::WriteRefused` and rolls back what the
+action wrote. The scaffold answers 403, and a batch skips that row and saves
+the others. A custom action that declares a permission (`actions: { publish:
+{ permission: 'publish' } }`) may change its own model's records where the
+user holds that permission. An import writes with `deserialize`. Site admins
+are not restricted. Code outside requests (the console, jobs, seeds, rake
+tasks) is not checked.
+
+Writes your app makes for itself during a request, which no user makes (a
+counter, a sync timestamp, a record a callback keeps up to date), go inside
+`VueScaffold.trusted_write`:
+
+```ruby
+after_update :count_views
+
+def count_views
+  VueScaffold.trusted_write { Statistic.find_by!(project: self).increment!(:changes) }
+end
+```
+
+Requests only set **the form's own fields**: its columns (a `belongs_to` as
+its foreign key and type) and the attributes it lists (a password). Other
+parameters are ignored. Association writers (`group_ids=`, `notes=`) are
+never called, because Rails writes them at once with SQL the checks above
+can't see. `update_all`, `delete_all` and bulk inserts skip model callbacks,
+so they aren't checked either: keep them to code you trust.
+
 ### Simulating a user
 
 Admins can **Simulate user** (Users screen, Security menu) to see the app

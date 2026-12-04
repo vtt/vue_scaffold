@@ -157,8 +157,10 @@ class DelegationTest < ScaffoldTestCase
     support = child('Team: support')
     read = VueScaffold::Permission.create!(group: support, name: 'read', item: data[:other_project], permissible_self: true, enabled: false)
     acting_as(data.member) { assert_not read.update(enabled: true) }
-    support.update!(parent: VueScaffold::Group.find_by!(name: "Projects: #{data[:other_project].name}"))
-    acting_as(data.member) { assert read.update(enabled: true) }
+    covering = VueScaffold::Group.find_by!(name: "Projects: #{data[:other_project].name}")
+    VueScaffold::Membership.create!(user: data.member, group: covering, role: VueScaffold::Membership::ADMIN, enabled: true) # (theirs to administer too)
+    support.update!(parent: covering)
+    acting_as(data.member.reload) { assert read.update(enabled: true) }
   end
 
   test 'admins are not capped, and the cascade leaves their grants alone' do
