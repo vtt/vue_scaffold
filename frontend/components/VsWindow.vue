@@ -73,6 +73,10 @@
       focus: function() {
         if (this.popped) this.unminimize();
       },
+      hidden: {
+        immediate: true,
+        handler: function(hidden) { this.win.hidden = hidden; } // (the content docks windows back into it: it asks to be shown)
+      },
       popped: {
         immediate: true,
         handler: function(popped, was) {

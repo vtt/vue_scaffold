@@ -12,7 +12,7 @@ const RECYCLEBIN = VsScaffold.computed.recyclebin_id.call({})
 
 function list(popout) {
   const vm = reactive({
-    windows: [], recyclebin: { scaffold: null, visible: false }, parent_label: 'Example.org (Domains)',
+    windows: [], recyclebin: { scaffold: null, visible: false, hidden: false }, parent_label: 'Example.org (Domains)', panel: null, child_counts: {},
     scaffold: { config: { route_path: '/en/projects', label: 'Projects' }, nesting: null, items: [] },
     $util: { shared: { settings: { panel_popout: popout } } },
     $i18n: { translate: (scope, key, fallback) => fallback },
@@ -20,6 +20,9 @@ function list(popout) {
   })
   for (const name of [ 'toggle_recyclebin', 'recyclebin_close', 'popout_default', 'nest_popout', 'nest_restore', 'nest_close', 'nest_item', 'nest_window_focus', 'nest_identity' ]) vm[name] = (...a) => m[name].call(vm, ...a)
   Object.defineProperty(vm, 'recyclebin_open', { get: () => VsScaffold.computed.recyclebin_open.call(vm) })
+  Object.defineProperty(vm, 'nests', { get: () => VsScaffold.computed.nests.call(vm) })
+  for (const name of [ 'nest_windows', 'nest_reveal', 'nest_context', 'nest_restorable' ]) vm[name] = (...a) => m[name].call(vm, ...a)
+  vm.nesting_close = vi.fn()
   return vm
 }
 const click = { target: { blur: () => {} } }
@@ -63,7 +66,7 @@ describe('VsScaffold closing a list window with windows of its own open', () => 
     return { vm, w: vm.windows[0] }
   }
   // (nest_key: the same data object gives the same key)
-  const nestOf = (vm, w) => VsScaffold.computed.nests.call(Object.assign(vm, { panel: null })).find((n) => n.data === w.data)
+  const nestOf = (vm, w) => vm.nests.find((n) => n.data === w.data)
 
   it('hides it while its recycle bin is open (the bin keeps its parent); opened again, it shows as it was', () => {
     const { vm, w } = withMemberships()
@@ -86,5 +89,55 @@ describe('VsScaffold closing a list window with windows of its own open', () => 
     const other = withMemberships()
     other.vm.nest_close(nestOf(other.vm, other.w))
     expect(other.vm.windows.length).toBe(0)
+  })
+})
+
+describe('VsScaffold closing a docked list with windows open below it', () => {
+  function docked() {
+    const vm = list(false)
+    const item = { id: 'g1', _label_: 'Listmaster', _scaffold_: { url: '/en/memberships', params: { _nesting_: { parent: 'Group', parent_id: 'g1', association: 'memberships' } } } }
+    vm.scaffold.items.push(item)
+    vm.scaffold.config.columns = { memberships: { association: { multiple: true, route_path: '/en/memberships' } } }
+    vm.scaffold.config.model = 'Group'
+    for (const name of [ 'association', 'nest_open' ]) vm[name] = (...a) => m[name].call(vm, ...a)
+    return { vm, item: vm.scaffold.items[0], nest: () => vm.nests.find((n) => n.item_id == 'g1') }
+  }
+
+  it('hides its row while a window below it is open; its count clicked again shows it as it was', () => {
+    const { vm, item, nest } = docked()
+    vm.nest_windows(nest(), 1)                  // its recycle bin popped out
+    vm.nest_close(nest())
+    expect([ item._hidden_, nest().hidden, vm.nesting_close.mock.calls.length ]).toEqual([ true, true, 0 ])
+    vm.association(item, 'memberships', {})     // the same list again
+    expect([ item._hidden_, vm.$http.mock.calls.length ]).toEqual([ false, 0 ]) // shown, not loaded anew
+  })
+
+  it('closes for good once nothing below it is open; and with nothing open below, at once', () => {
+    const { vm, item, nest } = docked()
+    vm.nest_windows(nest(), 1)
+    vm.nest_close(nest())
+    vm.nest_windows(nest(), 0)
+    expect([ item._hidden_, vm.nesting_close.mock.calls[0][0] ]).toEqual([ false, 'g1' ])
+    const other = docked()
+    other.vm.nest_close(other.nest())
+    expect(other.vm.nesting_close.mock.calls[0][0]).toBe('g1')
+  })
+
+  it('counts windows open at any depth: its own, and those below its docked lists', () => {
+    const { vm, nest } = docked()
+    expect(VsScaffold.computed.windows_below.call(vm)).toBe(0)
+    vm.nest_windows(nest(), 2)                  // two open below the docked memberships list
+    vm.windows.push({ kind: 'panel', item_id: 'g1', data: { label: 'Edit (Group)' } })
+    expect(VsScaffold.computed.windows_below.call(vm)).toBe(3)
+  })
+
+  it('a window docked back into a hidden list shows it, and asks the list above to show its own', () => {
+    const { vm, item, nest } = docked()
+    vm.nest_windows(nest(), 1)
+    vm.nest_close(nest())
+    vm.vs_window = { hidden: true }; vm.$emit = vi.fn()
+    vm.nest_reveal(nest())
+    expect(item._hidden_).toBe(false)
+    expect(vm.$emit).toHaveBeenCalledWith('reveal')
   })
 })

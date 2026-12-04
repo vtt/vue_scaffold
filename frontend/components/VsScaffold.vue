@@ -205,7 +205,7 @@
         </div>
       </div>
       <!-- the recycle bin, docked here (or popped out: a window, like a nested list) -->
-      <div v-if="recyclebin.visible" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-recyclebin vs-view" :data-vs-nest="nest_cell(recyclebin_id)"></div>
+      <div v-if="recyclebin.visible" v-show="!recyclebin.hidden" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'" class="vs-recyclebin vs-view" :data-vs-nest="nest_cell(recyclebin_id)"></div>
     </div>
     <div class="vs-table-container">
       <table @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
@@ -259,7 +259,7 @@
             <tr v-if="item._panel_" class="vs-row vs-panel" :ref="'tr_panel_' + item.id">
               <td class="vs-nesting" :data-vs-nest="nest_cell(item.id)" :colspan="visible_columns.length + 2"></td>
             </tr>
-            <tr v-else-if="item._scaffold_" class="vs-row vs-scaffold" :ref="'tr_scaffold_' + item.id">
+            <tr v-else-if="item._scaffold_" v-show="!item._hidden_" class="vs-row vs-scaffold" :ref="'tr_scaffold_' + item.id">
               <td class="vs-nesting" :data-vs-nest="nest_cell(item.id)" :colspan="visible_columns.length + 2"></td>
             </tr>
           </template>
@@ -309,7 +309,7 @@
     <template v-for="nest in nests" :key="nest.key">
       <vs-window :to="'[data-vs-nest=\'' + nest_cell(nest.item_id) + '\']'" :popped="nest.popped" :focus="nest.focus || 0" :hidden="!!nest.hidden" :restorable="nest_restorable(nest)" :context="nest.context" @popout="nest_popout(nest)" @restore="nest_restore(nest)" @close="nest_close(nest, $event)">
         <vs-panel v-if="nest.kind == 'panel'" @close="nest_close(nest)" :data="nest.data" :marks="marks" :vsid="vsid" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'"></vs-panel>
-        <vs-scaffold v-else @refresh="nest.item_id == recyclebin_id ? refresh(false) : refresh()" @close="nest_close(nest, $event)" @windows="(count) => nest_windows(nest, count)" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
+        <vs-scaffold v-else @refresh="nest.item_id == recyclebin_id ? refresh(false) : refresh()" @close="nest_close(nest, $event)" @windows="(count) => nest_windows(nest, count)" @reveal="nest_reveal(nest)" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
       </vs-window>
     </template>
     <vs-contextmenu v-if="contextmenu.visible" :data="contextmenu" :vsid="vsid" @close="contextmenu_close"></vs-contextmenu>
@@ -338,7 +338,7 @@
     return nest_keys.get(raw);
   }
   export default {
-    emits: ['close', 'loaded', 'refresh', 'windows'],
+    emits: ['close', 'loaded', 'refresh', 'reveal', 'windows'],
     name: 'vs-scaffold',
     inject: { vs_window: { default: null } }, // when nested: the window it can pop out into (VsWindow)
     components: {
@@ -404,8 +404,10 @@
         panel: null,
         recyclebin: {
           scaffold: null,
-          visible: false
+          visible: false,
+          hidden: false // docked, closed while windows below it are open
         },
+        child_counts: {}, // windows open below each nested list, by its nest key (what they report)
         resetting: true,
         scaffold: null,
         searching: {
@@ -430,7 +432,7 @@
     },
     watch: {
       // the list above keeps a closed window of this list (hidden) while this one has windows open
-      'windows.length': function(count) {
+      windows_below: function(count) {
         this.$emit('windows', count);
       },
       window_title: {
@@ -491,7 +493,8 @@
           if (response.data._id_) {
             for (let item of this.scaffold.items) {
               if (item.id == response.data._id_) {
-                const keep = this.keep_nesting && this.keep_nesting[item.id] ? { panel: item._panel_, scaffold: item._scaffold_ } : null;
+                // (a hidden docked list stays: windows below it are open)
+                const keep = (this.keep_nesting && this.keep_nesting[item.id]) || item._hidden_ ? { panel: item._panel_, scaffold: item._scaffold_ } : null;
                 if (keep) delete this.keep_nesting[item.id];
                 Object.assign(item, response.data.item);
                 if (keep) { item._panel_ = keep.panel; item._scaffold_ = keep.scaffold; }
@@ -559,7 +562,12 @@
       // the recycle bin: a nest of its own (docked above the list, or a window)
       recyclebin_id: function() { return RECYCLEBIN },
       recyclebin_open: function() {
-        return this.recyclebin.visible || this.windows.some((w) => w.item_id == RECYCLEBIN && !w.hidden);
+        return (this.recyclebin.visible && !this.recyclebin.hidden) || this.windows.some((w) => w.item_id == RECYCLEBIN && !w.hidden);
+      },
+      // windows open below this list, at any depth: its own, and those below
+      // its docked nested lists (they report theirs)
+      windows_below: function() {
+        return this.windows.length + this.nests.filter((n) => !n.popped).reduce((sum, n) => sum + (this.child_counts[n.key] || 0), 0);
       },
       // file columns shown as their pictures (options.image): a picture, or
       // "no image", never a blank cell
@@ -581,10 +589,10 @@
         // record: the record this list is nested in.
         const list = [];
         if (this.panel) list.push({ key: nest_key(this.panel), kind: 'panel', data: this.panel, item_id: null, popped: false, context: this.parent_label });
-        if (this.recyclebin.visible && this.recyclebin.scaffold) list.push({ key: nest_key(this.recyclebin.scaffold), kind: 'scaffold', data: this.recyclebin.scaffold, item_id: this.recyclebin_id, popped: false, context: this.parent_label });
+        if (this.recyclebin.visible && this.recyclebin.scaffold) list.push({ key: nest_key(this.recyclebin.scaffold), kind: 'scaffold', data: this.recyclebin.scaffold, item_id: RECYCLEBIN, popped: false, hidden: this.recyclebin.hidden, context: this.parent_label });
         for (const item of (this.scaffold && this.scaffold.items) || []) {
           if (item._panel_) list.push({ key: nest_key(item._panel_), kind: 'panel', data: item._panel_, item_id: item.id, popped: false, context: item._label_ });
-          else if (item._scaffold_) list.push({ key: nest_key(item._scaffold_), kind: 'scaffold', data: item._scaffold_, item_id: item.id, popped: false, context: this.nest_context(item, 'scaffold') });
+          else if (item._scaffold_) list.push({ key: nest_key(item._scaffold_), kind: 'scaffold', data: item._scaffold_, item_id: item.id, popped: false, hidden: !!item._hidden_, context: this.nest_context(item, 'scaffold') });
         }
         for (const w of this.windows) {
           const item = w.item_id == null ? null : this.nest_item(w.item_id);
@@ -750,6 +758,10 @@
           params['_nesting_'] = { parent: this.scaffold.config.model, parent_id: item.id, association: col };
           params['_pagination_'] = { page: 1 };
           if (this.nest_window_focus('scaffold', item.id, { url: url, params: params })) return; // already in a window
+          if (item._scaffold_ && item._hidden_ && this.nest_identity('scaffold', item._scaffold_) == this.nest_identity('scaffold', { url: url, params: params })) {
+            item._hidden_ = false; // docked and hidden: shown as it was
+            return;
+          }
           if (item._scaffold_ && !this.popout_default()) item._scaffold_ = { url: url, params: params };
           else {
             this.$http({ url: url, params: params }).then((result) => {
@@ -811,10 +823,26 @@
       // how many windows a nested list has open (it tells as they change); a
       // hidden one goes once the last of them closes
       nest_windows: function(nest, count) {
-        const w = this.windows.find((w) => nest_key(w.data) == nest.key);
-        if (!w) return;
-        w.children = count;
-        if (w.hidden && count == 0) this.windows = this.windows.filter((x) => x !== w);
+        this.child_counts[nest.key] = count;
+        if (nest.popped) {
+          const w = this.windows.find((w) => nest_key(w.data) == nest.key);
+          if (!w) return;
+          w.children = count;
+          if (w.hidden && count == 0) this.windows = this.windows.filter((x) => x !== w);
+        } else if (count == 0 && nest.kind == 'scaffold') { // docked and hidden, nothing below it open now: closed
+          if (nest.item_id == RECYCLEBIN) { if (this.recyclebin.hidden) this.recyclebin_close(); }
+          else { const item = this.nest_item(nest.item_id); if (item && item._hidden_) { item._hidden_ = false; this.nesting_close(item.id); } }
+        }
+      },
+      // a window below docked back into a nested list that is hidden: shown,
+      // and so are the hidden ones above it
+      nest_reveal: function(nest) {
+        if (nest.popped) {
+          const w = this.windows.find((w) => nest_key(w.data) == nest.key);
+          if (w && w.hidden) { w.hidden = false; w.focus = (w.focus || 0) + 1; }
+        } else if (nest.item_id == RECYCLEBIN) this.recyclebin.hidden = false;
+        else { const item = this.nest_item(nest.item_id); if (item) item._hidden_ = false; }
+        if (this.vs_window && this.vs_window.hidden) this.$emit('reveal');
       },
       nest_restorable: function(nest) {
         return nest.item_id == null || nest.item_id == RECYCLEBIN || !!this.nest_item(nest.item_id);
@@ -831,6 +859,7 @@
       },
       // back into its row, in place of what the row shows there now
       nest_restore: function(nest) {
+        if (this.vs_window && this.vs_window.hidden) this.$emit('reveal'); // docking into this list while it is hidden: shown
         const item = this.nest_item(nest.item_id);
         if (nest.item_id != null && nest.item_id != RECYCLEBIN && !item) return;
         this.windows = this.windows.filter((w) => nest_key(w.data) != nest.key);
@@ -845,6 +874,11 @@
         // into); opened again, it shows as it was
         const w = nest.popped && nest.kind == 'scaffold' && this.windows.find((w) => nest_key(w.data) == nest.key);
         if (w && w.children > 0) { w.hidden = true; return; }
+        if (!nest.popped && nest.kind == 'scaffold' && (this.child_counts[nest.key] || 0) > 0) { // docked: the same, in its place
+          if (nest.item_id == RECYCLEBIN) this.recyclebin.hidden = true;
+          else { const item = this.nest_item(nest.item_id); if (item) item._hidden_ = true; }
+          return;
+        }
         if (nest.item_id == RECYCLEBIN) return this.recyclebin_close(); // (no row to recount)
         if (nest.popped) {
           this.windows = this.windows.filter((w) => nest_key(w.data) != nest.key);
@@ -951,7 +985,8 @@
       // or docked above the list; again: closed (a window: brought to the front)
       toggle_recyclebin: function(e) {
         e.target.blur();
-        if (this.recyclebin.visible) return this.recyclebin_close();
+        if (this.recyclebin.visible && this.recyclebin.hidden) { this.recyclebin.hidden = false; return; } // shown as it was
+        if (this.recyclebin.visible) return this.nest_close(this.nests.find((n) => n.item_id == RECYCLEBIN && !n.popped));
         const open = this.windows.find((w) => w.item_id == RECYCLEBIN);
         if (open) { open.hidden = false; open.focus = (open.focus || 0) + 1; return; }
         this.$http.indicator = e;
@@ -965,6 +1000,7 @@
       },
       recyclebin_close: function() {
         this.recyclebin.visible = false;
+        this.recyclebin.hidden = false;
         this.windows = this.windows.filter((w) => w.item_id != RECYCLEBIN);
       },
       toggle_search: function(e) {
