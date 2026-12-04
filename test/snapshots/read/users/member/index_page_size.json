@@ -273,7 +273,7 @@
           "notes": {
             "style": null,
             "value": 0,
-            "link": false
+            "link": true
           },
           "audits": {
             "style": null,

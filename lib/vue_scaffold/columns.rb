@@ -8,7 +8,9 @@ module VueScaffold
       @notes_counts ||= VueScaffold::Comment.authorized_query(@user).where(commentable_type: @model.polymorphic_name, commentable_id: @query_ids || [ record.id ])
                                  .group(:commentable_id).count
       count = @notes_counts[record.id] || 0
-      link = count.positive? || (record.respond_to?(:authorized_for?) ? record.authorized_for?(@user, 'comment', constraints: @query_ids) : true)
+      # adding one: the model's note permission (comment; update for the gem's
+      # users, groups, memberships and permissions: VueScaffold.comment_permission)
+      link = count.positive? || (record.respond_to?(:authorized_for?) ? record.authorized_for?(@user, VueScaffold.comment_permission(record.class), constraints: @query_ids) : true)
       { 'style' => nil, 'value' => count, 'link' => link }
     end
   end

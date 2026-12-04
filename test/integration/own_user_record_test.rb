@@ -13,6 +13,15 @@ class OwnUserRecordTest < ScaffoldTestCase
     assert_includes [ 403, 404 ], scaffold(:get, "/en/users/#{data.member.id}").status
   end
 
+  test 'a user in no group adds notes about themselves: their Notes count opens (with none yet)' do
+    loner = user('loner')
+    sign_in(loner)
+    row = items(scaffold(:get, '/en/users')).sole
+    assert_equal({ 'style' => nil, 'value' => 0, 'link' => true }, row['notes'])
+    nesting = { parent: 'VueScaffold::User', parent_id: loner.id, association: 'notes' }.to_json
+    assert_equal 201, scaffold(:post, '/en/comments', { text: 'About me', commentable_type: 'VueScaffold::User', commentable_id: loner.id, _nesting_: nesting }).status
+  end
+
   test 'a member sees their group and themselves; an immutable user still sees none' do
     sign_in(data.member)
     assert_includes logins, 'member'
