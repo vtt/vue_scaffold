@@ -33,7 +33,10 @@ module VueScaffold::Models::Comment
     # those, at any depth. Update: their own among them (only authors edit).
     def authorized_query(user, permission = 'read', options = {})
       user = user.simulated_user if user.is_a?(VueScaffold::User) && user.simulated_user
-      return with_replies(open_threads) unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: notes on public models
+      unless user.is_a?(VueScaffold::User) && user.enabled # a visitor: notes on public models (none: no Comments menu)
+        threads = open_threads
+        return VueScaffold.denied_query?(threads) ? threads : with_replies(threads)
+      end
       return self.unscoped if user.admin?
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
         options[:descendants] ||= []

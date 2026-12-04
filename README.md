@@ -332,11 +332,14 @@ The layout is the HTML shell that boots the client:
 ```erb
 <%# app/views/layouts/scaffold.html.erb %>
 <!DOCTYPE html>
-<html>
+<html data-vs-theme="<%= vue_scaffold_theme %>">
   <head>
-    <title>My Admin</title>
+    <title><%= VueScaffold.site_title %></title>
     <meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
     <meta charset="utf-8">
+    <link rel="icon" href="/icon.png" type="image/png">          <%# the app's icons (Rails 8's public/icon.*) %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
     <%= vue_scaffold_meta_tags %>
     <%= vite_client_tag %>
     <%= vite_javascript_tag 'scaffold' %>

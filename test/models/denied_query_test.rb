@@ -71,3 +71,20 @@ class ModelAuthorizationTest < ActiveSupport::TestCase
     refute Project.authorized_for?(@data.member, 'read')
   end
 end
+
+# Without public models, visitors read no comments: the Comments menu and
+# screen stay hidden from them (an empty query that is recognizably denied).
+class VisitorCommentsTest < ActiveSupport::TestCase
+  test 'no public models: visitors may not list comments' do
+    comment = VueScaffold::Comment.singleton_class
+    comment.alias_method :real_open_threads, :open_threads
+    comment.define_method(:open_threads) { unscoped.none }
+    begin
+      assert VueScaffold.denied_query?(VueScaffold::Comment.authorized_query(nil))
+      assert_not VueScaffold::Comment.authorized_for?(nil, 'read')
+    ensure
+      comment.alias_method :open_threads, :real_open_threads
+      comment.remove_method :real_open_threads
+    end
+  end
+end
