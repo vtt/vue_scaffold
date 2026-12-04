@@ -118,13 +118,23 @@
           if (value === null || value === undefined) continue;
           form_data.append(key, typeof value === 'object' ? JSON.stringify(value) : value);
         }
-        this.$http({
+        const send = () => this.$http({
           method: item.action.method || 'POST',
           url: item.action.url.replace(':id', item.action.id || 0),
           headers: { 'Content-Type': 'multipart/form-data', 'vs-id': this.vsid },
           data: form_data
-        }).then((result) => {
+        });
+        send().then((result) => {
           this.$emit('close');
+          // the server asks first (an import whose file differs from the
+          // schema): continuing sends the same file again, confirmed
+          const ask = result && result.data && result.data._confirm_;
+          if (!ask) return;
+          this.$dialog.confirm(ask.label, ask.text, ask.button, this.$i18n.translate('scaffold', 'buttons.cancel', 'Cancel'), 'is-warning').then(([ee, f]) => {
+            form_data.set('_confirmed_', '1');
+            this.$http.indicator = ee;
+            send().then((confirmed) => { f(confirmed) }).catch(() => { f() });
+          }).catch((reason) => { if (Array.isArray(reason) && reason[1]) reason[1]() });
         }).catch((error) => {}).finally(() => { e.target.value = ''; });
       },
       // An action with preview: true is first asked what it would do (the

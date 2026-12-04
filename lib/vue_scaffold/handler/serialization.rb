@@ -25,6 +25,21 @@ module VueScaffold
 
       private
 
+      # the confirmation the client shows before importing a file whose
+      # columns differ from this database's
+      def serialization_schema_prompt(changes)
+        h = ->(text) { ERB::Util.h(text) }
+        items = changes.map do |change|
+          lines = []
+          lines << "<b>#{h.(change[:added].join(', '))}</b> — #{h.(I18n.t('serialization.schema_added'))}" if change[:added].any?
+          lines << "<b>#{h.(change[:required].join(', '))}</b> — #{h.(I18n.t('serialization.schema_required'))}" if change[:required].any?
+          lines << "<b>#{h.(change[:removed].join(', '))}</b> — #{h.(I18n.t('serialization.schema_removed'))}" if change[:removed].any?
+          "<li>#{h.(VueScaffold.human_model_name(change[:model], count: 2))}<ul>#{lines.map { |l| "<li>#{l}</li>" }.join}</ul></li>"
+        end
+        { 'label' => I18n.t('serialization.schema_changed_title'), 'text' => "<p>#{h.(I18n.t('serialization.schema_changed'))}</p><ul>#{items.join}</ul>",
+          'button' => I18n.t('serialization.schema_continue') }
+      end
+
       def serialization_download(export, label = nil)
         json = export.call
         name = [ @model.vs_path.tr('/', '-'), label.to_s.parameterize.presence, Time.now.strftime('%Y%m%d-%H%M%S') ].compact.join('-')
@@ -37,7 +52,19 @@ module VueScaffold
       def serialization_import(overwrite:)
         file = Array(params['files']).first
         return halt(:bad_request) unless file.respond_to?(:read)
-        result = @model.serialization_import(file.read, user: @user, overwrite: overwrite, parent: @nesting_parent_record, association: @nesting_parent_association)
+        data = file.read
+        importer = VueScaffold::Serialization::Importer.new(@user, overwrite: overwrite) # (reads the file once for both)
+        # a schema changed since the export: say what that does, and import
+        # only once the user confirms (the same file, with _confirmed_)
+        unless params['_confirmed_'].present?
+          changes = begin
+            importer.schema_changes(@model, data)
+          rescue VueScaffold::Serialization::Error
+            [] # (a file that can't be read: the import says why)
+          end
+          return respond(@json.merge('_confirm_' => serialization_schema_prompt(changes)), :ok) if changes.any?
+        end
+        result = importer.import(@model, data, parent: @nesting_parent_record, association: @nesting_parent_association)
         if result.ok?
           lines = result.counts.map do |name, c|
             label = (model = name.safe_constantize) ? VueScaffold.human_model_name(model, count: 2) : name

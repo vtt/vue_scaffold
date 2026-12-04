@@ -522,6 +522,13 @@ es:
     json_invalid: No es un archivo de exportación de esta aplicación
     model_mismatch: Este archivo contiene registros de un tipo distinto de %{model}
     nothing_changed: La importación se detuvo en este problema; no se importó nada y la base de datos no ha cambiado.
+    association: "asociación"
+    schema_added: "Nuevas desde la exportación: los registros existentes conservan su valor, los nuevos reciben el valor predeterminado"
+    schema_changed: "Este archivo se exportó antes de que cambiara el esquema. Al importarlo se restaura lo que ambos tienen en común:"
+    schema_changed_title: "Las columnas del archivo difieren de esta base de datos"
+    schema_continue: "Importar de todos modos"
+    schema_removed: "En el archivo pero ya no en la base de datos: sus valores se descartan"
+    schema_required: "Nuevas y obligatorias sin valor predeterminado: los registros que la importación vuelva a crear fallarán"
     reference_missing: "%{model} %{column}: %{target} (%{key}) no está en esta base de datos"
     success: Importación finalizada
     unauthorized: no permitido (permiso deserialize)

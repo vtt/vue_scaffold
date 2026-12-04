@@ -522,6 +522,13 @@ ja:
     json_invalid: このアプリケーションのエクスポートファイルではありません
     model_mismatch: このファイルには %{model} 以外の種類のレコードが含まれています
     nothing_changed: この問題によりインポートを中止しました。何もインポートされておらず、データベースは変更されていません。
+    association: "関連"
+    schema_added: "エクスポート後に追加: 既存のレコードは値を保持し、新しいレコードには既定値が入ります"
+    schema_changed: "このファイルはスキーマが変更される前にエクスポートされました。インポートでは両方に共通する部分が復元されます:"
+    schema_changed_title: "ファイルの列がこのデータベースと異なります"
+    schema_continue: "それでもインポート"
+    schema_removed: "ファイルにはあるがデータベースにはもうない列: その値は破棄されます"
+    schema_required: "追加された必須列（既定値なし）: インポートで再作成されるレコードは失敗します"
     reference_missing: "%{model} %{column}：%{target}（%{key}）がこのデータベースにありません"
     success: インポートが完了しました
     unauthorized: 許可されていません（deserialize 権限）

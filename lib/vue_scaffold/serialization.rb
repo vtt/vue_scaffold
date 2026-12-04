@@ -221,6 +221,40 @@ module VueScaffold::Serialization
       @overwrite = overwrite
     end
 
+    # How the file's columns differ from this database's, before anything is
+    # restored: [{ model:, added:, removed:, required: }] per model with
+    # records in the file (empty: they match). added: columns made since the
+    # export (existing rows keep their value, new ones get the default);
+    # removed: columns in the file this database no longer has (their values
+    # are dropped); required: added ones that are NOT NULL without a default
+    # (a recreated record fails). An association the model no longer has is
+    # reported as removed too (the import fails on it).
+    def schema_changes(model, data)
+      seen = Hash.new { |h, k| h[k] = Set.new }
+      walk = lambda do |klass, list|
+        Array(list).each do |hash|
+          next unless hash.is_a?(Hash)
+          seen[klass].merge(hash.keys - [ '_children_' ])
+          (hash['_children_'] || {}).each do |name, children|
+            assoc = klass.reflect_on_association(name.to_sym)
+            assoc ? walk.(assoc.klass, children) : seen[klass] << "#{name} (#{I18n.t('serialization.association')})"
+          end
+        end
+      end
+      walk.(model, read(model, data))
+      seen.filter_map do |klass, keys|
+        expected = klass.column_names - VueScaffold::Serialization.skip_columns(klass)
+        added = expected - keys.to_a
+        removed = keys.to_a - klass.column_names - [ VueScaffold::Auditable::COLUMN ]
+        next if added.empty? && removed.empty?
+        required = added.select do |name|
+          column = klass.columns_hash[name]
+          !column.null && column.default.nil? && column.default_function.nil? && name != klass.primary_key
+        end
+        { model: klass, added: added, removed: removed, required: required }
+      end
+    end
+
     # Restores the records of a document into `model` (under `parent`, through
     # its has_many `association`, when given). All or nothing.
     def import(model, data, parent: nil, association: nil)
@@ -260,7 +294,15 @@ module VueScaffold::Serialization
 
     private
 
+    # (the records of a file read once per importer: checking its schema,
+    # then importing it, decrypts and parses it once)
     def read(model, data)
+      return @read[1] if @read && @read[0].equal?(data)
+      @read = [ data, read!(model, data) ]
+      @read[1]
+    end
+
+    def read!(model, data)
       data = data.to_s.b
       data = Zlib.gunzip(data) if data.start_with?("\x1F\x8B".b)
       document = JSON.parse(data.force_encoding('UTF-8')) rescue raise(Error, I18n.t('serialization.json_invalid'))

@@ -522,6 +522,13 @@ de:
     json_invalid: Keine Exportdatei dieser Anwendung
     model_mismatch: Diese Datei enthält Datensätze einer anderen Art als %{model}
     nothing_changed: Der Import wurde bei diesem Problem abgebrochen; es wurde nichts importiert, die Datenbank ist unverändert.
+    association: "Verknüpfung"
+    schema_added: "Seit dem Export neu: vorhandene Datensätze behalten ihren Wert, neue erhalten den Standardwert"
+    schema_changed: "Diese Datei wurde exportiert, bevor sich das Schema geändert hat. Beim Import wird wiederhergestellt, was beide gemeinsam haben:"
+    schema_changed_title: "Die Spalten der Datei weichen von dieser Datenbank ab"
+    schema_continue: "Trotzdem importieren"
+    schema_removed: "In der Datei, aber nicht mehr in der Datenbank: ihre Werte werden verworfen"
+    schema_required: "Neu und erforderlich ohne Standardwert: vom Import neu angelegte Datensätze schlagen fehl"
     reference_missing: "%{model} %{column}: %{target} (%{key}) ist in dieser Datenbank nicht vorhanden"
     success: Import abgeschlossen
     unauthorized: nicht erlaubt (Berechtigung deserialize)

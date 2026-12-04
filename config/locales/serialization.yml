@@ -14,6 +14,13 @@ en:
     json_invalid: Not an export file of this application
     model_mismatch: This file holds records of another kind than %{model}
     nothing_changed: The import stopped at this problem; nothing was imported, the database is unchanged.
+    association: "association"
+    schema_added: "New since the export: existing records keep their value, new ones get the default"
+    schema_changed: "This file was exported before the schema changed. Importing it restores what both have in common:"
+    schema_changed_title: "The file's columns differ from this database"
+    schema_continue: "Import anyway"
+    schema_removed: "In the file but no longer in the database: their values are dropped"
+    schema_required: "New and required with no default: records the import recreates will fail"
     reference_missing: "%{model} %{column}: %{target} (%{key}) is not in this database"
     success: Import finished
     unauthorized: not allowed (permission deserialize)
@@ -34,6 +41,13 @@ vi:
     json_invalid: Không phải tệp xuất của ứng dụng này
     model_mismatch: Tệp này chứa bản ghi thuộc loại khác với %{model}
     nothing_changed: Quá trình nhập đã dừng ở lỗi này; không có gì được nhập, cơ sở dữ liệu không thay đổi.
+    association: "liên kết"
+    schema_added: "Mới thêm sau khi xuất: bản ghi hiện có giữ giá trị, bản ghi mới nhận giá trị mặc định"
+    schema_changed: "Tệp này được xuất trước khi lược đồ thay đổi. Khi nhập, chỉ phần chung của hai bên được khôi phục:"
+    schema_changed_title: "Các cột trong tệp khác với cơ sở dữ liệu này"
+    schema_continue: "Vẫn nhập"
+    schema_removed: "Có trong tệp nhưng không còn trong cơ sở dữ liệu: giá trị của chúng bị bỏ qua"
+    schema_required: "Mới thêm và bắt buộc, không có mặc định: các bản ghi được tạo lại sẽ thất bại"
     reference_missing: "%{model} %{column}: %{target} (%{key}) không có trong cơ sở dữ liệu này"
     success: Nhập hoàn tất
     unauthorized: không được phép (quyền deserialize)

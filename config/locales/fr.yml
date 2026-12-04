@@ -522,6 +522,13 @@ fr:
     json_invalid: Ce n'est pas un fichier d'export de cette application
     model_mismatch: Ce fichier contient des enregistrements d'un autre type que %{model}
     nothing_changed: L'import s'est arrêté sur ce problème ; rien n'a été importé, la base de données est inchangée.
+    association: "association"
+    schema_added: "Nouvelles depuis l'export : les enregistrements existants gardent leur valeur, les nouveaux reçoivent la valeur par défaut"
+    schema_changed: "Ce fichier a été exporté avant la modification du schéma. L'import restaure ce que les deux ont en commun :"
+    schema_changed_title: "Les colonnes du fichier diffèrent de cette base de données"
+    schema_continue: "Importer quand même"
+    schema_removed: "Dans le fichier mais plus dans la base : leurs valeurs sont ignorées"
+    schema_required: "Nouvelles et obligatoires sans valeur par défaut : les enregistrements recréés par l'import échoueront"
     reference_missing: "%{model} %{column} : %{target} (%{key}) n'existe pas dans cette base de données"
     success: Import terminé
     unauthorized: non autorisé (autorisation deserialize)

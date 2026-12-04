@@ -26,6 +26,13 @@ module VueScaffold::Serializable
     # exist already (else they are kept and counted as skipped). `parent` and
     # `association` (the parent's has_many reflection) place the records under
     # that parent. Returns a result with counts per model and errors.
+    # How the document's columns differ from this database's (see
+    # Serialization::Importer#schema_changes); raises Serialization::Error
+    # for a file that can't be read.
+    def serialization_schema_changes(data, user:)
+      VueScaffold::Serialization::Importer.new(user).schema_changes(self, data)
+    end
+
     def serialization_import(data, user:, overwrite: false, parent: nil, association: nil)
       VueScaffold::Serialization::Importer.new(user, overwrite: overwrite).import(self, data, parent: parent, association: association)
     end

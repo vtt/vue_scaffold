@@ -169,6 +169,39 @@ class SerializationTest < ScaffoldTestCase
     assert_equal [ 'Launch' ], unseal(JSON.parse(json))['records'].map { |r| r['name'] }
   end
 
+  test 'a file whose columns differ anywhere in its tree asks before importing, and says what that does' do
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    tree = document['records'].first['_children_']
+    tree['tasks'].each { |t| t.delete('priority'); t.delete('name'); t['name'] = "#{t['name']} (from the file)"; t['legacy_code'] = 'L1' } # a branch: priority made since, legacy_code dropped
+    tree['notes'].each { |n| n['mood'] = 'happy' }                                    # a leaf: a column dropped since
+    post_file = ->(params = {}) do
+      file = Tempfile.new([ 'export', '.json' ]); file.write(JSON.generate(seal(document))); file.close
+      post '/en/projects/deserialize_overwrite', params: params.merge(files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ])
+      JSON.parse(response.body)
+    end
+    body = post_file.call
+    ask = body['_confirm_']
+    assert ask, body.inspect                                                         # asked first: nothing imported yet
+    text = CGI.unescapeHTML(ask['text'])
+    assert_includes text, '<li>Tasks<ul><li><b>priority</b> — New since the export'
+    assert_includes text, '<li><b>legacy_code</b> — In the file but no longer in the database'
+    assert_includes text, '<li>Comments<ul><li><b>mood</b> — In the file but no longer in the database' # the leaf too
+    assert_equal 'Launch', data[:task].reload.name
+    body = post_file.call(_confirmed_: '1')                                          # continue: imported, the common columns restored
+    assert_equal 'is-success', body.dig('_message_', 'css_class')
+    assert_match(/from the file/, data[:task].reload.name)
+  end
+
+  test "a required column made since the export is named: recreated records would fail" do
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    document['records'].first['_children_']['tasks'].each { |t| t.delete('name') } # (tasks.name: NOT NULL, no default)
+    file = Tempfile.new([ 'export', '.json' ]); file.write(JSON.generate(seal(document))); file.close
+    post '/en/projects/deserialize', params: { files: [ Rack::Test::UploadedFile.new(file.path, 'application/json') ] }
+    assert_includes CGI.unescapeHTML(JSON.parse(response.body).dig('_confirm_', 'text')), '<b>name</b> — New and required with no default'
+  end
+
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
     VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret for this site, 32+ chars')
     VueScaffold.config.cache.clear

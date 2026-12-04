@@ -431,6 +431,22 @@ The first problem stops the import, nothing is saved, and the message says
 what went wrong: a reference that's not in this database, a record the user
 may not import, or a constraint. Imported records get audit entries as usual.
 
+**A schema changed since the export.** Before anything is restored, the
+import compares the columns of every model in the file's tree (root,
+branches and leaves) with this database's. When they differ, it asks first
+and says, per model, what importing does:
+
+- a column added since the export: existing records keep their value, new
+  ones get the default (a required column with no default makes the
+  records the import recreates fail);
+- a column (or association) in the file but no longer in the database: its
+  values are dropped.
+
+Continuing imports what both have in common; cancelling imports nothing. A
+file whose columns match imports straight away. Code calling
+`serialization_import` itself can ask first with
+`Model.serialization_schema_changes(data, user:)`.
+
 **Who may export and import what.**
 
 - Grants are checked on the records being exported or imported (the
