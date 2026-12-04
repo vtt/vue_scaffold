@@ -35,7 +35,9 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     record = ActiveRecord::SessionStore::Session.find_by(id: connection.session_record.id)
     user = VueScaffold::Cable.authenticate(record) # nil: a visitor (public models)
     return connection.close(reason: 'unauthorized', reconnect: false) if record.nil? || (user.nil? && VueScaffold::Cable.signed_out?(record))
-    user = VueScaffold::User.simulation_target(user, record.data['simulated_user_id']) || user
+    simulated = VueScaffold::User.simulation_target(user, record.data['simulated_user_id'])
+    follow_simulated(simulated)
+    user = simulated || user
     models = Array(data['models']).map { |name| name.to_s.safe_constantize }.select do |model|
       model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded? && model.list_authorized_for?(user)
     end.map(&:name).uniq
@@ -87,6 +89,15 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     Rails.error.report(error, handled: true, context: { path: data['path'], method: data['method'] })
     logger.error("#{error.class}: #{error.message}\n#{Array(error.backtrace).first(10).join("\n")}")
     transmit({ id: data['id'], status: 500, status_text: nil, json: nil, headers: {} })
+  end
+
+  # While a site admin simulates someone, that user's rights signals come too
+  # (their streams follow the simulated user's rights).
+  def follow_simulated(simulated)
+    return if simulated&.id == @simulated&.id
+    stop_stream_for(@simulated) if @simulated
+    stream_for(simulated, coder: ActiveSupport::JSON) { |message| user_signal(message) } if simulated
+    @simulated = simulated
   end
 
   def user_signal(message)

@@ -16,7 +16,7 @@ module VueScaffold::Models::Menu
 
     validates :name, presence: true, uniqueness: true
     # a link opens the app's pages or a web address, never a script (javascript:, data:)
-    validate { errors.add(:link, :invalid) unless link_safe? }
+    validate { errors.add(:link, :invalid) if will_save_change_to_link? && !link_safe? } # (links stored before the rule: kept, not sent)
 
     after_initialize :set_default_order
 

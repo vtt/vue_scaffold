@@ -7,14 +7,16 @@ import DOMPurify from 'dompurify'
 
 const VIDEO_SRC = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//
 
-let configured = false
+// a private instance: the hooks below don't change the host app's own
+// DOMPurify.sanitize calls
+let purify = null
 function configure() {
-  if (configured) return
-  configured = true
-  DOMPurify.addHook('uponSanitizeElement', (node, data) => {
+  if (purify) return
+  purify = DOMPurify(window)
+  purify.addHook('uponSanitizeElement', (node, data) => {
     if (data.tagName === 'iframe' && !VIDEO_SRC.test(node.getAttribute('src') || '')) node.remove()
   })
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  purify.addHook('afterSanitizeAttributes', (node) => {
     // a link opening a new tab can't reach back to this page
     if (node.tagName === 'A' && node.getAttribute('target') === '_blank') node.setAttribute('rel', 'noopener noreferrer')
   })
@@ -23,7 +25,7 @@ function configure() {
 export function sanitizeHtml(value) {
   if (value === null || value === undefined) return ''
   configure()
-  return DOMPurify.sanitize(String(value), {
+  return purify.sanitize(String(value), {
     ADD_TAGS: ['iframe'],
     ADD_ATTR: ['target', 'allow', 'allowfullscreen', 'frameborder']
   })

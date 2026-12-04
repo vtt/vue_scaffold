@@ -1,7 +1,8 @@
-# Every write to a scaffolded record during a request or socket command is
-# authorized for the person signed in, whatever code makes it: an action, a
-# column hook, a custom action, a callback, an association writer. Before
-# the row is written:
+# Every record a request or socket command writes is authorized for the
+# person signed in, whatever code writes it (an action, a column hook, a
+# custom action). What that record's own callbacks write in turn (an
+# after_create making its group, dependent records, autosaved associations)
+# is the system's: not checked again. Before the record is written:
 #
 # - create: the user may create this record where it is placed, and may
 #   write each column it sets
@@ -18,8 +19,8 @@
 # delete, take the usual permissions.
 #
 # A refused write raises VueScaffold::WriteRefused, which rolls the
-# transaction back. Writes the platform makes on its own behalf (the audit
-# trail, sessions, sign-in counters, preferences, caches) run inside
+# transaction back. Writes the platform makes on its own behalf outside a
+# record's callbacks (sign-in counters, the audit trail) run inside
 # VueScaffold.trusted_write { ... }. Code outside requests (the console,
 # jobs, seeds) is not restricted.
 #
@@ -32,10 +33,6 @@ module VueScaffold::WriteGuard
   # Columns the database or Rails maintain themselves.
   MAINTAINED = %w[created_at updated_at lock_version].freeze
 
-  included do
-    before_save :vs_guard_save!, prepend: true
-  end
-
   def destroy
     VueScaffold::WriteGuard.check!(self, 'delete')
     VueScaffold.trusted_write { super }
@@ -43,8 +40,12 @@ module VueScaffold::WriteGuard
 
   private
 
-  def vs_guard_save!
+  # (save, save!, create, update: before the save callbacks, which then run
+  # as the system's)
+  def create_or_update(...)
+    return super unless VueScaffold::WriteGuard.active?
     VueScaffold::WriteGuard.check!(self, new_record? ? 'create' : 'update')
+    VueScaffold.trusted_write { super }
   end
 
   class << self

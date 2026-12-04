@@ -71,7 +71,7 @@ module VueScaffold::RequestContext
     VueScaffold::AuditPartitions.ensure_daily! # months ahead
     available_locales = I18n.available_locales.map(&:to_s)
     default_locale = nil
-    locale = params[:locale].to_s
+    locale = path_locale = params[:locale].to_s
     # no locale in the path: the signed-in user's own language, else the browser's
     locale = VueScaffold.user_locale(current_user, session).to_s if locale.empty?
     if locale.length == 0
@@ -95,11 +95,23 @@ module VueScaffold::RequestContext
     end
     if available_locales.include?(locale)
       I18n.locale = locale
-      redirect_to(params.to_unsafe_h.merge(locale: locale, only_path: true)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
+      head(:found, location: localized_path(path_locale, locale)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
     elsif default_locale
       I18n.locale = default_locale
     else
-      redirect_to(params.to_unsafe_h.merge(locale: nil, only_path: true)) # (this site: never a host or protocol from the query)
+      head(:found, location: localized_path(path_locale, nil))
     end
+  end
+
+  private
+
+  # This page's path in another language (nil: without one), for a relative
+  # redirect: the path alone, its locale segment swapped. Nothing from the
+  # query string is read, so the redirect can only stay on this site.
+  def localized_path(from, to)
+    path = request.path
+    path = path.sub(%r{\A/#{Regexp.escape(from)}(?=/|\z)}, '') if from.present?
+    path = "/#{path.delete_prefix('/')}"
+    to.present? ? "/#{to}#{path == '/' ? '' : path}" : path
   end
 end

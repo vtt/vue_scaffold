@@ -133,5 +133,6 @@ class LiveWatchTest < ActionCable::Channel::TestCase
     perform :watch, { 'models' => [ 'Task', 'VueScaffold::Configuration' ] }
     assert_has_stream VueScaffold::Live.stream_for_model('Task')
     assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('VueScaffold::Configuration')
+    assert_has_stream VueScaffold::ScaffoldChannel.broadcasting_for(@data.member) # (the simulated user's rights signals, too)
   end
 end

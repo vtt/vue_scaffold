@@ -189,7 +189,11 @@ end
   columns hold plain text (markup removed), and `form_ui: :editor` columns
   keep the editor's markup (headings, lists, tables, links, images, YouTube
   videos, colors and alignment) without scripts, event handlers,
-  `javascript:` links, forms, `<style>` or positioning styles. Files, JSON,
+  `javascript:` links, forms, `<style>`, positioning styles or the app's
+  layout classes (`modal`, `is-overlay`, ...). Only HTML's own elements are
+  removed from plain text, so `John <john@example.com>` or `a<b` stay as
+  typed. A column declared `html: true` (the gem's translations) keeps
+  markup by the editor's rules without the editor. Files, JSON,
   passwords and a model's secrets are left as they are. A menu link must be
   a model, a path of the site or an `http(s)://` address.
 - Every HTML the client shows (`html`, a link's HTML, messages, help pages,

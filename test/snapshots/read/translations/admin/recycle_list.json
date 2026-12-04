@@ -44,6 +44,7 @@
             "ui": "string"
           },
           "value": {
+            "html": true,
             "array": false,
             "required": false,
             "sortable": true,

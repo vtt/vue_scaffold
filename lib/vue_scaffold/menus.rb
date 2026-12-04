@@ -68,6 +68,9 @@ module VueScaffold::Menus
       end
     rescue ActiveRecord::RecordNotUnique
       next # created meanwhile by another process booting
+    rescue ActiveRecord::RecordInvalid => e # (a link that is neither a model, a path nor a web address)
+      Rails.logger.warn("vue_scaffold: menu #{definition.name} not synchronized (#{e.message})")
+      next
     end
     changed
   end

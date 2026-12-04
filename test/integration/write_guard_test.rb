@@ -54,10 +54,12 @@ class WriteGuardTest < ScaffoldTestCase
 
   test 'a batch skips each row whose write is refused, and saves the others' do
     dock = Task.create!(project: data[:project], name: 'Dock')
-    # saving Launch also changes another team's task (a hook): refused, so Launch is skipped
+    # saving Launch also changes another team's task (code around the save,
+    # not one of its callbacks): refused, so Launch is skipped
     Task.class_eval do
       def guard_test_side_write = (Task.unscoped.find(Thread.current[:guard_test_target]).update!(name: 'Hijacked') if Thread.current[:guard_test_row] == id)
-      before_update :guard_test_side_write
+      alias_method :guard_test_original_save, :save
+      def save(...) = (guard_test_side_write; guard_test_original_save(...))
     end
     Thread.current[:guard_test_row] = data[:task].id
     Thread.current[:guard_test_target] = data[:other_task].id
@@ -70,7 +72,36 @@ class WriteGuardTest < ScaffoldTestCase
     assert_equal 1, data[:task].reload.priority          # skipped, rolled back
     assert_equal 'Orbit', data[:other_task].reload.name  # the side write never happened
   ensure
-    Task.skip_callback(:update, :before, :guard_test_side_write) if Task.method_defined?(:guard_test_side_write)
+    if Task.method_defined?(:guard_test_original_save)
+      Task.class_eval { alias_method :save, :guard_test_original_save; remove_method :guard_test_original_save, :guard_test_side_write }
+    end
     Thread.current[:guard_test_row] = Thread.current[:guard_test_target] = nil
+  end
+
+  test "an action's own rollback still undoes its writes" do
+    Task.define_singleton_method(:guard_test_rollback) do
+      transaction do
+        Task.find(Thread.current[:guard_test_row]).update!(name: 'Rolled back')
+        raise ActiveRecord::Rollback
+      end
+    end
+    Thread.current[:guard_test_row] = data[:task].id
+    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: data.admin) do
+      ActiveRecord::Base.transaction(requires_new: true, joinable: false) { Task.guard_test_rollback } # (as Handler#perform runs an action)
+    end
+    assert_equal 'Launch', data[:task].reload.name
+  ensure
+    Task.singleton_class.remove_method(:guard_test_rollback) if Task.respond_to?(:guard_test_rollback)
+    Thread.current[:guard_test_row] = nil
+  end
+
+  test "what a record's callbacks write is the system's: a new language makes its translators' group" do
+    %w[read create].each { |n| data[:group].permissions.create!(name: n, item_type: 'VueScaffold::Language', permissible_self: true, permissible_descendants: true) }
+    bump(data.member)
+    sign_in(data.member)
+    assert_equal 201, scaffold(:post, '/en/languages', { code: 'it', english_name: 'Italian', name: 'Italiano', enabled: true }).status
+    group = VueScaffold::Group.find_by!(name: 'Translation: Italian')        # (after_create: a group the member could never make)
+    assert group.permissions.where(name: 'update', item_type: 'VueScaffold::Language').exists?
+    as_member { assert_raises(VueScaffold::WriteRefused) { VueScaffold::Group.create!(name: 'Mine') } } # by the request itself: no
   end
 end

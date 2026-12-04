@@ -347,10 +347,12 @@ every record of the model, not the other way round.
 
 ### Every write is checked
 
-The rules above apply to **every write made during a request**, not only to
-the scaffold's forms. Before any scaffolded record is saved or deleted, by a
-form, a batch, a custom action, a column hook, a callback or an
-association, the gem checks it for the person signed in:
+The rules above apply to **every record a request writes**, not only through
+the scaffold's forms. Before a scaffolded record is saved or deleted by a
+form, a batch, a custom action or a column hook, the gem checks it for the
+person signed in. What that record's own callbacks write in turn (an
+`after_create` making its group, dependent records, autosaved associations)
+is the system's, and isn't checked again:
 
 | Write | Allowed when the user |
 | --- | --- |
@@ -368,17 +370,21 @@ and signed: see Export and import in audit.md). Site admins
 are not restricted. Code outside requests (the console, jobs, seeds, rake
 tasks) is not checked.
 
-Writes your app makes for itself during a request, which no user makes (a
-counter, a sync timestamp, a record a callback keeps up to date), go inside
-`VueScaffold.trusted_write`:
+So callbacks need nothing special. Code in an action that writes, outside a
+record's callbacks, something no user makes (a counter, a sync timestamp)
+goes inside `VueScaffold.trusted_write`:
 
 ```ruby
-after_update :count_views
-
-def count_views
-  VueScaffold.trusted_write { Statistic.find_by!(project: self).increment!(:changes) }
+def action_publish
+  @record.update!(published: true)                                   # checked: the user's write
+  VueScaffold.trusted_write { Statistic.find_by!(project: @record).increment!(:publications) }
+  respond(@json, :ok)
 end
 ```
+
+Actions run in a transaction that rolls back on a refused write; an
+action's own `transaction do ... raise ActiveRecord::Rollback end` still
+undoes just its writes.
 
 Requests only set **the form's own fields**: its columns (a `belongs_to` as
 its foreign key and type) and the attributes it lists (a password). Other

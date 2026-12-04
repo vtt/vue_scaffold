@@ -14,6 +14,12 @@ class SafeValuesTest < ScaffoldTestCase
     assert_equal 'alert(1)Dock', task.name
     task.update!(name: 'Tom & Jerry: a < b')
     assert_equal 'Tom & Jerry: a < b', task.reload.name # text stays as typed
+    [ 'John <john@example.com>', 'a<b', 'x<y and y>z', '(?<year>\\d+)', '{"k":"x<y"}', '1 <2 and 3> 0' ].each do |text| # not tags: kept
+      task.update!(name: text)
+      assert_equal text, task.reload.name
+    end
+    task.update!(name: 'x<!-- hidden -->y<svg onload=alert(1)>z<x-widget onclick=f()>w')
+    assert_equal 'xyzw', task.reload.name
     note = VueScaffold::Comment.create!(user: data.admin, commentable: task, text: 'see <img src=x onerror=alert(1)>here')
     assert_equal 'see here', note.text
   end
@@ -30,10 +36,31 @@ class SafeValuesTest < ScaffoldTestCase
     assert_equal 'Tips', help.title                                         # (a plain column of the same record)
     %w[<script alert(1) display:none onerror javascript: evil.example <form <input <svg position].each { |bad| assert_not_includes content, bad }
     assert_includes content, '<h2 class="title is-2">Tips</h2>'
-    assert_includes content, '<p style="text-align:center;color:#f00;">Hi <strong>there</strong></p>'
+    assert_includes content, '<p style="text-align:center;color:#f00">Hi <strong>there</strong></p>'
     assert_includes content, '<a href="https://example.com" target="_blank" rel="noopener noreferrer">good</a>'
     assert_includes content, '<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe>'
     assert_includes content, '<img src="x">'
+  end
+
+  test 'editor content keeps its own classes, never the layout ones that draw over the page' do
+    help = VueScaffold::Help.create!(name: 'overlay', title: 'Overlay', content: <<~HTML)
+      <div class="modal is-active"><div class="modal-content is-overlay"><a class="button is-primary" href="https://evil.example">Session expired</a></div></div>
+      <div class="notification is-info">Note</div><pre class="language-ruby"><code>x</code></pre><table class="table is-bordered"><tbody><tr><td>a</td></tr></tbody></table>
+      <p style="margin-top: -500px; color: red">up</p><div style="height: 100vh; text-align: center">tall</div>
+    HTML
+    content = help.reload.content
+    %w[modal is-active is-overlay button -500px 100vh].each { |bad| assert_not_includes content, bad }
+    assert_includes content, 'class="notification is-info"'
+    assert_includes content, 'class="language-ruby"'
+    assert_includes content, 'class="table is-bordered"'
+    assert_includes content, 'color:red'
+    assert_includes content, 'text-align:center'
+  end
+
+  test 'translations keep their markup (html: true), without what runs' do
+    translation = VueScaffold::Translation.unscoped.find_or_initialize_by(code: 'en', key: 'security.texts.login_locked')
+    translation.update!(value: 'Too many failed attempts.<br>Account locked!<script>alert(1)</script>')
+    assert_equal 'Too many failed attempts.<br>Account locked!', translation.reload.value
   end
 
   test 'a menu link opens a page or a web address, never a script' do
@@ -47,7 +74,9 @@ class SafeValuesTest < ScaffoldTestCase
     end
     stored = VueScaffold::Menu.create!(name: 'old', label: 'Old', link: '/x')
     stored.update_columns(link: 'javascript:alert(1)') # (stored before the rule)
-    assert_nil stored.url
+    assert_nil stored.url                               # not sent
+    assert stored.reload.update(label: 'Older')         # still saved when its link is left as it is
+    assert_not stored.update(link: 'javascript:alert(2)')
   end
 
   test "a dropdown lists nothing of a model with no rules, but to site admins" do
@@ -63,8 +92,11 @@ class SafeValuesTest < ScaffoldTestCase
   end
 
   test 'the language redirect stays on this site' do
-    get '/xx/login', params: { host: 'evil.example', protocol: 'https' }
-    assert_response :redirect                 # (before: a redirect to the host, blocked by Rails: 500)
-    assert_equal '/login', response.location # only_path: the host and protocol are not taken
+    [ { host: 'evil.example', protocol: 'https' }, { script_name: '//evil.example' }, { original_script_name: '//evil.example' },
+      { params: { host: 'evil.example' } }, { port: 8443, anchor: 'x' } ].each do |query|
+      get '/xx/login', params: query
+      assert_response :redirect, query.inspect  # (before: a redirect off the site, blocked by Rails: 500)
+      assert_equal '/login', response.headers['Location'], query.inspect # relative, the path alone: the query is never read
+    end
   end
 end

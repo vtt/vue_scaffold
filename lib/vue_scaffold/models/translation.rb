@@ -88,7 +88,8 @@ module VueScaffold::Models::Translation
         },
         columns: {
           language: { css_class: 'vs-center', sort_sql: 'languages.code', search_sql: 'languages.code' },
-          key: { css_class: 'vs-tight' }
+          key: { css_class: 'vs-tight' },
+          value: { html: true } # some translations carry markup ('<br>'): kept by the editor's rules (SafeHtml)
         },
         includes: :language
       }

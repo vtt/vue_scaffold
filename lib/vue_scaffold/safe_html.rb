@@ -11,9 +11,13 @@
 #   its markup is removed.
 #
 #   'Tom & Jerry'                  -> 'Tom & Jerry'   (text stays as typed)
-#   'a < b'                        -> 'a < b'
+#   'John <john@example.com>'      -> unchanged       (not a tag: only HTML's own elements go)
+#   'a<b', '{"k":"x<y"}'           -> unchanged
 #   '<b>Bold</b> name'             -> 'Bold name'
 #   '<<b>script>x<</b>/script>'    -> 'x'             (until no markup is left)
+#
+# A column declared `html: true` (columns: { value: { html: true } }) keeps
+# HTML by the editor's rules without the editor (translations: '<br>').
 #
 # Left as they are: files (form_ui: :file), JSON, passwords and the model's
 # secrets (digests, tokens); and what an import restores (the encrypted file
@@ -28,6 +32,21 @@ module VueScaffold::SafeHtml
   EDITOR_ATTRIBUTES = %w[href target rel src alt title width height class style colspan rowspan colwidth start type
                          data-youtube-video allow allowfullscreen frameborder].freeze
   VIDEO_SRC = %r{\Ahttps://(www\.)?(youtube\.com|youtube-nocookie\.com)/embed/}
+  # the classes editor content may carry: what the editor makes (headings,
+  # tables, code languages) and Bulma's text helpers; never the app's
+  # layout classes (modal is-active, is-overlay: a page drawn over the app)
+  EDITOR_CLASSES = /\A(title|subtitle|is-[1-7]|table|is-(bordered|striped|narrow|fullwidth|hoverable)|notification|box|content|tag|tags|
+                     is-(info|success|warning|danger|primary|link|light|dark|small|medium|large)|has-text-[a-z-]+|has-background-[a-z-]+|
+                     language-[\w+#-]+)\z/x
+  # HTML's elements (and custom ones, with a dash): what a plain column loses
+  ELEMENTS = %w[a abbr address area article aside audio b base bdi bdo big blink blockquote body br button canvas caption center cite
+                code col colgroup data datalist dd del details dfn dialog dir div dl dt em embed fieldset figcaption figure font footer
+                form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe image img input ins isindex kbd keygen label
+                legend li link listing main map mark marquee math menu meta meter nav noembed noframes noscript object ol optgroup
+                option output p param picture plaintext pre progress q rp rt ruby s samp script search section select slot small
+                source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr
+                track tt u ul var video wbr xmp animate foreignobject set use].freeze
+  TAG = %r{<!--.*?(-->|\z)|<!\[CDATA\[.*?(\]\]>|\z)|</?(#{ELEMENTS.join('|')}|[a-z][a-z0-9]*-[a-z0-9-]*)(?=[\s/>])[^>]*>}im
 
   included do
     before_validation :vs_clean_text
@@ -39,7 +58,7 @@ module VueScaffold::SafeHtml
   def self.plain(value)
     return value unless value.is_a?(String) && value.include?('<')
     10.times do
-      text = Loofah.html5_fragment(value).text(encode_special_chars: false)
+      text = value.gsub(TAG, '')
       return text if text == value
       value = text
     end
@@ -57,6 +76,15 @@ module VueScaffold::SafeHtml
     fragment.scrub!(scrubber)
     fragment.css('iframe').each { |node| node.remove unless node['src'].to_s.match?(VIDEO_SRC) }
     fragment.css('a[target]').each { |node| node['rel'] = 'noopener noreferrer' }
+    fragment.css('[class]').each do |node|
+      classes = node['class'].split.grep(EDITOR_CLASSES)
+      classes.empty? ? node.remove_attribute('class') : node['class'] = classes.join(' ')
+    end
+    # no pulling a block over the page (negative margins) or sizing it to the window
+    fragment.css('[style]').each do |node|
+      style = node['style'].split(';').reject { |d| d =~ /\A\s*margin[\w-]*\s*:.*-/i || d =~ /\d\s*(vw|vh|vmin|vmax)\b/i }.join(';')
+      style.strip.empty? ? node.remove_attribute('style') : node['style'] = style
+    end
     fragment.to_html
   end
 
@@ -69,9 +97,10 @@ module VueScaffold::SafeHtml
         columns_hash.each_with_object({}) do |(name, column), result|
           next unless %i[string text citext].include?(column.type)
           next if secrets.include?(name) || (column.respond_to?(:virtual?) && column.virtual?)
-          ui = (declared[name].is_a?(Hash) && declared[name]['form_ui']).to_s
+          options = declared[name].is_a?(Hash) ? declared[name] : {}
+          ui = options['form_ui'].to_s
           next if KEPT_UIS.include?(ui)
-          result[name] = ui == 'editor' ? :editor : :plain
+          result[name] = ui == 'editor' || options['html'] ? :editor : :plain
         end.freeze
       end
     end
