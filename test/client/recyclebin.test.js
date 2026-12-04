@@ -52,3 +52,25 @@ describe('VsScaffold recycle bin', () => {
     expect(vm.recyclebin_open).toBe(false)
   })
 })
+
+describe('VsScaffold closing with windows open', () => {
+  it("hands the lists it popped out (its recycle bin) to the list above; its forms close with it", () => {
+    const vm = { windows: [ { kind: 'scaffold', item_id: RECYCLEBIN, data: { url: '/en/memberships/recycle_list', prefetch: {} }, context: 'Listmaster (Groups)' },
+                            { kind: 'panel', item_id: 'm1', data: { label: 'Edit (Membership)' } } ], $emit: vi.fn() }
+    VsScaffold.beforeUnmount.call(vm)
+    expect(vm.$emit).toHaveBeenCalledWith('adopt', [ { data: vm.windows[0].data, context: 'Listmaster (Groups)' } ])
+  })
+
+  it('the list above keeps them open, loaded afresh; they cannot dock (their row is gone); closing one just closes it', () => {
+    const vm = list(true)
+    vm.nesting_close = vi.fn()
+    for (const name of [ 'nest_adopt', 'nest_adopted', 'nest_restorable' ]) vm[name] = (...a) => m[name].call(vm, ...a)
+    vm.nest_adopt([ { data: { url: '/en/memberships/recycle_list', prefetch: { scaffold: {} } }, context: 'Listmaster (Groups)' } ])
+    const w = vm.windows[0]
+    expect([ w.kind, w.data, w.context ]).toEqual([ 'scaffold', { url: '/en/memberships/recycle_list', params: undefined }, 'Listmaster (Groups)' ])
+    const nest = { kind: 'scaffold', item_id: w.item_id, data: w.data, popped: true, key: 9 }
+    expect([ vm.nest_adopted(nest), vm.nest_restorable(nest) ]).toEqual([ true, false ])
+    vm.nest_close(nest)
+    expect([ vm.windows.length, vm.nesting_close.mock.calls.length ]).toEqual([ 0, 0 ])
+  })
+})

@@ -309,7 +309,7 @@
     <template v-for="nest in nests" :key="nest.key">
       <vs-window :to="'[data-vs-nest=\'' + nest_cell(nest.item_id) + '\']'" :popped="nest.popped" :focus="nest.focus || 0" :restorable="nest_restorable(nest)" :context="nest.context" @popout="nest_popout(nest)" @restore="nest_restore(nest)" @close="nest_close(nest, $event)">
         <vs-panel v-if="nest.kind == 'panel'" @close="nest_close(nest)" :data="nest.data" :marks="marks" :vsid="vsid" :class="level % 2 == 1 ? 'vs-even' : 'vs-odd'"></vs-panel>
-        <vs-scaffold v-else @refresh="nest.item_id == recyclebin_id ? refresh(false) : refresh()" @close="nest_close(nest, $event)" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
+        <vs-scaffold v-else @refresh="nest.item_id == recyclebin_id || nest_adopted(nest) ? refresh(false) : refresh()" @close="nest_close(nest, $event)" @adopt="nest_adopt" :level="level + 1" :data="nest.data" :parent_label="nest.context"></vs-scaffold>
       </vs-window>
     </template>
     <vs-contextmenu v-if="contextmenu.visible" :data="contextmenu" :vsid="vsid" @close="contextmenu_close"></vs-contextmenu>
@@ -332,13 +332,15 @@
   const nest_keys = new WeakMap();
   let nest_count = 0;
   const RECYCLEBIN = '_recyclebin_' // the recycle bin's place among the nests (no row of the list)
+  const ADOPTED = '_adopted_'       // windows taken over from a list that closed (no row of this one)
+  let adopted_count = 0
   function nest_key(data) {
     const raw = toRaw(data);
     if (!nest_keys.has(raw)) nest_keys.set(raw, ++nest_count);
     return nest_keys.get(raw);
   }
   export default {
-    emits: ['close', 'loaded', 'refresh'],
+    emits: ['adopt', 'close', 'loaded', 'refresh'],
     name: 'vs-scaffold',
     inject: { vs_window: { default: null } }, // when nested: the window it can pop out into (VsWindow)
     components: {
@@ -449,6 +451,13 @@
           this.live_unwatch = model ? this.$transport.watch(model) : null;
         }
       }
+    },
+    // Closing (its window or its row's nesting): the lists it popped out
+    // (its recycle bin, nested lists) go on in the list above, which keeps
+    // them open; its forms close with it (their rows are gone).
+    beforeUnmount: function() {
+      const lists = this.windows.filter((w) => w.kind == 'scaffold').map((w) => ({ data: w.data, context: w.context }));
+      if (lists.length) this.$emit('adopt', lists);
     },
     unmounted: function() {
       if (this.vs_window) this.vs_window.menu = null;
@@ -804,6 +813,17 @@
       nest_item: function(item_id) {
         return ((this.scaffold && this.scaffold.items) || []).find((i) => i.id == item_id);
       },
+      // lists a closing nested list popped out: windows of this one now
+      // (not restorable: their row is gone), loaded afresh
+      nest_adopt: function(lists) {
+        for (const list of lists) {
+          const data = { url: list.data.url, params: list.data.params };
+          this.windows.push({ kind: 'scaffold', data: data, item_id: ADOPTED + (++adopted_count), context: list.context });
+        }
+      },
+      nest_adopted: function(nest) {
+        return String(nest.item_id).startsWith(ADOPTED);
+      },
       nest_restorable: function(nest) {
         return nest.item_id == null || nest.item_id == RECYCLEBIN || !!this.nest_item(nest.item_id);
       },
@@ -829,6 +849,7 @@
       },
       nest_close: function(nest, e) {
         if (nest.item_id == RECYCLEBIN) return this.recyclebin_close(); // (no row to recount)
+        if (this.nest_adopted(nest)) { this.windows = this.windows.filter((w) => w.item_id != nest.item_id); return; }
         if (nest.popped) {
           this.windows = this.windows.filter((w) => nest_key(w.data) != nest.key);
           if (nest.kind == 'scaffold' && nest.item_id != null) this.nesting_close(nest.item_id, e, true); // the row's counts; what the row shows stays
