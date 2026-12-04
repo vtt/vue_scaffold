@@ -24,11 +24,14 @@ module VueScaffold
     SECRETS = Concurrent::Map.new
     # model name => its text columns, plain or editor (VueScaffold::SafeHtml), read on every save
     TEXT_COLUMNS = Concurrent::Map.new
+    # model name => its unique columns (VueScaffold::Serialization.unique_indexes)
+    UNIQUE_INDEXES = Concurrent::Map.new
 
     def self.clear_configs
       CONFIGS.clear
       SECRETS.clear
       TEXT_COLUMNS.clear
+      UNIQUE_INDEXES.clear
     end
 
     extend ActiveSupport::Concern

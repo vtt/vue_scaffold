@@ -438,8 +438,8 @@ may not import, or a constraint. Imported records get audit entries as usual.
   signed, so it can't be read, forged or changed without the key: what an
   import puts back is exactly the tree that was exported.
 - Export includes the records the user holds `serialize` on, each with its
-  whole tree (tasks, comments, files, ...). A grant with descendants on a
-  parent covers what's below it.
+  whole tree (tasks, files, ...), without checking grants on each child. A
+  grant with descendants on a parent covers what's below it.
 - Import needs `deserialize` where each of the file's records lands: on the
   record when it exists, otherwise on the place it's created (a model-wide
   grant, or the parent it lands under). Its tree comes back with it, each
@@ -447,10 +447,13 @@ may not import, or a constraint. Imported records get audit entries as usual.
   `deserialize` on Project are enough to back up and restore projects with
   everything below them, without the right to create or change any of it.
 - The models outside the permission framework (users, groups, memberships,
-  permissions, comments: `VueScaffold::NON_PERMISSIBLES`) are exported and
-  imported from their own screens by site admins only. The gem's other
-  models (languages, translations, menus, ...) follow `serialize` and
-  `deserialize` like your own.
+  permissions, comments: `VueScaffold::NON_PERMISSIBLES`) and models with no
+  rules are in site admins' exports only, also when they'd go along with a
+  record (a project's comments). The gem's other models (languages,
+  translations, menus, ...) follow `serialize` and `deserialize` like your
+  own.
+- An import checks grants once, on the file's records, then restores their
+  trees without per-record checks.
 - A nested list exports only its own model's records, under a parent row
   the user can read.
 - Admins may do everything.

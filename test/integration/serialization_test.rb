@@ -286,16 +286,17 @@ class SerializationTest < ScaffoldTestCase
     assert_includes [ 401, 403, 404 ], response.status                         # a project they don't read
   end
 
-  test "non-permissible models (users, notes, ...) are exported by site admins only from their own screens; below a record, the whole tree goes" do
+  test "non-permissible models (users, notes, ...) are exported by site admins only, also as a record's children" do
     data[:group].permissions.create!(name: 'serialize', item_type: 'VueScaffold::User', permissible_self: true, permissible_descendants: true) # (granted all the same)
     grant('serialize')
     sign_in(data.member)
     get '/en/users/serialize_all'
     assert_includes [ 401, 403 ], response.status
     record = export("/en/projects/#{project.id}/serialize")['records'].first
-    assert record['_children_'].key?('tasks')
-    assert record['_children_'].key?('notes')                                  # the tree as it is (the file is encrypted)
+    assert record['_children_'].key?('tasks')                                  # the tree below it, without checks on each child
+    assert_not record['_children_'].key?('notes')                              # but notes (VueScaffold::Comment): site admins only
     reset!; sign_in(data.admin)
+    assert export("/en/projects/#{project.id}/serialize")['records'].first['_children_'].key?('notes')
     get '/en/users/serialize_all'
     assert_response :ok
   end
@@ -308,7 +309,8 @@ class SerializationTest < ScaffoldTestCase
     sign_in(archivist)
     document = export("/en/projects/#{project.id}/serialize")
     tree = document['records'].first['_children_']
-    assert tree['tasks'].any? && tree['notes'].any?
+    assert tree['tasks'].any?
+    assert_nil tree['notes'] # (platform records: in a site admin's export only)
     VueScaffold::Audit.disable do
       VueScaffold::Comment.where(commentable: project).delete_all
       Task.where(project_id: project.id).delete_all
@@ -317,7 +319,6 @@ class SerializationTest < ScaffoldTestCase
     assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
     assert Project.exists?(project.id)
     assert_equal tree['tasks'].map { |t| t['id'] }.sort, Task.where(project_id: project.id).pluck(:id).sort # (no grant on tasks: the tree)
-    assert_equal tree['notes'].map { |n| n['id'] }, VueScaffold::Comment.where(commentable: project).pluck(:id)
     # deserialize restores the tree as exported; it gives no right to change it
     task = Task.where(project_id: project.id).first
     assert_includes [ 401, 403 ], scaffold(:post, '/en/projects', { name: 'Mine' }).status

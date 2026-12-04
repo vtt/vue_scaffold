@@ -30,8 +30,10 @@ require 'zlib'
 #   encrypted and signed, so what comes back is exactly what was exported:
 #   it can't be read, forged or changed without the key. The models outside
 #   the permission framework (VueScaffold::NON_PERMISSIBLES: users, groups,
-#   memberships, permissions, notes, ...) are exported and imported by site
-#   admins only, as the records of their own screens.
+#   memberships, permissions, notes, ...) and models with no rules are in
+#   site admins' exports only, also as a record's children. An import checks
+#   "deserialize" on the file's records only, then restores their trees at
+#   raw speed (no grants, validations or cleaning per child).
 # - "records" is always encrypted with the configuration setting
 #   serialization_encryption_key (AES-256-GCM, key derived with PBKDF2 and a
 #   per-file salt; the rest stays readable). An empty key is replaced by a
@@ -68,14 +70,24 @@ module VueScaffold::Serialization
 
   # Unique columns (other than the primary key) identifying `record` in
   # another database, or nil.
+  # A model's unique columns (each index's, without the primary key), read
+  # from the database once per model (cleared with the configs).
+  def unique_indexes(model)
+    VueScaffold::Model::UNIQUE_INDEXES.compute_if_absent(model.name) do
+      model.connection.indexes(model.table_name).filter_map do |index|
+        next unless index.unique && index.where.nil? && index.columns.is_a?(Array)
+        columns = index.columns - [ model.primary_key ]
+        columns.freeze unless columns.empty?
+      end.freeze
+    end
+  end
+
   def unique_key(record)
     return nil unless record
     model = record.class
     belongs_to_keys = model.reflect_on_all_associations(:belongs_to).flat_map { |a| [ a.foreign_key.to_s, (a.foreign_type.to_s if a.polymorphic?) ] }.compact
-    model.connection.indexes(model.table_name).each do |index|
-      next unless index.unique && index.where.nil? && index.columns.is_a?(Array)
-      columns = index.columns - [ model.primary_key ]
-      next if columns.empty? || (columns & belongs_to_keys).any?
+    unique_indexes(model).each do |columns|
+      next if (columns & belongs_to_keys).any?
       values = columns.to_h { |c| [ c, record[c] ] }
       return values if values.values.none?(&:nil?)
     end
@@ -148,6 +160,24 @@ module VueScaffold::Serialization
       VueScaffold.denied_query?(query) ? scope.none : scope.merge(query)
     end
 
+    # Below an exported record its whole tree goes, without checking grants
+    # on each child, but for the platform's records (users, groups, notes,
+    # ...: VueScaffold::NON_PERMISSIBLES) and models with no rules: those
+    # only in a site admin's export.
+    def child_model_allowed?(model)
+      return true if VueScaffold::Serialization.admin?(@user)
+      !VueScaffold::NON_PERMISSIBLES.include?(model.name) && !VueScaffold.unruled_model?(model)
+    end
+
+    # a belongs_to value: the target's model, id and unique key (each target
+    # read once per export: a project's 1000 tasks name it once)
+    def reference(target_class, id)
+      (@references ||= {})[[ target_class.name, id ]] ||= begin
+        target = target_class.unscoped.find_by(target_class.primary_key => id)
+        { '_ref_' => target_class.name, 'id' => id, 'key' => VueScaffold::Serialization.unique_key(target) }.compact
+      end
+    end
+
     def record_hash(record)
       return nil unless @seen.add?([ record.class.name, record.id ]) # each record once (trees, cycles)
       model = record.class
@@ -161,11 +191,11 @@ module VueScaffold::Serialization
         next if hash[fk].nil? || skip.include?(fk)
         target_class = assoc.polymorphic? ? record[assoc.foreign_type].to_s.safe_constantize : (assoc.klass rescue nil)
         next unless target_class
-        target = target_class.unscoped.find_by(target_class.primary_key => hash[fk])
-        hash[fk] = { '_ref_' => target_class.name, 'id' => hash[fk], 'key' => VueScaffold::Serialization.unique_key(target) }.compact
+        hash[fk] = reference(target_class, hash[fk])
       end
       children = {}
       VueScaffold::Serialization.child_associations(model).each do |assoc|
+        next unless child_model_allowed?(assoc.klass)
         scope = assoc.klass.unscoped.where(assoc.foreign_key => record[assoc.active_record_primary_key])
         scope = scope.where(assoc.type => model.polymorphic_name) if assoc.type
         scope = scope.order(:created_at) if assoc.klass.column_names.include?('created_at')
@@ -299,15 +329,16 @@ module VueScaffold::Serialization
     def existing(model, attributes)
       found = model.unscoped.find_by(model.primary_key => attributes[model.primary_key]) if attributes[model.primary_key]
       return found if found
-      model.connection.indexes(model.table_name).each do |index|
-        next unless index.unique && index.where.nil? && index.columns.is_a?(Array)
-        columns = index.columns - [ model.primary_key ]
-        next if columns.empty? || columns.any? { |c| !attributes.key?(c) || attributes[c].nil? || attributes[c].is_a?(Hash) }
+      unique_keys(model).each do |columns|
+        next if columns.any? { |c| !attributes.key?(c) || attributes[c].nil? || attributes[c].is_a?(Hash) }
         found = model.unscoped.find_by(columns.to_h { |c| [ c, attributes[c] ] })
         return found if found
       end
       nil
     end
+
+    # a model's unique columns (single-column indexes and composite ones)
+    def unique_keys(model) = VueScaffold::Serialization.unique_indexes(model)
 
     # The id here of the record a reference names.
     def resolve(model, column, reference)
