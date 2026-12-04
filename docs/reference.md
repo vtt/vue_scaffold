@@ -122,8 +122,9 @@ records:
 - immutable users have no access to any of these models (their own user
   record included);
 - members see the active users of their own groups;
-- users in at least one group see every session but immutable users', read
-  only (logging out only their own); admins see and log out any;
+- sessions follow the users: everyone sees and logs out their own; others'
+  show to whoever reads their users, and are logged out by whoever may edit
+  them; visitors' sessions are site admins';
 - audits and comments follow what the user can read.
 
 ---

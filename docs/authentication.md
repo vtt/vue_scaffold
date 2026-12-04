@@ -60,9 +60,12 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   them, which gets no more tries at immutable users for
   `session_lockout_expiry` after `session_lockout_attempts` of them.
 - **Sessions:** each login is a `Session` record, listed on the Sessions
-  screen. Users in at least one group see every session but immutable
-  users', read only: they can log out only the session they're using (users
-  in no group see only that one). Admins see and log out any session.
+  screen. Everyone sees and logs out their own sessions, on every device.
+  Others' sessions show as their users do on the Users screen: group
+  managers and admins see everyone's but immutable users', members those of
+  the users of their groups. Group managers and admins also log out the
+  sessions of the users they may edit. Visitors' sessions, and logging out
+  anyone, are site admins'.
   Logging out, deleting a session or disabling a user closes that
   user's open WebSockets immediately. Idle sessions time out.
   `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer

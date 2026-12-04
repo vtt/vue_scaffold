@@ -1,18 +1,16 @@
 require 'test_helper'
 
-# Security > Sessions: a user in at least one group sees every session (read
-# only); a user in none, only the one they're using; admins see all.
+# Security > Sessions: logging out others' sessions, and the basics of who
+# sees what (the rules in full: session_permissions_test.rb).
 class SessionVisibilityTest < ScaffoldTestCase
   def session_for(user) = VueScaffold::Session.unscoped.create!(session_id: SecureRandom.hex(16), data: { 'user_id' => user.id.to_s, 'login' => user.login })
   def logins = items(scaffold(:get, '/en/sessions', { _pagination_: { page: 1, size: 100 }.to_json })).map { |i| i.dig('login', 'value') }
 
-  test 'a user in a group sees every session' do
-    stranger = user('stranger')
-    session_for(stranger)
+  test "a member doesn't see the sessions of users outside their groups, nor visitors'" do
+    session_for(user('stranger'))
     VueScaffold::Session.unscoped.create!(session_id: SecureRandom.hex(16), data: {}) # a visitor's
     sign_in(data.member)
-    assert_equal VueScaffold::Session.unscoped.count, logins.size
-    assert_includes logins, 'stranger'
+    assert_equal %w[member], logins.uniq
   end
 
   test "they can't log out someone else's session" do
@@ -39,12 +37,12 @@ class SessionVisibilityTest < ScaffoldTestCase
     assert_includes closed, theirs.session_id
   end
 
-  test 'a user in no group sees only the session they are using; admins see all' do
+  test 'a user in no group sees only their own sessions; admins see all' do
     loner = user('loner')
     session_for(data.member)
     session_for(loner) # another of their own
     sign_in(loner)
-    assert_equal %w[loner], logins
+    assert_equal %w[loner loner], logins # this one and the other
     as(data.admin)
     assert_includes logins, 'member'
   end

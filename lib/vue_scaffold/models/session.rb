@@ -49,14 +49,27 @@ module VueScaffold::Models::Session
       return self.none unless user.enabled
       return self.unscoped if user.admin?
       return self.none if user.immutable # no access to the platform's models
-      own = self.unscoped.where(session_id: self.current_session_ids)
-      return own if permission.to_s != 'read'
-      # reading (only): a user in at least one group sees every session but
-      # immutable users' (only site admins see those users); one in no group,
-      # only the one they're using
-      return own unless user.group_ids.any?
-      immutable = VueScaffold::User.unscoped.where(immutable: true).select(Arel.sql('CAST(users.id AS text)'))
-      self.unscoped.where("data ->> 'user_id' IS NULL OR data ->> 'user_id' NOT IN (#{immutable.to_sql})").or(own)
+      current = self.unscoped.where(session_id: self.current_session_ids)
+      case permission.to_s
+      when 'read'
+        # the sessions of the users they read (VueScaffold::User): their own
+        # on every device, and others' as the Users screen shows them (group
+        # managers and admins: everyone but immutable users; members: the
+        # active users of their groups). Visitors' sessions: site admins only.
+        of_users(VueScaffold::User.authorized_query(user, 'read')).or(current)
+      when 'delete'
+        # logging out: their own sessions, and those of the users they edit
+        # (group managers and admins: users in no group, the users of their
+        # groups they cover)
+        of_users(VueScaffold::User.authorized_query(user, 'update')).or(current)
+      else
+        current # (no editing on this screen: actions: update: false)
+      end
+    end
+
+    # sessions signed in as one of `users`
+    def of_users(users)
+      self.unscoped.where("data ->> 'user_id' IN (#{users.unscope(:order).select(Arel.sql('CAST(users.id AS text)')).to_sql})")
     end
 
     def create_authorized_for?(user, record = nil, options ={})
