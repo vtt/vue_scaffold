@@ -48,8 +48,9 @@ module VueScaffold::Models::Session
       user = user.simulated_user if user.simulated_user
       return self.none unless user.enabled
       return self.unscoped if user.admin?
+      return self.none if user.immutable # no access to the platform's models
       own = self.unscoped.where(session_id: self.current_session_ids)
-      return own if permission.to_s != 'read' || user.immutable
+      return own if permission.to_s != 'read'
       # reading (only): a user in at least one group sees every session but
       # immutable users' (only site admins see those users); one in no group,
       # only the one they're using

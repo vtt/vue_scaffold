@@ -32,7 +32,9 @@ module VueScaffold
 
       private
 
-      def preferences_owner = @current_user || @user
+      # (an immutable user keeps them in the session, like a visitor: it has
+      # no preferences of its own)
+      def preferences_owner = [ @current_user || @user ].find { |u| VueScaffold.preferences_user?(u) }
 
       def scaffold_preferences
         all = preferences_owner ? preferences_owner.data.to_h['preferences'] : session['preferences']

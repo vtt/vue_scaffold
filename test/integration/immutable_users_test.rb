@@ -108,4 +108,25 @@ class ImmutableUsersTest < ScaffoldTestCase
     post '/en/sessions', params: { login: 'kiosk', password: GemData::PASSWORD }, as: :json, env: { 'REMOTE_ADDR' => '10.9.8.7' }
     assert_equal 200, response.status # the account itself: never locked
   end
+
+  test "an immutable user has no profile, no preferences in its record, and none of the platform's screens" do
+    sign_in(@kiosk)
+    assert_equal 403, scaffold(:get, '/en/users/profile').status
+    assert_equal 403, scaffold(:get, '/en/users/theme', { name: '' }).status
+    assert_equal 403, scaffold(:get, '/en/users/language', { code: 'en' }).status
+    VueScaffold.config.cache.clear
+    profile = scaffold(:get, '/en/projects').body.dig('_navbar_', 'start').last
+    assert_nil profile['url']                                                     # no profile
+    assert_equal [ 'fa-sign-out-alt' ], profile['items'].map { |i| i['icon'] }   # only signing out
+    %w[users groups memberships permissions sessions].each do |path|
+      result = scaffold(:get, "/en/#{path}")
+      assert(result.status != 200 || items(result).empty?, "an immutable user sees no #{path}")
+    end
+    # list layouts: kept for the session, never in its record
+    assert_equal 200, scaffold(:put, '/en/projects/preferences', { hidden_columns: [ 'description' ] }).status
+    assert_nil @kiosk.reload.data.to_h['preferences']
+    @kiosk.update_columns(data: { 'preferences' => { 'theme' => VueScaffold.config.themes.last, 'locale' => 'en' } })
+    assert_nil VueScaffold.user_theme(@kiosk)
+    assert_nil VueScaffold.user_locale(@kiosk)
+  end
 end

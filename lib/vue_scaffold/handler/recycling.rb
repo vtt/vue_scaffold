@@ -124,7 +124,7 @@ module VueScaffold
           @pagination = JSON.parse(params['_pagination_']).slice('page', 'size') rescue {}
           @pagination = {} unless @pagination.is_a?(Hash)
           pagination_size = @pagination['size'].to_s.to_i
-          pagination_size = ((@user ? @user.data['preferences'].try(:[], 'page_size') : (session['page_size'])) || 25).to_i if pagination_size < 1 || pagination_size > 100
+          pagination_size = ((VueScaffold.preferences_user?(@user) ? @user.data['preferences'].try(:[], 'page_size') : session['page_size']) || 25).to_i if pagination_size < 1 || pagination_size > 100
           pagination_page = @pagination['page'].to_s.to_i
           pagination_page = @count if pagination_page < 0
           if pagination_page * pagination_size >= @count
@@ -294,8 +294,18 @@ module VueScaffold
 
       # Re-inserts the record of `root` and the records deleted with it, in one
       # transaction: { records: { model => ids }, audit_ids: } or { error:, label: }.
+      #
+      # A model may leave some of the children deleted with it out
+      # (recycle_recover_detached: model names): they and what was deleted
+      # with them stay deleted, moved to their own model's recycle bin.
       def recover_tree(root)
         entries = [ root ] + VueScaffold::Audit.unscoped.where(id: VueScaffold::Audit.nested_children_ids([ root.id ], nil, 'deleted')).to_a
+        detached_types = @model.respond_to?(:recycle_recover_detached) ? Array(@model.recycle_recover_detached).map(&:to_s) : []
+        detached = entries.select { |e| e.parent_id == root.id && detached_types.include?(e.item_type) }
+        if detached.any?
+          left_out = detached.map(&:id) + VueScaffold::Audit.nested_children_ids(detached.map(&:id), nil, 'deleted')
+          entries = entries.reject { |e| left_out.include?(e.id) }
+        end
         by_model = entries.group_by(&:item_type).to_h { |type, list| [ type.safe_constantize, list ] }
         return { error: I18n.t('scaffold.errors.not_found') } if by_model.key?(nil)
         # uniqueness rules, including those enforced only by validations
@@ -338,6 +348,7 @@ module VueScaffold
           label, @recover_conflict = @recover_conflict, nil
           return { error: I18n.t('errors.messages.taken'), label: label }
         end
+        VueScaffold::Audit.unscoped.where(id: detached.map(&:id)).update_all(parent_id: nil) if detached.any? # (now top-level: their bin lists them)
         { records: records, audit_ids: entries.map(&:id) }
       rescue ActiveRecord::InvalidForeignKey
         { error: I18n.t('audit.texts.recover_missing_parent') }

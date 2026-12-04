@@ -47,6 +47,9 @@ module VueScaffold::Models::User
 
   end
 
+  # a user without any membership (enabled or not)
+  NO_MEMBERSHIPS_SQL = 'NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id)'.freeze
+
   class_methods do
     def current
       Thread.current[:current_user]
@@ -75,38 +78,33 @@ module VueScaffold::Models::User
       return self.unscoped.where.not(id: user.id) if user.admin? && permission.to_s == 'delete'
       return self.unscoped if user.admin?
       return self.none if user.immutable
+      managing = user.managing_group_ids.count > 0
       case permission.to_s
       when 'create'
-        # group managers and admins create users (to add them to their groups)
-        user.managing_group_ids.count > 0 ? self.unscoped : self.none
-      when 'recover', 'recycle', 'expunge'
-        # group admins recover/recycle/expunge users
-        user.administered_group_ids.count > 0 ? self.unscoped : self.none
+        # group managers and admins create users (never site admins or immutable users: the fields are site admins')
+        managing ? self.unscoped : self.none
+      when 'recycle', 'recover'
+        # group managers and admins see deleted users (but immutable ones:
+        # recycle_scope) and recover them (never site admins or immutable
+        # users: per record); expunging is site admins' only
+        managing ? self.unscoped : self.none
       when 'read'
         # cannot read immutable users
         # group managers and admins can read all users (to add them to their groups)
         # others can read active users within group scope
         # everyone reads their own record (in no group too: the list shows it)
-        scope = user.managing_group_ids.count > 0 ? self.unscoped.where(immutable: false) : self.unscoped.where(enabled: true, immutable: false).where("id in (select user_id from admin.memberships where enabled = true and group_id in (?))", user.group_ids(true))
+        scope = managing ? self.unscoped.where(immutable: false) : self.unscoped.where(enabled: true, immutable: false).where("id in (select user_id from admin.memberships where enabled = true and group_id in (?))", user.group_ids(true))
         scope.or(self.unscoped.where(id: user.id))
-      when 'update', 'delete'
-        # operator cannot delete self
-        # operator cannot update/delete admin users
-        # operator cannot update/delete immutable users
-        # operator can update self
-        # group admins can update/delete users without group
-        # group managers and admins can update the users of their groups they cover (editable_members_sql)
-        if permission.to_s == 'update' && user.managing_group_ids.count > 0
-          conditions = [ "(#{editable_members_sql(user)})" ]
-          conditions << 'NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id)' if user.administered_group_ids.count > 0
-          self.unscoped.where(admin: false, immutable: false).where(conditions.join(' OR ')).or(self.unscoped.where(id: user.id))
-        elsif user.administered_group_ids.count > 0
-          q = self.unscoped.left_joins(:memberships).where(admin: false, immutable: false).where("memberships.id is null")
-          q = q.where.not(id: user.id) if permission.to_s == 'delete'
-          q.distinct
-        else
-          permission.to_s == 'delete' ? self.none : self.unscoped.where(id: user.id)
-        end
+      when 'update'
+        # everyone updates their own record; group managers and admins also
+        # update users in no group and the users of their groups they cover
+        # (editable_members_sql), never site admins or immutable users
+        own = self.unscoped.where(id: user.id)
+        managing ? self.unscoped.where(admin: false, immutable: false).where("(#{editable_members_sql(user)}) OR #{NO_MEMBERSHIPS_SQL}").or(own) : own
+      when 'delete'
+        # group managers and admins delete users in no group (never
+        # themselves, site admins or immutable users)
+        managing ? self.unscoped.where(admin: false, immutable: false).where(NO_MEMBERSHIPS_SQL).where.not(id: user.id) : self.none
       else
         self.none
       end
@@ -130,6 +128,20 @@ module VueScaffold::Models::User
       return false if ['admin', 'immutable'].include?(col.to_s)
       true
     end
+
+    # Deleted users: group managers and admins see them all but immutable
+    # users (site admins' only).
+    def recycle_scope(user, audits, permission = 'recycle')
+      user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
+      return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
+      return audits if user.admin?
+      return audits.none if user.immutable || permission.to_s == 'expunge' || user.managing_group_ids.count == 0
+      audits.where("COALESCE(audits.data -> 'attributes' ->> 'immutable', 'false') <> 'true'")
+    end
+
+    # A recovered user comes back in no group: its memberships deleted with
+    # it stay in the memberships' recycle bin (VueScaffold::Handler::Recycling).
+    def recycle_recover_detached = [ 'VueScaffold::Membership' ]
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
       query = self.authorized_query(user)
@@ -221,29 +233,26 @@ module VueScaffold::Models::User
       return false unless self.valid?
       # operator cannot create/recover user that is already existed
       return false if self.persisted?
-      # operator cannot create user unless a group manager or admin
-      return false unless user.managing_group_ids.count > 0
-      # operator cannot recover user unless it used to belong to one of the groups they administer
-      return false if permission.to_s == 'recover' && (self.data['groups'] & user.administered_group_ids(true)).count == 0
-      return true
+      # group managers and admins create and recover users
+      return user.managing_group_ids.count > 0
     when 'read', 'recycle'
       # operator cannot read/recycle immutable users
       return false if self.immutable
-      # group managers and admins can read all other users; group admins recycle them
-      return true if permission.to_s == 'read' && user.managing_group_ids.count > 0
-      return true if permission.to_s == 'recycle' && user.administered_group_ids.count > 0
-    when 'update', 'delete', 'expunge'
+      # group managers and admins read and recycle all other users
+      return true if user.managing_group_ids.count > 0
+      return false if permission.to_s == 'recycle'
+    when 'update', 'delete'
       # operator cannot delete self
       return false if user.id == self.id && permission.to_s == 'delete'
       # operator cannot update/delete admin users & immutable users
       return false if self.admin || self.immutable
       # operator can update self
       return true if user.id == self.id
-      # group managers and admins update the users of their groups they cover (editable_members_sql)
-      return false unless permission.to_s == 'update' ? user.managing_group_ids.count > 0 : user.administered_group_ids.count > 0
-      # operator cannot expunge user unless it used to belong to one of the groups they administer
-      return false if permission.to_s == 'expunge' && (self.data['groups'] & user.administered_group_ids(true)).count == 0
+      # group managers and admins update users in no group and the users of
+      # their groups they cover (editable_members_sql); delete users in no group
+      return false unless user.managing_group_ids.count > 0
     else
+      # expunge: site admins only
       return false
     end
     # per request: who a manager may edit depends on other users' memberships,
@@ -401,6 +410,7 @@ module VueScaffold::Models::User
     def action_theme
       user = @current_user || @user # the person signed in (@user is the one simulated, if any)
       return halt(:unauthorized) unless user
+      return halt(:forbidden) unless VueScaffold.preferences_user?(user) # an immutable user has no preferences
       name = params['name'].to_s
       return halt(:bad_request) unless name.empty? || VueScaffold.config.themes.include?(name)
       data = (user.data || {}).deep_dup
@@ -417,6 +427,7 @@ module VueScaffold::Models::User
     def action_language
       user = @current_user || @user # the person signed in (@user is the one simulated, if any)
       return halt(:unauthorized) unless user
+      return halt(:forbidden) unless VueScaffold.preferences_user?(user) # an immutable user has no preferences
       code = params['code'].to_s
       return halt(:bad_request) unless I18n.available_locales.map(&:to_s).include?(code)
       data = (user.data || {}).deep_dup
@@ -427,6 +438,7 @@ module VueScaffold::Models::User
 
     def action_profile
       return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
+      return halt(:forbidden) if @user.immutable # no access to its own record
       @record = @user
       if @record
         buttons = [

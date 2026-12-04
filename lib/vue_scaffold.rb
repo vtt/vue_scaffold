@@ -137,8 +137,14 @@ module VueScaffold
       config.themes.include?(name) ? name : config.themes.first
     end
 
+    # Whether `user` keeps preferences (theme, language, list layouts) in its
+    # record: signed-in users but immutable ones (service accounts, which
+    # have none: the site's theme and language, layouts for the session).
+    def preferences_user?(user) = user.is_a?(VueScaffold::User) && !user.immutable
+
     # A user's own color theme (their preference, when still offered), or nil.
     def user_theme(user)
+      return nil unless preferences_user?(user)
       name = user.try(:data).try(:dig, 'preferences', 'theme').to_s
       config.themes.include?(name) ? name : nil
     end
@@ -154,6 +160,7 @@ module VueScaffold
 
     # A user's own language (their preference, when still available), or nil.
     def user_locale(user)
+      return nil unless preferences_user?(user)
       code = user.try(:data).try(:dig, 'preferences', 'locale').to_s
       I18n.available_locales.map(&:to_s).include?(code) ? code : nil
     end

@@ -1,9 +1,11 @@
 require 'test_helper'
 
-# The recycle bins of groups, permissions and memberships: group admins see,
-# recover and expunge what they could delete (the groups below theirs and
-# those groups' permissions), recovering as they could create it; managers,
-# the memberships of their groups, never immutable users'.
+# The recycle bins of the platform's models: group admins see, recover and
+# expunge what they could delete (the groups below theirs and those groups'
+# permissions), recovering as they could create it; managers, the
+# memberships of their groups, never immutable users'. Deleted users:
+# managers and admins see them (but immutable ones) and recover them, in no
+# group; only site admins expunge them.
 class SecurityRecycleBinTest < ScaffoldTestCase
   setup do
     @team = data[:group]                                              # the member administers it
@@ -91,5 +93,42 @@ class SecurityRecycleBinTest < ScaffoldTestCase
     as(data.member)
     assert_equal [ deleted_audit(plain).id ], listed('/en/memberships')
     assert_equal 404, recover('/en/memberships', deleted_audit(locked)).status
+  end
+
+  test 'group managers see deleted users but immutable ones, recover them in no group, and never expunge them' do
+    data[:membership].update!(role: VueScaffold::Membership::MANAGER)
+    agent = user('agent')
+    membership = VueScaffold::Membership.create!(group: @team, user: agent, enabled: true)
+    robot = user('robot', immutable: true)
+    boss = user('boss', admin: true)
+    sign_in(data.admin)
+    [ agent, robot, boss ].each { |u| assert_equal 200, delete('/en/users', u).status }
+    as(data.member)
+    assert_equal [ deleted_audit(agent).id, deleted_audit(boss).id ].sort, listed('/en/users').sort
+    assert_equal 404, recover('/en/users', deleted_audit(robot)).status
+    assert_includes [ 403, 404 ], scaffold(:delete, "/en/users/#{deleted_audit(agent).id}/recycle_expunge").status
+    assert_equal 'deleted', deleted_audit(agent).event
+    assert_match(/not authorized|unauthorized/i, recover('/en/users', deleted_audit(boss)).body.dig('_message_', 'text').to_s) # a site admin: site admins only
+    assert_not VueScaffold::User.exists?(boss.id)
+    result = recover('/en/users', deleted_audit(agent))
+    assert_equal 200, result.status
+    assert_nil result.body['_message_']
+    assert VueScaffold::User.exists?(agent.id)
+    assert_empty VueScaffold::Membership.where(user_id: agent.id) # back in no group
+    # its membership stays deleted, now in the memberships' recycle bin (the manager's group: theirs to recover)
+    entry = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::Membership', item_id: membership.id, event: 'deleted')
+    assert_equal [ 'deleted', nil ], [ entry.event, entry.parent_id ]
+    assert_includes listed('/en/memberships'), entry.id
+    assert_equal 200, recover('/en/memberships', entry).status
+    assert VueScaffold::Membership.exists?(membership.id)
+  end
+
+  test 'site admins expunge deleted users' do
+    agent = user('agent')
+    sign_in(data.admin)
+    assert_equal 200, delete('/en/users', agent).status
+    audit = deleted_audit(agent)
+    assert_equal 200, scaffold(:delete, "/en/users/#{audit.id}/recycle_expunge").status
+    assert_equal 'expunged', audit.reload.event
   end
 end

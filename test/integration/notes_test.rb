@@ -73,7 +73,7 @@ class NotesTest < ScaffoldTestCase
   test "on the gem's own models (users, groups, ...) whoever may update a record may comment on it" do
     data[:membership].update!(role: VueScaffold::Membership::MANAGER) # the member manages the team: edits its users
     teammate = user('teammate'); VueScaffold::Membership.create!(user: teammate, group: data[:group], enabled: true)
-    outsider = user('outsider')
+    outsider = user('outsider'); VueScaffold::Membership.create!(user: outsider, group: data[:other_group], enabled: true)
     bump(data.member)
     sign_in(data.member)
     assert_includes scaffold(:get, '/en/users').body.dig('_scaffold_', 'config', 'list', 'columns'), 'notes'

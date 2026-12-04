@@ -210,17 +210,12 @@ module VueScaffold::Models::Membership
 
   private
 
-  # Records the user's groups and changes their authorization cache key so
-  # cached permissions are rebuilt. Reads a fresh row (the association may hold
-  # a stale object) and uses update_all: update_columns is guarded by
-  # lock_version since Rails 7.1 and silently skips stale objects.
+  # Changes the user's authorization cache key so cached permissions are
+  # rebuilt (update_all: update_columns is guarded by lock_version since
+  # Rails 7.1 and silently skips stale objects).
   def update_user_and_authorization_cache_key
-    user = VueScaffold::User.unscoped.find_by(id: user_id)
-    return unless user
-    data = user.data
-    data['groups'] = user.groups.ids
-    VueScaffold::User.unscoped.where(id: user.id).update_all([ "data = ?, #{VueScaffold::AUTHORIZATION_CACHE_BUMP}", data.to_json ])
-    VueScaffold::Live.permissions_changed(user.id)
+    return unless VueScaffold::User.unscoped.where(id: user_id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP) > 0
+    VueScaffold::Live.permissions_changed(user_id)
   end
 
   # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).

@@ -113,9 +113,14 @@ module.
 `Session`, `Audit` and `Comment`, all `VueScaffold::`) use built-in rules instead of permission
 records:
 
-- group managers and admins can see users and manage their groups'
-  memberships; group admins also manage subgroups, their permissions and
-  users; immutable users are left out (site admins only);
+- group managers and admins can see users, create them, edit and delete
+  users in no group, edit the users of their groups, recover deleted users
+  (back in no group) and manage their groups' memberships; group admins
+  also manage subgroups and their permissions; site admins and immutable
+  users are left out (site admins only), and only site admins expunge
+  users;
+- immutable users have no access to any of these models (their own user
+  record included);
 - members see the active users of their own groups;
 - users in at least one group see every session but immutable users', read
   only (logging out only their own); admins see and log out any;

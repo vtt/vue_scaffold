@@ -49,8 +49,11 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   both is refused. Other users don't see them,
   in Users, Memberships or Sessions, and can't edit, delete or add them to
   groups; only site admins put them in groups. In their groups they hold
-  what the groups grant, like any user, but they can't change their own
-  account or reset its password, and their sessions never time out, expire
+  what the groups grant, like any user, but they have no access to the
+  platform's own screens (Users, their own record included, so no profile;
+  Groups, Memberships, Permissions, Sessions) and no preferences: the
+  site's theme and language, list layouts kept only for the session. They
+  can't reset their password, and their sessions never time out, expire
   or lock. Wrong passwords never lock their account either (an attacker
   could lock a kiosk out): they count against the IP address that typed
   them, which gets no more tries at immutable users for

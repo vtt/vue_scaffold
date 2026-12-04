@@ -59,15 +59,22 @@ class GroupRolesTest < ScaffoldTestCase
     assert_equal [ @sub.id, @top.id ], [ m.reload.group_id, elsewhere.reload.group_id ]
   end
 
-  test 'a manager does not create or edit groups, grant permissions, or manage users' do
+  test 'a manager does not create or edit groups, grant permissions, or manage users outside their groups' do
+    outsider = person('outsider').tap { |u| VueScaffold::Membership.create!(group: data[:other_group], user: u, enabled: true) }
     sign_in(@member)
     assert_equal 403, scaffold(:post, '/en/groups', { parent_id: @team.id, name: 'Team: new', enabled: true }).status
     assert_equal 403, scaffold(:put, "/en/groups/#{@sub.id}", { description: 'changed', lock_version: @sub.lock_version }).status
     assert_equal 403, scaffold(:post, '/en/permissions', { group_id: @sub.id, name: 'read', item_type: 'Project', item_id: data[:project].id, permissible_self: true, enabled: true }).status
-    assert_equal 403, scaffold(:put, "/en/users/#{@alice.id}", { name: 'Changed', lock_version: @alice.lock_version }).status
-    assert_equal 403, scaffold(:delete, "/en/users/#{@alice.id}", { lock_version: @alice.lock_version }).status
+    assert_equal 403, scaffold(:put, "/en/users/#{outsider.id}", { name: 'Changed', lock_version: outsider.lock_version }).status
+    assert_equal 403, scaffold(:delete, "/en/users/#{outsider.id}", { lock_version: outsider.lock_version }).status
     assert_equal 200, scaffold(:get, '/en/users').status          # reads users, to add them
-    assert_not VueScaffold::User.new.authorized_for?(@member, 'recycle')
+  end
+
+  test 'a manager edits and deletes users in no group' do
+    sign_in(@member)
+    assert_equal 200, scaffold(:put, "/en/users/#{@alice.id}", { name: 'Changed', lock_version: @alice.lock_version }).status
+    assert_equal 200, scaffold(:delete, "/en/users/#{@alice.id}", { lock_version: @alice.reload.lock_version }).status
+    assert_not VueScaffold::User.exists?(@alice.id)
   end
 
   test 'an admin creates subgroups, grants their permissions, gives any role and edits admin memberships' do
@@ -150,7 +157,7 @@ class GroupUserEditingTest < ScaffoldTestCase
 
   test 'a user added to the group can be edited at once' do
     sign_in(@operator)
-    alice = person('alice')
+    alice = person('alice', [ @other, VueScaffold::Membership::MEMBER ])
     assert_equal 403, edit(alice, { name: 'Alice' })                                          # not in their groups yet
     assert_equal 201, scaffold(:post, "/en/groups/#{@team.id}/add_user", { user_id: alice.id }).status
     assert_equal 200, edit(alice, { name: 'Alice' })
