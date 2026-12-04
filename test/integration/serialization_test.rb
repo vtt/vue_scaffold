@@ -200,23 +200,30 @@ class SerializationTest < ScaffoldTestCase
     assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
   end
 
-  test 'the key shows to site admins only, also to users who may read and export Configurations' do
-    %w[read serialize].each { |name| data[:group].permissions.create!(name: name, item_type: 'VueScaffold::Configuration', permissible_self: true, permissible_descendants: true) }
+  test "the gem's settings show to site admins only, also to users who may read, edit and export Configurations" do
+    %w[read update serialize].each { |name| data[:group].permissions.create!(name: name, item_type: 'VueScaffold::Configuration', permissible_self: true, permissible_descendants: true) }
     bump(data.member)
+    VueScaffold::Configuration['app_greeting', 'Hello'] # an app's own setting: by the permissions
     key = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key')
+    title = VueScaffold::Configuration.unscoped.find_by!(name: 'site_title')
+    own = VueScaffold::Configuration.unscoped.find_by!(name: 'app_greeting')
     sign_in(data.admin)
     assert_equal 200, scaffold(:put, "/en/configurations/#{key.id}", { value: 'changed by an admin', lock_version: key.reload.lock_version }).status # (an audit entry)
     as(data.member)
     names = items(scaffold(:get, '/en/configurations', { _pagination_: { page: 1, size: 100 }.to_json })).map { |i| i.dig('name', 'value') }
-    assert_includes names, 'site_title'
-    assert_not_includes names, 'serialization_encryption_key'
-    assert_includes [ 403, 404 ], scaffold(:get, "/en/configurations/#{key.id}").status
+    assert_equal [ 'app_greeting' ], names & (VueScaffold::Models::Configuration::SETTINGS.keys + [ 'app_greeting' ])
+    [ key, title ].each do |setting|
+      assert_includes [ 403, 404 ], scaffold(:get, "/en/configurations/#{setting.id}").status
+      assert_includes [ 403, 404 ], scaffold(:put, "/en/configurations/#{setting.id}", { value: 'hacked', lock_version: setting.reload.lock_version }).status
+    end
+    assert_not_equal 'hacked', title.reload.value
     assert_empty VueScaffold::Audit.authorized_query(data.member).where(item_type: 'VueScaffold::Configuration', item_id: key.id)
+    assert_equal 200, scaffold(:put, "/en/configurations/#{own.id}", { value: 'Hi', lock_version: own.reload.lock_version }).status
+    assert_includes [ 403, 404, 406 ], scaffold(:put, "/en/configurations/#{own.id}", { name: 'site_title', lock_version: own.reload.lock_version }).status # not renamed into one (names are unique)
+    assert_equal 'app_greeting', own.reload.name
     get '/en/configurations/serialize_all'
     assert_response :ok
-    exported = unseal(JSON.parse(response.body))['records'].map { |r| r['name'] }
-    assert_includes exported, 'site_title'
-    assert_not_includes exported, 'serialization_encryption_key'
+    assert_equal [ 'app_greeting' ], unseal(JSON.parse(response.body))['records'].map { |r| r['name'] }
     as(data.admin)
     assert_equal 200, scaffold(:get, "/en/configurations/#{key.id}").status
   end

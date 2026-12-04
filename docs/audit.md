@@ -452,9 +452,8 @@ file); the model name and version stay readable. When the setting is empty
 the gem fills it with a random key (`SecureRandom.hex(32)`) at startup,
 without an audit entry. Imports take encrypted files only, with the same
 key: a file can't be read for its secrets, nor changed or written by hand
-(say, to put a note under someone else's name). The setting shows to site
-admins only: other users who may read (or export) Configurations don't get
-that row, its audit trail or notes. To move data between sites (production
+(say, to put a note under someone else's name). The setting, like all the
+gem's settings, shows to site admins only (see Settings in the reference). To move data between sites (production
 to staging, say), a site admin gives both the same key on their
 Configurations screens.
 

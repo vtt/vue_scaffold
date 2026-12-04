@@ -55,7 +55,12 @@ JSON pretty-printed). The edit form shows the input for the category: a
 checkbox, a number field, or text for strings and JSON. It switches as soon
 as the category is changed.
 
-The gem creates its own settings (the ones in the table below) with their
+The gem's own settings (the ones in the table below) are site admins'
+only, to read and to change: other users who may read, edit or export
+Configurations don't get those rows, their audit trail, notes or deleted
+history. An app's own settings follow the permissions like any model.
+
+The gem creates its own settings with their
 category, default and description on the first request, and describes any of
 them that have no description. It never changes a value someone set. Call
 `VueScaffold::Models::Configuration.seed!` in `db/seeds.rb` to have them in a
@@ -85,7 +90,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
-| `serialization_encryption_key` | the key every export is encrypted with (a random one is made at startup when empty; shown to site admins only); an import needs the key the file was exported with (see Export and import) |
+| `serialization_encryption_key` | the key every export is encrypted with (a random one is made at startup when empty); an import needs the key the file was exported with (see Export and import) |
 
 ---
 
