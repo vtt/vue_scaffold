@@ -1,0 +1,522 @@
+# Japanese for every text of the gem (the English and Vietnamese are in the
+# other files, by part: scaffold, security, audit, ...).
+---
+ja:
+  attributes:
+    audits: 変更履歴
+    children: 子項目
+    code: コード
+    content: 内容
+    created_at: 作成日時
+    created_by: 作成者
+    description: 説明
+    email: メール
+    enabled: 有効
+    group: グループ
+    icon: アイコン
+    id: ID
+    key: キー
+    label: ラベル
+    language: 言語
+    login: ログイン名
+    message: メッセージ
+    name: 名前
+    order: 順序
+    parent: 親
+    permissions: 権限
+    public: 公開
+    role: ロール
+    text: テキスト
+    title: タイトル
+    updated_at: 更新日時
+    updated_by: 更新者
+    user: ユーザー
+    value: 値
+    version: バージョン
+  activerecord:
+    attributes:
+      user:
+        admin: 管理者
+        comments: コメント
+        force_password_change: パスワード変更を強制
+        immutable: 固定ユーザー
+        memberships: 所属グループ
+        password: パスワード
+        password_confirmation: パスワード（確認）
+        picture: 画像
+      group:
+        memberships: メンバー
+      permission:
+        item: 対象
+        item_type: 対象の種類
+        permissible: 適用範囲
+        permissible_descendants: 下位
+        permissible_self: 自身
+      session:
+        client: クライアント
+        ip_address: IP アドレス
+        url: URL
+      language:
+        english_name: 英語名
+        translations: 翻訳
+      menu:
+        display: 表示方法
+        history: 履歴
+        i18n: 翻訳キー
+        link: リンク
+        link_confirm: リンクの確認
+        link_method: リンクのメソッド
+      comment:
+        commentable: 対象
+      audit:
+        api: API
+        ip_address: IP アドレス
+        item: 対象
+        item_type: 対象の種類
+        children: 詳細
+        created_at: 日時
+        data: データ
+        event: イベント
+        location: 場所
+        operator: 操作者
+        updated_at: 日時
+      configuration:
+        category: 型
+    models:
+      audit:
+        one: 変更履歴
+        other: 変更履歴
+      comment:
+        one: コメント
+        other: コメント
+      configuration:
+        one: 設定
+        other: 設定
+      help:
+        one: ヘルプ
+        other: ヘルプ
+      language:
+        one: 言語
+        other: 言語
+      menu:
+        one: メニュー
+        other: メニュー
+      translation:
+        one: 翻訳
+        other: 翻訳
+      group:
+        one: グループ
+        other: グループ
+      membership:
+        one: グループメンバー
+        other: グループメンバー
+      permission:
+        one: 権限
+        other: 権限
+      session:
+        one: セッション
+        other: セッション
+      user:
+        one: ユーザー
+        other: ユーザー
+  audit:
+    actions:
+      expunge: 完全に削除
+      expunge_all: すべて完全に削除
+      recyclebin: ごみ箱
+      recover: 復元
+      restore: 元に戻す
+    events:
+      created: 作成済み
+      deleted: 削除済み
+      expunged: 完全削除済み
+      recovered: 復元済み
+      restored: 元に戻し済み
+      security: セキュリティ
+      updated: 更新済み
+    messages:
+      failed_api: API トークンが正しくありません
+      failed_one_time_password: ワンタイムパスワードの認証失敗
+      failed_password: パスワードの認証失敗
+      locked_api: API トークンの誤りが多すぎます：API の利用を一時的にロックしました
+      locked_one_time_password: ワンタイムパスワードの失敗が多すぎます：一時的にロックされました
+      locked_password: パスワードの失敗が多すぎます：一時的にロックされました
+      login_success: ログイン成功
+      login_sso: シングルサインオン（SSO）でログイン
+      more: "...その他"
+      new_user_sso: シングルサインオン（SSO）による新規ユーザー
+      reset_failed: パスワードのリセットに失敗
+      reset_locked: パスワードリセットの失敗が多すぎます：一時的にロックされました
+      reset_api_token: API トークンを再発行しました
+      reset_password_attempt: パスワードリセットの要求
+      reset_password_success: パスワードのリセットに成功
+    texts:
+      confirm_expunge: "「%{label}」を完全に削除してもよろしいですか？"
+      confirm_expunge_all: ごみ箱を空にしてもよろしいですか？
+      deleted_at: 削除日時
+      deleted_by: 削除者
+      expunged: "%{label} を完全に削除しました"
+      expunged_all: "%{label} を %{count} 件完全に削除しました"
+      recover_failed: "「%{label}」を復元できませんでした：%{reason}"
+      recover_missing_parent: 所属先のレコードが存在しません
+      recovered: "%{label} を復元しました"
+      restored: "%{label} を以前のバージョンに戻しました"
+      restore_failed: "%{label} を以前のバージョンに戻せませんでした"
+      restore_field: 項目
+      restore_now: 現在
+      restore_preview: バージョン %{version} に戻します：
+      restore_problems: このままでは保存できません：
+      restore_then: 戻した後
+      restore_undo: この変更は記録され、その直前のバージョンに戻すことで取り消せます。
+      restore_no: いいえ
+      restore_yes: はい
+      restore_unchanged: "%{label} はすでにこのバージョンと同じです"
+      system: システム
+  configuration:
+    descriptions:
+      panel_popout: 入れ子のリストやフォームをポップアウトウィンドウで開く（true。スマートフォンやタブレットでは全画面表示）か、その行の中に開く（false）かを指定します。開いているページにもすぐに反映されます。
+      serialization_encryption_key: エクスポート時に機密項目を暗号化するキーです。インポートには、そのファイルをエクスポートしたときのキーが必要です。
+      session_expiry: セッションの最大継続時間（分、60-1440）。
+      session_lockout_attempts: ログイン、ワンタイムパスワード、リセットコードを何回誤るとアカウントをロックするか（3-10）。
+      session_lockout_expiry: ロックされたアカウントがロックされたままになる時間（分、1-120）。
+      session_password_minimum_length: パスワードの最小文字数（5-72）。
+      session_reset_password_enabled: ユーザーがメールで届くコードを使って忘れたパスワードをリセットできる（true）か、できない（false：ログイン画面にリセット機能が表示されず、リセット要求は拒否されます。例：シングルサインオン（SSO）のみでログインするサイト）かを指定します。開いているページにもすぐに反映されます。
+      session_reset_password_expiry: パスワードリセットコードの有効時間（分、5-120）。
+      session_timeout: 操作がない状態で何分経つとユーザーをログアウトさせるか（5-480）。
+      site_theme: ユーザーメニューで自分のテーマを選んでいないユーザー向けのカラーテーマです（blue、gold、graphite、forest、burgundy、dark、またはアプリが追加したテーマ）。開いているページにもすぐに反映されます。
+      site_title: このサイトのタイトルです。ブラウザのタブ、ログインページ、送信するメールの差出人名と件名に使われます（空欄：アプリ名）。
+      site_host: メール内のリンクに使うホスト名です（空欄：このサーバーの名前）。
+      site_email: このサイトが送信するメールの差出人アドレスです（空欄：webmaster@ と site_host）。
+    categories:
+      boolean: 真偽値
+      float: 浮動小数点数
+      integer: 整数
+      json: JSON
+      string: 文字列
+    errors:
+      invalid_value: は有効な%{category}の値ではありません
+  menu:
+    clear_cache: キャッシュをクリア
+    descriptions:
+      link: モデル（Project）、モデルのアクション（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（ダッシュボード）、または URL
+    display:
+      external: 外部
+      internal: 内部
+    download: YAML ファイルをダウンロード
+    i18n: 多言語化
+    maintenance: メンテナンス
+    system: システム
+  scaffold:
+    actions:
+      create: 新規作成
+      delete: 削除
+      list: 更新
+      show: プロパティ
+      update: 編集
+    batch:
+      ignore: 無視
+      label: 一括
+      nullify: 値をクリア
+      update: 更新
+    columns:
+      default_order: 既定の順序
+      hide: この列を非表示
+      label: 列
+      menu: 列...
+      show_all: すべての列を表示
+    buttons:
+      add: 追加
+      cancel: キャンセル
+      choose_file: ファイルを選択
+      clear: クリア
+      close: 閉じる
+      create: 作成
+      download: ダウンロード
+      hide: 非表示
+      menu: メニュー
+      minimize: 最小化
+      move: ドラッグして移動
+      move_item: 移動（矢印キー）
+      popout: 別ウィンドウで開く
+      remove: 削除
+      reset: リセット
+      restore: 元に戻す
+      search: 検索
+      show: 表示
+      update: 更新
+    errors:
+      400_header: 不正なリクエスト
+      400_body: リクエストが正しくありません。
+      403_header: 許可されていません
+      403_body: この操作を行う権限がありません。
+      404_header: 見つかりません
+      404_body: レコードが存在しません。
+      422_header: 処理できないリクエスト
+      422_body: リクエストを処理できません。ページを再読み込みして、もう一度お試しください。
+      500_header: 内部エラー
+      500_body: 申し訳ありません。問題が発生しました。
+      502_header: サーバーメンテナンス
+      502_body: 現在サーバーはメンテナンス中です。しばらくしてからもう一度お試しください。
+      batch: 一括操作エラー
+      cascade_delete_denied: 削除すると %{label} も削除されますが、それを削除する権限がありません
+      cascade_recover_denied: "%{label} も復元されることになりますが、それを復元する権限がありません"
+      batch_delete: 一括削除エラー
+      batch_update: 一括更新エラー
+      connection_header: 接続エラー
+      connection_body: 現在サーバーに接続できません。インターネット接続を確認するか、しばらくしてからもう一度お試しください。
+      delete: 削除エラー
+      file_upload_title: ファイルアップロードエラー
+      constraints:
+        check: 許可されていません（%{name}）
+        exclusion: 別のレコードと重複しています
+        in_use: "%{what} でまだ使用されています"
+        missing: 存在しません（削除された可能性があります）
+        refused: データベースに拒否されました：%{reason}
+        refused_generic: データベースに拒否されました
+      files:
+        changed: その間にレコードが変更されました。再読み込みしてもう一度お試しください
+        invalid: ファイルが完全に届きませんでした。もう一度選択してください
+        missing: ファイルが送信されていません
+        not_accepted: 受け付けられない種類のファイルです（%{accept}）
+        too_large: ファイルが大きすぎます（最大 %{size}）
+      limits:
+        not_a_choice: 選択肢にありません
+        not_a_number: 数値ではありません
+        too_large: 最大 %{maximum}
+        too_long: 最大 %{count} 文字
+        too_small: 最小 %{minimum}
+      ranges:
+        backwards: 終了が開始より前になっています
+        not_a_date: 日付ではありません
+        not_a_number: 数値ではありません
+      formats:
+        bit: 0 と 1 のみで、ちょうど %{length} 桁
+        bit_varying: 0 と 1 のみで、最大 %{length} 桁
+        bits: 0 と 1 のみ
+        cidr: ネットワークアドレスではありません（例：192.168.1.0/24、ホスト部なし）
+        color: 色ではありません（例：#1a2b3c）
+        inet: IP アドレスではありません（例：192.168.1.5 または 2001:db8::1）
+        macaddr: MAC アドレスではありません（例：08:00:2b:01:02:03）
+        tel: 電話番号ではありません
+        url: Web アドレスではありません（http:// または https://）
+        uuid: UUID ではありません（例：0195f3a2-6b1c-7d4e-8f90-123456789abc）
+      file_upload_not_plain_text: アップロードされたファイルは有効なテキストファイルではありません
+      file_upload_not_utf8: アップロードするファイルは UTF-8 互換のエンコーディングである必要があります
+      not_found: 見つかりません
+      json: 有効な JSON ではありません
+      not_saved: 保存されていません
+      stale_record: 古いレコード
+      unauthorized: 権限がありません
+      update: 更新エラー
+    select:
+      empty: 項目が見つかりません
+      placeholder: "- 選択 -"
+      search: 検索
+    search:
+      begins_with: で始まる
+      between: 範囲内
+      contains: を含む
+      ends_with: で終わる
+      eq: "="
+      equals: と等しい
+      file_name_contains: 名前に含む
+      file_name_equals: 名前が一致
+      file_size_between: サイズが範囲内
+      file_size_gt: より大きい
+      file_size_lt: より小さい
+      file_type_is: 種類が一致
+      file_type_is_not: 種類が一致しない
+      file_types:
+        archive: アーカイブ（zip など）
+        audio: 音声
+        document: 文書（Word など）
+        image: 画像
+        pdf: PDF
+        presentation: プレゼンテーション
+        spreadsheet: スプレッドシート（Excel、CSV など）
+        text: テキスト
+        video: 動画
+      file_size_unit: 単位
+      gt: ">"
+      gte: ">="
+      has_file: ファイルあり
+      has_item: 項目を含む
+      is_null: 空である
+      is_not_null: 空でない
+      lt: "<"
+      lte: "<="
+      no_file: ファイルなし
+      not_contains: を含まない
+      not_equals: と等しくない
+      not_has_item: 項目を含まない
+      range_contains: を含む
+      range_overlaps: と重なる
+    sorting:
+      default: 既定の並び順
+      default_note: 既定
+      label: 並べ替え
+      menu: 並べ替え...
+      move_down: 下へ移動
+      move_up: 上へ移動
+    status:
+      created: "%{label} を作成しました"
+      creating: "%{label} を新規作成中"
+      deleted: "%{label} を削除しました"
+      editting: "%{label} を編集中"
+      listing: "%{label} を表示中：%{start}-%{stop} 件目（全 %{total} 件）"
+      showing: "%{label} のプロパティを表示中"
+      updated: "%{label} を更新しました"
+    themes:
+      blue: ブルー
+      burgundy: バーガンディ
+      dark: ダーク
+      default: サイトの既定
+      forest: フォレスト
+      gold: ゴールド
+      graphite: グラファイト
+      label: テーマ
+    texts:
+      file_chosen: 保存予定
+      hours: 時間
+      minutes: 分
+      seconds: 秒
+      range_end: 終了
+      range_exclude_end: 終了値を含まない
+      range_exclusive: "（終了値を含まない）"
+      range_from: "%{from} から"
+      range_open: 制限なし
+      range_start: 開始
+      range_until: "%{to} まで"
+      file_removed: 保存時に削除されます
+      no_file: ファイルなし
+      no_image: 画像なし
+      list_changed: リストが変更されました — クリックして更新
+      record_changed: このレコードは、開いた後にほかのユーザーによって変更されました。最新のバージョンを表示するには、閉じてから開き直してください。
+      advanced_search: 詳細検索
+      confirmation: 確認
+      error: エラー
+      'false': いいえ
+      further_options: その他のオプション
+      general: 全般
+      help: ヘルプ
+      language: 言語
+      loading: 読み込み中...
+      notes: メモ
+      nothing: なし
+      profile: プロフィール
+      recyclebin: ごみ箱
+      security: セキュリティ
+      select_all: すべて選択
+      selected: 件選択中
+      selection: 選択項目
+      sort_by: 並べ替え基準
+      skip_error: "「%{label}」をスキップします：%{reason}"
+      stale_record: レコードの値が変更されています
+      text_search: テキスト検索
+      'true': はい
+    view:
+      pagination: "%{page} ページ（%{start}-%{stop}/%{total}）"
+  security:
+    actions:
+      add_user: ユーザーを追加
+      login: ログイン
+      logout: ログアウト
+      reset_api_token: API トークンを再発行
+      simulate: ユーザーとして表示
+      switch: 切り替え
+    errors:
+      exceeds_parent_group: 親グループ「%{group}」が持つ権限を超えています
+      immutable_admin: 固定ユーザーはサイト管理者にできません
+    labels:
+      email: メールアドレス
+      enable_one_time_password: ワンタイムパスワードを有効にする
+      login: ログイン名
+      new_password: 新しいパスワード
+      new_password_confirmation: 新しいパスワード（確認）
+      new_user: "- 新規ユーザー -"
+      one_time_password: ワンタイムパスワード
+      password: パスワード
+      reset_password_token: パスワードリセットコード
+    mailers:
+      notice_agent: ブラウザ
+      notice_ip: IP アドレス
+      notice_login: 新しい場所からのログイン通知
+      notice_login_footer: 2 段階認証を使用している場合、この通知は送信されません
+      notice_login_subject: ログイン名「%{login}」へのログインのお知らせ
+      notice_password_reset: パスワードリセットコード
+      notice_password_reset_subject: ログイン名「%{login}」のパスワードリセットコード
+      notice_password_update: パスワードが更新されました
+      notice_password_update_subject: ログイン名「%{login}」のパスワード更新のお知らせ
+      notice_referer: 参照元
+      notice_time: 日時
+    pages:
+      back_to_login: ログインに戻る
+      code_help: 認証アプリに表示されているコードを入力してください。
+      continue: 続行
+      enable_otp_help: 認証アプリでこの QR コードを読み取り、表示されたコードを入力してください。使用しない場合は、チェックを入れずに続行してください。
+      forgot_password: パスワードをお忘れですか？
+      or: または
+      otp_key: または、このキーをアプリに入力してください：
+      password_minimum: "%{minimum} 文字以上"
+      reset_code_help: メールでお送りしたパスワードリセットコードを入力してください。
+      reset_help: ログイン名とアカウントのメールアドレスを入力してください。パスワードリセットコードをメールでお送りします。
+      save_password: 保存してログイン
+      send_reset: コードをメールで送信
+      signed_out: ログアウトしました。
+      submit: ログイン
+      verify: 確認
+    roles:
+      admin: 管理者
+      manager: マネージャー
+      member: メンバー
+    status:
+      added_user: ユーザー「%{user_label}」をグループ「%{group_label}」に追加しました
+      api_token: ユーザー「%{login}」の API トークンを再発行しました
+    texts:
+      role_scope: マネージャーと管理者は、自分のグループとそのサブグループのユーザーを編集でき、パスワードのリセットも可能です。つまり、そのユーザーとしてログインし、そのユーザーがほかのグループから得ているすべての権限を使えることになります。管理者はさらにサブグループを作成し、その権限を付与できます。これらのロールは、それを任せられる信頼できる人にのみ与えてください。
+      api_token_title: 新しい API トークン（再表示はできません）
+      login_disabled: アカウントは無効になっています。
+      immutable: このユーザー（サービスアカウント、例：キオスク端末のログイン）を表示・変更できるのはサイト管理者のみです。パスワードのリセットはできず、セッションがタイムアウトしたりロックされたりすることはありません。
+      login_failed: ログイン名またはパスワードが正しくありません
+      login_failed_otp: ワンタイムパスワードが正しくありません
+      login_locked: 失敗した回数が多すぎます。<br>アカウントは一時的にロックされています。
+      optional: 任意
+      password_matching: 確認用パスワードが一致しません
+      password_old: 以前のパスワードは使用できません
+      password_too_short: パスワードが短すぎます（%{minimum} 文字以上）
+      required: 必須
+      reset_api_token_warning: 新しい API トークンを発行して返します。古いトークンは使えなくなります。
+      reset_password: パスワードのリセット
+      reset_password_disabled: パスワードのリセットは無効になっています。管理者にお問い合わせください。
+      reset_password_failed: ログイン名またはメールアドレスが正しくありません
+      reset_password_help: パスワードリセットコードを入力されたメールアドレスに送信しました。（迷惑メールフォルダーもご確認ください）
+      reset_password_token_expired: パスワードリセットコードの有効期限が切れています。もう一度お試しください。
+      reset_password_throttled: 試行回数が多すぎます。数分後にもう一度お試しください。
+      reset_password_token_failed: パスワードリセットコードが正しくありません
+      site_wide_permissions: dashboard と help はサイト全体に適用されます。モデルやレコードは指定しません。
+      session_ended: セッションが終了しました。もう一度ログインしてください
+      session_expiring_title: まもなくセッションの有効期限が切れます
+      session_expiring_text: 操作がないため、セッションは %{timeout} 秒後に期限切れになります
+      session_expired: セッションの有効期限が切れました。もう一度ログインしてください
+      session_extend: セッションを延長
+      sso_connect: シングルサインオン（SSO）で接続
+      sso_failed: シングルサインオン（SSO）に失敗しました。もう一度お試しください。
+      sso_noconsent: 同意がないため接続できません。
+      sso_unknown: このログイン情報を使用しているアカウントはありません。
+      update_password: 新しいパスワードを設定
+  serialization:
+    counts: "%{created} 件追加、%{updated} 件更新、%{skipped} 件は変更なし"
+    encryption_mismatch: 復号できません。「設定」の serialization_encryption_key を確認してください（ファイルをエクスポートしたときのキーである必要があります）
+    export: エクスポート
+    export_all: すべてエクスポート
+    failure: インポートに失敗しました
+    import_new: インポート（既存のレコードを保持）
+    import_overwrite: インポート（既存のレコードを上書き）
+    json_invalid: このアプリケーションのエクスポートファイルではありません
+    model_mismatch: このファイルには %{model} 以外の種類のレコードが含まれています
+    nothing_changed: この問題によりインポートを中止しました。何もインポートされておらず、データベースは変更されていません。
+    reference_missing: "%{model} %{column}：%{target}（%{key}）がこのデータベースにありません"
+    success: インポートが完了しました
+    unauthorized: 許可されていません（deserialize 権限）
+    unknown_association: "%{name} はここでは認識されません"
+    version_mismatch: エクスポート形式のバージョン %{version} はサポートされていません

@@ -88,7 +88,7 @@ en:
         bit_varying: 'Only 0s and 1s, at most %{length} of them'
         bits: Only 0s and 1s
         cidr: Not a network address (e.g. 192.168.1.0/24, with no host bits)
-        color: Not a color (e.g. #1a2b3c)
+        color: 'Not a color (e.g. #1a2b3c)'
         inet: Not an IP address (e.g. 192.168.1.5 or 2001:db8::1)
         macaddr: Not a MAC address (e.g. 08:00:2b:01:02:03)
         tel: Not a phone number

@@ -1,0 +1,522 @@
+# Simplified Chinese for every text of the gem (the English and Vietnamese are in the
+# other files, by part: scaffold, security, audit, ...).
+---
+zh-CN:
+  attributes:
+    audits: 变更日志
+    children: 子项
+    code: 代码
+    content: 内容
+    created_at: 创建时间
+    created_by: 创建人
+    description: 描述
+    email: 电子邮件
+    enabled: 启用
+    group: 群组
+    icon: 图标
+    id: ID
+    key: 键
+    label: 标签
+    language: 语言
+    login: 登录名
+    message: 消息
+    name: 名称
+    order: 顺序
+    parent: 上级
+    permissions: 权限
+    public: 公开
+    role: 角色
+    text: 文本
+    title: 标题
+    updated_at: 更新时间
+    updated_by: 更新人
+    user: 用户
+    value: 值
+    version: 版本
+  activerecord:
+    attributes:
+      user:
+        admin: 管理员
+        comments: 评论
+        force_password_change: 强制修改密码
+        immutable: 固定用户
+        memberships: 所属群组
+        password: 密码
+        password_confirmation: 确认密码
+        picture: 头像
+      group:
+        memberships: 成员
+      permission:
+        item: 对象
+        item_type: 对象类型
+        permissible: 适用范围
+        permissible_descendants: 下级
+        permissible_self: 自身
+      session:
+        client: 客户端
+        ip_address: IP 地址
+        url: URL
+      language:
+        english_name: 英文名称
+        translations: 翻译
+      menu:
+        display: 显示方式
+        history: 历史
+        i18n: 翻译键
+        link: 链接
+        link_confirm: 链接确认
+        link_method: 链接方法
+      comment:
+        commentable: 对象
+      audit:
+        api: API
+        ip_address: IP 地址
+        item: 对象
+        item_type: 对象类型
+        children: 详情
+        created_at: 时间
+        data: 数据
+        event: 事件
+        location: 位置
+        operator: 操作人
+        updated_at: 时间
+      configuration:
+        category: 类型
+    models:
+      audit:
+        one: 变更日志
+        other: 变更日志
+      comment:
+        one: 评论
+        other: 评论
+      configuration:
+        one: 配置
+        other: 配置
+      help:
+        one: 帮助
+        other: 帮助
+      language:
+        one: 语言
+        other: 语言
+      menu:
+        one: 菜单
+        other: 菜单
+      translation:
+        one: 翻译
+        other: 翻译
+      group:
+        one: 群组
+        other: 群组
+      membership:
+        one: 群组成员
+        other: 群组成员
+      permission:
+        one: 权限
+        other: 权限
+      session:
+        one: 会话
+        other: 会话
+      user:
+        one: 用户
+        other: 用户
+  audit:
+    actions:
+      expunge: 彻底删除
+      expunge_all: 全部彻底删除
+      recyclebin: 回收站
+      recover: 恢复
+      restore: 还原
+    events:
+      created: 已创建
+      deleted: 已删除
+      expunged: 已彻底删除
+      recovered: 已恢复
+      restored: 已还原
+      security: 安全
+      updated: 已更新
+    messages:
+      failed_api: API 令牌错误
+      failed_one_time_password: 一次性密码错误
+      failed_password: 密码错误
+      locked_api: API 令牌错误次数过多：API 已暂时锁定
+      locked_one_time_password: 一次性密码错误次数过多：已暂时锁定
+      locked_password: 密码错误次数过多：已暂时锁定
+      login_success: 登录成功
+      login_sso: 通过单点登录（SSO）登录
+      more: "...更多"
+      new_user_sso: 通过单点登录（SSO）创建的新用户
+      reset_failed: 重置密码失败
+      reset_locked: 重置密码失败次数过多：已暂时锁定
+      reset_api_token: 已重置 API 令牌
+      reset_password_attempt: 请求重置密码
+      reset_password_success: 密码重置成功
+    texts:
+      confirm_expunge: 确定要彻底删除“%{label}”吗？
+      confirm_expunge_all: 确定要清空回收站吗？
+      deleted_at: 删除时间
+      deleted_by: 删除人
+      expunged: 已彻底删除 %{label}
+      expunged_all: 已彻底删除 %{count} 个%{label}
+      recover_failed: 无法恢复“%{label}”：%{reason}
+      recover_missing_parent: 它所属的记录已不存在
+      recovered: 已恢复 %{label}
+      restored: 已还原 %{label}
+      restore_failed: 无法还原 %{label}
+      restore_field: 字段
+      restore_now: 当前
+      restore_preview: 还原到版本 %{version}：
+      restore_problems: 按当前内容无法保存：
+      restore_then: 还原后
+      restore_undo: 此更改会被记录，可通过还原到之前的版本来撤销。
+      restore_no: 否
+      restore_yes: 是
+      restore_unchanged: "%{label} 已与此版本相同"
+      system: 系统
+  configuration:
+    descriptions:
+      panel_popout: 嵌套的列表和表单在弹出窗口中打开（true；在手机和平板上全屏显示），或在所在行内展开（false）。已打开的页面会立即应用更改。
+      serialization_encryption_key: 用于加密导出文件中敏感字段的密钥。导入时需要使用导出该文件时的密钥。
+      session_expiry: 会话的最长持续时间（分钟，60-1440）。
+      session_lockout_attempts: 登录、一次性密码或重置码错误多少次后锁定账户（3-10）。
+      session_lockout_expiry: 账户被锁定的时长（分钟，1-120）。
+      session_password_minimum_length: 密码的最少字符数（5-72）。
+      session_reset_password_enabled: 用户可以通过发送到其电子邮件的验证码重置忘记的密码（true），或不可以（false：登录对话框不提供重置功能，重置请求会被拒绝，例如仅通过单点登录（SSO）登录的站点）。已打开的页面会立即应用更改。
+      session_reset_password_expiry: 密码重置码的有效时长（分钟，5-120）。
+      session_timeout: 用户无操作多少分钟后自动退出登录（5-480）。
+      site_theme: 未在用户菜单中自行选择主题的用户所使用的颜色主题（blue、gold、graphite、forest、burgundy、dark，或应用添加的主题）。已打开的页面会立即应用更改。
+      site_title: 本站点的标题：用于浏览器标签页、登录页面，以及所发邮件的发件人名称和主题（留空：使用应用名称）。
+      site_host: 邮件中链接所使用的主机名（留空：使用本服务器的名称）。
+      site_email: 本站点所发邮件的发件人地址（留空：webmaster@ 加 site_host）。
+    categories:
+      boolean: 布尔值
+      float: 浮点数
+      integer: 整数
+      json: JSON
+      string: 字符串
+    errors:
+      invalid_value: 不是有效的%{category}值
+  menu:
+    clear_cache: 清除缓存
+    descriptions:
+      link: 模型（Project）、模型操作（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（仪表板）或 URL
+    display:
+      external: 外部
+      internal: 内部
+    download: 下载 YAML 文件
+    i18n: 国际化
+    maintenance: 维护
+    system: 系统
+  scaffold:
+    actions:
+      create: 新建
+      delete: 删除
+      list: 刷新
+      show: 属性
+      update: 编辑
+    batch:
+      ignore: 忽略
+      label: 批量
+      nullify: 清空值
+      update: 更新
+    columns:
+      default_order: 默认顺序
+      hide: 隐藏此列
+      label: 列
+      menu: 列...
+      show_all: 显示所有列
+    buttons:
+      add: 添加
+      cancel: 取消
+      choose_file: 选择文件
+      clear: 清空
+      close: 关闭
+      create: 创建
+      download: 下载
+      hide: 隐藏
+      menu: 菜单
+      minimize: 最小化
+      move: 拖动以移动
+      move_item: 移动（方向键）
+      popout: 弹出窗口
+      remove: 移除
+      reset: 重置
+      restore: 还原
+      search: 搜索
+      show: 显示
+      update: 更新
+    errors:
+      400_header: 请求错误
+      400_body: 请求无效。
+      403_header: 无权访问
+      403_body: 您没有执行此操作的权限。
+      404_header: 未找到
+      404_body: 该记录不存在。
+      422_header: 无法处理请求
+      422_body: 无法处理该请求。请刷新页面后重试。
+      500_header: 内部错误
+      500_body: 抱歉，出现了问题。
+      502_header: 服务器维护
+      502_body: 服务器正在维护中。请稍后再试。
+      batch: 批量操作错误
+      cascade_delete_denied: 删除它还会同时删除 %{label}，而您无权删除后者
+      cascade_recover_denied: 这还会同时恢复 %{label}，而您无权恢复后者
+      batch_delete: 批量删除错误
+      batch_update: 批量更新错误
+      connection_header: 连接错误
+      connection_body: 目前无法连接到服务器。请检查您的网络连接或稍后再试。
+      delete: 删除错误
+      file_upload_title: 文件上传错误
+      constraints:
+        check: 不允许（%{name}）
+        exclusion: 与另一条记录重叠
+        in_use: 仍被%{what}使用
+        missing: 不存在（可能已被删除）
+        refused: 数据库拒绝了该操作：%{reason}
+        refused_generic: 数据库拒绝了该操作
+      files:
+        changed: 该记录在此期间已被修改；请重新加载后重试
+        invalid: 文件未完整上传；请重新选择
+        missing: 未发送任何文件
+        not_accepted: 不是可接受的文件类型（%{accept}）
+        too_large: 文件过大（最大 %{size}）
+      limits:
+        not_a_choice: 不是可选项之一
+        not_a_number: 不是数字
+        too_large: 最大为 %{maximum}
+        too_long: 最多 %{count} 个字符
+        too_small: 最小为 %{minimum}
+      ranges:
+        backwards: 结束值早于开始值
+        not_a_date: 不是日期
+        not_a_number: 不是数字
+      formats:
+        bit: 只能包含 0 和 1，且正好 %{length} 位
+        bit_varying: 只能包含 0 和 1，最多 %{length} 位
+        bits: 只能包含 0 和 1
+        cidr: 不是网络地址（例如 192.168.1.0/24，不含主机位）
+        color: '不是颜色值（例如 #1a2b3c）'
+        inet: 不是 IP 地址（例如 192.168.1.5 或 2001:db8::1）
+        macaddr: 不是 MAC 地址（例如 08:00:2b:01:02:03）
+        tel: 不是电话号码
+        url: 不是网址（http:// 或 https://）
+        uuid: 不是 UUID（例如 0195f3a2-6b1c-7d4e-8f90-123456789abc）
+      file_upload_not_plain_text: 上传的文件不是有效的文本文件
+      file_upload_not_utf8: 上传的文件必须兼容 UTF-8 编码
+      not_found: 未找到
+      json: 不是有效的 JSON
+      not_saved: 未保存
+      stale_record: 记录已过期
+      unauthorized: 未授权
+      update: 更新错误
+    select:
+      empty: 未找到任何项
+      placeholder: "- 请选择 -"
+      search: 搜索
+    search:
+      begins_with: 开头为
+      between: 介于
+      contains: 包含
+      ends_with: 结尾为
+      eq: "="
+      equals: 等于
+      file_name_contains: 名称包含
+      file_name_equals: 名称为
+      file_size_between: 大小介于
+      file_size_gt: 大于
+      file_size_lt: 小于
+      file_type_is: 类型为
+      file_type_is_not: 类型不是
+      file_types:
+        archive: 压缩包（zip 等）
+        audio: 音频
+        document: 文档（Word 等）
+        image: 图片
+        pdf: PDF
+        presentation: 演示文稿
+        spreadsheet: 电子表格（Excel、CSV 等）
+        text: 文本
+        video: 视频
+      file_size_unit: 单位
+      gt: ">"
+      gte: ">="
+      has_file: 有文件
+      has_item: 包含项
+      is_null: 为空
+      is_not_null: 不为空
+      lt: "<"
+      lte: "<="
+      no_file: 无文件
+      not_contains: 不包含
+      not_equals: 不等于
+      not_has_item: 不包含项
+      range_contains: 包含
+      range_overlaps: 重叠
+    sorting:
+      default: 默认排序
+      default_note: 默认
+      label: 排序
+      menu: 排序...
+      move_down: 下移
+      move_up: 上移
+    status:
+      created: 已创建 %{label}
+      creating: 正在新建 %{label}
+      deleted: 已删除 %{label}
+      editting: 正在编辑 %{label}
+      listing: 正在显示%{label}：第 %{start}-%{stop} 条，共 %{total} 条
+      showing: 正在查看 %{label} 的属性
+      updated: 已更新 %{label}
+    themes:
+      blue: 蓝色
+      burgundy: 酒红
+      dark: 深色
+      default: 站点默认
+      forest: 森林绿
+      gold: 金色
+      graphite: 石墨灰
+      label: 主题
+    texts:
+      file_chosen: 待保存
+      hours: 小时
+      minutes: 分钟
+      seconds: 秒
+      range_end: 至
+      range_exclude_end: 不含结束值
+      range_exclusive: "（不含结束值）"
+      range_from: 从 %{from}
+      range_open: 不限
+      range_start: 从
+      range_until: 至 %{to}
+      file_removed: 保存时将被移除
+      no_file: 无文件
+      no_image: 无图片
+      list_changed: 列表已更改，点击刷新
+      record_changed: 自您打开此记录以来，它已被其他人修改。请关闭后重新打开以查看最新版本。
+      advanced_search: 高级搜索
+      confirmation: 确认
+      error: 错误
+      'false': 否
+      further_options: 更多选项
+      general: 常规
+      help: 帮助
+      language: 语言
+      loading: 加载中...
+      notes: 备注
+      nothing: 无
+      profile: 个人资料
+      recyclebin: 回收站
+      security: 安全
+      select_all: 全选
+      selected: 已选择
+      selection: 所选项
+      sort_by: 排序方式
+      skip_error: 跳过“%{label}”：%{reason}
+      stale_record: 记录的值已被修改
+      text_search: 文本搜索
+      'true': 是
+    view:
+      pagination: 第 %{page} 页（%{start}-%{stop}/%{total}）
+  security:
+    actions:
+      add_user: 添加用户
+      login: 登录
+      logout: 退出登录
+      reset_api_token: 重置 API 令牌
+      simulate: 模拟用户
+      switch: 切换到
+    errors:
+      exceeds_parent_group: 超出了上级群组“%{group}”所拥有的权限
+      immutable_admin: 固定用户不能是站点管理员
+    labels:
+      email: 电子邮件地址
+      enable_one_time_password: 启用一次性密码
+      login: 登录名
+      new_password: 新密码
+      new_password_confirmation: 确认新密码
+      new_user: "- 新用户 -"
+      one_time_password: 一次性密码
+      password: 密码
+      reset_password_token: 密码重置码
+    mailers:
+      notice_agent: 浏览器
+      notice_ip: IP 地址
+      notice_login: 新位置登录通知
+      notice_login_footer: 如果您使用双重身份验证，将不会收到此通知
+      notice_login_subject: 您的账户“%{login}”的登录通知
+      notice_password_reset: 密码重置码
+      notice_password_reset_subject: 账户“%{login}”的密码重置码
+      notice_password_update: 密码已更新
+      notice_password_update_subject: 账户“%{login}”的密码已更新通知
+      notice_referer: 来源页面
+      notice_time: 时间
+    pages:
+      back_to_login: 返回登录
+      code_help: 请输入身份验证器应用中显示的验证码。
+      continue: 继续
+      enable_otp_help: 请使用身份验证器应用扫描此二维码，然后输入应用显示的验证码。如不勾选，则不使用一次性密码继续。
+      forgot_password: 忘记密码？
+      or: 或
+      otp_key: 或在应用中输入此密钥：
+      password_minimum: 至少 %{minimum} 个字符
+      reset_code_help: 请输入我们通过电子邮件发送给您的密码重置码。
+      reset_help: 请输入您的登录名和账户的电子邮件地址，我们将通过电子邮件向您发送密码重置码。
+      save_password: 保存并登录
+      send_reset: 通过邮件发送重置码
+      signed_out: 您已退出登录。
+      submit: 登录
+      verify: 验证
+    roles:
+      admin: 管理员
+      manager: 经理
+      member: 成员
+    status:
+      added_user: 已将用户“%{user_label}”添加到群组“%{group_label}”
+      api_token: 已为用户“%{login}”重置新的 API 令牌
+    texts:
+      role_scope: 经理和管理员可以编辑其群组及子群组中的用户，包括重置他们的密码，这意味着他们可以以这些用户的身份登录，并使用这些用户从其他群组获得的所有权限。管理员还可以创建子群组并为其授予权限。请仅将这些角色授予值得信任的人。
+      api_token_title: 新的 API 令牌（之后无法再次显示）
+      login_disabled: 账户已被停用！
+      immutable: 只有站点管理员可以查看和修改此用户（服务账户，例如自助终端的登录账户）：不能重置密码，其会话永不超时也不会被锁定。
+      login_failed: 登录名或密码无效
+      login_failed_otp: 一次性密码无效
+      login_locked: 失败次数过多。<br>账户已被暂时锁定！
+      optional: 可选
+      password_matching: 两次输入的密码不一致
+      password_old: 不能使用旧密码
+      password_too_short: 密码过短（至少 %{minimum} 个字符）
+      required: 必填
+      reset_api_token_warning: 此操作将生成并返回新的 API 令牌，旧令牌将失效。
+      reset_password: 重置密码
+      reset_password_disabled: 密码重置功能已关闭。请联系管理员。
+      reset_password_failed: 登录名或电子邮件地址无效
+      reset_password_help: 密码重置码已发送到所填写的电子邮件地址。（别忘了检查垃圾邮件文件夹）
+      reset_password_token_expired: 密码重置码已过期。请重试。
+      reset_password_throttled: 尝试次数过多。请几分钟后再试。
+      reset_password_token_failed: 密码重置码无效
+      site_wide_permissions: dashboard 和 help 适用于整个站点：不针对任何模型或记录。
+      session_ended: 会话已结束。请重新登录
+      session_expiring_title: 会话即将过期
+      session_expiring_text: 由于长时间无操作，您的会话将在 %{timeout} 秒后过期
+      session_expired: 会话已过期。请重新登录
+      session_extend: 延长会话
+      sso_connect: 通过单点登录（SSO）连接
+      sso_failed: 单点登录（SSO）失败。请重试。
+      sso_noconsent: 未经同意无法连接！
+      sso_unknown: 没有账户使用此登录信息。
+      update_password: 设置新密码
+  serialization:
+    counts: 新增 %{created} 条，更新 %{updated} 条，%{skipped} 条保持不变
+    encryption_mismatch: 无法解密。请检查“配置”中的 serialization_encryption_key 设置（必须是导出该文件时使用的密钥）
+    export: 导出
+    export_all: 全部导出
+    failure: 导入失败
+    import_new: 导入（保留现有记录）
+    import_overwrite: 导入（覆盖现有记录）
+    json_invalid: 不是本应用的导出文件
+    model_mismatch: 此文件包含的记录不属于%{model}类型
+    nothing_changed: 导入因此问题而中止；未导入任何内容，数据库未发生更改。
+    reference_missing: "%{model} %{column}：%{target}（%{key}）在此数据库中不存在"
+    success: 导入完成
+    unauthorized: 不允许（需要 deserialize 权限）
+    unknown_association: 此处无法识别 %{name}
+    version_mismatch: 不支持导出格式版本 %{version}

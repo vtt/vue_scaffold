@@ -5,7 +5,8 @@ Translations, live updates, accessibility, color themes and the Vue client. Back
 ## Translations
 
 Labels come from Rails I18n. The gem ships its own keys
-(`config/locales/{scaffold,security,audit,serialization}.yml`), and your
+(`config/locales/{scaffold,security,audit,serialization,configuration,menu,attributes}.yml`
+in English and Vietnamese, one `<code>.yml` per other language), and your
 model labels use the usual `activerecord.models` / `activerecord.attributes`
 keys.
 
@@ -27,7 +28,10 @@ menu (the navbar's last entry) has a **Language** entry listing them by
 their own names, the current one ticked: choosing one opens the same page in
 it and keeps it in the user's preferences, so pages without a locale in their
 path (`/admin`) open in it on any browser; a locale in the path still wins.
-The gem's own texts come in English and Vietnamese.
+The gem's own texts come in English, Vietnamese, French, Spanish, German, Hindi,
+Simplified Chinese (`zh-CN`), Japanese and Korean (`config/locales/<code>.yml`
+for those after the first two): add a language on the Languages screen to
+offer it.
 
 **Model names, singular and plural.** Screen titles and messages ("Displaying
 projects 1-25 of 40", "Expunged 3 tasks") use `activerecord.models.<model>.one`

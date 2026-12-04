@@ -1,0 +1,522 @@
+# German for every text of the gem (the English and Vietnamese are in the
+# other files, by part: scaffold, security, audit, ...).
+---
+de:
+  attributes:
+    audits: Änderungsprotokoll
+    children: Untergeordnete Einträge
+    code: Code
+    content: Inhalt
+    created_at: Erstellt am
+    created_by: Erstellt von
+    description: Beschreibung
+    email: E-Mail
+    enabled: Aktiviert
+    group: Gruppe
+    icon: Symbol
+    id: ID
+    key: Schlüssel
+    label: Bezeichnung
+    language: Sprache
+    login: Benutzername
+    message: Nachricht
+    name: Name
+    order: Reihenfolge
+    parent: Übergeordnet
+    permissions: Berechtigungen
+    public: Öffentlich
+    role: Rolle
+    text: Text
+    title: Titel
+    updated_at: Geändert am
+    updated_by: Geändert von
+    user: Benutzer
+    value: Wert
+    version: Version
+  activerecord:
+    attributes:
+      user:
+        admin: Administrator
+        comments: Kommentare
+        force_password_change: Passwortänderung erzwingen
+        immutable: Unveränderlich
+        memberships: Mitgliedschaften
+        password: Passwort
+        password_confirmation: Passwort bestätigen
+        picture: Bild
+      group:
+        memberships: Mitglieder
+      permission:
+        item: Objekt
+        item_type: Objekttyp
+        permissible: Geltungsbereich
+        permissible_descendants: Untergeordnete
+        permissible_self: Selbst
+      session:
+        client: Browser
+        ip_address: IP-Adresse
+        url: URL
+      language:
+        english_name: Englischer Name
+        translations: Übersetzungen
+      menu:
+        display: Anzeige
+        history: Verlauf
+        i18n: Übersetzungsschlüssel
+        link: Link
+        link_confirm: Link-Bestätigung
+        link_method: Link-Methode
+      comment:
+        commentable: Objekt
+      audit:
+        api: API
+        ip_address: IP-Adresse
+        item: Objekt
+        item_type: Objekttyp
+        children: Details
+        created_at: Zeitpunkt
+        data: Daten
+        event: Ereignis
+        location: Ort
+        operator: Ausgeführt von
+        updated_at: Zeitpunkt
+      configuration:
+        category: Kategorie
+    models:
+      audit:
+        one: Protokolleintrag
+        other: Protokolleinträge
+      comment:
+        one: Kommentar
+        other: Kommentare
+      configuration:
+        one: Konfiguration
+        other: Konfigurationen
+      help:
+        one: Hilfe
+        other: Hilfen
+      language:
+        one: Sprache
+        other: Sprachen
+      menu:
+        one: Menü
+        other: Menüs
+      translation:
+        one: Übersetzung
+        other: Übersetzungen
+      group:
+        one: Gruppe
+        other: Gruppen
+      membership:
+        one: Mitgliedschaft
+        other: Mitgliedschaften
+      permission:
+        one: Berechtigung
+        other: Berechtigungen
+      session:
+        one: Sitzung
+        other: Sitzungen
+      user:
+        one: Benutzer
+        other: Benutzer
+  audit:
+    actions:
+      expunge: Endgültig löschen
+      expunge_all: Alle endgültig löschen
+      recyclebin: Papierkorb
+      recover: Zurückholen
+      restore: Wiederherstellen
+    events:
+      created: erstellt
+      deleted: gelöscht
+      expunged: endgültig gelöscht
+      recovered: zurückgeholt
+      restored: wiederhergestellt
+      security: Sicherheit
+      updated: geändert
+    messages:
+      failed_api: Falsches API-Token
+      failed_one_time_password: Falsches Einmalpasswort
+      failed_password: Falsches Passwort
+      locked_api: 'Zu viele falsche API-Tokens: API-Nutzung vorübergehend gesperrt'
+      locked_one_time_password: 'Zu viele falsche Einmalpasswörter: vorübergehend gesperrt'
+      locked_password: 'Zu viele falsche Passwörter: vorübergehend gesperrt'
+      login_success: Anmeldung erfolgreich
+      login_sso: Anmeldung über Single Sign-On
+      more: "...mehr"
+      new_user_sso: Neuer Benutzer über Single Sign-On
+      reset_failed: Fehlgeschlagener Versuch, das Passwort zurückzusetzen
+      reset_locked: 'Zu viele fehlgeschlagene Versuche, das Passwort zurückzusetzen: vorübergehend gesperrt'
+      reset_api_token: API-Token erfolgreich neu erstellt
+      reset_password_attempt: Versuch, das Passwort zurückzusetzen
+      reset_password_success: Passwort erfolgreich zurückgesetzt
+    texts:
+      confirm_expunge: Möchten Sie '%{label}' wirklich endgültig löschen?
+      confirm_expunge_all: Möchten Sie den Papierkorb wirklich leeren?
+      deleted_at: Gelöscht am
+      deleted_by: Gelöscht von
+      expunged: "%{label} endgültig gelöscht"
+      expunged_all: "%{count} %{label} endgültig gelöscht"
+      recover_failed: "'%{label}' konnte nicht zurückgeholt werden: %{reason}"
+      recover_missing_parent: ein Datensatz, zu dem er gehört, existiert nicht mehr
+      recovered: "%{label} zurückgeholt"
+      restored: "%{label} wiederhergestellt"
+      restore_failed: "%{label} konnte nicht wiederhergestellt werden"
+      restore_field: Feld
+      restore_now: Aktuell
+      restore_preview: 'Zurück zur Version %{version}:'
+      restore_problems: 'So kann es nicht gespeichert werden:'
+      restore_then: Wiederhergestellt
+      restore_undo: Die Änderung wird protokolliert und kann rückgängig gemacht werden, indem Sie die Version davor wiederherstellen.
+      restore_no: Nein
+      restore_yes: Ja
+      restore_unchanged: "%{label} entspricht bereits dieser Version"
+      system: System
+  configuration:
+    descriptions:
+      panel_popout: Verschachtelte Listen und Formulare öffnen sich in eigenen Fenstern (true; auf Smartphones und Tablets bildschirmfüllend) oder innerhalb ihrer Zeile (false). Geöffnete Seiten übernehmen eine Änderung sofort.
+      serialization_encryption_key: Schlüssel, mit dem vertrauliche Felder in Exporten verschlüsselt werden. Ein Import benötigt den Schlüssel, mit dem die Datei exportiert wurde.
+      session_expiry: Maximale Dauer einer Sitzung in Minuten (60-1440).
+      session_lockout_attempts: Fehlgeschlagene Anmeldungen, Einmalpasswörter oder Rücksetzcodes, bevor ein Benutzerkonto gesperrt wird (3-10).
+      session_lockout_expiry: Minuten, die ein gesperrtes Benutzerkonto gesperrt bleibt (1-120).
+      session_password_minimum_length: Mindestanzahl an Zeichen eines Passworts (5-72).
+      session_reset_password_enabled: 'Benutzer können ein vergessenes Passwort mit einem per E-Mail gesendeten Code zurücksetzen (true) oder nicht (false: Der Anmeldedialog bietet kein Zurücksetzen an und Anfragen zum Zurücksetzen werden abgelehnt, z. B. bei einer Website, die nur Single Sign-On nutzt). Geöffnete Seiten übernehmen eine Änderung sofort.'
+      session_reset_password_expiry: Minuten, die ein Code zum Zurücksetzen des Passworts gültig bleibt (5-120).
+      session_timeout: Minuten ohne Aktivität, bevor ein Benutzer abgemeldet wird (5-480).
+      site_theme: Farbschema für alle, die im Benutzermenü kein eigenes gewählt haben (blue, gold, graphite, forest, burgundy, dark oder eines, das die Anwendung hinzufügt). Geöffnete Seiten übernehmen eine Änderung sofort.
+      site_title: 'Titel dieser Website: im Browser-Tab, auf den Anmeldeseiten sowie als Absendername und im Betreff ihrer E-Mails (leer: der Name der Anwendung).'
+      site_host: 'Hostname, der in Links in E-Mails verwendet wird (leer: der Name dieses Servers).'
+      site_email: 'Absenderadresse der E-Mails, die diese Website versendet (leer: webmaster@ der site_host).'
+    categories:
+      boolean: Boolesch
+      float: Gleitkommazahl
+      integer: Ganzzahl
+      json: JSON
+      string: Zeichenkette
+    errors:
+      invalid_value: ist kein gültiger %{category}-Wert
+  menu:
+    clear_cache: Cache leeren
+    descriptions:
+      link: Ein Modell (Project), eine Modellaktion (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (das Dashboard) oder eine URL
+    display:
+      external: Extern
+      internal: Intern
+    download: YAML-Datei herunterladen
+    i18n: Internationalisierung
+    maintenance: Wartung
+    system: System
+  scaffold:
+    actions:
+      create: Neu
+      delete: Löschen
+      list: Aktualisieren
+      show: Eigenschaften
+      update: Bearbeiten
+    batch:
+      ignore: Ignorieren
+      label: Stapel
+      nullify: Leeren
+      update: Aktualisieren
+    columns:
+      default_order: Standardreihenfolge
+      hide: Diese Spalte ausblenden
+      label: Spalten
+      menu: Spalten...
+      show_all: Alle Spalten anzeigen
+    buttons:
+      add: Hinzufügen
+      cancel: Abbrechen
+      choose_file: Datei auswählen
+      clear: Leeren
+      close: Schließen
+      create: Erstellen
+      download: Herunterladen
+      hide: Ausblenden
+      menu: Menü
+      minimize: Minimieren
+      move: Zum Verschieben ziehen
+      move_item: Verschieben (Pfeiltasten)
+      popout: In eigenem Fenster öffnen
+      remove: Entfernen
+      reset: Zurücksetzen
+      restore: Wiederherstellen
+      search: Suchen
+      show: Anzeigen
+      update: Aktualisieren
+    errors:
+      400_header: Ungültige Anfrage
+      400_body: Die Anfrage ist ungültig.
+      403_header: Nicht erlaubt
+      403_body: Sie haben keine Berechtigung dafür.
+      404_header: Nicht gefunden
+      404_body: Der Datensatz existiert nicht.
+      422_header: Anfrage nicht verarbeitbar
+      422_body: Die Anfrage kann nicht verarbeitet werden.  Bitte laden Sie die Seite neu und versuchen Sie es erneut.
+      500_header: Interner Fehler
+      500_body: Hoppla, etwas funktioniert nicht richtig.
+      502_header: Serverwartung
+      502_body: Der Server wird gerade gewartet.  Bitte versuchen Sie es später erneut.
+      batch: Stapelfehler
+      cascade_delete_denied: Das Löschen würde auch %{label} löschen, das Sie nicht löschen dürfen
+      cascade_recover_denied: Dadurch würde auch %{label} zurückgeholt, das Sie nicht zurückholen dürfen
+      batch_delete: Fehler beim Stapellöschen
+      batch_update: Fehler bei der Stapelaktualisierung
+      connection_header: Verbindungsfehler
+      connection_body: Der Server ist derzeit nicht erreichbar.  Bitte überprüfen Sie Ihre Internetverbindung oder versuchen Sie es später erneut.
+      delete: LÖSCHFEHLER
+      file_upload_title: Fehler beim Hochladen der Datei
+      constraints:
+        check: Nicht erlaubt (%{name})
+        exclusion: Überschneidet sich mit einem anderen Datensatz
+        in_use: Wird noch von %{what} verwendet
+        missing: Existiert nicht (wurde möglicherweise gelöscht)
+        refused: 'Von der Datenbank abgelehnt: %{reason}'
+        refused_generic: Von der Datenbank abgelehnt
+      files:
+        changed: Der Datensatz wurde zwischenzeitlich geändert; laden Sie ihn neu und versuchen Sie es erneut
+        invalid: Die Datei ist nicht vollständig angekommen; wählen Sie sie erneut aus
+        missing: Es wurde keine Datei gesendet
+        not_accepted: Kein zulässiger Dateityp (%{accept})
+        too_large: Die Datei ist zu groß (höchstens %{size})
+      limits:
+        not_a_choice: Keine der Auswahlmöglichkeiten
+        not_a_number: Keine Zahl
+        too_large: Höchstens %{maximum}
+        too_long: Höchstens %{count} Zeichen
+        too_small: Mindestens %{minimum}
+      ranges:
+        backwards: Das Ende liegt vor dem Anfang
+        not_a_date: Kein Datum
+        not_a_number: Keine Zahl
+      formats:
+        bit: Nur 0 und 1, genau %{length} Stellen
+        bit_varying: Nur 0 und 1, höchstens %{length} Stellen
+        bits: Nur 0 und 1
+        cidr: Keine Netzwerkadresse (z. B. 192.168.1.0/24, ohne Host-Bits)
+        color: 'Keine Farbe (z. B. #1a2b3c)'
+        inet: Keine IP-Adresse (z. B. 192.168.1.5 oder 2001:db8::1)
+        macaddr: Keine MAC-Adresse (z. B. 08:00:2b:01:02:03)
+        tel: Keine Telefonnummer
+        url: Keine Webadresse (http:// oder https://)
+        uuid: Keine UUID (z. B. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
+      file_upload_not_plain_text: Die hochgeladene Datei ist keine gültige Textdatei
+      file_upload_not_utf8: Die hochgeladene Datei muss UTF-8-kompatibel kodiert sein
+      not_found: NICHT GEFUNDEN
+      json: Kein gültiges JSON
+      not_saved: Nicht gespeichert
+      stale_record: VERALTETER DATENSATZ
+      unauthorized: NICHT BERECHTIGT
+      update: AKTUALISIERUNGSFEHLER
+    select:
+      empty: Keine Einträge gefunden
+      placeholder: "- auswählen -"
+      search: Suchen
+    search:
+      begins_with: Beginnt mit
+      between: Zwischen
+      contains: Enthält
+      ends_with: Endet mit
+      eq: "="
+      equals: Gleich
+      file_name_contains: Name enthält
+      file_name_equals: Name ist
+      file_size_between: Größe zwischen
+      file_size_gt: Größer als
+      file_size_lt: Kleiner als
+      file_type_is: Typ ist
+      file_type_is_not: Typ ist nicht
+      file_types:
+        archive: Archiv (zip, ...)
+        audio: Audio
+        document: Dokument (Word, ...)
+        image: Bild
+        pdf: PDF
+        presentation: Präsentation
+        spreadsheet: Tabelle (Excel, CSV, ...)
+        text: Text
+        video: Video
+      file_size_unit: Einheit
+      gt: ">"
+      gte: ">="
+      has_file: Hat eine Datei
+      has_item: Hat Element
+      is_null: Ist leer
+      is_not_null: Ist nicht leer
+      lt: "<"
+      lte: "<="
+      no_file: Keine Datei
+      not_contains: Enthält nicht
+      not_equals: Ungleich
+      not_has_item: Hat kein Element
+      range_contains: Enthält
+      range_overlaps: Überschneidet sich
+    sorting:
+      default: Standardsortierung
+      default_note: Standard
+      label: Sortieren
+      menu: Sortieren...
+      move_down: Nach unten
+      move_up: Nach oben
+    status:
+      created: "%{label} erstellt"
+      creating: Formular zum Erstellen von %{label} bereit
+      deleted: "%{label} gelöscht"
+      editting: Formular zum Bearbeiten von %{label} bereit
+      listing: "%{label} %{start}-%{stop} von %{total} werden angezeigt"
+      showing: Eigenschaften von %{label} werden angezeigt
+      updated: "%{label} aktualisiert"
+    themes:
+      blue: Blau
+      burgundy: Burgund
+      dark: Dunkel
+      default: Website-Standard
+      forest: Wald
+      gold: Gold
+      graphite: Graphit
+      label: Farbschema
+    texts:
+      file_chosen: Wird gespeichert
+      hours: Stunden
+      minutes: Minuten
+      seconds: Sekunden
+      range_end: Bis
+      range_exclude_end: Ende ausgeschlossen
+      range_exclusive: "(Ende ausgeschlossen)"
+      range_from: ab %{from}
+      range_open: offen
+      range_start: Von
+      range_until: bis %{to}
+      file_removed: Wird beim Speichern entfernt
+      no_file: Keine Datei
+      no_image: Kein Bild
+      list_changed: Liste geändert – zum Aktualisieren klicken
+      record_changed: Dieser Datensatz wurde von jemand anderem geändert, seit Sie ihn geöffnet haben. Schließen Sie ihn und öffnen Sie ihn erneut, um die neueste Version zu sehen.
+      advanced_search: Erweiterte Suche
+      confirmation: Bestätigung
+      error: Fehler
+      'false': Falsch
+      further_options: Weitere Optionen
+      general: Allgemein
+      help: Hilfe
+      language: Sprache
+      loading: wird geladen...
+      notes: Notizen
+      nothing: Nichts
+      profile: Profil
+      recyclebin: Papierkorb
+      security: Sicherheit
+      select_all: Alle auswählen
+      selected: ausgewählt
+      selection: Auswahl
+      sort_by: Sortieren nach
+      skip_error: "'%{label}' wird übersprungen: %{reason}"
+      stale_record: Der Wert des Datensatzes wurde geändert
+      text_search: Textsuche
+      'true': Wahr
+    view:
+      pagination: Seite %{page} (%{start}-%{stop}/%{total})
+  security:
+    actions:
+      add_user: Benutzer hinzufügen
+      login: Anmelden
+      logout: Abmelden
+      reset_api_token: API-Token neu erstellen
+      simulate: Als Benutzer ansehen
+      switch: Wechseln zu
+    errors:
+      exceeds_parent_group: Übersteigt die Berechtigungen der übergeordneten Gruppe '%{group}'
+      immutable_admin: Ein unveränderlicher Benutzer kann kein Website-Administrator sein
+    labels:
+      email: E-Mail-Adresse
+      enable_one_time_password: Einmalpasswort aktivieren
+      login: Benutzername
+      new_password: Neues Passwort
+      new_password_confirmation: Neues Passwort bestätigen
+      new_user: "- Neuer Benutzer -"
+      one_time_password: Einmalpasswort
+      password: Passwort
+      reset_password_token: Code zum Zurücksetzen des Passworts
+    mailers:
+      notice_agent: Browser
+      notice_ip: IP-Adresse
+      notice_login: Anmeldehinweis von einem neuen Standort
+      notice_login_footer: Dieser Hinweis wird nicht gesendet, wenn Sie die Zwei-Faktor-Authentifizierung verwenden
+      notice_login_subject: Benachrichtigung über eine Anmeldung mit Ihrem Benutzernamen '%{login}'
+      notice_password_reset: Code zum Zurücksetzen des Passworts
+      notice_password_reset_subject: Code zum Zurücksetzen des Passworts für '%{login}'
+      notice_password_update: Neues Passwort festgelegt
+      notice_password_update_subject: 'Benachrichtigung: neues Passwort für ''%{login}'' festgelegt'
+      notice_referer: Verweisende Seite
+      notice_time: Zeit
+    pages:
+      back_to_login: Zurück zur Anmeldung
+      code_help: Geben Sie den Code ein, den Ihre Authentifizierungs-App anzeigt.
+      continue: Weiter
+      enable_otp_help: Scannen Sie diesen QR-Code mit einer Authentifizierungs-App und geben Sie dann den angezeigten Code ein. Lassen Sie das Kästchen leer, um ohne Einmalpasswort fortzufahren.
+      forgot_password: Passwort vergessen?
+      or: oder
+      otp_key: 'Oder geben Sie diesen Schlüssel in der App ein:'
+      password_minimum: Mindestens %{minimum} Zeichen
+      reset_code_help: Geben Sie den Code zum Zurücksetzen des Passworts ein, den wir Ihnen per E-Mail gesendet haben.
+      reset_help: Geben Sie Ihren Benutzernamen und die E-Mail-Adresse Ihres Kontos ein. Wir senden Ihnen dann einen Code zum Zurücksetzen des Passworts per E-Mail.
+      save_password: Speichern und anmelden
+      send_reset: Code per E-Mail senden
+      signed_out: Sie sind abgemeldet.
+      submit: Anmelden
+      verify: Bestätigen
+    roles:
+      admin: Administrator
+      manager: Manager
+      member: Mitglied
+    status:
+      added_user: Benutzer '%{user_label}' zur Gruppe '%{group_label}' hinzugefügt
+      api_token: Neues API-Token für Benutzer '%{login}' erstellt
+    texts:
+      role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
+      api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)
+      login_disabled: Konto deaktiviert!
+      immutable: 'Nur Website-Administratoren sehen und ändern diesen Benutzer (ein Dienstkonto, z. B. eine Kiosk-Anmeldung): kein Zurücksetzen des Passworts, und seine Sitzungen laufen nie ab und werden nie gesperrt.'
+      login_failed: Ungültiger Benutzername oder ungültiges Passwort
+      login_failed_otp: Ungültiges Einmalpasswort
+      login_locked: Zu viele fehlgeschlagene Versuche.<br>Konto vorübergehend gesperrt!
+      optional: Optional
+      password_matching: Die Passwortbestätigung stimmt nicht überein
+      password_old: Ein altes Passwort kann nicht verwendet werden
+      password_too_short: Passwort zu kurz (mindestens %{minimum} Zeichen)
+      required: Erforderlich
+      reset_api_token_warning: Dadurch wird ein neues API-Token erstellt und zurückgegeben. Das alte funktioniert dann nicht mehr.
+      reset_password: Passwort zurücksetzen
+      reset_password_disabled: Das Zurücksetzen von Passwörtern ist deaktiviert. Bitte wenden Sie sich an einen Administrator.
+      reset_password_failed: Ungültiger Benutzername oder ungültige E-Mail-Adresse
+      reset_password_help: Der Code zum Zurücksetzen des Passworts wurde an die angegebene E-Mail-Adresse gesendet. (Vergessen Sie nicht, den Spam-Ordner zu prüfen.)
+      reset_password_token_expired: Der Code zum Zurücksetzen des Passworts ist abgelaufen. Bitte versuchen Sie es erneut.
+      reset_password_throttled: Zu viele Versuche. Bitte versuchen Sie es in einigen Minuten erneut.
+      reset_password_token_failed: Ungültiger Code zum Zurücksetzen des Passworts
+      site_wide_permissions: 'dashboard und help gelten für die gesamte Website: Sie beziehen sich auf kein Modell und keinen Datensatz.'
+      session_ended: Die Sitzung wurde beendet. Bitte melden Sie sich erneut an
+      session_expiring_title: Sitzung läuft bald ab
+      session_expiring_text: Ihre Sitzung läuft wegen Inaktivität in %{timeout} Sekunden ab
+      session_expired: Die Sitzung ist abgelaufen. Bitte melden Sie sich erneut an
+      session_extend: Sitzung verlängern
+      sso_connect: Mit Single Sign-On verbinden
+      sso_failed: Single Sign-On fehlgeschlagen. Bitte versuchen Sie es erneut.
+      sso_noconsent: Ohne Zustimmung ist keine Verbindung möglich!
+      sso_unknown: Kein Konto verwendet diese Anmeldung.
+      update_password: Neues Passwort festlegen
+  serialization:
+    counts: "%{created} hinzugefügt, %{updated} aktualisiert, %{skipped} unverändert belassen"
+    encryption_mismatch: Entschlüsselung nicht möglich. Prüfen Sie die Einstellung serialization_encryption_key unter Konfigurationen (es muss der Schlüssel sein, mit dem die Datei exportiert wurde)
+    export: Exportieren
+    export_all: Alle exportieren
+    failure: Import fehlgeschlagen
+    import_new: Importieren (vorhandene Datensätze beibehalten)
+    import_overwrite: Importieren (vorhandene Datensätze überschreiben)
+    json_invalid: Keine Exportdatei dieser Anwendung
+    model_mismatch: Diese Datei enthält Datensätze einer anderen Art als %{model}
+    nothing_changed: Der Import wurde bei diesem Problem abgebrochen; es wurde nichts importiert, die Datenbank ist unverändert.
+    reference_missing: "%{model} %{column}: %{target} (%{key}) ist in dieser Datenbank nicht vorhanden"
+    success: Import abgeschlossen
+    unauthorized: nicht erlaubt (Berechtigung deserialize)
+    unknown_association: "%{name} ist hier nicht bekannt"
+    version_mismatch: Exportformat-Version %{version} wird nicht unterstützt

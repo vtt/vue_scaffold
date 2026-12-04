@@ -1,0 +1,522 @@
+# Hindi for every text of the gem (the English and Vietnamese are in the
+# other files, by part: scaffold, security, audit, ...).
+---
+hi:
+  attributes:
+    audits: परिवर्तन लॉग
+    children: उप-आइटम
+    code: कोड
+    content: सामग्री
+    created_at: बनाने का समय
+    created_by: किसने बनाया
+    description: विवरण
+    email: ईमेल
+    enabled: सक्रिय
+    group: समूह
+    icon: आइकन
+    id: ID
+    key: कुंजी
+    label: लेबल
+    language: भाषा
+    login: लॉगिन नाम
+    message: संदेश
+    name: नाम
+    order: क्रम
+    parent: मूल आइटम
+    permissions: अनुमतियाँ
+    public: सार्वजनिक
+    role: भूमिका
+    text: टेक्स्ट
+    title: शीर्षक
+    updated_at: अपडेट का समय
+    updated_by: किसने अपडेट किया
+    user: उपयोगकर्ता
+    value: मान
+    version: संस्करण
+  activerecord:
+    attributes:
+      user:
+        admin: व्यवस्थापक
+        comments: टिप्पणियाँ
+        force_password_change: पासवर्ड बदलना अनिवार्य करें
+        immutable: अपरिवर्तनीय
+        memberships: सदस्यताएँ
+        password: पासवर्ड
+        password_confirmation: पासवर्ड की पुष्टि
+        picture: चित्र
+      group:
+        memberships: सदस्य
+      permission:
+        item: ऑब्जेक्ट
+        item_type: ऑब्जेक्ट प्रकार
+        permissible: दायरा
+        permissible_descendants: उप-स्तर
+        permissible_self: स्वयं
+      session:
+        client: ब्राउज़र
+        ip_address: IP पता
+        url: URL
+      language:
+        english_name: अंग्रेज़ी नाम
+        translations: अनुवाद
+      menu:
+        display: प्रदर्शन
+        history: इतिहास
+        i18n: अनुवाद कुंजी
+        link: लिंक
+        link_confirm: लिंक पुष्टि
+        link_method: लिंक विधि
+      comment:
+        commentable: ऑब्जेक्ट
+      audit:
+        api: API
+        ip_address: IP पता
+        item: ऑब्जेक्ट
+        item_type: ऑब्जेक्ट प्रकार
+        children: विवरण
+        created_at: समय
+        data: डेटा
+        event: घटना
+        location: स्थान
+        operator: किसने किया
+        updated_at: समय
+      configuration:
+        category: श्रेणी
+    models:
+      audit:
+        one: परिवर्तन लॉग प्रविष्टि
+        other: परिवर्तन लॉग प्रविष्टियाँ
+      comment:
+        one: टिप्पणी
+        other: टिप्पणियाँ
+      configuration:
+        one: कॉन्फ़िगरेशन
+        other: कॉन्फ़िगरेशन
+      help:
+        one: सहायता
+        other: सहायता
+      language:
+        one: भाषा
+        other: भाषाएँ
+      menu:
+        one: मेनू
+        other: मेनू
+      translation:
+        one: अनुवाद
+        other: अनुवाद
+      group:
+        one: समूह
+        other: समूह
+      membership:
+        one: सदस्यता
+        other: सदस्यताएँ
+      permission:
+        one: अनुमति
+        other: अनुमतियाँ
+      session:
+        one: सत्र
+        other: सत्र
+      user:
+        one: उपयोगकर्ता
+        other: उपयोगकर्ता
+  audit:
+    actions:
+      expunge: स्थायी रूप से हटाएँ
+      expunge_all: सभी स्थायी रूप से हटाएँ
+      recyclebin: रीसायकल बिन
+      recover: वापस लाएँ
+      restore: पुनर्स्थापित करें
+    events:
+      created: बनाया गया
+      deleted: हटाया गया
+      expunged: स्थायी रूप से हटाया गया
+      recovered: वापस लाया गया
+      restored: पुनर्स्थापित किया गया
+      security: सुरक्षा
+      updated: अपडेट किया गया
+    messages:
+      failed_api: गलत API टोकन
+      failed_one_time_password: गलत वन-टाइम पासवर्ड
+      failed_password: गलत पासवर्ड
+      locked_api: 'बहुत अधिक गलत API टोकन: API का उपयोग कुछ समय के लिए लॉक किया गया'
+      locked_one_time_password: 'बहुत अधिक गलत वन-टाइम पासवर्ड: अस्थायी रूप से लॉक किया गया'
+      locked_password: 'बहुत अधिक गलत पासवर्ड: अस्थायी रूप से लॉक किया गया'
+      login_success: लॉग इन सफल
+      login_sso: सिंगल साइन-ऑन (SSO) से लॉग इन
+      more: "...और"
+      new_user_sso: सिंगल साइन-ऑन (SSO) से नया उपयोगकर्ता
+      reset_failed: पासवर्ड रीसेट का असफल प्रयास
+      reset_locked: 'पासवर्ड रीसेट के बहुत अधिक असफल प्रयास: अस्थायी रूप से लॉक किया गया'
+      reset_api_token: API टोकन सफलतापूर्वक रीसेट किया गया
+      reset_password_attempt: पासवर्ड रीसेट का प्रयास
+      reset_password_success: पासवर्ड सफलतापूर्वक रीसेट किया गया
+    texts:
+      confirm_expunge: क्या आप वाकई '%{label}' को स्थायी रूप से हटाना चाहते हैं?
+      confirm_expunge_all: क्या आप वाकई रीसायकल बिन खाली करना चाहते हैं?
+      deleted_at: हटाने का समय
+      deleted_by: किसने हटाया
+      expunged: "%{label} स्थायी रूप से हटाया गया"
+      expunged_all: "%{count} %{label} स्थायी रूप से हटाए गए"
+      recover_failed: "'%{label}' को वापस नहीं लाया जा सका: %{reason}"
+      recover_missing_parent: जिस रिकॉर्ड से यह जुड़ा है, वह अब मौजूद नहीं है
+      recovered: "%{label} वापस लाया गया"
+      restored: "%{label} पुनर्स्थापित किया गया"
+      restore_failed: "%{label} को पुनर्स्थापित नहीं किया जा सका"
+      restore_field: फ़ील्ड
+      restore_now: वर्तमान
+      restore_preview: 'संस्करण %{version} पर वापस जाएँ:'
+      restore_problems: 'इसे इस रूप में सहेजा नहीं जा सकता:'
+      restore_then: पुनर्स्थापित
+      restore_undo: यह परिवर्तन दर्ज किया जाता है और इससे पहले वाले संस्करण को पुनर्स्थापित करके इसे पूर्ववत किया जा सकता है।
+      restore_no: नहीं
+      restore_yes: हाँ
+      restore_unchanged: "%{label} पहले से ही इस संस्करण जैसा है"
+      system: सिस्टम
+  configuration:
+    descriptions:
+      panel_popout: नेस्टेड सूचियाँ और फ़ॉर्म अलग पॉप-आउट विंडो में खुलते हैं (true; फ़ोन और टैबलेट पर पूरी स्क्रीन में), या अपनी पंक्ति के अंदर (false)। खुले पेज परिवर्तन को तुरंत लागू करते हैं।
+      serialization_encryption_key: वह कुंजी जो निर्यात में संवेदनशील फ़ील्ड को एन्क्रिप्ट करती है। आयात के लिए वही कुंजी चाहिए जिससे फ़ाइल निर्यात की गई थी।
+      session_expiry: एक सत्र अधिकतम कितने मिनट चलता है (60-1440)।
+      session_lockout_attempts: किसी लॉगिन के लॉक होने से पहले कितने असफल साइन-इन, वन-टाइम पासवर्ड या रीसेट कोड की अनुमति है (3-10)।
+      session_lockout_expiry: लॉक किया गया लॉगिन कितने मिनट तक लॉक रहता है (1-120)।
+      session_password_minimum_length: पासवर्ड में कम से कम कितने वर्ण होने चाहिए (5-72)।
+      session_reset_password_enabled: 'उपयोगकर्ता अपने ईमेल पर भेजे गए कोड से भूला हुआ पासवर्ड रीसेट कर सकते हैं (true), या नहीं (false: लॉग इन डायलॉग में रीसेट का विकल्प नहीं होता और रीसेट अनुरोध अस्वीकार किए जाते हैं, जैसे केवल सिंगल साइन-ऑन से साइन इन करने वाली साइट)। खुले पेज परिवर्तन को तुरंत लागू करते हैं।'
+      session_reset_password_expiry: पासवर्ड रीसेट कोड कितने मिनट तक मान्य रहता है (5-120)।
+      session_timeout: कितने मिनट तक कोई गतिविधि न होने पर उपयोगकर्ता को साइन आउट कर दिया जाता है (5-480)।
+      site_theme: उन सभी के लिए रंग थीम जिन्होंने अपने उपयोगकर्ता मेनू में स्वयं कोई थीम नहीं चुनी है (blue, gold, graphite, forest, burgundy, dark, या ऐप द्वारा जोड़ी गई कोई थीम)। खुले पेज परिवर्तन को तुरंत लागू करते हैं।
+      site_title: 'इस साइट का शीर्षक: ब्राउज़र टैब, साइन-इन पेज, और इसके ईमेल के प्रेषक का नाम और विषय (खाली: ऐप का नाम)।'
+      site_host: 'ईमेल के लिंक में उपयोग होने वाला होस्ट नाम (खाली: इस सर्वर का नाम)।'
+      site_email: 'इस साइट द्वारा भेजे जाने वाले ईमेल का प्रेषक पता (खाली: webmaster@ site_host)।'
+    categories:
+      boolean: बूलियन (सही/गलत)
+      float: दशमलव संख्या
+      integer: पूर्णांक
+      json: JSON
+      string: स्ट्रिंग
+    errors:
+      invalid_value: मान्य %{category} मान नहीं है
+  menu:
+    clear_cache: कैश साफ़ करें
+    descriptions:
+      link: एक मॉडल (Project), एक मॉडल एक्शन (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (डैशबोर्ड) या एक URL
+    display:
+      external: बाहरी
+      internal: आंतरिक
+    download: YAML फ़ाइल डाउनलोड करें
+    i18n: अंतर्राष्ट्रीयकरण
+    maintenance: रखरखाव
+    system: सिस्टम
+  scaffold:
+    actions:
+      create: नया
+      delete: हटाएँ
+      list: रीफ़्रेश करें
+      show: गुण
+      update: संपादित करें
+    batch:
+      ignore: अनदेखा करें
+      label: बैच
+      nullify: मान हटाएँ
+      update: अपडेट करें
+    columns:
+      default_order: डिफ़ॉल्ट क्रम
+      hide: यह कॉलम छिपाएँ
+      label: कॉलम
+      menu: कॉलम...
+      show_all: सभी कॉलम दिखाएँ
+    buttons:
+      add: जोड़ें
+      cancel: रद्द करें
+      choose_file: फ़ाइल चुनें
+      clear: साफ़ करें
+      close: बंद करें
+      create: बनाएँ
+      download: डाउनलोड करें
+      hide: छिपाएँ
+      menu: मेनू
+      minimize: छोटा करें
+      move: खिसकाने के लिए खींचें
+      move_item: खिसकाएँ (तीर कुंजियाँ)
+      popout: अलग विंडो में खोलें
+      remove: निकालें
+      reset: रीसेट करें
+      restore: पुनर्स्थापित करें
+      search: खोजें
+      show: दिखाएँ
+      update: अपडेट करें
+    errors:
+      400_header: अमान्य अनुरोध
+      400_body: अनुरोध मान्य नहीं है।
+      403_header: अनुमति नहीं है
+      403_body: आपको यह करने की अनुमति नहीं है।
+      404_header: नहीं मिला
+      404_body: यह रिकॉर्ड मौजूद नहीं है।
+      422_header: अनुरोध संसाधित नहीं हो सका
+      422_body: अनुरोध संसाधित नहीं किया जा सकता।  कृपया पेज रीफ़्रेश करें और फिर से प्रयास करें।
+      500_header: आंतरिक त्रुटि
+      500_body: क्षमा करें, कुछ ठीक से काम नहीं कर रहा है।
+      502_header: सर्वर रखरखाव
+      502_body: इस समय सर्वर का रखरखाव चल रहा है।  कृपया बाद में फिर से प्रयास करें।
+      batch: बैच त्रुटि
+      cascade_delete_denied: इसे हटाने से %{label} भी हट जाएगा, जिसे हटाने की आपको अनुमति नहीं है
+      cascade_recover_denied: इससे %{label} भी वापस आ जाएगा, जिसे वापस लाने की आपको अनुमति नहीं है
+      batch_delete: बैच में हटाने में त्रुटि
+      batch_update: बैच अपडेट त्रुटि
+      connection_header: कनेक्शन त्रुटि
+      connection_body: इस समय सर्वर से कनेक्ट नहीं हो पा रहा है।  कृपया अपना इंटरनेट कनेक्शन जाँचें या बाद में फिर से प्रयास करें।
+      delete: हटाने में त्रुटि
+      file_upload_title: फ़ाइल अपलोड त्रुटि
+      constraints:
+        check: अनुमति नहीं है (%{name})
+        exclusion: किसी अन्य रिकॉर्ड से टकराता है
+        in_use: यह अभी भी %{what} द्वारा उपयोग में है
+        missing: मौजूद नहीं है (शायद इसे हटा दिया गया है)
+        refused: 'डेटाबेस ने इसे अस्वीकार कर दिया: %{reason}'
+        refused_generic: डेटाबेस ने इसे अस्वीकार कर दिया
+      files:
+        changed: इस बीच रिकॉर्ड बदल गया है; इसे फिर से लोड करें और फिर से प्रयास करें
+        invalid: फ़ाइल पूरी नहीं पहुँची; इसे फिर से चुनें
+        missing: कोई फ़ाइल नहीं भेजी गई
+        not_accepted: यह स्वीकार्य प्रकार की फ़ाइल नहीं है (%{accept})
+        too_large: फ़ाइल बहुत बड़ी है (अधिकतम %{size})
+      limits:
+        not_a_choice: दिए गए विकल्पों में से नहीं है
+        not_a_number: संख्या नहीं है
+        too_large: अधिकतम %{maximum}
+        too_long: अधिकतम %{count} वर्ण
+        too_small: न्यूनतम %{minimum}
+      ranges:
+        backwards: अंत, शुरुआत से पहले है
+        not_a_date: तारीख नहीं है
+        not_a_number: संख्या नहीं है
+      formats:
+        bit: केवल 0 और 1, ठीक %{length} अंक
+        bit_varying: केवल 0 और 1, अधिकतम %{length} अंक
+        bits: केवल 0 और 1
+        cidr: नेटवर्क पता नहीं है (जैसे 192.168.1.0/24, बिना होस्ट बिट्स के)
+        color: 'रंग नहीं है (जैसे #1a2b3c)'
+        inet: IP पता नहीं है (जैसे 192.168.1.5 या 2001:db8::1)
+        macaddr: MAC पता नहीं है (जैसे 08:00:2b:01:02:03)
+        tel: फ़ोन नंबर नहीं है
+        url: वेब पता नहीं है (http:// या https://)
+        uuid: UUID नहीं है (जैसे 0195f3a2-6b1c-7d4e-8f90-123456789abc)
+      file_upload_not_plain_text: अपलोड की गई फ़ाइल मान्य टेक्स्ट फ़ाइल नहीं है
+      file_upload_not_utf8: अपलोड की गई फ़ाइल UTF-8 एन्कोडिंग के अनुकूल होनी चाहिए
+      not_found: नहीं मिला
+      json: मान्य JSON नहीं है
+      not_saved: सहेजा नहीं गया
+      stale_record: पुराना रिकॉर्ड
+      unauthorized: अनधिकृत
+      update: अपडेट त्रुटि
+    select:
+      empty: कोई आइटम नहीं मिला
+      placeholder: "- चुनें -"
+      search: खोजें
+    search:
+      begins_with: से शुरू होता है
+      between: के बीच
+      contains: शामिल है
+      ends_with: पर समाप्त होता है
+      eq: "="
+      equals: बराबर
+      file_name_contains: नाम में शामिल है
+      file_name_equals: नाम है
+      file_size_between: आकार के बीच
+      file_size_gt: से बड़ा
+      file_size_lt: से छोटा
+      file_type_is: प्रकार है
+      file_type_is_not: प्रकार नहीं है
+      file_types:
+        archive: आर्काइव (zip, ...)
+        audio: ऑडियो
+        document: दस्तावेज़ (Word, ...)
+        image: चित्र
+        pdf: PDF
+        presentation: प्रेज़ेंटेशन
+        spreadsheet: स्प्रेडशीट (Excel, CSV, ...)
+        text: टेक्स्ट
+        video: वीडियो
+      file_size_unit: इकाई
+      gt: ">"
+      gte: ">="
+      has_file: फ़ाइल है
+      has_item: आइटम है
+      is_null: खाली है
+      is_not_null: खाली नहीं है
+      lt: "<"
+      lte: "<="
+      no_file: कोई फ़ाइल नहीं
+      not_contains: शामिल नहीं है
+      not_equals: बराबर नहीं
+      not_has_item: कोई आइटम नहीं
+      range_contains: शामिल है
+      range_overlaps: ओवरलैप करता है
+    sorting:
+      default: डिफ़ॉल्ट क्रम
+      default_note: डिफ़ॉल्ट
+      label: क्रमबद्ध करें
+      menu: क्रमबद्ध करें...
+      move_down: नीचे ले जाएँ
+      move_up: ऊपर ले जाएँ
+    status:
+      created: "%{label} बनाया गया"
+      creating: "%{label} बनाने के लिए फ़ॉर्म तैयार"
+      deleted: "%{label} हटाया गया"
+      editting: "%{label} संपादित करने के लिए फ़ॉर्म तैयार"
+      listing: "%{label} %{start}-%{stop}, कुल %{total} में से, दिखाए जा रहे हैं"
+      showing: "%{label} के गुण दिखाए जा रहे हैं"
+      updated: "%{label} अपडेट किया गया"
+    themes:
+      blue: नीला
+      burgundy: बरगंडी
+      dark: डार्क
+      default: साइट डिफ़ॉल्ट
+      forest: हरा
+      gold: सुनहरा
+      graphite: ग्रेफ़ाइट
+      label: थीम
+    texts:
+      file_chosen: सहेजा जाएगा
+      hours: घंटे
+      minutes: मिनट
+      seconds: सेकंड
+      range_end: तक
+      range_exclude_end: अंत शामिल नहीं
+      range_exclusive: "(अंत शामिल नहीं)"
+      range_from: "%{from} से"
+      range_open: असीमित
+      range_start: से
+      range_until: "%{to} तक"
+      file_removed: सहेजने पर हटा दिया जाएगा
+      no_file: कोई फ़ाइल नहीं
+      no_image: कोई चित्र नहीं
+      list_changed: सूची बदल गई है — रीफ़्रेश करने के लिए क्लिक करें
+      record_changed: आपके खोलने के बाद इस रिकॉर्ड को किसी और ने बदल दिया है। नवीनतम संस्करण देखने के लिए इसे बंद करके फिर से खोलें।
+      advanced_search: उन्नत खोज
+      confirmation: पुष्टि
+      error: त्रुटि
+      'false': गलत
+      further_options: अन्य विकल्प
+      general: सामान्य
+      help: सहायता
+      language: भाषा
+      loading: लोड हो रहा है...
+      notes: नोट्स
+      nothing: कुछ नहीं
+      profile: प्रोफ़ाइल
+      recyclebin: रीसायकल बिन
+      security: सुरक्षा
+      select_all: सभी चुनें
+      selected: चयनित
+      selection: चयन
+      sort_by: इसके अनुसार क्रमबद्ध करें
+      skip_error: "'%{label}' छोड़ा जा रहा है: %{reason}"
+      stale_record: रिकॉर्ड का मान बदल दिया गया था
+      text_search: टेक्स्ट खोज
+      'true': सही
+    view:
+      pagination: पेज %{page} (%{start}-%{stop}/%{total})
+  security:
+    actions:
+      add_user: उपयोगकर्ता जोड़ें
+      login: साइन इन करें
+      logout: लॉग आउट
+      reset_api_token: API टोकन रीसेट करें
+      simulate: उपयोगकर्ता के रूप में देखें
+      switch: इस पर स्विच करें
+    errors:
+      exceeds_parent_group: मूल समूह '%{group}' की अनुमतियों से अधिक है
+      immutable_admin: अपरिवर्तनीय उपयोगकर्ता साइट व्यवस्थापक नहीं हो सकता
+    labels:
+      email: ईमेल पता
+      enable_one_time_password: वन-टाइम पासवर्ड (OTP) सक्षम करें
+      login: लॉगिन नाम
+      new_password: नया पासवर्ड
+      new_password_confirmation: नए पासवर्ड की पुष्टि
+      new_user: "- नया उपयोगकर्ता -"
+      one_time_password: वन-टाइम पासवर्ड (OTP)
+      password: पासवर्ड
+      reset_password_token: पासवर्ड रीसेट कोड
+    mailers:
+      notice_agent: ब्राउज़र
+      notice_ip: IP पता
+      notice_login: नए स्थान से लॉग इन की सूचना
+      notice_login_footer: यदि आप टू-फ़ैक्टर ऑथेंटिकेशन का उपयोग करते हैं, तो यह सूचना नहीं भेजी जाएगी
+      notice_login_subject: आपके लॉगिन '%{login}' में लॉग इन की सूचना
+      notice_password_reset: पासवर्ड रीसेट कोड
+      notice_password_reset_subject: लॉगिन '%{login}' के लिए पासवर्ड रीसेट कोड
+      notice_password_update: नया पासवर्ड सेट किया गया
+      notice_password_update_subject: लॉगिन '%{login}' के लिए नया पासवर्ड सेट होने की सूचना
+      notice_referer: संदर्भ पेज
+      notice_time: समय
+    pages:
+      back_to_login: साइन इन पर वापस जाएँ
+      code_help: अपने ऑथेंटिकेटर ऐप में दिख रहा कोड दर्ज करें।
+      continue: जारी रखें
+      enable_otp_help: इस QR कोड को किसी ऑथेंटिकेटर ऐप से स्कैन करें, फिर उसमें दिख रहा कोड दर्ज करें। OTP के बिना आगे बढ़ने के लिए इसे अनचेक छोड़ दें।
+      forgot_password: पासवर्ड भूल गए?
+      or: या
+      otp_key: 'या ऐप में यह कुंजी टाइप करें:'
+      password_minimum: कम से कम %{minimum} वर्ण
+      reset_code_help: वह पासवर्ड रीसेट कोड दर्ज करें जो हमने आपको ईमेल किया है।
+      reset_help: अपना लॉगिन नाम और अपने खाते का ईमेल पता दर्ज करें, हम आपको पासवर्ड रीसेट कोड ईमेल करेंगे।
+      save_password: सहेजें और साइन इन करें
+      send_reset: मुझे कोड ईमेल करें
+      signed_out: आप साइन आउट हो गए हैं।
+      submit: साइन इन करें
+      verify: सत्यापित करें
+    roles:
+      admin: व्यवस्थापक
+      manager: प्रबंधक
+      member: सदस्य
+    status:
+      added_user: उपयोगकर्ता '%{user_label}' को समूह '%{group_label}' में जोड़ा गया
+      api_token: उपयोगकर्ता '%{login}' के लिए नया API टोकन बनाया गया
+    texts:
+      role_scope: प्रबंधक और व्यवस्थापक अपने समूहों और उप-समूहों के उपयोगकर्ताओं को संपादित कर सकते हैं, जिसमें उनके पासवर्ड रीसेट करना भी शामिल है। इससे वे उन उपयोगकर्ताओं के रूप में साइन इन कर सकते हैं और उन उपयोगकर्ताओं को अन्य समूहों से मिली हर अनुमति का उपयोग कर सकते हैं। व्यवस्थापक उप-समूह भी बनाते हैं और उन्हें अनुमतियाँ देते हैं। ये भूमिकाएँ केवल ऐसे लोगों को दें जिन पर इसके लिए भरोसा किया जा सके।
+      api_token_title: नया API टोकन (इसे दोबारा नहीं दिखाया जा सकता)
+      login_disabled: खाता निष्क्रिय है!
+      immutable: 'केवल साइट व्यवस्थापक ही इस उपयोगकर्ता को देख और बदल सकते हैं (एक सेवा खाता, जैसे कियोस्क लॉगिन): पासवर्ड रीसेट नहीं होता, और इसके सत्र कभी समाप्त या लॉक नहीं होते।'
+      login_failed: अमान्य लॉगिन नाम या पासवर्ड
+      login_failed_otp: अमान्य वन-टाइम पासवर्ड
+      login_locked: बहुत अधिक असफल प्रयास।<br>खाता अस्थायी रूप से लॉक किया गया है!
+      optional: वैकल्पिक
+      password_matching: पासवर्ड की पुष्टि मेल नहीं खाती
+      password_old: पुराने पासवर्ड का उपयोग नहीं किया जा सकता
+      password_too_short: पासवर्ड बहुत छोटा है (कम से कम %{minimum} वर्ण)
+      required: आवश्यक
+      reset_api_token_warning: इससे एक नया API टोकन बनाकर लौटाया जाएगा। पुराना टोकन अब काम नहीं करेगा।
+      reset_password: अपना पासवर्ड रीसेट करें
+      reset_password_disabled: पासवर्ड रीसेट बंद है। कृपया किसी व्यवस्थापक से संपर्क करें।
+      reset_password_failed: अमान्य लॉगिन नाम या ईमेल पता
+      reset_password_help: पासवर्ड रीसेट कोड दिए गए ईमेल पते पर भेज दिया गया है। (SPAM फ़ोल्डर जाँचना न भूलें)
+      reset_password_token_expired: पासवर्ड रीसेट कोड की समय-सीमा समाप्त हो गई है। कृपया फिर से प्रयास करें।
+      reset_password_throttled: बहुत अधिक प्रयास। कृपया कुछ मिनट बाद फिर से प्रयास करें।
+      reset_password_token_failed: अमान्य पासवर्ड रीसेट कोड
+      site_wide_permissions: 'dashboard और help पूरी साइट के लिए हैं: ये किसी मॉडल या रिकॉर्ड से नहीं जुड़े हैं।'
+      session_ended: सत्र समाप्त हो गया है। कृपया फिर से लॉग इन करें
+      session_expiring_title: सत्र जल्द ही समाप्त होने वाला है
+      session_expiring_text: निष्क्रियता के कारण आपका सत्र %{timeout} सेकंड में समाप्त हो जाएगा
+      session_expired: सत्र की समय-सीमा समाप्त हो गई है। कृपया फिर से लॉग इन करें
+      session_extend: सत्र बढ़ाएँ
+      sso_connect: सिंगल साइन-ऑन (SSO) से कनेक्ट करें
+      sso_failed: सिंगल साइन-ऑन (SSO) असफल रहा। कृपया फिर से प्रयास करें।
+      sso_noconsent: सहमति के बिना कनेक्ट नहीं किया जा सकता!
+      sso_unknown: कोई भी खाता इस लॉगिन का उपयोग नहीं करता।
+      update_password: नया पासवर्ड सेट करें
+  serialization:
+    counts: "%{created} जोड़े गए, %{updated} अपडेट किए गए, %{skipped} जैसे थे वैसे रखे गए"
+    encryption_mismatch: डिक्रिप्ट नहीं किया जा सका। कॉन्फ़िगरेशन में serialization_encryption_key सेटिंग जाँचें (यह वही कुंजी होनी चाहिए जिससे फ़ाइल निर्यात की गई थी)
+    export: निर्यात करें
+    export_all: सभी निर्यात करें
+    failure: आयात असफल रहा
+    import_new: आयात करें (मौजूदा रिकॉर्ड रखें)
+    import_overwrite: आयात करें (मौजूदा रिकॉर्ड अधिलेखित करें)
+    json_invalid: यह इस ऐप्लिकेशन की निर्यात फ़ाइल नहीं है
+    model_mismatch: इस फ़ाइल में %{model} के बजाय किसी अन्य प्रकार के रिकॉर्ड हैं
+    nothing_changed: आयात इस समस्या पर रुक गया; कुछ भी आयात नहीं हुआ, डेटाबेस में कोई बदलाव नहीं हुआ।
+    reference_missing: "%{model} %{column}: %{target} (%{key}) इस डेटाबेस में नहीं है"
+    success: आयात पूरा हुआ
+    unauthorized: अनुमति नहीं है (अनुमति deserialize)
+    unknown_association: "%{name} यहाँ ज्ञात नहीं है"
+    version_mismatch: निर्यात प्रारूप संस्करण %{version} समर्थित नहीं है

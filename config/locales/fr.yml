@@ -1,0 +1,522 @@
+# French for every text of the gem (the English and Vietnamese are in the
+# other files, by part: scaffold, security, audit, ...).
+---
+fr:
+  attributes:
+    audits: Journal des modifications
+    children: Éléments enfants
+    code: Code
+    content: Contenu
+    created_at: Créé le
+    created_by: Créé par
+    description: Description
+    email: E-mail
+    enabled: Activé
+    group: Groupe
+    icon: Icône
+    id: ID
+    key: Clé
+    label: Libellé
+    language: Langue
+    login: Identifiant
+    message: Message
+    name: Nom
+    order: Ordre
+    parent: Parent
+    permissions: Autorisations
+    public: Public
+    role: Rôle
+    text: Texte
+    title: Titre
+    updated_at: Modifié le
+    updated_by: Modifié par
+    user: Utilisateur
+    value: Valeur
+    version: Version
+  activerecord:
+    attributes:
+      user:
+        admin: Administrateur
+        comments: Commentaires
+        force_password_change: Forcer le changement de mot de passe
+        immutable: Immuable
+        memberships: Groupes
+        password: Mot de passe
+        password_confirmation: Confirmation du mot de passe
+        picture: Photo
+      group:
+        memberships: Membres
+      permission:
+        item: Objet
+        item_type: Type d'objet
+        permissible: Portée
+        permissible_descendants: Descendants
+        permissible_self: Lui-même
+      session:
+        client: Navigateur
+        ip_address: Adresse IP
+        url: URL
+      language:
+        english_name: Nom anglais
+        translations: Traductions
+      menu:
+        display: Affichage
+        history: Historique
+        i18n: Clé de traduction
+        link: Lien
+        link_confirm: Confirmation du lien
+        link_method: Méthode du lien
+      comment:
+        commentable: Objet
+      audit:
+        api: API
+        ip_address: Adresse IP
+        item: Objet
+        item_type: Type d'objet
+        children: Détails
+        created_at: Horodatage
+        data: Données
+        event: Événement
+        location: Emplacement
+        operator: Auteur
+        updated_at: Horodatage
+      configuration:
+        category: Catégorie
+    models:
+      audit:
+        one: Entrée du journal
+        other: Journal des modifications
+      comment:
+        one: Commentaire
+        other: Commentaires
+      configuration:
+        one: Paramètre
+        other: Paramètres
+      help:
+        one: Aide
+        other: Aides
+      language:
+        one: Langue
+        other: Langues
+      menu:
+        one: Menu
+        other: Menus
+      translation:
+        one: Traduction
+        other: Traductions
+      group:
+        one: Groupe
+        other: Groupes
+      membership:
+        one: Appartenance
+        other: Appartenances
+      permission:
+        one: Autorisation
+        other: Autorisations
+      session:
+        one: Session
+        other: Sessions
+      user:
+        one: Utilisateur
+        other: Utilisateurs
+  audit:
+    actions:
+      expunge: Supprimer définitivement
+      expunge_all: Tout supprimer définitivement
+      recyclebin: Corbeille
+      recover: Récupérer
+      restore: Restaurer
+    events:
+      created: créé
+      deleted: supprimé
+      expunged: supprimé définitivement
+      recovered: récupéré
+      restored: restauré
+      security: sécurité
+      updated: modifié
+    messages:
+      failed_api: Jeton d'API incorrect
+      failed_one_time_password: Échec du mot de passe à usage unique
+      failed_password: Mot de passe incorrect
+      locked_api: 'Trop de jetons d''API incorrects : utilisation de l''API bloquée pour un moment'
+      locked_one_time_password: 'Trop d''échecs de mot de passe à usage unique : bloqué temporairement'
+      locked_password: 'Trop de mots de passe incorrects : bloqué temporairement'
+      login_success: Connexion réussie
+      login_sso: Connexion par authentification unique (SSO)
+      more: "...plus"
+      new_user_sso: Nouvel utilisateur par authentification unique (SSO)
+      reset_failed: Échec de la tentative de réinitialisation du mot de passe
+      reset_locked: 'Trop d''échecs de réinitialisation du mot de passe : bloqué temporairement'
+      reset_api_token: Jeton d'API réinitialisé
+      reset_password_attempt: Tentative de réinitialisation du mot de passe
+      reset_password_success: Mot de passe réinitialisé
+    texts:
+      confirm_expunge: Voulez-vous vraiment supprimer définitivement '%{label}' ?
+      confirm_expunge_all: Voulez-vous vraiment vider la corbeille ?
+      deleted_at: Supprimé le
+      deleted_by: Supprimé par
+      expunged: "%{label} supprimé définitivement"
+      expunged_all: "%{count} %{label} supprimé(s) définitivement"
+      recover_failed: 'Impossible de récupérer ''%{label}'' : %{reason}'
+      recover_missing_parent: un enregistrement auquel il appartient n'existe plus
+      recovered: "%{label} récupéré"
+      restored: "%{label} restauré"
+      restore_failed: Impossible de restaurer %{label}
+      restore_field: Champ
+      restore_now: Actuel
+      restore_preview: 'Retour à la version %{version} :'
+      restore_problems: 'Il ne peut pas être enregistré en l''état :'
+      restore_then: Restauré
+      restore_undo: La modification est enregistrée dans le journal et peut être annulée en restaurant la version précédente.
+      restore_no: Non
+      restore_yes: Oui
+      restore_unchanged: "%{label} est déjà identique à cette version"
+      system: Système
+  configuration:
+    descriptions:
+      panel_popout: Les listes et formulaires imbriqués s'ouvrent dans des fenêtres séparées (true ; en plein écran sur téléphones et tablettes), ou dans leur ligne (false). Les pages ouvertes appliquent le changement immédiatement.
+      serialization_encryption_key: Clé qui chiffre les champs sensibles dans les exports. Un import nécessite la clé avec laquelle le fichier a été exporté.
+      session_expiry: Durée maximale d'une session, en minutes (60-1440).
+      session_lockout_attempts: Nombre d'échecs de connexion, de mots de passe à usage unique ou de codes de réinitialisation avant le blocage d'un identifiant (3-10).
+      session_lockout_expiry: Durée de blocage d'un identifiant bloqué, en minutes (1-120).
+      session_password_minimum_length: Nombre minimal de caractères d'un mot de passe (5-72).
+      session_reset_password_enabled: 'Les utilisateurs peuvent réinitialiser un mot de passe oublié avec un code envoyé à leur adresse e-mail (true), ou non (false : la fenêtre de connexion ne propose pas de réinitialisation et les demandes sont refusées, p. ex. pour un site qui se connecte uniquement par authentification unique). Les pages ouvertes appliquent le changement immédiatement.'
+      session_reset_password_expiry: Durée de validité d'un code de réinitialisation du mot de passe, en minutes (5-120).
+      session_timeout: Minutes d'inactivité avant la déconnexion d'un utilisateur (5-480).
+      site_theme: Thème de couleurs pour tous ceux qui n'en ont pas choisi un dans leur menu utilisateur (blue, gold, graphite, forest, burgundy, dark, ou un thème ajouté par l'application). Les pages ouvertes appliquent le changement immédiatement.
+      site_title: 'Titre de ce site : l''onglet du navigateur, les pages de connexion, ainsi que le nom d''expéditeur et l''objet de ses e-mails (vide : le nom de l''application).'
+      site_host: 'Nom d''hôte utilisé dans les liens des e-mails (vide : le nom de ce serveur).'
+      site_email: 'Adresse d''expéditeur des e-mails envoyés par ce site (vide : webmaster@ le site_host).'
+    categories:
+      boolean: Booléen
+      float: Nombre décimal
+      integer: Entier
+      json: JSON
+      string: Chaîne
+    errors:
+      invalid_value: n'est pas une valeur %{category} valide
+  menu:
+    clear_cache: Vider le cache
+    descriptions:
+      link: Un modèle (Project), une action de modèle (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (le tableau de bord) ou une URL
+    display:
+      external: Externe
+      internal: Interne
+    download: Télécharger le fichier YAML
+    i18n: Internationalisation
+    maintenance: Maintenance
+    system: Système
+  scaffold:
+    actions:
+      create: Nouveau
+      delete: Supprimer
+      list: Actualiser
+      show: Propriétés
+      update: Modifier
+    batch:
+      ignore: Ignorer
+      label: Par lot
+      nullify: Vider
+      update: Mettre à jour
+    columns:
+      default_order: Ordre par défaut
+      hide: Masquer cette colonne
+      label: Colonnes
+      menu: Colonnes...
+      show_all: Afficher toutes les colonnes
+    buttons:
+      add: Ajouter
+      cancel: Annuler
+      choose_file: Choisir un fichier
+      clear: Effacer
+      close: Fermer
+      create: Créer
+      download: Télécharger
+      hide: Masquer
+      menu: Menu
+      minimize: Réduire
+      move: Faire glisser pour déplacer
+      move_item: Déplacer (touches fléchées)
+      popout: Ouvrir dans une fenêtre
+      remove: Retirer
+      reset: Réinitialiser
+      restore: Restaurer
+      search: Rechercher
+      show: Afficher
+      update: Mettre à jour
+    errors:
+      400_header: Requête incorrecte
+      400_body: La requête n'est pas valide.
+      403_header: Non autorisé
+      403_body: Vous n'avez pas l'autorisation d'effectuer cette action.
+      404_header: Introuvable
+      404_body: L'enregistrement n'existe pas.
+      422_header: Requête impossible à traiter
+      422_body: La requête ne peut pas être traitée. Veuillez actualiser la page et réessayer.
+      500_header: Erreur interne
+      500_body: Oups, quelque chose ne fonctionne pas correctement.
+      502_header: Maintenance du serveur
+      502_body: Le serveur est actuellement en maintenance. Veuillez réessayer plus tard.
+      batch: Erreur de traitement par lot
+      cascade_delete_denied: Le supprimer supprimerait aussi %{label}, que vous n'êtes pas autorisé à supprimer
+      cascade_recover_denied: Cela récupérerait aussi %{label}, que vous n'êtes pas autorisé à récupérer
+      batch_delete: Erreur de suppression par lot
+      batch_update: Erreur de mise à jour par lot
+      connection_header: Erreur de connexion
+      connection_body: Le serveur est injoignable pour le moment. Veuillez vérifier votre connexion Internet ou réessayer plus tard.
+      delete: ERREUR DE SUPPRESSION
+      file_upload_title: Erreur d'envoi du fichier
+      constraints:
+        check: Non autorisé (%{name})
+        exclusion: Chevauche un autre enregistrement
+        in_use: Encore utilisé par %{what}
+        missing: N'existe pas (il a peut-être été supprimé)
+        refused: 'La base de données l''a refusé : %{reason}'
+        refused_generic: La base de données l'a refusé
+      files:
+        changed: L'enregistrement a été modifié entre-temps ; rechargez-le et réessayez
+        invalid: Le fichier n'est pas arrivé complet ; choisissez-le de nouveau
+        missing: Aucun fichier n'a été envoyé
+        not_accepted: Type de fichier non accepté (%{accept})
+        too_large: Le fichier est trop volumineux (%{size} au maximum)
+      limits:
+        not_a_choice: Ne fait pas partie des choix
+        not_a_number: N'est pas un nombre
+        too_large: "%{maximum} au maximum"
+        too_long: "%{count} caractères au maximum"
+        too_small: "%{minimum} au minimum"
+      ranges:
+        backwards: La fin précède le début
+        not_a_date: N'est pas une date
+        not_a_number: N'est pas un nombre
+      formats:
+        bit: Uniquement des 0 et des 1, exactement %{length}
+        bit_varying: Uniquement des 0 et des 1, %{length} au maximum
+        bits: Uniquement des 0 et des 1
+        cidr: N'est pas une adresse réseau (p. ex. 192.168.1.0/24, sans bits d'hôte)
+        color: 'N''est pas une couleur (p. ex. #1a2b3c)'
+        inet: N'est pas une adresse IP (p. ex. 192.168.1.5 ou 2001:db8::1)
+        macaddr: N'est pas une adresse MAC (p. ex. 08:00:2b:01:02:03)
+        tel: N'est pas un numéro de téléphone
+        url: N'est pas une adresse web (http:// ou https://)
+        uuid: N'est pas un UUID (p. ex. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
+      file_upload_not_plain_text: Le fichier envoyé n'est pas un fichier texte valide
+      file_upload_not_utf8: Le fichier envoyé doit être compatible avec l'encodage UTF-8
+      not_found: INTROUVABLE
+      json: JSON non valide
+      not_saved: Non enregistré
+      stale_record: ENREGISTREMENT PÉRIMÉ
+      unauthorized: NON AUTORISÉ
+      update: ERREUR DE MISE À JOUR
+    select:
+      empty: Aucun élément trouvé
+      placeholder: "- choisir -"
+      search: Rechercher
+    search:
+      begins_with: Commence par
+      between: Entre
+      contains: Contient
+      ends_with: Se termine par
+      eq: "="
+      equals: Égal à
+      file_name_contains: Le nom contient
+      file_name_equals: Le nom est
+      file_size_between: Taille entre
+      file_size_gt: Plus grand que
+      file_size_lt: Plus petit que
+      file_type_is: Le type est
+      file_type_is_not: Le type n'est pas
+      file_types:
+        archive: Archive (zip, ...)
+        audio: Audio
+        document: Document (Word, ...)
+        image: Image
+        pdf: PDF
+        presentation: Présentation
+        spreadsheet: Feuille de calcul (Excel, CSV, ...)
+        text: Texte
+        video: Vidéo
+      file_size_unit: Unité
+      gt: ">"
+      gte: ">="
+      has_file: A un fichier
+      has_item: Contient l'élément
+      is_null: Est vide
+      is_not_null: N'est pas vide
+      lt: "<"
+      lte: "<="
+      no_file: Aucun fichier
+      not_contains: Ne contient pas
+      not_equals: Différent de
+      not_has_item: Ne contient aucun élément
+      range_contains: Contient
+      range_overlaps: Chevauche
+    sorting:
+      default: Tri par défaut
+      default_note: par défaut
+      label: Trier
+      menu: Trier...
+      move_down: Descendre
+      move_up: Monter
+    status:
+      created: "%{label} créé"
+      creating: Création de %{label}
+      deleted: "%{label} supprimé"
+      editting: Modification de %{label}
+      listing: Affichage de %{label} %{start}-%{stop} sur %{total}
+      showing: Propriétés de %{label}
+      updated: "%{label} mis à jour"
+    themes:
+      blue: Bleu
+      burgundy: Bordeaux
+      dark: Sombre
+      default: Par défaut du site
+      forest: Forêt
+      gold: Or
+      graphite: Graphite
+      label: Thème
+    texts:
+      file_chosen: À enregistrer
+      hours: Heures
+      minutes: Minutes
+      seconds: Secondes
+      range_end: Au
+      range_exclude_end: Fin exclue
+      range_exclusive: "(fin exclue)"
+      range_from: à partir de %{from}
+      range_open: illimité
+      range_start: Du
+      range_until: jusqu'à %{to}
+      file_removed: Sera retiré à l'enregistrement
+      no_file: Aucun fichier
+      no_image: Aucune image
+      list_changed: La liste a changé — cliquez pour actualiser
+      record_changed: Cet enregistrement a été modifié par quelqu'un d'autre depuis que vous l'avez ouvert. Fermez-le et rouvrez-le pour voir la dernière version.
+      advanced_search: Recherche avancée
+      confirmation: Confirmation
+      error: Erreur
+      'false': Faux
+      further_options: Autres options
+      general: Général
+      help: Aide
+      language: Langue
+      loading: chargement...
+      notes: Notes
+      nothing: Rien
+      profile: Profil
+      recyclebin: Corbeille
+      security: Sécurité
+      select_all: Tout sélectionner
+      selected: sélectionné(s)
+      selection: Sélection
+      sort_by: Trier par
+      skip_error: "'%{label}' ignoré : %{reason}"
+      stale_record: La valeur de l'enregistrement a été modifiée
+      text_search: Recherche de texte
+      'true': Vrai
+    view:
+      pagination: Page %{page} (%{start}-%{stop}/%{total})
+  security:
+    actions:
+      add_user: Ajouter un utilisateur
+      login: Se connecter
+      logout: Se déconnecter
+      reset_api_token: Réinitialiser le jeton d'API
+      simulate: Simuler l'utilisateur
+      switch: Basculer vers
+    errors:
+      exceeds_parent_group: Dépasse ce que détient le groupe parent '%{group}'
+      immutable_admin: Un utilisateur immuable ne peut pas être administrateur du site
+    labels:
+      email: Adresse e-mail
+      enable_one_time_password: Activer le mot de passe à usage unique
+      login: Identifiant
+      new_password: Nouveau mot de passe
+      new_password_confirmation: Confirmation du nouveau mot de passe
+      new_user: "- Nouvel utilisateur -"
+      one_time_password: Mot de passe à usage unique
+      password: Mot de passe
+      reset_password_token: Code de réinitialisation du mot de passe
+    mailers:
+      notice_agent: Navigateur
+      notice_ip: Adresse IP
+      notice_login: Avis de connexion depuis un nouvel emplacement
+      notice_login_footer: Cet avis n'est pas envoyé si vous utilisez l'authentification à deux facteurs
+      notice_login_subject: Avis de connexion à votre identifiant '%{login}'
+      notice_password_reset: Code de réinitialisation du mot de passe
+      notice_password_reset_subject: Code de réinitialisation du mot de passe pour l'identifiant '%{login}'
+      notice_password_update: Nouveau mot de passe enregistré
+      notice_password_update_subject: Avis de modification du mot de passe pour l'identifiant '%{login}'
+      notice_referer: Page d'origine
+      notice_time: Heure
+    pages:
+      back_to_login: Retour à la connexion
+      code_help: Saisissez le code affiché par votre application d'authentification.
+      continue: Continuer
+      enable_otp_help: Scannez ce code QR avec une application d'authentification, puis saisissez le code qu'elle affiche. Laissez la case décochée pour continuer sans.
+      forgot_password: Mot de passe oublié ?
+      or: ou
+      otp_key: 'Ou saisissez cette clé dans l''application :'
+      password_minimum: Au moins %{minimum} caractères
+      reset_code_help: Saisissez le code de réinitialisation du mot de passe que nous vous avons envoyé par e-mail.
+      reset_help: Saisissez votre identifiant et l'adresse e-mail de votre compte, et nous vous enverrons par e-mail un code de réinitialisation du mot de passe.
+      save_password: Enregistrer et se connecter
+      send_reset: M'envoyer un code par e-mail
+      signed_out: Vous êtes déconnecté.
+      submit: Se connecter
+      verify: Vérifier
+    roles:
+      admin: Administrateur
+      manager: Gestionnaire
+      member: Membre
+    status:
+      added_user: Utilisateur '%{user_label}' ajouté au groupe '%{group_label}'
+      api_token: Nouveau jeton d'API créé pour l'utilisateur '%{login}'
+    texts:
+      role_scope: Les gestionnaires et les administrateurs peuvent modifier les utilisateurs de leurs groupes et sous-groupes, y compris réinitialiser leurs mots de passe, ce qui leur permet de se connecter en tant que ces utilisateurs et d'utiliser toutes les autorisations que ceux-ci tiennent d'autres groupes. Les administrateurs créent aussi des sous-groupes et leur accordent des autorisations. N'attribuez ces rôles qu'à des personnes dignes de cette confiance.
+      api_token_title: Nouveau jeton d'API (ne pourra plus être affiché)
+      login_disabled: Compte désactivé !
+      immutable: 'Seuls les administrateurs du site voient et modifient cet utilisateur (un compte de service, p. ex. l''identifiant d''une borne) : pas de réinitialisation du mot de passe, et ses sessions n''expirent ni ne se bloquent jamais.'
+      login_failed: Identifiant ou mot de passe incorrect
+      login_failed_otp: Mot de passe à usage unique incorrect
+      login_locked: Trop de tentatives échouées.<br>Compte temporairement bloqué !
+      optional: Facultatif
+      password_matching: La confirmation du mot de passe ne correspond pas
+      password_old: Impossible de réutiliser l'ancien mot de passe
+      password_too_short: Mot de passe trop court (%{minimum} caractères minimum)
+      required: Obligatoire
+      reset_api_token_warning: Cette action va créer et renvoyer un nouveau jeton d'API. L'ancien ne fonctionnera plus.
+      reset_password: Réinitialiser votre mot de passe
+      reset_password_disabled: La réinitialisation du mot de passe est désactivée. Veuillez vous adresser à un administrateur.
+      reset_password_failed: Identifiant ou adresse e-mail incorrect
+      reset_password_help: Le code de réinitialisation du mot de passe a été envoyé à l'adresse e-mail indiquée. (pensez à vérifier le dossier des courriers indésirables)
+      reset_password_token_expired: Le code de réinitialisation du mot de passe a expiré. Veuillez réessayer.
+      reset_password_throttled: Trop de tentatives. Veuillez réessayer dans quelques minutes.
+      reset_password_token_failed: Code de réinitialisation du mot de passe incorrect
+      site_wide_permissions: 'dashboard et help concernent tout le site : ils ne prennent ni modèle ni enregistrement.'
+      session_ended: La session est terminée. Veuillez vous reconnecter
+      session_expiring_title: La session expire bientôt
+      session_expiring_text: Votre session expirera dans %{timeout} secondes en raison de l'inactivité
+      session_expired: La session a expiré. Veuillez vous reconnecter
+      session_extend: Prolonger la session
+      sso_connect: Se connecter par authentification unique (SSO)
+      sso_failed: Échec de l'authentification unique (SSO). Veuillez réessayer.
+      sso_noconsent: Connexion impossible sans votre consentement !
+      sso_unknown: Aucun compte n'utilise cet identifiant.
+      update_password: Définir un nouveau mot de passe
+  serialization:
+    counts: "%{created} ajouté(s), %{updated} mis à jour, %{skipped} laissé(s) tel(s) quel(s)"
+    encryption_mismatch: Déchiffrement impossible. Vérifiez le paramètre serialization_encryption_key dans Paramètres (ce doit être celui avec lequel le fichier a été exporté)
+    export: Exporter
+    export_all: Tout exporter
+    failure: Échec de l'import
+    import_new: Importer (conserver les enregistrements existants)
+    import_overwrite: Importer (écraser les enregistrements existants)
+    json_invalid: Ce n'est pas un fichier d'export de cette application
+    model_mismatch: Ce fichier contient des enregistrements d'un autre type que %{model}
+    nothing_changed: L'import s'est arrêté sur ce problème ; rien n'a été importé, la base de données est inchangée.
+    reference_missing: "%{model} %{column} : %{target} (%{key}) n'existe pas dans cette base de données"
+    success: Import terminé
+    unauthorized: non autorisé (autorisation deserialize)
+    unknown_association: "%{name} est inconnu ici"
+    version_mismatch: La version %{version} du format d'export n'est pas prise en charge
