@@ -511,6 +511,8 @@ zh-CN:
   serialization:
     counts: 新增 %{created} 条，更新 %{updated} 条，%{skipped} 条保持不变
     encryption_mismatch: 无法解密。请检查“配置”中的 serialization_encryption_key 设置（必须是导出该文件时使用的密钥）
+    export_failure: "导出失败"
+    key_too_short: "serialization_encryption_key 设置必须至少 %{length} 个字符。在此之前，导出和导入将被拒绝。"
     not_encrypted: "此文件未加密。只能导入本站导出的文件（使用其 serialization_encryption_key 设置加密）"
     export: 导出
     export_all: 全部导出

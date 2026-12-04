@@ -11,7 +11,7 @@ en:
   configuration:
     descriptions:
       panel_popout: Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.
-      serialization_encryption_key: "Key that encrypts exports (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
+      serialization_encryption_key: "Key that encrypts exports, at least 32 characters (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
       session_expiry: Minutes a session lasts at most (60-1440).
       session_lockout_attempts: Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).
       session_lockout_expiry: Minutes a locked login stays locked (1-120).

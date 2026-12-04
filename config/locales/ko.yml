@@ -511,6 +511,8 @@ ko:
   serialization:
     counts: "%{created}개 추가, %{updated}개 업데이트, %{skipped}개 그대로 유지"
     encryption_mismatch: 복호화할 수 없습니다. 설정에서 serialization_encryption_key를 확인하십시오(파일을 내보낼 때 사용한 키여야 합니다)
+    export_failure: "내보내기 실패"
+    key_too_short: "serialization_encryption_key 설정은 %{length}자 이상이어야 합니다. 그때까지 내보내기와 가져오기가 거부됩니다."
     not_encrypted: "이 파일은 암호화되지 않았습니다. 이 사이트에서 내보낸 파일(serialization_encryption_key 설정으로 암호화된 파일)만 가져올 수 있습니다"
     export: 내보내기
     export_all: 모두 내보내기

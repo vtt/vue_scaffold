@@ -511,6 +511,8 @@ es:
   serialization:
     counts: "%{created} añadidos, %{updated} actualizados, %{skipped} sin cambios"
     encryption_mismatch: No se puede descifrar. Compruebe el ajuste serialization_encryption_key en Configuraciones (debe ser el que se usó al exportar el archivo)
+    export_failure: "Error al exportar"
+    key_too_short: "El ajuste serialization_encryption_key debe tener al menos %{length} caracteres. Hasta entonces se rechazan las exportaciones e importaciones."
     not_encrypted: "Este archivo no está cifrado. Solo se pueden importar archivos exportados por este sitio (cifrados con su ajuste serialization_encryption_key)"
     export: Exportar
     export_all: Exportar todo

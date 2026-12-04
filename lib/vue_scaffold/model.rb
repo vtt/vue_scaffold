@@ -22,10 +22,13 @@ module VueScaffold
 
     # model name => its secret columns (vs_config secrets:), read on every audited save
     SECRETS = Concurrent::Map.new
+    # model name => its text columns, plain or editor (VueScaffold::SafeHtml), read on every save
+    TEXT_COLUMNS = Concurrent::Map.new
 
     def self.clear_configs
       CONFIGS.clear
       SECRETS.clear
+      TEXT_COLUMNS.clear
     end
 
     extend ActiveSupport::Concern
@@ -163,6 +166,7 @@ module VueScaffold
         # recycle bin
         # every write during a request authorized for the user signed in
         include VueScaffold::WriteGuard unless include?(VueScaffold::WriteGuard)
+        include VueScaffold::SafeHtml unless include?(VueScaffold::SafeHtml)
         include VueScaffold::Auditable if @vs_features.include?(:auditing) && !include?(VueScaffold::Auditable)
         extend VueScaffold::Model::Recyclable if @vs_features.include?(:auditing)
         # comments on records (the "notes" association)

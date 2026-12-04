@@ -362,7 +362,9 @@ A refused write raises `VueScaffold::WriteRefused` and rolls back what the
 action wrote. The scaffold answers 403, and a batch skips that row and saves
 the others. A custom action that declares a permission (`actions: { publish:
 { permission: 'publish' } }`) may change its own model's records where the
-user holds that permission. An import writes with `deserialize`. Site admins
+user holds that permission. An import writes the file's records with
+`deserialize`, and the trees below them as exported (the file is encrypted
+and signed: see Export and import in audit.md). Site admins
 are not restricted. Code outside requests (the console, jobs, seeds, rake
 tasks) is not checked.
 

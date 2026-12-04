@@ -159,11 +159,11 @@ class RestoreTest < ScaffoldTestCase
 
   test 'the preview names records, not keys, and escapes values' do
     task = data[:task]
-    task.update!(project: data[:other_project], name: '<b>Launch</b>')
+    task.update!(project: data[:other_project], name: 'Launch <2 & 3>')
     sign_in(data.admin)
     text = preview(entry(task, 'created'))['text']
     assert_match(%r{<td>Project</td><td>Gemini</td><td><strong>Apollo</strong></td>}, text)
-    assert_includes text, '&lt;b&gt;Launch&lt;/b&gt;'
+    assert_includes text, 'Launch &lt;2 &amp; 3&gt;'
   end
 
   test 'the preview says when nothing would change, or when it could not be saved' do

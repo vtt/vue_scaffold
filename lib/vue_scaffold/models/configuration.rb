@@ -141,6 +141,12 @@ module VueScaffold::Models::Configuration
     validates :name, presence: true, uniqueness: true
     validates :category, inclusion: { in: CATEGORIES }
     validate :value_fits_category
+    # the export key: at least 32 characters once set (an empty one is made at startup)
+    validate(on: :update) do
+      if name == VueScaffold::Serialization::KEY_SETTING && value.to_s.strip.length < VueScaffold::Serialization::MINIMUM_KEY_LENGTH
+        errors.add(:value, I18n.t('serialization.key_too_short', setting: name, length: VueScaffold::Serialization::MINIMUM_KEY_LENGTH))
+      end
+    end
 
     before_validation :normalize_value
     before_validation :keep_description_key

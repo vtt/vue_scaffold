@@ -885,7 +885,7 @@
           },
           "description": {
             "style": null,
-            "value": "Key that encrypts exports (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
+            "value": "Key that encrypts exports, at least 32 characters (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
           },
           "value": {
             "style": null,

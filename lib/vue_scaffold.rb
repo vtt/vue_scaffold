@@ -31,6 +31,7 @@ module VueScaffold
   autoload :ApiAuthentication, 'vue_scaffold/api_authentication'
   autoload :Authorizable, 'vue_scaffold/authorizable'
   autoload :WriteGuard, 'vue_scaffold/write_guard'
+  autoload :SafeHtml, 'vue_scaffold/safe_html'
   autoload :Auditable, 'vue_scaffold/auditable'
   autoload :Commentable, 'vue_scaffold/commentable'
   autoload :Serializable, 'vue_scaffold/serializable'

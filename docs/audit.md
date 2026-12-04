@@ -432,25 +432,35 @@ may not import, or a constraint. Imported records get audit entries as usual.
 
 **Who may export and import what.**
 
-- Export includes only records the user holds `serialize` on. A grant with
-  descendants on a parent covers what's below it.
+- Grants are checked on the records being exported or imported (the
+  screen's model), not on what's below them. The file is encrypted and
+  signed, so it can't be read, forged or changed without the key: what an
+  import puts back is exactly the tree that was exported.
+- Export includes the records the user holds `serialize` on, each with its
+  whole tree (tasks, comments, files, ...). A grant with descendants on a
+  parent covers what's below it.
+- Import needs `deserialize` where each of the file's records lands: on the
+  record when it exists, otherwise on the place it's created (a model-wide
+  grant, or the parent it lands under). Its tree comes back with it, each
+  child under the record it's nested in. `read`, `serialize` and
+  `deserialize` on Project are enough to back up and restore projects with
+  everything below them, without the right to create or change any of it.
 - The models outside the permission framework (users, groups, memberships,
   permissions, comments: `VueScaffold::NON_PERMISSIBLES`) are exported and
-  imported by site admins only, also when they'd go along with a record (a
-  project's comments). The gem's other models (languages, translations,
-  menus, ...) follow `serialize` and `deserialize` like your own.
+  imported from their own screens by site admins only. The gem's other
+  models (languages, translations, menus, ...) follow `serialize` and
+  `deserialize` like your own.
 - A nested list exports only its own model's records, under a parent row
   the user can read.
-- Import needs `deserialize` where each record lands: on the record when it
-  exists, otherwise on the place it's created (a model-wide grant, or the
-  parent it lands under).
 - Admins may do everything.
 
 **Encryption.** Every export encrypts its records (AES-256-GCM, with a key
 derived from the `serialization_encryption_key` setting and a salt per
 file); the model name and version stay readable. When the setting is empty
 the gem fills it with a random key (`SecureRandom.hex(32)`) at startup,
-without an audit entry. Imports take encrypted files only, with the same
+without an audit entry. A key must be at least 32 characters: a shorter one
+(or an empty one) can't be saved, and if the setting holds one anyway, every
+export and import is refused until it's fixed. Imports take encrypted files only, with the same
 key: a file can't be read for its secrets, nor changed or written by hand
 (say, to put a note under someone else's name). The setting, like all the
 gem's settings, shows to site admins only (see Settings in the reference). To move data between sites (production

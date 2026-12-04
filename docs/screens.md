@@ -184,6 +184,14 @@ end
 - For an **association** column the hook may also return `link`: `true` to
   make the cell open the associated record (default: when the user may read
   it), `false` for plain text, or HTML to show as the link.
+- What users type is cleaned on the server before it's saved, whatever
+  writes it (a form, an import, a hook, the console): string and text
+  columns hold plain text (markup removed), and `form_ui: :editor` columns
+  keep the editor's markup (headings, lists, tables, links, images, YouTube
+  videos, colors and alignment) without scripts, event handlers,
+  `javascript:` links, forms, `<style>` or positioning styles. Files, JSON,
+  passwords and a model's secrets are left as they are. A menu link must be
+  a model, a path of the site or an `http(s)://` address.
 - Every HTML the client shows (`html`, a link's HTML, messages, help pages,
   dashboard widgets, translations) is sanitized in the browser first
   (DOMPurify): markup and inline styles stay, scripts, event handlers and

@@ -47,23 +47,23 @@
               ],
               [
                 "<uuid:4>",
-                "Sessions"
+                "Users"
               ],
               [
                 "<uuid:5>",
-                "Memberships"
+                "Sessions"
               ],
               [
                 "<uuid:6>",
-                "System"
+                "Memberships"
               ],
               [
                 "<uuid:7>",
-                "Comments"
+                "System"
               ],
               [
                 "<uuid:8>",
-                "Users"
+                "Comments"
               ],
               [
                 "<uuid:9>",

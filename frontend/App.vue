@@ -163,6 +163,7 @@
           return this.$http({ url: data.url }).then(open, open);
         }
         if (!data.url || data.url == '') return;
+        if (!/^(\/(?!\/)|https?:\/\/)/i.test(String(data.url).trim())) return; // a path of this site or a web address, never a script
         if (data.display == 0) {
           this.$http.indicator = e;
           this.$http({ url: data.url, method: data.method || 'GET' }).then((response) => {

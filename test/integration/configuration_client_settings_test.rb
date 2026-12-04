@@ -38,7 +38,7 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
 
   test 'other settings are not pushed' do
     assert_no_broadcasts(stream) do
-      VueScaffold::Configuration.find_by!(name: 'serialization_encryption_key').update!(value: 'secret') # seeded
+      VueScaffold::Configuration.find_by!(name: 'serialization_encryption_key').update!(value: 'secret' * 8) # seeded
       VueScaffold::Configuration.create!(name: 'host_setting', category: 'string', value: 'x')
     end
   end

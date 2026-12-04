@@ -150,7 +150,7 @@ class SerializationTest < ScaffoldTestCase
   end
 
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
-    VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret')
+    VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret for this site, 32+ chars')
     VueScaffold.config.cache.clear
     sign_in(data.admin)
     document = export_file("/en/projects/#{project.id}/serialize")
@@ -159,7 +159,7 @@ class SerializationTest < ScaffoldTestCase
     assert_not_includes document['records'], project.name
     VueScaffold::Audit.disable { Task.where(id: data[:task].id).delete_all }
     assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
-    VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').update!(value: 'another secret')
+    VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').update!(value: 'another secret, also 32+ characters')
     VueScaffold.config.cache.clear
     assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
   end
@@ -178,10 +178,37 @@ class SerializationTest < ScaffoldTestCase
     assert_equal [ data[:comment], data.admin ], [ restored.commentable, restored.user ]
   end
 
-  test 'every export is encrypted, with a key made when none is set; a file not encrypted is refused' do
-    VueScaffold::Configuration.unscoped.where(name: 'serialization_encryption_key').update_all(value: '')
+  def set_key(value)
+    VueScaffold::Configuration.unscoped.where(name: 'serialization_encryption_key').update_all(value: value)
     VueScaffold.config.cache.clear
     Rails.cache.delete('configurations/serialization_encryption_key')
+  end
+
+  test 'no export or import without a key of at least 32 characters' do
+    sign_in(data.admin)
+    file = JSON.generate(seal(export("/en/projects/#{project.id}/serialize"))) # (sealed with the key it had)
+    [ '', ' ' * 40, 'x' * 31 ].each do |key|
+      set_key(key)
+      get "/en/projects/#{project.id}/serialize"
+      assert_response :unprocessable_entity, key.inspect                      # no file
+      assert_nil response.headers['Content-Disposition']
+      assert_match(/at least 32 characters/, JSON.parse(response.body)['_message_']['text'])
+      assert_match(/at least 32 characters/, import('/en/projects/deserialize', file)['_message_']['text'])
+      assert_equal key, VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').value # (none made at export)
+    end
+    setting = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key')
+    assert_not setting.update(value: 'x' * 31)                                # nor saved short
+    assert_not setting.update(value: '')
+    assert setting.update(value: 'x' * 32)
+    VueScaffold.config.cache.clear
+    Rails.cache.delete('configurations/serialization_encryption_key')
+    get "/en/projects/#{project.id}/serialize"
+    assert_response :ok
+  end
+
+  test 'every export is encrypted, with a key made at startup; a file not encrypted is refused' do
+    set_key('')
+    VueScaffold::Models::Configuration.seed!(force: true)
     sign_in(data.admin)
     document = export_file("/en/projects/#{project.id}/serialize")
     key = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').value
@@ -208,7 +235,7 @@ class SerializationTest < ScaffoldTestCase
     title = VueScaffold::Configuration.unscoped.find_by!(name: 'site_title')
     own = VueScaffold::Configuration.unscoped.find_by!(name: 'app_greeting')
     sign_in(data.admin)
-    assert_equal 200, scaffold(:put, "/en/configurations/#{key.id}", { value: 'changed by an admin', lock_version: key.reload.lock_version }).status # (an audit entry)
+    assert_equal 200, scaffold(:put, "/en/configurations/#{key.id}", { value: 'changed by an admin, long enough for a key', lock_version: key.reload.lock_version }).status # (an audit entry)
     as(data.member)
     names = items(scaffold(:get, '/en/configurations', { _pagination_: { page: 1, size: 100 }.to_json })).map { |i| i.dig('name', 'value') }
     assert_equal [ 'app_greeting' ], names & (VueScaffold::Models::Configuration::SETTINGS.keys + [ 'app_greeting' ])
@@ -247,19 +274,51 @@ class SerializationTest < ScaffoldTestCase
     assert_includes [ 401, 403, 404 ], response.status                         # a project they don't read
   end
 
-  test "non-permissible models (users, notes, ...) are exported by site admins only, also as a record's children" do
+  test "non-permissible models (users, notes, ...) are exported by site admins only from their own screens; below a record, the whole tree goes" do
     data[:group].permissions.create!(name: 'serialize', item_type: 'VueScaffold::User', permissible_self: true, permissible_descendants: true) # (granted all the same)
     grant('serialize')
     sign_in(data.member)
     get '/en/users/serialize_all'
     assert_includes [ 401, 403 ], response.status
     record = export("/en/projects/#{project.id}/serialize")['records'].first
-    assert record['_children_'].key?('tasks')                                  # its own model's children: yes
-    assert_not record['_children_'].key?('notes')                              # notes (VueScaffold::Comment): site admins only
+    assert record['_children_'].key?('tasks')
+    assert record['_children_'].key?('notes')                                  # the tree as it is (the file is encrypted)
     reset!; sign_in(data.admin)
-    assert export("/en/projects/#{project.id}/serialize")['records'].first['_children_'].key?('notes')
     get '/en/users/serialize_all'
     assert_response :ok
+  end
+
+  test 'read, serialize and deserialize on the model alone export and restore the whole tree' do
+    archivists = VueScaffold::Group.create!(name: 'Archivists', enabled: true) # (nothing but these three)
+    %w[read serialize deserialize].each { |name| archivists.permissions.create!(name: name, item_type: 'Project', permissible_self: true, permissible_descendants: false) }
+    archivist = user('archivist')
+    VueScaffold::Membership.create!(user: archivist, group: archivists, enabled: true)
+    sign_in(archivist)
+    document = export("/en/projects/#{project.id}/serialize")
+    tree = document['records'].first['_children_']
+    assert tree['tasks'].any? && tree['notes'].any?
+    VueScaffold::Audit.disable do
+      VueScaffold::Comment.where(commentable: project).delete_all
+      Task.where(project_id: project.id).delete_all
+      Project.where(id: project.id).delete_all
+    end
+    assert_equal 'is-success', import('/en/projects/deserialize', document)['_message_']['css_class']
+    assert Project.exists?(project.id)
+    assert_equal tree['tasks'].map { |t| t['id'] }.sort, Task.where(project_id: project.id).pluck(:id).sort # (no grant on tasks: the tree)
+    assert_equal tree['notes'].map { |n| n['id'] }, VueScaffold::Comment.where(commentable: project).pluck(:id)
+    # deserialize restores the tree as exported; it gives no right to change it
+    task = Task.where(project_id: project.id).first
+    assert_includes [ 401, 403 ], scaffold(:post, '/en/projects', { name: 'Mine' }).status
+    assert_includes [ 401, 403 ], scaffold(:put, "/en/projects/#{project.id}", { name: 'Renamed', lock_version: project.reload.lock_version }).status
+    assert_includes [ 401, 403, 404 ], scaffold(:put, "/en/tasks/#{task.id}", { name: 'Renamed', lock_version: task.lock_version }).status
+    assert_includes [ 401, 403 ], scaffold(:post, '/en/tasks', { name: 'Mine', project_id: project.id }).status
+    assert_not Project.exists?(name: 'Mine')
+    assert_equal project.name, project.reload.name
+    # the grant is checked on the file's records: without deserialize, refused
+    archivists.permissions.where(name: 'deserialize').destroy_all
+    as(archivist)
+    import('/en/projects/deserialize_overwrite', document)
+    assert_response :forbidden
   end
 
   test "the gem's permissible models (translations, ...) export with the serialize permission" do

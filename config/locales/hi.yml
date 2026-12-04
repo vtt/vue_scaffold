@@ -511,6 +511,8 @@ hi:
   serialization:
     counts: "%{created} जोड़े गए, %{updated} अपडेट किए गए, %{skipped} जैसे थे वैसे रखे गए"
     encryption_mismatch: डिक्रिप्ट नहीं किया जा सका। कॉन्फ़िगरेशन में serialization_encryption_key सेटिंग जाँचें (यह वही कुंजी होनी चाहिए जिससे फ़ाइल निर्यात की गई थी)
+    export_failure: "निर्यात विफल"
+    key_too_short: "serialization_encryption_key सेटिंग कम से कम %{length} अक्षरों की होनी चाहिए। तब तक निर्यात और आयात अस्वीकार किए जाते हैं।"
     not_encrypted: "यह फ़ाइल एन्क्रिप्टेड नहीं है। केवल इसी साइट से निर्यात की गई फ़ाइलें (इसकी serialization_encryption_key सेटिंग से एन्क्रिप्ट की गई) आयात की जा सकती हैं"
     export: निर्यात करें
     export_all: सभी निर्यात करें

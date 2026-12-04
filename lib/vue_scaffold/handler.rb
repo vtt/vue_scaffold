@@ -826,6 +826,8 @@ module VueScaffold
             options['required'] = true if options['polymorphic_type_required'] && poly_type
           else # normal association
             select_model = assoc.klass
+            # a model with no rules: site admins only (as association_readable?)
+            select_model = nil if select_model && VueScaffold.unruled_model?(select_model) && !VueScaffold.admin_user?(@user) && !VueScaffold.public_model?(select_model)
             if select_model
               select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
               # includes all non-polymorphic belongs_to associations for eager laoding

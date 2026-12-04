@@ -15,6 +15,8 @@ module VueScaffold::Models::Menu
     has_many :children, class_name: 'VueScaffold::Menu', foreign_key: 'parent_id', inverse_of: :parent
 
     validates :name, presence: true, uniqueness: true
+    # a link opens the app's pages or a web address, never a script (javascript:, data:)
+    validate { errors.add(:link, :invalid) unless link_safe? }
 
     after_initialize :set_default_order
 
@@ -126,12 +128,20 @@ module VueScaffold::Models::Menu
   end
 
   ROOT_LINK = 'vue_scaffold_root_path'.freeze
+  WEB_LINK = %r{\A(/(?!/)|https?://)}i # a path of this site, or a web address
+
+  # A model, an action, the dashboard, a path or a web address: nothing else
+  # (a javascript: link would run as whoever clicks it).
+  def link_safe?
+    link = self.link.to_s.strip
+    link.empty? || link == ROOT_LINK || link.match?(WEB_LINK) || !target.nil?
+  end
 
   def url
     locale = (I18n.locale == I18n.default_locale ? nil : I18n.locale)
     return VueScaffold::Paths.root(locale: locale) if self.link.to_s.strip == ROOT_LINK
     model, action = target
-    return self.link unless model
+    return (link_safe? ? self.link : nil) unless model # (stored before the rule: not sent)
     model.vs_collection_path(action, locale: locale)
   end
 

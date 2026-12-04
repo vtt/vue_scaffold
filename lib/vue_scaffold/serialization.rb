@@ -24,15 +24,19 @@ require 'zlib'
 #   the way down; left out: the audit trail, sessions, and the permission
 #   grants on a record (they belong to the destination database), and the
 #   model's serialization_skip_associations.
-# - Only records the user may "serialize" are exported (admins: all); a
-#   grant with descendants on a parent covers its children. The models
-#   outside the permission framework (VueScaffold::NON_PERMISSIBLES: users,
-#   groups, memberships, permissions, notes, ...) are exported by site
-#   admins only, also as a record's children.
+# - Grants are checked on the records exported or imported (the screen's
+#   model), not on what is below them: "serialize" on a project exports it
+#   with its whole tree, "deserialize" restores that tree. The file is
+#   encrypted and signed, so what comes back is exactly what was exported:
+#   it can't be read, forged or changed without the key. The models outside
+#   the permission framework (VueScaffold::NON_PERMISSIBLES: users, groups,
+#   memberships, permissions, notes, ...) are exported and imported by site
+#   admins only, as the records of their own screens.
 # - "records" is always encrypted with the configuration setting
 #   serialization_encryption_key (AES-256-GCM, key derived with PBKDF2 and a
 #   per-file salt; the rest stays readable). An empty key is replaced by a
-#   random one (at startup, or the first export). Imports take encrypted
+#   random one at startup; a key shorter than 32 characters (or none) stops
+#   every export and import, and can't be saved. Imports take encrypted
 #   files only: a file can't be read for its secrets (password digests,
 #   tokens) or forged (notes' authors, ids) without the key.
 module VueScaffold::Serialization
@@ -79,11 +83,16 @@ module VueScaffold::Serialization
   end
 
   KEY_SETTING = 'serialization_encryption_key'.freeze
+  MINIMUM_KEY_LENGTH = 32
 
-  # The key exports are encrypted with; made when empty (ensure_encryption_key!).
+  # The key exports are encrypted with (and imports decrypted with). One is
+  # made at startup when the setting is empty (ensure_encryption_key!); an
+  # empty one, or one shorter than 32 characters, stops every export and
+  # import.
   def encryption_key
     key = VueScaffold::Configuration[KEY_SETTING, ''].to_s
-    key.present? ? key : ensure_encryption_key!
+    raise Error, I18n.t('serialization.key_too_short', setting: KEY_SETTING, length: MINIMUM_KEY_LENGTH) if key.strip.length < MINIMUM_KEY_LENGTH
+    key
   end
 
   # Stores a random key (SecureRandom.hex(32)) when the setting is empty:
@@ -155,7 +164,7 @@ module VueScaffold::Serialization
         scope = assoc.klass.unscoped.where(assoc.foreign_key => record[assoc.active_record_primary_key])
         scope = scope.where(assoc.type => model.polymorphic_name) if assoc.type
         scope = scope.order(:created_at) if assoc.klass.column_names.include?('created_at')
-        list = authorized(assoc.klass, scope).to_a.filter_map { |child| record_hash(child) }
+        list = scope.to_a.filter_map { |child| record_hash(child) } # the whole tree (the root was authorized)
         children[assoc.name.to_s] = list if list.any?
       end
       hash['_children_'] = children if children.any?
@@ -191,9 +200,10 @@ module VueScaffold::Serialization
         ActiveRecord::Base.transaction(requires_new: true) do
           ActiveRecord::Base.no_touching do
             VueScaffold::Audit.set(message: 'import') if defined?(VueScaffold::Audit) && VueScaffold::Audit.respond_to?(:set)
-            # written with the import permission, record by record (WriteGuard)
+            # the file's records with the import permission (WriteGuard); the
+            # trees below them as exported (import_record)
             VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
-              records.each { |hash| import_record(model, hash, link) }
+              records.each { |hash| import_record(model, hash, link, root: true) }
             end
           end
         end
@@ -226,7 +236,10 @@ module VueScaffold::Serialization
       records
     end
 
-    def import_record(model, hash, link)
+    # root: a record of the file (its grants are checked); below it, its tree
+    # as exported: the encrypted file guarantees it, and each child lands
+    # under the record it is nested in, whatever its file says.
+    def import_record(model, hash, link, root: false)
       return unless hash.is_a?(Hash)
       attributes = VueScaffold::Attachments.restore_attributes(model, hash.except('_children_'))
       file_id = attributes[model.primary_key]
@@ -235,7 +248,7 @@ module VueScaffold::Serialization
         @counts[model.name][:skipped] += 1
       else
         new_record = record.nil?
-        if record && !allowed?(record)
+        if root && record && !allowed?(record)
           return error(model, attributes, I18n.t('serialization.unauthorized'))
         end
         record ||= model.new
@@ -249,10 +262,10 @@ module VueScaffold::Serialization
         then_meta = VueScaffold::Attachments.meta_of(attributes[VueScaffold::Auditable::COLUMN])
         imported_files.each { |col| VueScaffold::Attachments.write_copied_meta(record, col, then_meta[col]) }
         link.each { |column, value| record[column] = value }
-        return error(model, attributes, I18n.t('serialization.unauthorized')) if (new_record || record.parent_change_pending?) && !placement_allowed?(record)
+        return error(model, attributes, I18n.t('serialization.unauthorized')) if root && (new_record || record.parent_change_pending?) && !placement_allowed?(record)
         begin
           record.skip_callbacks = true if record.respond_to?(:skip_callbacks=)
-          record.save!(validate: false)
+          root ? record.save!(validate: false) : VueScaffold.trusted_write { record.save!(validate: false) }
         rescue VueScaffold::WriteRefused
           return error(model, attributes, I18n.t('serialization.unauthorized'))
         rescue ActiveRecord::ActiveRecordError => e

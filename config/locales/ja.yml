@@ -511,6 +511,8 @@ ja:
   serialization:
     counts: "%{created} 件追加、%{updated} 件更新、%{skipped} 件は変更なし"
     encryption_mismatch: 復号できません。「設定」の serialization_encryption_key を確認してください（ファイルをエクスポートしたときのキーである必要があります）
+    export_failure: "エクスポートに失敗しました"
+    key_too_short: "serialization_encryption_key の設定は %{length} 文字以上にしてください。それまではエクスポートとインポートはできません。"
     not_encrypted: "このファイルは暗号化されていません。インポートできるのは、このサイトからエクスポートされたファイル（serialization_encryption_key の設定で暗号化されたもの）だけです"
     export: エクスポート
     export_all: すべてエクスポート

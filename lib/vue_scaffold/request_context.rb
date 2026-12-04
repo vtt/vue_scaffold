@@ -95,11 +95,11 @@ module VueScaffold::RequestContext
     end
     if available_locales.include?(locale)
       I18n.locale = locale
-      redirect_to(params.to_unsafe_h.merge(locale: locale)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
+      redirect_to(params.to_unsafe_h.merge(locale: locale, only_path: true)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
     elsif default_locale
       I18n.locale = default_locale
     else
-      redirect_to(params.to_unsafe_h.merge(locale: nil))
+      redirect_to(params.to_unsafe_h.merge(locale: nil, only_path: true)) # (this site: never a host or protocol from the query)
     end
   end
 end
