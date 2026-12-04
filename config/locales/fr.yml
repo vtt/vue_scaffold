@@ -194,6 +194,7 @@ fr:
       json: JSON
       string: Chaîne
     errors:
+      built_in: "est un paramètre propre à l'application : il peut être modifié, mais ni supprimé ni renommé"
       invalid_value: n'est pas une valeur %{category} valide
   menu:
     clear_cache: Vider le cache

@@ -194,6 +194,7 @@ ja:
       json: JSON
       string: 文字列
     errors:
+      built_in: "はアプリケーション自体の設定です。値は変更できますが、削除や名前の変更はできません"
       invalid_value: は有効な%{category}の値ではありません
   menu:
     clear_cache: キャッシュをクリア

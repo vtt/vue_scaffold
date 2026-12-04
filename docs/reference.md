@@ -58,7 +58,10 @@ as the category is changed.
 The gem's own settings (the ones in the table below) are site admins'
 only, to read and to change: other users who may read, edit or export
 Configurations don't get those rows, their audit trail, notes or deleted
-history. An app's own settings follow the permissions like any model.
+history. They're required, so nobody deletes or renames them, site admins
+included: the screen offers no Delete for them, and code that tries
+(`destroy`, `delete`) gets `false` and an error saying why. An app's own
+settings follow the permissions like any model.
 
 The gem creates its own settings with their
 category, default and description on the first request, and describes any of

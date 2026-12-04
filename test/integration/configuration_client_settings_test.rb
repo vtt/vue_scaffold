@@ -23,7 +23,7 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
   test 'a change to a client setting is pushed to every open page, with the value' do
     config = VueScaffold::Configuration.find_by!(name: 'panel_popout') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => false } }) { config.update!(value: 'no') }
-    assert_broadcast_on(stream, { type: 'settings', settings: { 'panel_popout' => true } }) { config.destroy! } # back to the default
+    assert_not config.destroy # (the gem's settings stay: changed, never deleted)
     theme = VueScaffold::Configuration.find_by!(name: 'site_theme') # seeded
     assert_broadcast_on(stream, { type: 'settings', settings: { 'site_theme' => 'gold' } }) { theme.update!(value: 'gold') }
   end

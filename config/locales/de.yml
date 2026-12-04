@@ -194,6 +194,7 @@ de:
       json: JSON
       string: Zeichenkette
     errors:
+      built_in: "ist eine Einstellung der Anwendung selbst: sie kann geändert, aber nicht gelöscht oder umbenannt werden"
       invalid_value: ist kein gültiger %{category}-Wert
   menu:
     clear_cache: Cache leeren

@@ -194,6 +194,7 @@ zh-CN:
       json: JSON
       string: 字符串
     errors:
+      built_in: "是应用程序自身的设置：可以修改，但不能删除或重命名"
       invalid_value: 不是有效的%{category}值
   menu:
     clear_cache: 清除缓存

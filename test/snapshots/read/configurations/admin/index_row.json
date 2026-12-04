@@ -45,7 +45,7 @@
       },
       "_actions_": {
         "update": true,
-        "delete": true,
+        "delete": false,
         "show": true,
         "serialize": true
       },

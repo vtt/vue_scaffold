@@ -30,6 +30,7 @@ en:
       json: JSON
       string: String
     errors:
+      built_in: "is one of the application's own settings: it can be changed, not deleted or renamed"
       invalid_value: is not a valid %{category} value
 vi:
   activerecord:
@@ -62,4 +63,5 @@ vi:
       json: JSON
       string: Chuỗi
     errors:
+      built_in: "là thiết lập riêng của ứng dụng: có thể thay đổi giá trị, nhưng không thể xóa hay đổi tên"
       invalid_value: không phải là giá trị %{category} hợp lệ

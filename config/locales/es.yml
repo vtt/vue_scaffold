@@ -194,6 +194,7 @@ es:
       json: JSON
       string: Cadena
     errors:
+      built_in: "es un ajuste propio de la aplicación: puede cambiarse, pero no eliminarse ni renombrarse"
       invalid_value: no es un valor %{category} válido
   menu:
     clear_cache: Vaciar caché

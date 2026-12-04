@@ -150,6 +150,9 @@ module VueScaffold::Models::Configuration
 
     before_validation :normalize_value
     before_validation :keep_description_key
+    # the gem's own settings stay: never deleted (site admins either) nor renamed
+    before_destroy :keep_built_in, prepend: true
+    validate(on: :update) { errors.add(:name, I18n.t('configuration.errors.built_in')) if will_save_change_to_name? && SETTINGS.key?(name_in_database) }
 
     before_save :apply_configuration
 
@@ -249,6 +252,30 @@ module VueScaffold::Models::Configuration
     self.name
   end
 
+  # One of the gem's own settings (SETTINGS): required, so never deleted
+  # (by site admins either) nor renamed; read and changed by site admins
+  # only (authorized_query).
+  def built_in? = SETTINGS.key?(name_in_database.to_s)
+
+  # no delete offered for them, to anyone
+  def authorized_for?(user, permission = 'read', options = {})
+    return false if built_in? && %w[delete recycle expunge].include?(permission.to_s)
+    super
+  end
+
+  # their name stays (renamed, the setting would be gone)
+  def authorized_column_for?(user, permission = 'read', col)
+    return false if built_in? && permission.to_s == 'update' && col.to_s == 'name'
+    super
+  end
+
+  # (a delete without callbacks: refused the same)
+  def delete
+    return super unless built_in?
+    errors.add(:name, I18n.t('configuration.errors.built_in'))
+    false
+  end
+
   # The value as a Ruby value of its category (true, 42, 1.5, a Hash, ...).
   def typed_value
     VueScaffold::Models::Configuration.cast(category, value)
@@ -288,6 +315,12 @@ module VueScaffold::Models::Configuration
   end
 
   private
+
+  def keep_built_in
+    return unless built_in?
+    errors.add(:name, I18n.t('configuration.errors.built_in'))
+    throw :abort
+  end
 
   # The form shows a translated description: saved unchanged, it stays the
   # translation key (still translated for everyone); changed, the new text

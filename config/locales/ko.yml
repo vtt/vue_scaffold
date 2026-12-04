@@ -194,6 +194,7 @@ ko:
       json: JSON
       string: 문자열
     errors:
+      built_in: "은(는) 애플리케이션 자체 설정입니다. 값은 바꿀 수 있지만 삭제하거나 이름을 바꿀 수는 없습니다"
       invalid_value: 올바른 %{category} 값이 아닙니다
   menu:
     clear_cache: 캐시 지우기

@@ -194,6 +194,7 @@ hi:
       json: JSON
       string: स्ट्रिंग
     errors:
+      built_in: "एप्लिकेशन की अपनी सेटिंग है: इसे बदला जा सकता है, हटाया या नाम बदला नहीं जा सकता"
       invalid_value: मान्य %{category} मान नहीं है
   menu:
     clear_cache: कैश साफ़ करें
