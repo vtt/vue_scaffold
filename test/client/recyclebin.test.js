@@ -52,3 +52,39 @@ describe('VsScaffold recycle bin', () => {
     expect(vm.recyclebin_open).toBe(false)
   })
 })
+
+describe('VsScaffold closing a list window with windows of its own open', () => {
+  function withMemberships() {
+    const vm = list(true)
+    vm.nesting_close = vi.fn()
+    vm.nest_windows = (...a) => m.nest_windows.call(vm, ...a)
+    const data = { url: '/en/memberships', params: { _nesting_: '{"group":"g1"}' } }
+    vm.windows.push({ kind: 'scaffold', data: data, item_id: 'g1', context: 'Listmaster (Groups)' })
+    return { vm, w: vm.windows[0] }
+  }
+  // (nest_key: the same data object gives the same key)
+  const nestOf = (vm, w) => VsScaffold.computed.nests.call(Object.assign(vm, { panel: null })).find((n) => n.data === w.data)
+
+  it('hides it while its recycle bin is open (the bin keeps its parent); opened again, it shows as it was', () => {
+    const { vm, w } = withMemberships()
+    const nest = nestOf(vm, w)
+    vm.nest_windows(nest, 1)                  // its recycle bin popped out
+    vm.nest_close(nest)
+    expect([ vm.windows.length, w.hidden ]).toEqual([ 1, true ])
+    expect(nestOf(vm, w).hidden).toBe(true)
+    vm.nest_window_focus('scaffold', 'g1', w.data) // the Memberships count clicked again
+    expect([ w.hidden, w.focus ]).toEqual([ false, 1 ])
+  })
+
+  it('a hidden one goes when its last window closes; without windows of its own, it closes at once', () => {
+    const { vm, w } = withMemberships()
+    const nest = nestOf(vm, w)
+    vm.nest_windows(nest, 1)
+    vm.nest_close(nest)
+    vm.nest_windows(nest, 0)                  // the bin closed
+    expect(vm.windows.length).toBe(0)
+    const other = withMemberships()
+    other.vm.nest_close(nestOf(other.vm, other.w))
+    expect(other.vm.windows.length).toBe(0)
+  })
+})

@@ -3,7 +3,7 @@
        them keeps the same content (no remount): a form keeps what was typed,
        a list its page. -->
   <Teleport defer :to="popped ? '#vs-windows' : to">
-    <div v-show="!(win.popped && win.minimized)" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box"
+    <div v-show="!(win.popped && win.minimized) && !hidden" :class="win.popped ? [ 'vs-window', { 'vs-window-full': !win.desktop } ] : 'vs-docked'" :style="win.popped ? box_style : null" @pointerdown="win.popped && raise()" ref="box"
          :role="win.popped ? 'dialog' : null" :aria-label="win.popped ? full_title : null">
       <div v-if="win.popped" class="vs-window-bar" @pointerdown="drag_start" @dblclick="restore">
         <button v-if="win.menu" class="vs-window-button vs-window-menu" :title="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" :aria-label="$i18n.translate('scaffold', 'buttons.menu', 'Menu')" @pointerdown.stop="" @click.stop="win.menu($event)"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></button>
@@ -16,7 +16,7 @@
       <div v-if="win.popped && win.desktop" class="vs-window-resize" @pointerdown.stop="resize_start"></div>
     </div>
   </Teleport>
-  <Teleport v-if="win.popped && win.minimized" to="#vs-taskbar">
+  <Teleport v-if="win.popped && win.minimized && !hidden" to="#vs-taskbar">
     <a class="vs-taskbar-item" :title="full_title" @click="unminimize" role="button" tabindex="0" @keydown.enter.prevent="unminimize" @keydown.space.prevent="unminimize"><i class="fas fa-window-maximize"></i> {{ full_title }}</a>
   </Teleport>
 </template>
@@ -43,7 +43,8 @@
       popped: { type: Boolean, default: false },
       restorable: { type: Boolean, default: true }, // its row is on the page
       context: { type: [String, Number], default: null }, // the record it belongs to, in the title
-      focus: { type: Number, default: 0 }           // changes: bring it to the front (opened again)
+      focus: { type: Number, default: 0 },          // changes: bring it to the front (opened again)
+      hidden: { type: Boolean, default: false }     // closed while its own windows stay open: kept, out of sight
     },
     provide: function() {
       return { vs_window: this.win };
