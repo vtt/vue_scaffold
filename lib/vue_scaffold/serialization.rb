@@ -30,8 +30,9 @@ require 'zlib'
 #   encrypted and signed, so what comes back is exactly what was exported:
 #   it can't be read, forged or changed without the key. The models outside
 #   the permission framework (VueScaffold::NON_PERMISSIBLES: users, groups,
-#   memberships, permissions, notes, ...) and models with no rules are in
-#   site admins' exports only, also as a record's children. An import checks
+#   memberships, permissions, ...) and models with no rules are in site
+#   admins' exports only, also as a record's children; a record's notes go
+#   with it for everyone. An import checks
 #   "deserialize" on the file's records only, then restores their trees at
 #   raw speed (no grants, validations or cleaning per child).
 # - "records" is always encrypted with the configuration setting
@@ -161,11 +162,12 @@ module VueScaffold::Serialization
     end
 
     # Below an exported record its whole tree goes, without checking grants
-    # on each child, but for the platform's records (users, groups, notes,
-    # ...: VueScaffold::NON_PERMISSIBLES) and models with no rules: those
-    # only in a site admin's export.
+    # on each child, notes included (they are the record's notes, nothing the
+    # platform's security rests on); but the platform's other records (users,
+    # groups, memberships, ...: VueScaffold::NON_PERMISSIBLES) and models with
+    # no rules only in a site admin's export.
     def child_model_allowed?(model)
-      return true if VueScaffold::Serialization.admin?(@user)
+      return true if VueScaffold::Serialization.admin?(@user) || model.name == 'VueScaffold::Comment'
       !VueScaffold::NON_PERMISSIBLES.include?(model.name) && !VueScaffold.unruled_model?(model)
     end
 

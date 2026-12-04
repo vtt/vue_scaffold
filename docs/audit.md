@@ -447,9 +447,10 @@ may not import, or a constraint. Imported records get audit entries as usual.
   `deserialize` on Project are enough to back up and restore projects with
   everything below them, without the right to create or change any of it.
 - The models outside the permission framework (users, groups, memberships,
-  permissions, comments: `VueScaffold::NON_PERMISSIBLES`) and models with no
-  rules are in site admins' exports only, also when they'd go along with a
-  record (a project's comments). The gem's other models (languages,
+  permissions: `VueScaffold::NON_PERMISSIBLES`) and models with no rules are
+  in site admins' exports only, also when they'd go along with a record (a
+  project's owner). A record's comments (notes) go with it for everyone. The
+  gem's other models (languages,
   translations, menus, ...) follow `serialize` and `deserialize` like your
   own.
 - An import checks grants once, on the file's records, then restores their
