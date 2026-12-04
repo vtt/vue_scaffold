@@ -175,6 +175,23 @@ module VueScaffold::Models::Permission
     "#{self.group.try(:to_label)} / #{self.item_type} ~ #{self.item.try(:to_label)} / #{self.name}"
   end
 
+  # The parent group's name when this enabled grant reaches further than the
+  # parent's permissions do (a site admin's grant; group managers' are
+  # refused), else nil
+  def exceeding_parent
+    return nil unless enabled
+    parent_id = VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)
+    return nil if parent_id.nil? || VueScaffold::Delegation.covered?(self, parent_id)
+    VueScaffold::Group.unscoped.where(id: parent_id).pick(:name)
+  end
+
+  # Said after a save (VueScaffold::Handler): a site admin who granted more
+  # than the parent group holds is told so (it is saved: admins may)
+  def vs_save_notice(user)
+    return nil unless user.try(:admin?) && (group = exceeding_parent)
+    { label: I18n.t('security.texts.exceeds_parent_title'), text: I18n.t('security.texts.exceeds_parent_notice', group: group) }
+  end
+
   private
 
   def covered_by_parent_group
@@ -205,6 +222,16 @@ module VueScaffold::Models::Permission
 
   # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
+    # List: a grant beyond what the parent group holds (a site admin's)
+    # stands out, saying so when pointed at
+    def permission_name_column(record, config)
+      group = record.exceeding_parent
+      return { style: nil, value: record.name } unless group
+      title = I18n.t('security.errors.exceeds_parent_group', group: group)
+      { style: 'color: #b86e00; font-weight: 600', value: record.name, sort_value: record.name,
+        html: %(<span title="#{ERB::Util.h(title)}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> #{ERB::Util.h(record.name)}</span>) }
+    end
+
     def permission_group_form_column(record, config)
       options = config[:options] || {}
       query = VueScaffold::Group.unscoped

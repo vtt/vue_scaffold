@@ -229,8 +229,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "create"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "create",
+            "sort_value": "create",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> create</span>"
           },
           "item_type": {
             "style": null,
@@ -299,8 +301,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "delete"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "delete",
+            "sort_value": "delete",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> delete</span>"
           },
           "item_type": {
             "style": null,

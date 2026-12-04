@@ -506,6 +506,8 @@ es:
       sso_noconsent: "¡No es posible conectar sin su consentimiento!"
       sso_unknown: Ninguna cuenta usa este inicio de sesión.
       update_password: Establecer una nueva contraseña
+      exceeds_parent_title: Más allá del grupo padre
+      exceeds_parent_notice: Guardado, pero concede más de lo que tiene el grupo padre '%{group}', algo que solo pueden hacer los administradores del sitio. Compruebe que es intencionado.
   serialization:
     counts: "%{created} añadidos, %{updated} actualizados, %{skipped} sin cambios"
     encryption_mismatch: No se puede descifrar. Compruebe el ajuste serialization_encryption_key en Configuraciones (debe ser el que se usó al exportar el archivo)

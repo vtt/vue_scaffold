@@ -327,8 +327,12 @@ Two further rules:
   themselves, only of child groups below them.
 
 Admins are not restricted by any of this, and their grants are left alone.
-`bin/rails vue_scaffold:delegation:check` lists child group permissions that
-go beyond their parent group.
+A site admin who saves a permission beyond what the parent group holds is
+warned (it is saved), and the Permissions list marks every such grant (its
+name in amber, saying which parent it exceeds); `bin/rails
+vue_scaffold:delegation:check` lists them too. "Beyond" is about reach: a
+child group may hold `read` on one record while its parent holds `read` on
+every record of the model, not the other way round.
 
 ### Simulating a user
 

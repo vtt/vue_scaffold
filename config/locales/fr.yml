@@ -506,6 +506,8 @@ fr:
       sso_noconsent: Connexion impossible sans votre consentement !
       sso_unknown: Aucun compte n'utilise cet identifiant.
       update_password: Définir un nouveau mot de passe
+      exceeds_parent_title: Au-delà du groupe parent
+      exceeds_parent_notice: Enregistré, mais cela accorde plus que ce que détient le groupe parent '%{group}', ce que seuls les administrateurs du site peuvent faire. Vérifiez que c'est voulu.
   serialization:
     counts: "%{created} ajouté(s), %{updated} mis à jour, %{skipped} laissé(s) tel(s) quel(s)"
     encryption_mismatch: Déchiffrement impossible. Vérifiez le paramètre serialization_encryption_key dans Paramètres (ce doit être celui avec lequel le fichier a été exporté)

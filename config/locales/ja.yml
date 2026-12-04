@@ -506,6 +506,8 @@ ja:
       sso_noconsent: 同意がないため接続できません。
       sso_unknown: このログイン情報を使用しているアカウントはありません。
       update_password: 新しいパスワードを設定
+      exceeds_parent_title: 親グループを超える権限
+      exceeds_parent_notice: 保存しましたが、親グループ「%{group}」が持つ権限を超えています。これはサイト管理者だけが行えます。意図したものか確認してください。
   serialization:
     counts: "%{created} 件追加、%{updated} 件更新、%{skipped} 件は変更なし"
     encryption_mismatch: 復号できません。「設定」の serialization_encryption_key を確認してください（ファイルをエクスポートしたときのキーである必要があります）

@@ -323,8 +323,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "create"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "create",
+            "sort_value": "create",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> create</span>"
           },
           "item_type": {
             "style": null,
@@ -402,8 +404,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "delete"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "delete",
+            "sort_value": "delete",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> delete</span>"
           },
           "item_type": {
             "style": null,
@@ -481,8 +485,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "expunge"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "expunge",
+            "sort_value": "expunge",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> expunge</span>"
           },
           "item_type": {
             "style": null,
@@ -560,8 +566,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "read"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "read",
+            "sort_value": "read",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> read</span>"
           },
           "item_type": {
             "style": null,
@@ -639,8 +647,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "recover"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "recover",
+            "sort_value": "recover",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recover</span>"
           },
           "item_type": {
             "style": null,
@@ -718,8 +728,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "recycle"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "recycle",
+            "sort_value": "recycle",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recycle</span>"
           },
           "item_type": {
             "style": null,
@@ -797,8 +809,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "update"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "update",
+            "sort_value": "update",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> update</span>"
           },
           "item_type": {
             "style": null,
@@ -876,8 +890,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "create"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "create",
+            "sort_value": "create",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> create</span>"
           },
           "item_type": {
             "style": null,
@@ -955,8 +971,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "delete"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "delete",
+            "sort_value": "delete",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> delete</span>"
           },
           "item_type": {
             "style": null,
@@ -1034,8 +1052,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "expunge"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "expunge",
+            "sort_value": "expunge",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> expunge</span>"
           },
           "item_type": {
             "style": null,
@@ -1113,8 +1133,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "read"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "read",
+            "sort_value": "read",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> read</span>"
           },
           "item_type": {
             "style": null,
@@ -1192,8 +1214,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "recover"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "recover",
+            "sort_value": "recover",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recover</span>"
           },
           "item_type": {
             "style": null,
@@ -1271,8 +1295,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "recycle"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "recycle",
+            "sort_value": "recycle",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recycle</span>"
           },
           "item_type": {
             "style": null,
@@ -1350,8 +1376,10 @@
             "link": true
           },
           "name": {
-            "style": null,
-            "value": "update"
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "update",
+            "sort_value": "update",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> update</span>"
           },
           "item_type": {
             "style": null,

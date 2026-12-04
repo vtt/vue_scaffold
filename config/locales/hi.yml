@@ -506,6 +506,8 @@ hi:
       sso_noconsent: सहमति के बिना कनेक्ट नहीं किया जा सकता!
       sso_unknown: कोई भी खाता इस लॉगिन का उपयोग नहीं करता।
       update_password: नया पासवर्ड सेट करें
+      exceeds_parent_title: मूल समूह से अधिक
+      exceeds_parent_notice: सहेजा गया, लेकिन यह मूल समूह '%{group}' की अनुमतियों से अधिक देता है, जो केवल साइट व्यवस्थापक कर सकते हैं। जाँच लें कि यह जानबूझकर किया गया है।
   serialization:
     counts: "%{created} जोड़े गए, %{updated} अपडेट किए गए, %{skipped} जैसे थे वैसे रखे गए"
     encryption_mismatch: डिक्रिप्ट नहीं किया जा सका। कॉन्फ़िगरेशन में serialization_encryption_key सेटिंग जाँचें (यह वही कुंजी होनी चाहिए जिससे फ़ाइल निर्यात की गई थी)

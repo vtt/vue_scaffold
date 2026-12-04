@@ -443,6 +443,7 @@ module VueScaffold
       return unauthorized if unreadable_parent?(record)
       if safe_save(record)
         @status = I18n.t('scaffold.status.created', label: "#{@model.model_name.human.downcase} '#{record.to_label}'")
+        save_notice(record)
         @json['_refresh_'] = true
         respond(@json, :created)
       else
@@ -520,6 +521,7 @@ module VueScaffold
           return unauthorized if unreadable_parent?(@record)
           if safe_save(@record)
             @status = I18n.t('scaffold.status.updated', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
+            save_notice(@record)
             updated_attributes = get_list_column_values(@record)
             updated_attributes['_lock_version_'] = @record.lock_version if @record.respond_to?('lock_version')
             updated_attributes['_label_'] = @record.to_label
@@ -1300,6 +1302,13 @@ module VueScaffold
         operator == 'file_type_is' ? query.where(sql) : query.where("NOT COALESCE(#{sql}, false)")
       else query
       end
+    end
+
+    # What a model has to say after a save (record.vs_save_notice(user):
+    # { label:, text: }, or nil), shown as a warning dialog
+    def save_notice(record)
+      notice = record.try(:vs_save_notice, @user)
+      @json['_message_'] = { css_class: 'is-warning', label: notice[:label], text: ERB::Util.h(notice[:text]) } if notice
     end
 
     def search_value?(ui, value)

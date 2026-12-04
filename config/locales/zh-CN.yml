@@ -506,6 +506,8 @@ zh-CN:
       sso_noconsent: 未经同意无法连接！
       sso_unknown: 没有账户使用此登录信息。
       update_password: 设置新密码
+      exceeds_parent_title: 超出上级群组
+      exceeds_parent_notice: 已保存，但它授予的权限超出了上级群组“%{group}”所拥有的权限，只有站点管理员可以这样做。请确认这是有意为之。
   serialization:
     counts: 新增 %{created} 条，更新 %{updated} 条，%{skipped} 条保持不变
     encryption_mismatch: 无法解密。请检查“配置”中的 serialization_encryption_key 设置（必须是导出该文件时使用的密钥）

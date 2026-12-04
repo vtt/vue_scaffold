@@ -78,6 +78,8 @@ en:
       added_user: Added user '%{user_label}' to group '%{group_label}'
       api_token: Reset new API token for user '%{login}'
     texts:
+      exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Check that this is intended."
+      exceeds_parent_title: "Beyond the parent group"
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
       login_disabled: Account disabled!
@@ -188,6 +190,8 @@ vi:
       added_user: Đã thêm người dùng '%{user_label}' vào nhóm '%{group_label}'
       api_token: Đã tạo mã API mới cho người dùng '%{login}'
     texts:
+      exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
+      exceeds_parent_title: "Vượt quá nhóm cha"
       role_scope: Quản lý và quản trị viên có thể sửa người dùng trong nhóm và nhóm con của họ, kể cả đặt lại mật khẩu, nghĩa là họ có thể đăng nhập như những người dùng đó và dùng mọi quyền mà những người dùng đó có từ các nhóm khác. Quản trị viên còn tạo nhóm con và cấp quyền cho chúng. Chỉ giao các vai trò này cho người đáng tin cậy.
       api_token_title: Mã API mới (không thể hiển thị lại)
       login_disabled: Tài khoản đã bị vô hiệu hóa!

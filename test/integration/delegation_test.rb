@@ -89,6 +89,30 @@ class DelegationTest < ScaffoldTestCase
     assert_equal 403, grant(@top, 'read', @project, own: true).status
   end
 
+  test 'a grant on every record of a model covers a child grant on one of them (narrower fits; wider does not)' do
+    VueScaffold::Permission.create!(group: @top, name: 'read', item_type: 'Project', permissible_self: true) # every project
+    one = VueScaffold::Permission.new(group: @team, name: 'read', item: data[:other_project], permissible_self: true)
+    assert VueScaffold::Delegation.covered?(one, @top.id)                                     # one project, under all of them
+    every = VueScaffold::Permission.new(group: child('Team: support'), name: 'read', item_type: 'Project', permissible_self: true)
+    assert_not VueScaffold::Delegation.covered?(every, @team.id)                               # every project, under some
+  end
+
+  test 'a site admin granting more than the parent group holds: saved, with a warning; the list marks it' do
+    support = child('Team: support')
+    sign_in(data.admin)
+    result = grant(support, 'read', data[:other_project], own: true)                           # beyond the parent
+    assert_equal 201, result.status
+    assert_equal [ 'is-warning', 'Beyond the parent group' ], result.body['_message_'].values_at('css_class', 'label')
+    assert_match(/parent group &#39;Projects: Apollo&#39;/, result.body['_message_']['text'])  # (escaped)
+    assert_nil grant(support, 'read', @project, own: true).body['_message_']                  # within it: no warning
+    rows = items(scaffold(:get, '/en/permissions', { _pagination_: { page: 1, size: 100 } }))
+    beyond = rows.find { |r| r['id'] == VueScaffold::Permission.find_by!(group: support, item: data[:other_project]).id }['name']
+    within = rows.find { |r| r['id'] == VueScaffold::Permission.find_by!(group: support, item: @project).id }['name']
+    assert_match(/Exceeds what the parent group &#39;Projects: Apollo&#39; holds/, beyond['html']) # (escaped)
+    assert_match(/color/, beyond['style'])
+    assert_equal [ nil, 'read' ], within.values_at('style', 'value')
+  end
+
   test 'members of a child group get what was granted to it' do
     support = child('Team: support')
     sign_in(data.member)

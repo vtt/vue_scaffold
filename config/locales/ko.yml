@@ -506,6 +506,8 @@ ko:
       sso_noconsent: 동의 없이는 연결할 수 없습니다!
       sso_unknown: 이 로그인 ID를 사용하는 계정이 없습니다.
       update_password: 새 비밀번호 설정
+      exceeds_parent_title: 상위 그룹 초과
+      exceeds_parent_notice: 저장되었지만 상위 그룹 '%{group}'이(가) 가진 권한을 초과합니다. 이는 사이트 관리자만 할 수 있습니다. 의도한 것인지 확인하십시오.
   serialization:
     counts: "%{created}개 추가, %{updated}개 업데이트, %{skipped}개 그대로 유지"
     encryption_mismatch: 복호화할 수 없습니다. 설정에서 serialization_encryption_key를 확인하십시오(파일을 내보낼 때 사용한 키여야 합니다)
