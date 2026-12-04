@@ -116,7 +116,8 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal 403, scaffold(:get, '/en/users/language', { code: 'en' }).status
     VueScaffold.config.cache.clear
     profile = scaffold(:get, '/en/projects').body.dig('_navbar_', 'start').last
-    assert_nil profile['url']                                                     # no profile
+    assert_equal 'Kiosk', profile['label']                                        # its own name
+    assert_nil profile['url']                                                     # which opens no profile
     assert_equal [ 'fa-sign-out-alt' ], profile['items'].map { |i| i['icon'] }   # only signing out
     %w[users groups memberships permissions sessions].each do |path|
       result = scaffold(:get, "/en/#{path}")
