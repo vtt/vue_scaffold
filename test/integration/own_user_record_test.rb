@@ -31,4 +31,14 @@ class OwnUserRecordTest < ScaffoldTestCase
     result = scaffold(:get, '/en/users')
     assert(result.status != 200 || items(result).empty?, 'an immutable user sees no users') # (refused outright)
   end
+
+  test "a member reads the users of their groups (and subgroups), not immutable ones, not others" do
+    teammate = user('teammate'); VueScaffold::Membership.create!(user: teammate, group: data[:group], enabled: true)
+    sub = VueScaffold::Group.create!(name: 'Apollo: support', parent: data[:group], enabled: true)
+    helper = user('helper'); VueScaffold::Membership.create!(user: helper, group: sub, enabled: true)
+    kiosk = user('kiosk', immutable: true); VueScaffold::Membership.create!(user: kiosk, group: data[:group], enabled: true)
+    outsider = user('outsider'); VueScaffold::Membership.create!(user: outsider, group: data[:other_group], enabled: true)
+    sign_in(data.member)
+    assert_equal %w[helper member teammate], (logins & %w[helper member teammate kiosk outsider admin]).sort
+  end
 end
