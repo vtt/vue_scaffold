@@ -46,7 +46,8 @@ module VueScaffold::RequestContext
   def current_user
     @current_user ||= VueScaffold::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
     @current_user.simulated_user = VueScaffold::User.simulation_target(@current_user, session[:simulated_user_id]) if @current_user && session[:simulated_user_id] # (an admin no more: none)
-    Thread.current[:current_user] = @current_user
+    Thread.current[:current_user] = @vs_api_user || @current_user # (an API request runs as the token's user)
+    @current_user
   end
 
   def default_url_options(options = {})
@@ -59,7 +60,8 @@ module VueScaffold::RequestContext
     session[:ip_address] = request.remote_ip.to_s
     session[:client] = request.env["HTTP_USER_AGENT"]
     session[:url] = "#{request.base_url}#{request.path}"
-    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session, time_zone: request.headers['vs-time-zone']) do
+    # the person signed in (an API request: the token's user) judges what the request writes
+    VueScaffold::RequestContext.with_request_data(ip: request.remote_ip.to_s, session: session, user: @vs_api_user || current_user, time_zone: request.headers['vs-time-zone']) do
       # changes made here: from the session (no socket), by the screen in vs-id
       VueScaffold::Live.with_origin(nil, request.headers['vs-id'], &block)
     end
@@ -105,13 +107,16 @@ module VueScaffold::RequestContext
 
   private
 
-  # This page's path in another language (nil: without one), for a relative
-  # redirect: the path alone, its locale segment swapped. Nothing from the
-  # query string is read, so the redirect can only stay on this site.
+  # This page's URL in another language (nil: without one), for a relative
+  # redirect: its path with the locale segment swapped, and its query string
+  # carried along as it is, never parsed (an SSO callback's code and state).
+  # Leading slashes and backslashes collapse to one: always a path of this
+  # site, never //host.
   def localized_path(from, to)
-    path = request.path
+    path = "/#{request.path.sub(%r{\A[/\\]+}, '')}"
     path = path.sub(%r{\A/#{Regexp.escape(from)}(?=/|\z)}, '') if from.present?
-    path = "/#{path.delete_prefix('/')}"
-    to.present? ? "/#{to}#{path == '/' ? '' : path}" : path
+    path = "/#{path.sub(%r{\A[/\\]+}, '')}"
+    path = to.present? ? "/#{to}#{path == '/' ? '' : path}" : path
+    request.query_string.present? ? "#{path}?#{request.query_string}" : path
   end
 end

@@ -355,8 +355,12 @@ written, so what `before_` callbacks changed is checked too. Once the row is
 written, its `after_` callbacks (`after_create`, `after_update`,
 `after_save`, `after_destroy`, `after_commit`) are the system's: what they
 write (an `after_create` making the record's group, a counter) isn't
-checked. The records a delete takes with it (`dependent: :destroy`) go with
-it:
+checked. Two exceptions: children a save stores with it (`has_many` /
+`has_one` autosave, nested attributes) carry what the user gave and are
+checked as theirs, though Rails saves them in `after_` callbacks; and the
+records a delete takes with it (`dependent: :destroy`) go with it.
+`update_columns`, `update_column` and `delete` are checked like an update
+and a destroy:
 
 | Write | Allowed when the user |
 | --- | --- |
@@ -387,16 +391,22 @@ def action_publish
 end
 ```
 
-Actions run in a transaction that rolls back on a refused write; an
-action's own `transaction do ... raise ActiveRecord::Rollback end` still
-undoes just its writes.
+Actions run in a transaction that rolls back on a refused write, and
+`after_commit` callbacks wait for it to commit. An action that undoes part
+of its own work uses a savepoint: `transaction(requires_new: true) do ...
+raise ActiveRecord::Rollback end` (a plain nested `transaction` joins the
+action's and its Rollback is ignored, as everywhere in Rails).
 
 Requests only set **the form's own fields**: its columns (a `belongs_to` as
 its foreign key and type) and the attributes it lists (a password). Other
 parameters are ignored. Association writers (`group_ids=`, `notes=`) are
 never called, because Rails writes them at once with SQL the checks above
-can't see. `update_all`, `delete_all` and bulk inserts skip model callbacks,
-so they aren't checked either: keep them to code you trust.
+can't see. `update_all`, `delete_all`, bulk inserts and `touch` aren't
+checked either: keep them to code you trust.
+
+In your own controllers (on a base controller with
+`VueScaffold::RequestContext`) writes are judged as the person signed in;
+with `VueScaffold::ApiAuthentication`, as the token's user.
 
 ### Simulating a user
 

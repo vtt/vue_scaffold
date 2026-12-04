@@ -78,21 +78,55 @@ class WriteGuardTest < ScaffoldTestCase
     Thread.current[:guard_test_row] = Thread.current[:guard_test_target] = nil
   end
 
-  test "an action's own rollback still undoes its writes" do
-    Task.define_singleton_method(:guard_test_rollback) do
-      transaction do
-        Task.find(Thread.current[:guard_test_row]).update!(name: 'Rolled back')
-        raise ActiveRecord::Rollback
+  test "a write rolled back with the action sends no after_commit; a part rolled back with requires_new is undone" do
+    $guard_test_commits = []
+    Task.define_method(:guard_test_commit) { $guard_test_commits << name }
+    Task.after_commit :guard_test_commit
+    as_admin = ->(&block) { VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: data.admin, &block) }
+    as_admin.call do
+      ActiveRecord::Base.transaction(requires_new: true) do # (as Handler#perform runs an action)
+        Task.create!(project: data[:project], name: 'Refused later')
+        raise ActiveRecord::Rollback                        # (a refused write later in the action)
       end
     end
-    Thread.current[:guard_test_row] = data[:task].id
-    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: data.admin) do
-      ActiveRecord::Base.transaction(requires_new: true, joinable: false) { Task.guard_test_rollback } # (as Handler#perform runs an action)
+    assert_empty $guard_test_commits                        # no live signal, cache bump or mail for it
+    as_admin.call do
+      ActiveRecord::Base.transaction(requires_new: true) do
+        Task.transaction(requires_new: true) do            # the action's own part, undone on its own
+          Task.find(data[:task].id).update!(name: 'Rolled back')
+          raise ActiveRecord::Rollback
+        end
+      end
     end
     assert_equal 'Launch', data[:task].reload.name
   ensure
-    Task.singleton_class.remove_method(:guard_test_rollback) if Task.respond_to?(:guard_test_rollback)
-    Thread.current[:guard_test_row] = nil
+    Task.skip_callback(:commit, :after, :guard_test_commit, raise: false)
+    Task.send(:remove_method, :guard_test_commit) if Task.method_defined?(:guard_test_commit)
+  end
+
+  test 'update_columns and delete are checked like an update and a destroy' do
+    as_member do
+      assert_raises(VueScaffold::WriteRefused) { data[:other_task].update_columns(name: 'Mine') }
+      assert_raises(VueScaffold::WriteRefused) { Task.find(data[:task].id).update_column(:project_id, data[:other_project].id) } # moved where they can't
+      assert_raises(VueScaffold::WriteRefused) { data[:other_task].delete }
+      assert Task.find(data[:task].id).update_columns(name: 'Countdown')       # their team's task: yes
+    end
+    assert_equal 'Orbit', data[:other_task].reload.name
+    assert Task.exists?(data[:other_task].id)
+  end
+
+  test 'children a save stores with it (autosave) are checked as the user’s' do
+    editors = VueScaffold::Group.create!(name: 'Editors', enabled: true) # update on projects, no create on tasks
+    %w[read update].each { |n| editors.permissions.create!(name: n, item_type: 'Project', permissible_self: true, permissible_descendants: false) }
+    editor = user('editor')
+    VueScaffold::Membership.create!(user: editor, group: editors, enabled: true)
+    VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: editor) do
+      project = Project.find(data[:project].id)
+      assert project.update(name: 'Apollo II')                               # the project: yes
+      project.tasks.build(name: 'Smuggled')
+      assert_raises(VueScaffold::WriteRefused) { project.save! }             # its new task: no
+    end
+    assert_not Task.exists?(name: 'Smuggled')
   end
 
   test "before_ and around callbacks write as the user; after_ callbacks as the system" do

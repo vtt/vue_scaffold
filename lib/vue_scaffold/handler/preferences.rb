@@ -46,7 +46,7 @@ module VueScaffold
           data = owner.data.to_h.deep_dup
           all = (data['preferences'] ||= {})
           preferences.empty? ? all.delete(@model.name) : all[@model.name] = preferences
-          owner.update_columns(data: data)
+          VueScaffold.trusted_write { owner.update_columns(data: data) } # (the platform's)
         else
           all = session['preferences'].to_h.deep_dup
           preferences.empty? ? all.delete(@model.name) : all[@model.name] = preferences

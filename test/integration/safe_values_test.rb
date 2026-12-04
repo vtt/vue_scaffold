@@ -62,6 +62,8 @@ class SafeValuesTest < ScaffoldTestCase
     translation = VueScaffold::Translation.unscoped.find_or_initialize_by(code: 'en', key: 'security.texts.login_locked')
     translation.update!(value: 'Too many failed attempts.<br>Account locked!<script>alert(1)</script>')
     assert_equal 'Too many failed attempts.<br>Account locked!', translation.reload.value
+    translation.update!(value: 'Terms & Conditions<br>Read them')  # nothing to remove: kept as typed (no &amp;)
+    assert_equal 'Terms & Conditions<br>Read them', translation.reload.value
   end
 
   test 'a menu link opens a page or a web address, never a script' do
@@ -97,7 +99,19 @@ class SafeValuesTest < ScaffoldTestCase
       { params: { host: 'evil.example' } }, { port: 8443, anchor: 'x' } ].each do |query|
       get '/xx/login', params: query
       assert_response :redirect, query.inspect  # (before: a redirect off the site, blocked by Rails: 500)
-      assert_equal '/login', response.headers['Location'], query.inspect # relative, the path alone: the query is never read
+      assert_match %r{\A/login\?[^/]}, response.headers['Location'], query.inspect # relative: this site's path, the query carried as it is
+    end
+    get '/xx/login', params: { code: 'abc', state: 'xyz' } # a callback keeps its code and state (SSO)
+    assert_equal '/login?code=abc&state=xyz', response.headers['Location']
+  end
+
+  test 'the language redirect is always a path of this site, never //host' do
+    context = Object.new.extend(VueScaffold::RequestContext)
+    { '//evil.example/x' => '/de/evil.example/x', '/\\evil.example' => '/de/evil.example', '/\\/evil.example' => '/de/evil.example', '/en//evil.example' => '/de/evil.example' }.each do |path, expected|
+      context.define_singleton_method(:request) { Struct.new(:path, :query_string).new(path, '') }
+      from = path.start_with?('/en/') ? 'en' : ''
+      assert_equal expected, context.send(:localized_path, from, 'de'), path
+      assert_not context.send(:localized_path, from, nil).start_with?('//'), path
     end
   end
 end

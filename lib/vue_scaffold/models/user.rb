@@ -445,7 +445,7 @@ module VueScaffold::Models::User
         data = (user.data || {}).deep_dup
         preferences = (data['preferences'] ||= {})
         value.empty? ? preferences.delete(name) : preferences[name] = value
-        user.update_columns(data: data)
+        VueScaffold.trusted_write { user.update_columns(data: data) } # (the platform's)
       else
         session["vs_#{name}"] = value.presence
       end

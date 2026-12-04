@@ -40,11 +40,30 @@ module VueScaffold::WriteGuard
   # checked before its before_destroy callbacks; after the row is gone, the
   # system's (VueScaffold::WriteGuard::Persistence#destroy_row)
   def destroy
-    trusted = Thread.current[:vs_trusted_write]
+    after = Thread.current[:vs_after_write]
     VueScaffold::WriteGuard.check!(self, 'delete')
     super
   ensure
-    Thread.current[:vs_trusted_write] = trusted
+    Thread.current[:vs_after_write] = after
+  end
+
+  # deleted without callbacks: checked like a destroy
+  def delete
+    VueScaffold::WriteGuard.check!(self, 'delete')
+    super
+  end
+
+  # written without callbacks (update_column too): checked like an update,
+  # on a copy carrying the new values
+  def update_columns(attributes)
+    if VueScaffold::WriteGuard.active? && persisted?
+      probe = self.class.unscoped.find_by(self.class.primary_key => id_in_database)
+      if probe
+        attributes.each { |name, value| probe[name] = value if probe.has_attribute?(name) } # (not touch:)
+        VueScaffold::WriteGuard.check!(probe, 'update')
+      end
+    end
+    super
   end
 
   private
@@ -52,10 +71,10 @@ module VueScaffold::WriteGuard
   # (save, save!, create, update) the system's trust that the row's write
   # gives its after_ callbacks ends with the save
   def create_or_update(...)
-    trusted = Thread.current[:vs_trusted_write]
+    after = Thread.current[:vs_after_write]
     super
   ensure
-    Thread.current[:vs_trusted_write] = trusted
+    Thread.current[:vs_after_write] = after
   end
 
   # Prepended to ActiveRecord::Persistence: runs right before the row is
@@ -69,7 +88,7 @@ module VueScaffold::WriteGuard
 
     def destroy_row
       result = super
-      Thread.current[:vs_trusted_write] = true if is_a?(VueScaffold::WriteGuard) && VueScaffold::WriteGuard.active?
+      Thread.current[:vs_after_write] = true if is_a?(VueScaffold::WriteGuard) && VueScaffold::WriteGuard.active?
       result
     end
 
@@ -77,8 +96,30 @@ module VueScaffold::WriteGuard
       return yield unless is_a?(VueScaffold::WriteGuard) && VueScaffold::WriteGuard.active?
       VueScaffold::WriteGuard.check!(self, permission)
       result = yield
-      Thread.current[:vs_trusted_write] = true # (until the save ends: create_or_update)
+      Thread.current[:vs_after_write] = true # (until the save ends: create_or_update)
       result
+    end
+  end
+
+  # Prepended to ActiveRecord::AutosaveAssociation: the children a save
+  # stores with it (has_many / has_one autosave, nested attributes) carry
+  # what the user gave: checked as the user's, though Rails saves them in
+  # after_ callbacks. (Only the after_ callbacks' trust is lifted: code in
+  # VueScaffold.trusted_write, an import's trees, stays trusted.)
+  module Autosave
+    private
+
+    def save_collection_association(...) = vs_users_children { super }
+    def save_has_one_association(...) = vs_users_children { super }
+
+    def vs_users_children
+      return yield unless is_a?(VueScaffold::WriteGuard) && Thread.current[:vs_after_write]
+      begin
+        Thread.current[:vs_after_write] = false
+        yield
+      ensure
+        Thread.current[:vs_after_write] = true
+      end
     end
   end
 
@@ -96,13 +137,15 @@ module VueScaffold::WriteGuard
   end
 
   ActiveRecord::Persistence.prepend(Persistence)
+  ActiveRecord::AutosaveAssociation.prepend(Autosave)
   ActiveRecord::Transactions.prepend(Transactions)
   [ ActiveRecord::Associations::HasManyAssociation, ActiveRecord::Associations::HasOneAssociation,
     ActiveRecord::Associations::BelongsToAssociation ].each { |klass| klass.prepend(Dependency) }
 
   class << self
-    # Whether writes are checked now: during a request, outside trusted_write.
-    def active? = VueScaffold::RequestContext.active? && !Thread.current[:vs_trusted_write]
+    # Whether writes are checked now: during a request, outside trusted_write
+    # and a written record's after_ callbacks.
+    def active? = VueScaffold::RequestContext.active? && !Thread.current[:vs_trusted_write] && !Thread.current[:vs_after_write]
 
     # Runs a custom action's writes with its declared permission (see above);
     # model nil: records of any model (an import: 'deserialize').

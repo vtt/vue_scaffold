@@ -2,6 +2,8 @@ Rails.application.routes.draw do
   # an app's API, signed in with API tokens (VueScaffold::ApiAuthentication)
   get 'api/projects', to: 'api_projects#index'
   put 'api/projects/:id', to: 'api_projects#update'
+  put 'host/projects/:id', to: 'host_projects#rename'
+  put 'host/api/projects/:id', to: 'host_api_projects#update'
   # an app's own pages behind the sign-in pages (VueScaffold::Authentication)
   get 'home', to: 'pages#home'
   get 'secret', to: 'pages#secret'

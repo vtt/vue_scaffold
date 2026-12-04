@@ -66,6 +66,7 @@ module VueScaffold::ApiAuthentication
     # that user (VueScaffold::WriteGuard), in a controller with the platform's
     # request context or without one (ActionController::API).
     def vs_as_api_user(user)
+      @vs_api_user = user # (RequestContext: the request's user, not the session's)
       if VueScaffold::RequestContext.active?
         before = Thread.current[:current_user]
         begin

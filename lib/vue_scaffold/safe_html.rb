@@ -53,7 +53,8 @@ module VueScaffold::SafeHtml
       style = node['style'].split(';').reject { |d| d =~ /\A\s*margin[\w-]*\s*:.*-/i || d =~ /\d\s*(vw|vh|vmin|vmax)\b/i }.join(';')
       style.strip.empty? ? node.remove_attribute('style') : node['style'] = style
     end
-    fragment.to_html
+    html = fragment.to_html
+    html == Loofah.html5_fragment(value).to_html ? value : html # nothing removed: as typed (entities untouched)
   end
 
   class_methods do

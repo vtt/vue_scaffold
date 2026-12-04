@@ -120,9 +120,9 @@ module VueScaffold
       # action, a hook): everything it wrote is rolled back, and it is refused
       permission = @model.vs_action_permission("#{VueScaffold::Model.vs_action(@action)}_authorized_for?") if @model.respond_to?(:vs_action_permission)
       VueScaffold::WriteGuard.with_action_permission(@model, permission) do
-        # not joinable: an action's own `transaction do ... raise ActiveRecord::Rollback end`
-        # gets a savepoint and still undoes its writes
-        ActiveRecord::Base.transaction(requires_new: true, joinable: false) { send(method) }
+        # (joinable: after_commit callbacks wait for the real commit; an action
+        # that rolls back part of its work uses transaction(requires_new: true))
+        ActiveRecord::Base.transaction(requires_new: true) { send(method) }
       end
       @result || respond(@json, :ok)
     rescue VueScaffold::WriteRefused => e
