@@ -210,7 +210,7 @@ es:
     actions:
       create: Nuevo
       delete: Eliminar
-      list: Actualizar
+      list: Recargar
       show: Propiedades
       update: Editar
     batch:
@@ -243,7 +243,7 @@ es:
       restore: Restaurar
       search: Buscar
       show: Mostrar
-      update: Actualizar
+      update: Guardar
     errors:
       400_header: Solicitud incorrecta
       400_body: La solicitud no es válida.

@@ -210,7 +210,7 @@ ja:
     actions:
       create: 新規作成
       delete: 削除
-      list: 更新
+      list: 再読み込み
       show: プロパティ
       update: 編集
     batch:

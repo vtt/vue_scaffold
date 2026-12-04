@@ -210,7 +210,7 @@ de:
     actions:
       create: Neu
       delete: Löschen
-      list: Aktualisieren
+      list: Neu laden
       show: Eigenschaften
       update: Bearbeiten
     batch:
@@ -243,7 +243,7 @@ de:
       restore: Wiederherstellen
       search: Suchen
       show: Anzeigen
-      update: Aktualisieren
+      update: Speichern
     errors:
       400_header: Ungültige Anfrage
       400_body: Die Anfrage ist ungültig.
