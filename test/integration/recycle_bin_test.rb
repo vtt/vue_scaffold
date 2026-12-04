@@ -140,7 +140,9 @@ class RecycleBinTest < ScaffoldTestCase
     row = list['items'].find { |i| i['id'] == audit.id }
     assert_equal [ 2, 1, 7 ], [ row.dig('tasks', 'value'), row.dig('notes', 'value'), row.dig('permissions', 'value') ] # 7: the teams' grants on it
     assert_equal VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id).count, row.dig('audits', 'value')
-    shown = scaffold(:get, "/en/projects/#{audit.id}/recycle_show").body.dig('_panel_', 'components').to_h { |c| [ c['column'], c['value'] ] }
+    panel = scaffold(:get, "/en/projects/#{audit.id}/recycle_show").body['_panel_']
+    assert_equal [], panel['groups'] # as the record's Properties (the client's panel needs them)
+    shown = panel['components'].to_h { |c| [ c['column'], c['value'] ] }
     assert_equal 2, shown['tasks'] # (Project's show view has no notes)
     assert_includes scaffold(:get, '/en/tasks/recycle_list').body.dig('_scaffold_', 'config', 'list', 'columns').map(&:to_s), 'project' # the parent's name stays
   end

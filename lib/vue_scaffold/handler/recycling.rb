@@ -258,18 +258,17 @@ module VueScaffold
       def action_recycle_show
         @audit = recycled_audits('recycle').find_by(id: params['id'])
         return halt(:not_found) unless @audit
-        @record = @model.new(VueScaffold::Attachments.restore_attributes(@model, @audit.data['attributes']))
+        @record = recycle_record(@model, @audit) # (columns that no longer exist are ignored)
         if @model.recycle_show_authorized_for?(@user, @record)
           if @model.respond_to?(:authorized_query)
             # remove unauthorized columns
-            @config['show']['columns'].each do |col|
-              @config['show']['columns'].delete(col) unless @model.authorized_column_for?(@user, 'read', col)
-            end
+            @config['show']['columns'] = @config['show']['columns'].select { |col| @model.authorized_column_for?(@user, 'read', col) } # (deleting while iterating skipped columns)
             @config['show']['columns'].delete('permissions') unless @user.try(:admin?) || %w[VueScaffold::Group VueScaffold::User].include?(@model.name) # was `@model == Role`, an undefined constant
           end
           @config['show']['columns'] = recycle_columns(@config['show']['columns'])
           @status = I18n.t('scaffold.status.showing', label: @model.model_name.human.downcase)
-          @json['_panel_'] = { 'nesting': !!params['_id_'], id: @audit.id, components: get_recycle_show_components, label: "#{I18n.t('scaffold.actions.show')} (#{@model.model_name.human})" }
+          @json['_panel_'] = { 'nesting': !!params['_id_'], id: @audit.id, components: get_recycle_show_components, groups: @config['show']['groups'] || [], # (as the record's Properties: the panel needs groups)
+                               label: "#{I18n.t('scaffold.actions.show')} (#{@model.model_name.human})" }
           respond(@json, :ok)
         else
           halt(refusal_status)

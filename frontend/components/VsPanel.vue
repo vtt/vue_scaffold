@@ -81,8 +81,9 @@
       groups: function() {
         let groups = [];
         let columns_components = {};
-        for (let c of this.data.components) columns_components[c.column] = c;
-        for (let g of this.data.groups) {
+        const components = this.data.components || [];
+        for (let c of components) columns_components[c.column] = c;
+        for (let g of (this.data.groups || [])) { // (a panel without groups: one default group)
           g.components = [];
           for (let c of g.columns) {
             if (c in columns_components) g.components.push(columns_components[c]);
@@ -91,7 +92,7 @@
           groups.push(g);
         }
         let default_group = { components: [] };
-        for (let comp of this.data.components) if (comp.column in columns_components) default_group.components.push(comp);
+        for (let comp of components) if (comp.column in columns_components) default_group.components.push(comp);
         if (default_group.components.length > 0) groups.unshift(default_group);
         return groups;
       }

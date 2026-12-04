@@ -40,3 +40,10 @@ describe('VsPanel save', () => {
     expect(alert).toHaveBeenCalledWith('Not saved', 'It is still used by badges<br>project_id: Does not exist', 'is-danger')
   })
 })
+
+describe('VsPanel groups', () => {
+  it('a panel without groups shows its fields in one group (the recycle bin sent none, and the panel stayed empty)', () => {
+    const groups = VsPanel.computed.groups.call({ data: { components: [ { column: 'name', options: {} }, { column: 'budget', options: {} } ] } })
+    expect(groups.map((g) => g.components.map((c) => c.column))).toEqual([ [ 'name', 'budget' ] ])
+  })
+})
