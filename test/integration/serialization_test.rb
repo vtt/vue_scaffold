@@ -200,6 +200,27 @@ class SerializationTest < ScaffoldTestCase
     assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
   end
 
+  test 'the key shows to site admins only, also to users who may read and export Configurations' do
+    %w[read serialize].each { |name| data[:group].permissions.create!(name: name, item_type: 'VueScaffold::Configuration', permissible_self: true, permissible_descendants: true) }
+    bump(data.member)
+    key = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key')
+    sign_in(data.admin)
+    assert_equal 200, scaffold(:put, "/en/configurations/#{key.id}", { value: 'changed by an admin', lock_version: key.reload.lock_version }).status # (an audit entry)
+    as(data.member)
+    names = items(scaffold(:get, '/en/configurations', { _pagination_: { page: 1, size: 100 }.to_json })).map { |i| i.dig('name', 'value') }
+    assert_includes names, 'site_title'
+    assert_not_includes names, 'serialization_encryption_key'
+    assert_includes [ 403, 404 ], scaffold(:get, "/en/configurations/#{key.id}").status
+    assert_empty VueScaffold::Audit.authorized_query(data.member).where(item_type: 'VueScaffold::Configuration', item_id: key.id)
+    get '/en/configurations/serialize_all'
+    assert_response :ok
+    exported = unseal(JSON.parse(response.body))['records'].map { |r| r['name'] }
+    assert_includes exported, 'site_title'
+    assert_not_includes exported, 'serialization_encryption_key'
+    as(data.admin)
+    assert_equal 200, scaffold(:get, "/en/configurations/#{key.id}").status
+  end
+
   test 'at startup a key is made when none is set' do
     VueScaffold::Configuration.unscoped.where(name: 'serialization_encryption_key').update_all(value: '')
     Rails.cache.delete('configurations/serialization_encryption_key')

@@ -31,6 +31,11 @@ module VueScaffold::Models::Configuration
   }.freeze
   DESCRIPTIONS = SETTINGS.transform_values { |s| s[:description].to_s }.freeze
 
+  # Settings only site admins see (whoever else may read Configurations
+  # doesn't get these rows, their audit trail, notes or exports): the key
+  # exports are encrypted with, which decrypts them on any site that has it.
+  ADMIN_ONLY_SETTINGS = %w[serialization_encryption_key].freeze
+
   # A setting's description as people read it: a translation key
   # (configuration.descriptions.<name>, what the gem stores for its own
   # settings) in the current language; none: the translation of the
@@ -183,6 +188,20 @@ module VueScaffold::Models::Configuration
       query = query.offset(offset) if offset
       query = query.limit(count) if count
       query.pluck(:id, :name)
+    end
+
+    # as the permissions allow, without the settings for site admins only
+    def authorized_query(user, permission = 'read', options = {})
+      query = super
+      return query if VueScaffold.admin_user?(user) || VueScaffold.denied_query?(query)
+      query.where.not(name: VueScaffold::Models::Configuration::ADMIN_ONLY_SETTINGS)
+    end
+
+    # deleted settings: the same (the recycle bin, the trail of deleted rows)
+    def recycle_scope(user, audits, permission = 'recycle')
+      audits = super
+      return audits if VueScaffold.admin_user?(user) || VueScaffold.denied_query?(audits)
+      audits.where("COALESCE(audits.data -> 'attributes' ->> 'name', '') NOT IN (?)", VueScaffold::Models::Configuration::ADMIN_ONLY_SETTINGS)
     end
 
     def clear_cache_authorized_for?(user, record = nil, options = {})
