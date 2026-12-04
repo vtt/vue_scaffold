@@ -446,18 +446,14 @@ may not import, or a constraint. Imported records get audit entries as usual.
   parent it lands under).
 - Admins may do everything.
 
-**Encryption.** Every export encrypts its records (AES-256-GCM); the model
-name and version stay readable. The key is derived from the app's
-`secret_key_base`, the `serialization_encryption_key` setting and a salt
-per file. The setting shows on the Configurations screen to whoever may
-read it, but `secret_key_base` stays on the server (credentials or the
-environment), so the setting alone decrypts nothing. When the setting is
-empty the gem fills it with a random key (`SecureRandom.hex(32)`) at
-startup, without an audit entry. Imports take encrypted files only: a file
-can't be read for its secrets, nor changed or written by hand (say, to put
-a note under someone else's name). To move data between two apps, both need
-the same `secret_key_base` and the same setting. Changing either makes
-earlier exports unreadable.
+**Encryption.** Every export encrypts its records (AES-256-GCM, with a key
+derived from the `serialization_encryption_key` setting and a salt per
+file); the model name and version stay readable. When the setting is empty
+the gem fills it with a random key (`SecureRandom.hex(32)`) at startup,
+without an audit entry. Imports take encrypted files only, with the same
+key: a file can't be read for its secrets, nor changed or written by hand
+(say, to put a note under someone else's name). To move data between two
+databases, give both the same key on their Configurations screens.
 
 **The format** (version 3) is one readable JSON document; gzipped files are
 accepted on import:

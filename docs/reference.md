@@ -85,7 +85,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
-| `serialization_encryption_key` | with the app's `secret_key_base`, the key every export is encrypted with (a random one is made at startup when empty); an import needs both as they were at export (see Export and import) |
+| `serialization_encryption_key` | the key every export is encrypted with (a random one is made at startup when empty); an import needs the key the file was exported with (see Export and import) |
 
 ---
 

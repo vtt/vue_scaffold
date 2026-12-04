@@ -200,27 +200,6 @@ class SerializationTest < ScaffoldTestCase
     assert_match(/decrypt/, import('/en/projects/deserialize', document)['_message_']['text'])
   end
 
-  test "the setting alone decrypts nothing: the key also comes from the server's secret_key_base" do
-    sign_in(data.admin)
-    document = export_file("/en/projects/#{project.id}/serialize")
-    setting = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').value # what a reader of Configurations sees
-    from_setting = ->(password) do
-      secret = ActiveSupport::KeyGenerator.new(password, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(document['salt'], 32)
-      ActiveSupport::MessageEncryptor.new(secret, cipher: 'aes-256-gcm').decrypt_and_verify(document['records'])
-    end
-    assert_raises(ActiveSupport::MessageEncryptor::InvalidMessage) { from_setting.call(setting) }
-    app = Rails.application.singleton_class
-    app.alias_method :real_secret_key_base, :secret_key_base
-    app.define_method(:secret_key_base) { 'another-app' }                   # the setting, under another secret_key_base
-    begin
-      assert_raises(ActiveSupport::MessageEncryptor::InvalidMessage) { VueScaffold::Serialization.encryptor(setting, document['salt']).decrypt_and_verify(document['records']) }
-    ensure
-      app.alias_method :secret_key_base, :real_secret_key_base
-      app.remove_method :real_secret_key_base
-    end
-    assert_equal project.id, unseal(document)['records'].first['id']          # this app: yes
-  end
-
   test 'at startup a key is made when none is set' do
     VueScaffold::Configuration.unscoped.where(name: 'serialization_encryption_key').update_all(value: '')
     Rails.cache.delete('configurations/serialization_encryption_key')

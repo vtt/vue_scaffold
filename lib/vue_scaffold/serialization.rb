@@ -29,10 +29,9 @@ require 'zlib'
 #   outside the permission framework (VueScaffold::NON_PERMISSIBLES: users,
 #   groups, memberships, permissions, notes, ...) are exported by site
 #   admins only, also as a record's children.
-# - "records" is always encrypted (AES-256-GCM; the key derived with PBKDF2
-#   from the app's secret_key_base, the configuration setting
-#   serialization_encryption_key and a per-file salt; the rest stays
-#   readable). An empty key is replaced by a
+# - "records" is always encrypted with the configuration setting
+#   serialization_encryption_key (AES-256-GCM, key derived with PBKDF2 and a
+#   per-file salt; the rest stays readable). An empty key is replaced by a
 #   random one (at startup, or the first export). Imports take encrypted
 #   files only: a file can't be read for its secrets (password digests,
 #   tokens) or forged (notes' authors, ids) without the key.
@@ -97,13 +96,8 @@ module VueScaffold::Serialization
     VueScaffold::Configuration.unscoped.where(name: KEY_SETTING).pick(:value).to_s
   end
 
-  # The file's cipher: its key derived (PBKDF2) from the app's
-  # secret_key_base, the setting and the file's salt. The setting shows on
-  # the Configurations screen to whoever may read it; secret_key_base stays
-  # on the server, so the setting alone decrypts nothing.
   def encryptor(key, salt)
-    secret = ActiveSupport::KeyGenerator.new(Rails.application.secret_key_base.to_s, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256)
-                                         .generate_key("vue_scaffold/serialization/#{key}/#{salt}", 32)
+    secret = ActiveSupport::KeyGenerator.new(key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt, 32)
     ActiveSupport::MessageEncryptor.new(secret, cipher: 'aes-256-gcm')
   end
 
