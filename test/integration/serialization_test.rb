@@ -27,7 +27,7 @@ class SerializationTest < ScaffoldTestCase
   test 'export: a record with everything below it' do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
-    assert_equal [ 'vue_scaffold', 4, 'Project', 1, true ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
+    assert_equal [ 'vue_scaffold', 1, 'Project', 1, true ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
     record = document['records'].first
     assert_equal [ project.id, 'Apollo' ], record.values_at('id', 'name')
     assert_not record.key?('lock_version')
@@ -443,7 +443,7 @@ class SerializationTest < ScaffoldTestCase
 
   test 'a file for another model, or not an export, is refused' do
     sign_in(data.admin)
-    assert_match(/another kind/, import('/en/projects/deserialize', { format: 'vue_scaffold', version: 3, model: 'Task', records: [] })['_message_']['text'])
+    assert_match(/another kind/, import('/en/projects/deserialize', { format: 'vue_scaffold', version: 1, model: 'Task', records: [] })['_message_']['text'])
     assert_match(/Not an export/, import('/en/projects/deserialize', 'hello')['_message_']['text'])
   end
 end

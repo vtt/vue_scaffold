@@ -17,7 +17,7 @@ module VueScaffold::Serializable
   end
 
   class_methods do
-    # The export file (VueScaffold::Serialization, format 4) of the records
+    # The export file (VueScaffold::Serialization) of the records
     # of `scope` (default: all) that `user` may serialize, as text; for a
     # large export, stream it with Serialization::Exporter#each_line.
     def serialization_export(user:, scope: nil)

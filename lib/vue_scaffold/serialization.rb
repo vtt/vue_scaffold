@@ -1,13 +1,13 @@
 require 'zlib'
 
-# Backup and restore of records with everything below them (format version 4), for
+# Backup and restore of records with everything below them (format version 1), for
 # moving data between databases. Driven by the built-in actions Export
 # (permission "serialize") and Import (permission "deserialize"); see
 # VueScaffold::Serializable for the model API.
 #
 # A file is lines, read and written one at a time, whatever its size:
 #
-#   {"format":"vue_scaffold","version":4,"model":"Project","file":"<id>","salt":"...","check":"...",
+#   {"format":"vue_scaffold","version":1,"model":"Project","file":"<id>","salt":"...","check":"...",
 #    "exported_at":"...","exported_by":"admin","encrypted":true,"compression":"deflate"}
 #   <chunk 0>   { "schema": { "Project": { "columns": [...], "associations": [...] }, "Task": {...} } }
 #   <chunk 1>   { "records": [ ...up to CHUNK_SIZE records... ] }
@@ -58,7 +58,7 @@ require 'zlib'
 #   chunk at a time.
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
-  VERSION = 4
+  VERSION = 1
   CHUNK_SIZE = 1000 # records per chunk
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
   SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze

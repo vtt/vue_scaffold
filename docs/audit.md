@@ -511,7 +511,7 @@ restart stops it, and the whole import rolls back). An app with its own job
 workers sets `nil` to use its adapter (Solid Queue, Sidekiq, ...); its
 workers must then reach the gem's file cache directory, where uploads wait.
 
-**The format** (version 4, `.vsdump`) is lines: a readable header, then
+**The format** (version 1, `.vsdump`) is lines: a readable header, then
 chunks, each deflated, encrypted and signed with the file's id and its
 number. The header names the screen it came from (`model`), a random id
 for the export (`file`, signed into every chunk), the `salt` that gives the
@@ -522,7 +522,7 @@ doesn't match"); a missing end, that it's incomplete. Gzipped files are
 accepted on import.
 
 ```
-{"format":"vue_scaffold","version":4,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","encrypted":true,"compression":"deflate"}
+{"format":"vue_scaffold","version":1,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","encrypted":true,"compression":"deflate"}
 <chunk 0: the schema: every model of the tree with its columns and associations>
 <chunk 1: up to 1,000 records>
 …

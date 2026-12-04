@@ -58,10 +58,10 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
   # permissions changed in the database: the user's cached rules are stale
   def bump(user) = VueScaffold::User.where(id: user.id).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
 
-  # Export files (format 4: a header line, then encrypted chunks) as a
+  # Export files (a header line, then encrypted chunks) as a
   # document to read and change in tests: the header's fields, 'schema', and
   # 'records' as a tree again (each record with its '_model' and its
-  # '_children_' by association), as format 3 had them; seal writes such a
+  # '_children_' by association); seal writes such a
   # document back as a file (the schema taken from the records it holds).
   # Uploads a file to an import action; an import queued (the background
   # job) is run, and its result, sent to the user's socket, returned as the
