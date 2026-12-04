@@ -348,11 +348,15 @@ every record of the model, not the other way round.
 ### Every write is checked
 
 The rules above apply to **every record a request writes**, not only through
-the scaffold's forms. Before a scaffolded record is saved or deleted by a
-form, a batch, a custom action or a column hook, the gem checks it for the
-person signed in. What that record's own callbacks write in turn (an
-`after_create` making its group, dependent records, autosaved associations)
-is the system's, and isn't checked again:
+the scaffold's forms. Whatever saves or deletes a scaffolded record (a form,
+a batch, a custom action, a column hook, a `before_` or around callback),
+the gem checks it for the person signed in, right before the row is
+written, so what `before_` callbacks changed is checked too. Once the row is
+written, its `after_` callbacks (`after_create`, `after_update`,
+`after_save`, `after_destroy`, `after_commit`) are the system's: what they
+write (an `after_create` making the record's group, a counter) isn't
+checked. The records a delete takes with it (`dependent: :destroy`) go with
+it:
 
 | Write | Allowed when the user |
 | --- | --- |
@@ -370,9 +374,10 @@ and signed: see Export and import in audit.md). Site admins
 are not restricted. Code outside requests (the console, jobs, seeds, rake
 tasks) is not checked.
 
-So callbacks need nothing special. Code in an action that writes, outside a
-record's callbacks, something no user makes (a counter, a sync timestamp)
-goes inside `VueScaffold.trusted_write`:
+So `after_` callbacks need nothing special. Code that writes, before a row
+or in an action, something no user makes (a counter, a sync timestamp, a
+group an action sets up after checking the user) goes inside
+`VueScaffold.trusted_write`, or into an `after_` callback:
 
 ```ruby
 def action_publish

@@ -95,6 +95,41 @@ class WriteGuardTest < ScaffoldTestCase
     Thread.current[:guard_test_row] = nil
   end
 
+  test "before_ and around callbacks write as the user; after_ callbacks as the system" do
+    target = data[:other_task].id
+    Thread.current[:guard_test_target] = target
+    hijack = -> { Task.unscoped.find(Thread.current[:guard_test_target]).update!(name: 'Hijacked') }
+    Task.define_method(:guard_test_hijack) { hijack.call if name == Thread.current[:guard_test_trigger] }
+    elsewhere = data[:other_project].id
+    Task.define_method(:guard_test_move) { self.project_id = elsewhere if name == 'Move me' }
+    Task.define_method(:guard_test_around) { |&block| hijack.call if name == 'Around'; block.call }
+    Task.before_save :guard_test_hijack
+    Task.before_save :guard_test_move
+    Task.around_save :guard_test_around
+    Task.after_save :guard_test_hijack
+    as_member do
+      Thread.current[:guard_test_trigger] = 'Before'
+      assert_raises(VueScaffold::WriteRefused) { Task.create!(project: data[:project], name: 'Before') }  # before_save's write: the user's
+      assert_raises(VueScaffold::WriteRefused) { Task.create!(project: data[:project], name: 'Move me') } # what a before_ callback changed: checked
+      assert_raises(VueScaffold::WriteRefused) { Task.create!(project: data[:project], name: 'Around') }  # around_save: the user's
+    end
+    assert_equal 'Orbit', Task.find(target).name
+    Thread.current[:guard_test_trigger] = nil
+    Task.skip_callback(:save, :before, :guard_test_hijack)
+    Task.define_method(:guard_test_hijack) { hijack.call if name == 'After' }
+    Task.after_save :guard_test_hijack
+    as_member { assert Task.create!(project: data[:project], name: 'After') }                            # after_save's write: the system's
+    assert_equal 'Hijacked', Task.find(target).name
+    as_member { assert_raises(VueScaffold::WriteRefused) { Task.find(target).update!(name: 'Mine') } }  # and the trust ended with that save
+  ensure
+    Task.skip_callback(:save, :before, :guard_test_hijack, raise: false)
+    Task.skip_callback(:save, :before, :guard_test_move, raise: false)
+    Task.skip_callback(:save, :around, :guard_test_around, raise: false)
+    Task.skip_callback(:save, :after, :guard_test_hijack, raise: false)
+    %i[guard_test_hijack guard_test_move guard_test_around].each { |m| Task.send(:remove_method, m) if Task.method_defined?(m) }
+    Thread.current[:guard_test_target] = Thread.current[:guard_test_trigger] = nil
+  end
+
   test "what a record's callbacks write is the system's: a new language makes its translators' group" do
     %w[read create].each { |n| data[:group].permissions.create!(name: n, item_type: 'VueScaffold::Language', permissible_self: true, permissible_descendants: true) }
     bump(data.member)

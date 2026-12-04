@@ -1,8 +1,12 @@
 # Every record a request or socket command writes is authorized for the
 # person signed in, whatever code writes it (an action, a column hook, a
-# custom action). What that record's own callbacks write in turn (an
-# after_create making its group, dependent records, autosaved associations)
-# is the system's: not checked again. Before the record is written:
+# custom action, a before_ or around callback). The check comes last, right
+# before the row is written, so what before_ callbacks changed is checked
+# too. Once the row is written, its after_ callbacks (after_create,
+# after_update, after_save, after_destroy, after_commit) are the system's:
+# what they write (a new language's group, a counter) isn't checked. The
+# records a delete takes with it (dependent: :destroy) go with it. Before
+# the record is written:
 #
 # - create: the user may create this record where it is placed, and may
 #   write each column it sets
@@ -33,20 +37,68 @@ module VueScaffold::WriteGuard
   # Columns the database or Rails maintain themselves.
   MAINTAINED = %w[created_at updated_at lock_version].freeze
 
+  # checked before its before_destroy callbacks; after the row is gone, the
+  # system's (VueScaffold::WriteGuard::Persistence#destroy_row)
   def destroy
+    trusted = Thread.current[:vs_trusted_write]
     VueScaffold::WriteGuard.check!(self, 'delete')
-    VueScaffold.trusted_write { super }
+    super
+  ensure
+    Thread.current[:vs_trusted_write] = trusted
   end
 
   private
 
-  # (save, save!, create, update: before the save callbacks, which then run
-  # as the system's)
+  # (save, save!, create, update) the system's trust that the row's write
+  # gives its after_ callbacks ends with the save
   def create_or_update(...)
-    return super unless VueScaffold::WriteGuard.active?
-    VueScaffold::WriteGuard.check!(self, new_record? ? 'create' : 'update')
-    VueScaffold.trusted_write { super }
+    trusted = Thread.current[:vs_trusted_write]
+    super
+  ensure
+    Thread.current[:vs_trusted_write] = trusted
   end
+
+  # Prepended to ActiveRecord::Persistence: runs right before the row is
+  # written (after every before_ callback and the start of around ones),
+  # then gives the after_ callbacks to the system.
+  module Persistence
+    private
+
+    def _create_record(...) = vs_guarded_write('create') { super }
+    def _update_record(...) = vs_guarded_write('update') { super }
+
+    def destroy_row
+      result = super
+      Thread.current[:vs_trusted_write] = true if is_a?(VueScaffold::WriteGuard) && VueScaffold::WriteGuard.active?
+      result
+    end
+
+    def vs_guarded_write(permission)
+      return yield unless is_a?(VueScaffold::WriteGuard) && VueScaffold::WriteGuard.active?
+      VueScaffold::WriteGuard.check!(self, permission)
+      result = yield
+      Thread.current[:vs_trusted_write] = true # (until the save ends: create_or_update)
+      result
+    end
+  end
+
+  # Prepended to ActiveRecord::Transactions: after_commit / after_rollback
+  # callbacks of a guarded record are the system's.
+  module Transactions
+    def committed!(...) = is_a?(VueScaffold::WriteGuard) ? VueScaffold.trusted_write { super } : super
+    def rolledback!(...) = is_a?(VueScaffold::WriteGuard) ? VueScaffold.trusted_write { super } : super
+  end
+
+  # Prepended to the associations: what a delete takes with it (dependent:
+  # :destroy, :delete_all, :nullify) goes with the authorized record.
+  module Dependency
+    def handle_dependency = owner.is_a?(VueScaffold::WriteGuard) ? VueScaffold.trusted_write { super } : super
+  end
+
+  ActiveRecord::Persistence.prepend(Persistence)
+  ActiveRecord::Transactions.prepend(Transactions)
+  [ ActiveRecord::Associations::HasManyAssociation, ActiveRecord::Associations::HasOneAssociation,
+    ActiveRecord::Associations::BelongsToAssociation ].each { |klass| klass.prepend(Dependency) }
 
   class << self
     # Whether writes are checked now: during a request, outside trusted_write.
