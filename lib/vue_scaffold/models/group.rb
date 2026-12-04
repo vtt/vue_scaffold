@@ -55,9 +55,28 @@ module VueScaffold::Models::Group
         ids.empty? ? self.none : self.unscoped.where(id: ids)
       when 'read'
         self.unscoped.where("groups.id IN (with recursive nested_groups(id) as (select id from admin.groups where enabled = true and id IN (select group_id from admin.memberships where enabled = true and user_id = '#{user.id}') UNION select groups.id from nested_groups, admin.groups groups where groups.parent_id = nested_groups.id) select id from nested_groups)")
+      when 'recycle', 'recover', 'expunge'
+        # group admins: the deleted groups that were below theirs (recycle_scope, per record)
+        user.administered_group_ids.count > 0 ? self.unscoped : self.none
       else
         self.none
       end
+    end
+
+    # ids of group `id` and the groups above it (read live)
+    def ancestor_and_self_ids(id)
+      return [] if id.blank?
+      VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))
+    end
+
+    # Group admins see, recover and expunge the deleted groups that were
+    # below the groups they administer (as they deleted them).
+    def recycle_scope(user, audits, permission = 'recycle')
+      user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
+      return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
+      return audits if user.admin?
+      return audits.none if user.immutable
+      audits.where("(audits.data -> 'attributes' ->> 'parent_id') IN (?)", user.administered_group_ids(true).map(&:to_s).presence || [ '' ])
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
@@ -120,12 +139,15 @@ module VueScaffold::Models::Group
       self.persisted? && user.subordinate_group_ids.include?(self.id) && user.administered_group_ids(true).include?(self.parent_id)
     when 'delete'
       self.persisted? && user.subordinate_group_ids.include?(self.id)
+    when 'recycle', 'recover', 'expunge'
+      # a deleted group that was below the administered ones (a group of a
+      # subtree being recovered: below them again, read live)
+      user.role_over_group?(self.parent_id, VueScaffold::Membership::ADMIN)
     else
       false
     end
   end
 
-  # ids of this group and the groups above it
   # The site-wide permissions (dashboard, help: VueScaffold::Permission::
   # SITE_WIDE), for a group made by code (a language's translators, an
   # app's per-record groups): its members get the dashboard and the help
@@ -149,10 +171,8 @@ module VueScaffold::Models::Group
     end
   end
 
-  def ancestor_and_self_ids(id = self.id)
-    return [] if id.blank?
-    VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))
-  end
+  # ids of this group and the groups above it
+  def ancestor_and_self_ids(id = self.id) = self.class.ancestor_and_self_ids(id)
 
   def nested_groups
     return self.none unless self.persisted?

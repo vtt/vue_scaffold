@@ -79,12 +79,15 @@ module VueScaffold::Models::Membership
       end
     end
 
-    # managers see deleted memberships of the groups they manage
+    # managers see deleted memberships of the groups they manage, except
+    # those of immutable users (which they never see)
     def recycle_scope(user, audits, permission = 'recycle')
       user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
       return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
       return audits if user.admin?
+      return audits.none if user.immutable
       audits.where("(audits.data -> 'attributes' ->> 'group_id') IN (?)", user.managing_group_ids(true).map(&:to_s).presence || [ '' ])
+            .where("(audits.data -> 'attributes' ->> 'user_id') NOT IN (SELECT CAST(id AS text) FROM #{VueScaffold::User.quoted_table_name} WHERE immutable = true)")
     end
 
     def recycle_recover_callback(ids = [])
@@ -154,21 +157,33 @@ module VueScaffold::Models::Membership
     return true if user.admin?
     return false if user.immutable
     case permission.to_s
-    when 'create', 'recover'
-      # operator cannot create/recover memberships of admin user and immutable user
+    when 'create'
+      # operator cannot create memberships of admin user and immutable user
       return false if self.user.try(:admin) || self.user.try(:immutable)
-      # operator cannot create/recover invalid memberships
+      # operator cannot create invalid memberships
       return false unless self.valid?
-      # operator cannot create/recover membership that is already persisted
+      # operator cannot create membership that is already persisted
       return false if self.persisted?
-      # operator cannot create/recover membership unless in one of their groups, with a role they may give
+      # operator cannot create membership unless in one of their groups, with a role they may give
       return false unless user.managing_group_ids(true).include?(self.group_id)
       return false unless VueScaffold::Membership.assignable_roles(user, self.group_id).include?(self.role.to_i)
       return true
-    when 'read', 'recycle'
-      # operator cannot read/recycle memberships of immutable users
+    when 'recover'
+      # as creating it, read live: a membership of a group subtree being
+      # recovered is back in the database, in groups recovered with it
+      return false if self.user.try(:admin) || self.user.try(:immutable)
+      return false unless self.valid?
+      return false unless user.role_over_group?(self.group_id, MANAGER)
+      return false if self.role.to_i >= ADMIN && !user.role_over_group?(self.group_id, ADMIN)
+      return true
+    when 'recycle'
+      # managers: deleted memberships of their groups, never immutable users'
       return false if self.user.try(:immutable)
-      # operator with group manging role can read/recycle memberships of all other users
+      return user.managing_group_ids(true).include?(self.group_id)
+    when 'read'
+      # operator cannot read memberships of immutable users
+      return false if self.user.try(:immutable)
+      # operator with group manging role can read memberships of all other users
       return true if user.managing_group_ids.count > 0
       # operator can read memberships belong to same group scopes
       return true if user.group_ids(true).include?(self.group_id)

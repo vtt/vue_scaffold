@@ -291,7 +291,10 @@ Group **managers** manage the memberships of their groups and every subgroup:
 - change or remove memberships, except those of group admins;
 - move a membership only between groups they manage;
 - edit the users of those groups (reset a password, change an email, ...),
-  except site admins and anyone who is a group admin in any group.
+  except site admins and anyone who is a group admin in any group;
+- see the deleted memberships of those groups in the recycle bin (never
+  immutable users'), recover them as they could add them, and expunge them
+  as they could remove them.
 
 Group **admins** can do all of that, give any role (admin included), and also:
 
@@ -300,7 +303,12 @@ Group **admins** can do all of that, give any role (admin included), and also:
 - grant those child groups permissions, never more than the parent group
   holds;
 - edit and delete users who belong to no group, and recover users from the
-  recycle bin.
+  recycle bin;
+- see, recover and expunge in the recycle bin the deleted groups that were
+  below theirs, and the deleted permissions of those groups. Recovering a
+  group brings back its subtree only when everything in it (memberships,
+  permissions) is theirs to recover; a permission comes back only when the
+  parent group still covers it.
 
 Editing a user means being able to sign in as them (a password reset), so a
 group manager or admin edits a user only when they cover all of that user's

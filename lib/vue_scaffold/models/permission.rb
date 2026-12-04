@@ -49,9 +49,22 @@ module VueScaffold::Models::Permission
         # group admins grant permissions to the groups below the ones they administer
         ids = user.subordinate_group_ids
         ids.empty? ? self.none : self.unscoped.where(group_id: ids)
+      when 'recycle', 'recover', 'expunge'
+        # group admins: the deleted permissions of the groups below theirs (recycle_scope, per record)
+        user.administered_group_ids.count > 0 ? self.unscoped : self.none
       else
         self.none
       end
+    end
+
+    # Group admins see, recover and expunge the deleted permissions of the
+    # groups below the groups they administer (as they deleted them).
+    def recycle_scope(user, audits, permission = 'recycle')
+      user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
+      return audits.none unless user.is_a?(VueScaffold::User) && user.enabled
+      return audits if user.admin?
+      return audits.none if user.immutable
+      audits.where("(audits.data -> 'attributes' ->> 'group_id') IN (?)", user.subordinate_group_ids.map(&:to_s).presence || [ '' ])
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
@@ -154,6 +167,13 @@ module VueScaffold::Models::Permission
       groups = user.subordinate_group_ids
       return false if permission.to_s == 'create' && self.persisted?
       groups.include?(self.group_id) && (!self.persisted? || groups.include?(self.group_id_in_database))
+    when 'recycle', 'expunge'
+      below_administered?(user)
+    when 'recover'
+      # as granting it: no more than the parent group holds now (recovering
+      # skips the validations). A group of a subtree being recovered is
+      # below them again (read live).
+      below_administered?(user) && (!self.enabled || VueScaffold::Delegation.covered?(self, VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)))
     else
       false
     end
@@ -193,6 +213,12 @@ module VueScaffold::Models::Permission
   end
 
   private
+
+  # whether its group is below a group the user administers (read live)
+  def below_administered?(user)
+    parent_id = VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)
+    user.role_over_group?(parent_id, VueScaffold::Membership::ADMIN)
+  end
 
   def covered_by_parent_group
     parent_id = VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)

@@ -324,6 +324,14 @@ module VueScaffold::Models::User
   # returns ids of the groups below the groups the user administers
   # (children at any depth): the groups a group admin may edit and grant
   # permissions to
+  # Whether group `group_id` is, or is below, a group where the user's role is
+  # at least `role`. Read live, not from the cached lists: groups recovered
+  # in the current transaction count (the recycle bin brings back subtrees).
+  def role_over_group?(group_id, role)
+    return false if group_id.blank?
+    (VueScaffold::Group.ancestor_and_self_ids(group_id) & role_group_ids(role)).any?
+  end
+
   def subordinate_group_ids
     VueScaffold.cache_fetch('subordinate_group_ids', self.authorization_cache_key) do
       administered = self.administered_group_ids(true)
