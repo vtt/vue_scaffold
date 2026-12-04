@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying permissions 1-2 of 23",
+  "status_text": "Displaying permissions 1-2 of 24",
   "body": {
     "_scaffold_": {
       "config": {
@@ -481,7 +481,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 23,
+        "total": 24,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

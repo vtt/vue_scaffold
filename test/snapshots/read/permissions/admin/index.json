@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying permissions 1-23 of 23",
+  "status_text": "Displaying permissions 1-24 of 24",
   "body": {
     "_scaffold_": {
       "config": {
@@ -1458,6 +1458,85 @@
           },
           "name": {
             "style": null,
+            "value": "comment"
+          },
+          "item_type": {
+            "style": null,
+            "value": "VueScaffold::Language"
+          },
+          "_routes_": {
+            "item": "/en/languages"
+          },
+          "item": {
+            "style": null,
+            "value": "en : English",
+            "id": "<uuid:21>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / comment",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:22>",
+          "group": {
+            "style": null,
+            "value": "Translation: English",
+            "id": "<uuid:20>",
+            "link": true
+          },
+          "name": {
+            "style": null,
             "value": "create"
           },
           "item_type": {
@@ -1528,7 +1607,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:22>",
+          "id": "<uuid:23>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1604,7 +1683,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:24>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1683,7 +1762,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:24>",
+          "id": "<uuid:25>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1762,7 +1841,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:26>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1838,7 +1917,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:26>",
+          "id": "<uuid:27>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1917,7 +1996,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:27>",
+          "id": "<uuid:28>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1996,7 +2075,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:28>",
+          "id": "<uuid:29>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -2075,7 +2154,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:29>",
+          "id": "<uuid:30>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -2158,7 +2237,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 23,
+        "total": 24,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

@@ -137,6 +137,18 @@ module VueScaffold::Models::Group
     end
   end
 
+  # The "comment" permission on a record (or a whole model: no record) and
+  # what is below it, for a group made by code: on a model with permissions,
+  # comments need it, reading them included. One it has already stays.
+  #   group.grant_comment_permission!(Email::Domain, domain)
+  #   group.grant_comment_permission!(Email::Domain)     # every domain
+  def grant_comment_permission!(model, record = nil)
+    VueScaffold::Permission.find_or_create_by!(group_id: id, item_type: model.to_s, item_id: record&.id, name: 'comment') do |permission|
+      permission.permissible_self = true
+      permission.permissible_descendants = true
+    end
+  end
+
   def ancestor_and_self_ids(id = self.id)
     return [] if id.blank?
     VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))

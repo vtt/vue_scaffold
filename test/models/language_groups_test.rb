@@ -14,8 +14,10 @@ class LanguageGroupsTest < ActiveSupport::TestCase
     group = VueScaffold::Group.find_by!(name: 'Translation: French')
     assert_equal admins.id, group.parent_id
     assert_equal %w[dashboard help], site(group)
-    assert_equal %w[create delete expunge read recover recycle update], group.permissions.where(item_type: 'VueScaffold::Language', item_id: french.id).pluck(:name).sort
+    assert_equal %w[comment create delete expunge read recover recycle update], group.permissions.where(item_type: 'VueScaffold::Language', item_id: french.id).pluck(:name).sort
+    assert_equal [ true, true ], group.permissions.find_by!(name: 'comment').values_at(:permissible_self, :permissible_descendants) # its translations too
     assert_equal %w[dashboard help], site(admins) # (a child never holds more than its parent)
+    assert admins.permissions.exists?(name: 'comment', item_type: 'VueScaffold::Language', item_id: nil)
     assert_empty VueScaffold::Delegation.uncovered.select { |g, _| g == group.name }
   end
 
