@@ -428,13 +428,29 @@ module VueScaffold::Serialization
     end
 
     # the next chunk, opened (nil at the end of the file)
+    # A chunk that fails to open: the first (the schema), most likely
+    # another key; a later one (the key opened the first), a file changed or
+    # damaged since it was exported.
     def next_chunk(lines)
       line = lines.next
-      payload = VueScaffold::Serialization.open_chunk(@key, @file_id, @index, line)
+      payload = begin
+        VueScaffold::Serialization.open_chunk(@key, @file_id, @index, line)
+      rescue Error
+        raise Error, I18n.t('serialization.tampered', part: @index + 1) unless @index.zero? && !reordered?(line)
+        raise
+      end
       @index += 1
       payload
     rescue StopIteration
       nil
+    end
+
+    # a first chunk that opens as the second: the key is right, the file reordered
+    def reordered?(line)
+      VueScaffold::Serialization.open_chunk(@key, @file_id, 1, line)
+      true
+    rescue Error
+      false
     end
 
     def restore(lines)
@@ -444,8 +460,8 @@ module VueScaffold::Serialization
         raise Error, I18n.t('serialization.truncated') unless payload.is_a?(Hash) # no end: cut short
         if payload.key?('end')
           ending = payload['end']
-          raise Error, I18n.t('serialization.truncated') unless ending.is_a?(Hash) && ending['records'] == records && ending['chunks'] == @index - 2
-          raise Error, I18n.t('serialization.truncated') unless next_chunk(lines).nil? # (nothing after the end)
+          raise Error, I18n.t('serialization.tampered', part: @index) unless ending.is_a?(Hash) && ending['records'] == records && ending['chunks'] == @index - 2
+          raise Error, I18n.t('serialization.tampered', part: @index + 1) unless next_chunk(lines).nil? # (nothing after the end)
           break
         end
         Array(payload['records']).each { |entry| import_entry(entry); records += 1 }

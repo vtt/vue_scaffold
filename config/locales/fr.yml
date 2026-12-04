@@ -524,7 +524,8 @@ fr:
     model_mismatch: Ce fichier contient des enregistrements d'un autre type que %{model}
     nothing_changed: L'import s'est arrêté sur ce problème ; rien n'a été importé, la base de données est inchangée.
     import_started: "Import lancé : sa progression s'affiche en bas de la page"
-    truncated: "Le fichier se termine avant sa dernière partie : il est tronqué, rien n'a été importé"
+    truncated: "Le fichier est incomplet : il se termine avant sa dernière partie (tronqué lors d'une copie ou d'un téléchargement), donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie complète"
+    tampered: "Ce fichier a été modifié ou endommagé depuis l'export (la partie %{part} ne correspond pas) : ce n'est plus l'export d'origine, donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie intacte"
     upload_gone: "Le fichier envoyé n'est plus sur le serveur (expiré) : choisissez-le à nouveau"
     association: "association"
     schema_added: "Nouvelles depuis l'export : les enregistrements existants gardent leur valeur, les nouveaux reçoivent la valeur par défaut"

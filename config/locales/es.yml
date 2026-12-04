@@ -524,7 +524,8 @@ es:
     model_mismatch: Este archivo contiene registros de un tipo distinto de %{model}
     nothing_changed: La importación se detuvo en este problema; no se importó nada y la base de datos no ha cambiado.
     import_started: "Importación iniciada: su progreso aparece al pie de la página"
-    truncated: "El archivo termina antes de su última parte: está cortado, no se importó nada"
+    truncated: "El archivo está incompleto: termina antes de su última parte (cortado al copiarlo o descargarlo), así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia completa"
+    tampered: "Este archivo se modificó o dañó después de exportarse (la parte %{part} no coincide): ya no es la exportación original, así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia intacta"
     upload_gone: "El archivo subido ya no está en el servidor (caducó): elíjalo de nuevo"
     association: "asociación"
     schema_added: "Nuevas desde la exportación: los registros existentes conservan su valor, los nuevos reciben el valor predeterminado"

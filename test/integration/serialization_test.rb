@@ -232,9 +232,11 @@ class SerializationTest < ScaffoldTestCase
     moved = lines.dup.tap { |l| l[3], l[4] = l[4], l[3] }                                   # two chunks swapped
     foreign = lines.dup.tap { |l| l[4] = export_file("/en/projects/#{data[:other_project].id}/serialize").lines[2] } # one from another file
     cut = lines[0..-2]                                                                      # no end
-    { edited: edited, moved: moved, foreign: foreign, cut: cut }.each do |name, file|
+    schema_moved = lines.dup.tap { |l| l[1], l[2] = l[2], l[1] }                            # even the first two (not a key problem)
+    { edited: edited, moved: moved, foreign: foreign, schema_moved: schema_moved, cut: cut }.each do |name, file|
       body = import('/en/projects/deserialize', file.join)
       assert_equal 'is-danger', body.dig('_message_', 'css_class'), name
+      assert_match(name == :cut ? /incomplete/ : /changed or damaged since it was exported/, body.dig('_message_', 'text'), name) # said plainly
       assert_equal 0, Task.where(project_id: project.id).count, name                       # the chunks before it: rolled back too
     end
     assert_equal 'is-success', import('/en/projects/deserialize', lines.join).dig('_message_', 'css_class') # the dump as exported: whole
@@ -329,7 +331,7 @@ class SerializationTest < ScaffoldTestCase
     lines = file.lines
     changed = lines.dup.tap { |l| l[2] = l[2].sub(/.{8}$/) { |tail| tail.reverse } } # (a chunk's bytes)
     moved = lines.dup.tap { |l| l[1], l[2] = l[2], l[1] }
-    [ changed, moved ].each { |l| assert_match(/decrypt/, import('/en/projects/deserialize', l.join)['_message_']['text']) }
+    [ changed, moved ].each { |l| assert_match(/changed or damaged/, import('/en/projects/deserialize', l.join)['_message_']['text']) }
     assert_match(/cut short/, import('/en/projects/deserialize_overwrite', lines[0..-2].join)['_message_']['text'])
   end
 
