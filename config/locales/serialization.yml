@@ -5,7 +5,6 @@ en:
     encryption_mismatch: Unable to decrypt. Check the serialization_encryption_key setting under Configurations (it must be the one the file was exported with)
     export_failure: "Export failed"
     key_too_short: "The serialization_encryption_key setting must be at least %{length} characters long. Exports and imports are refused until it is."
-    not_encrypted: "This file is not encrypted. Only files exported by this site (encrypted with its serialization_encryption_key setting) can be imported"
     export: Export
     export_all: Export all
     failure: Import failed
@@ -36,7 +35,6 @@ vi:
     encryption_mismatch: Không thể giải mã. Hãy kiểm tra thiết lập serialization_encryption_key trong Cấu hình (phải là khóa đã dùng khi xuất tệp)
     export_failure: "Xuất không thành công"
     key_too_short: "Thiết lập serialization_encryption_key phải dài ít nhất %{length} ký tự. Xuất và nhập bị từ chối cho đến khi đáp ứng."
-    not_encrypted: "Tệp này không được mã hóa. Chỉ có thể nhập các tệp được xuất từ trang này (mã hóa bằng thiết lập serialization_encryption_key)"
     export: Xuất
     export_all: Xuất tất cả
     failure: Nhập không thành công

@@ -27,7 +27,8 @@ class SerializationTest < ScaffoldTestCase
   test 'export: a record with everything below it' do
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
-    assert_equal [ 'vue_scaffold', 1, 'Project', 1, true ], document.values_at('format', 'version', 'model', 'count', 'encrypted')
+    assert_equal [ 'vue_scaffold', 1, 'Project', 1 ], document.values_at('format', 'version', 'model', 'count')
+    assert_not document.key?('encrypted')                                    # (always: not said)
     record = document['records'].first
     assert_equal [ project.id, 'Apollo' ], record.values_at('id', 'name')
     assert_not record.key?('lock_version')
@@ -261,7 +262,7 @@ class SerializationTest < ScaffoldTestCase
     VueScaffold.config.cache.clear
     sign_in(data.admin)
     file = export_file("/en/projects/#{project.id}/serialize")
-    assert JSON.parse(file.lines.first)['encrypted']                          # a readable header, then encrypted chunks
+    assert JSON.parse(file.lines.first)['check']                              # a readable header, then encrypted chunks
     assert_not_includes file, project.name
     VueScaffold::Audit.disable { Task.where(id: data[:task].id).delete_all }
     assert_equal 'is-success', import('/en/projects/deserialize', file)['_message_']['css_class']
@@ -312,22 +313,22 @@ class SerializationTest < ScaffoldTestCase
     assert_response :ok
   end
 
-  test 'every export is encrypted, with a key made at startup; a file not encrypted is refused' do
+  test 'every export is encrypted, with a key made at startup; a file written by hand is refused' do
     set_key('')
     VueScaffold::Models::Configuration.seed!(force: true)
     sign_in(data.admin)
     file = export_file("/en/projects/#{project.id}/serialize")
     key = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_encryption_key').value
     assert_match(/\A\h{64}\z/, key)                                           # SecureRandom.hex(32)
-    assert JSON.parse(file.lines.first)['encrypted']
+    assert JSON.parse(file.lines.first)['check']
     assert_not_includes file, project.name
     assert_empty VueScaffold::Audit.unscoped.where(item_type: 'VueScaffold::Configuration').where("data::text LIKE ?", "%#{key}%") # never in the trail
     # a plain file (a forged note's author, say) is refused, nothing imported
     plain = unseal(file)
     plain['records'].first['_children_']['notes'].first['user_id'] = { '_ref_' => 'VueScaffold::User', 'id' => data.member.id }
-    header = JSON.parse(file.lines.first).merge('encrypted' => false)
+    header = JSON.parse(file.lines.first).except('file', 'salt', 'check')         # (written by hand: records in plain JSON)
     body = import('/en/projects/deserialize_overwrite', ([ header.to_json ] + plain['records'].map(&:to_json)).join("\n") + "\n")
-    assert_match(/not encrypted/, body['_message_']['text'])
+    assert_match(/Not an export file/, body['_message_']['text'])
     assert_equal data.admin, data[:comment].reload.user
     # nor one whose chunks were changed, moved, or cut short
     lines = file.lines

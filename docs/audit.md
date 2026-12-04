@@ -522,7 +522,7 @@ doesn't match"); a missing end, that it's incomplete. Gzipped files are
 accepted on import.
 
 ```
-{"format":"vue_scaffold","version":1,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","encrypted":true,"compression":"deflate"}
+{"format":"vue_scaffold","version":1,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","compression":"deflate"}
 <chunk 0: the schema: every model of the tree with its columns and associations>
 <chunk 1: up to 1,000 records>
 …

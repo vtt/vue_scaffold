@@ -514,7 +514,6 @@ de:
     encryption_mismatch: Entschlüsselung nicht möglich. Prüfen Sie die Einstellung serialization_encryption_key unter Konfigurationen (es muss der Schlüssel sein, mit dem die Datei exportiert wurde)
     export_failure: "Export fehlgeschlagen"
     key_too_short: "Die Einstellung serialization_encryption_key muss mindestens %{length} Zeichen lang sein. Bis dahin werden Exporte und Importe abgelehnt."
-    not_encrypted: "Diese Datei ist nicht verschlüsselt. Nur von dieser Website exportierte Dateien (verschlüsselt mit ihrer Einstellung serialization_encryption_key) können importiert werden"
     export: Exportieren
     export_all: Alle exportieren
     failure: Import fehlgeschlagen

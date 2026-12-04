@@ -514,7 +514,6 @@ fr:
     encryption_mismatch: Déchiffrement impossible. Vérifiez le paramètre serialization_encryption_key dans Paramètres (ce doit être celui avec lequel le fichier a été exporté)
     export_failure: "Échec de l'export"
     key_too_short: "Le paramètre serialization_encryption_key doit comporter au moins %{length} caractères. Les exports et imports sont refusés en attendant."
-    not_encrypted: "Ce fichier n'est pas chiffré. Seuls les fichiers exportés par ce site (chiffrés avec son paramètre serialization_encryption_key) peuvent être importés"
     export: Exporter
     export_all: Tout exporter
     failure: Échec de l'import

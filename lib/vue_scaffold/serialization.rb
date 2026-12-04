@@ -8,7 +8,7 @@ require 'zlib'
 # A file is lines, read and written one at a time, whatever its size:
 #
 #   {"format":"vue_scaffold","version":1,"model":"Project","file":"<id>","salt":"...","check":"...",
-#    "exported_at":"...","exported_by":"admin","encrypted":true,"compression":"deflate"}
+#    "exported_at":"...","exported_by":"admin","compression":"deflate"}
 #   <chunk 0>   { "schema": { "Project": { "columns": [...], "associations": [...] }, "Task": {...} } }
 #   <chunk 1>   { "records": [ ...up to CHUNK_SIZE records... ] }
 #   ...
@@ -194,7 +194,7 @@ module VueScaffold::Serialization
       @records = 0
       @references = {}
       @out.({ 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'file' => @file_id, 'salt' => salt, 'check' => VueScaffold::Serialization.key_check(@key, @file_id),
-              'exported_at' => Time.now.utc.iso8601, 'exported_by' => @user.try(:login), 'encrypted' => true, 'compression' => 'deflate' }.to_json)
+              'exported_at' => Time.now.utc.iso8601, 'exported_by' => @user.try(:login), 'compression' => 'deflate' }.to_json)
       chunk('schema' => schema(model))
       each_record(authorized(model, scope)) { |record| emit(record, nil, []) }
       flush
@@ -427,8 +427,9 @@ module VueScaffold::Serialization
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
       raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
       raise Error, I18n.t('serialization.model_mismatch', model: model.model_name.human) unless document['model'] == model.name
-      # encrypted files only: one written by hand (or changed) is refused
-      raise Error, I18n.t('serialization.not_encrypted') unless document['encrypted'] == true && document['file'].to_s.match?(/\A\h{32}\z/)
+      # an export has its file id, salt and key check (one written by hand:
+      # not an export)
+      raise Error, I18n.t('serialization.json_invalid') unless document['file'].to_s.match?(/\A\h{32}\z/) && document['check'].present? && document['salt'].present?
       @file_id = document['file']
       @key = VueScaffold::Serialization.chunk_key(document['salt'])
       # another key (or a header changed): before any chunk is opened
