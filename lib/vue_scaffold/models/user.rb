@@ -86,7 +86,9 @@ module VueScaffold::Models::User
         # cannot read immutable users
         # group managers and admins can read all users (to add them to their groups)
         # others can read active users within group scope
-        user.managing_group_ids.count > 0 ? self.unscoped.where(immutable: false) : self.unscoped.where(enabled: true, immutable: false).where("id in (select user_id from admin.memberships where enabled = true and group_id in (?))", user.group_ids(true))
+        # everyone reads their own record (in no group too: the list shows it)
+        scope = user.managing_group_ids.count > 0 ? self.unscoped.where(immutable: false) : self.unscoped.where(enabled: true, immutable: false).where("id in (select user_id from admin.memberships where enabled = true and group_id in (?))", user.group_ids(true))
+        scope.or(self.unscoped.where(id: user.id))
       when 'update', 'delete'
         # operator cannot delete self
         # operator cannot update/delete admin users
