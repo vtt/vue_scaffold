@@ -1,27 +1,28 @@
 require 'test_helper'
 
-# What users type can't carry script or markup to whoever sees it
-# (VueScaffold::SafeHtml): plain text everywhere but the editor, the editor's
-# own markup there. Also menu links, the dropdowns of models with no rules
+# What users type can't carry script or markup to whoever sees it: text is
+# kept as typed and escaped where it's shown; editor (and html: true)
+# columns keep the editor's own markup (VueScaffold::SafeHtml). Also menu links, the dropdowns of models with no rules
 # and the language redirect.
 class SafeValuesTest < ScaffoldTestCase
-  test 'text columns hold plain text, whatever writes them' do
+  test 'text is kept as typed, and escaped in the HTML the server builds' do
     sign_in(data.member)
     fake = '<div style="position:fixed;inset:0"><form action="https://evil.example"><input type="password"></form></div>Session expired'
     assert_equal 200, scaffold(:put, "/en/users/#{data.member.id}", { name: fake, lock_version: data.member.reload.lock_version }).status
-    assert_equal 'Session expired', data.member.reload.name
-    task = Task.create!(project: data[:project], name: '<<b>script>alert(1)<</b>/script>Dock') # (the console, an import, a hook)
-    assert_equal 'alert(1)Dock', task.name
-    task.update!(name: 'Tom & Jerry: a < b')
-    assert_equal 'Tom & Jerry: a < b', task.reload.name # text stays as typed
-    [ 'John <john@example.com>', 'a<b', 'x<y and y>z', '(?<year>\\d+)', '{"k":"x<y"}', '1 <2 and 3> 0' ].each do |text| # not tags: kept
-      task.update!(name: text)
-      assert_equal text, task.reload.name
+    assert_equal fake, data.member.reload.name                             # stored as typed (shown as text)
+    [ 'John <john@example.com>', 'a<b && c>d', '{"k":"x<y"}', 'Tom & Jerry' ].each do |text|
+      data[:task].update!(name: text)
+      assert_equal text, data[:task].reload.name
     end
-    task.update!(name: 'x<!-- hidden -->y<svg onload=alert(1)>z<x-widget onclick=f()>w')
-    assert_equal 'xyzw', task.reload.name
-    note = VueScaffold::Comment.create!(user: data.admin, commentable: task, text: 'see <img src=x onerror=alert(1)>here')
-    assert_equal 'see here', note.text
+    # a batch's message names the rows it skipped: escaped
+    data[:task].update!(name: '<img src=x onerror=alert(1)>Launch')
+    stale = { id: data[:task].id, lock_version: data[:task].lock_version - 1, label: '<b>forged</b>' }
+    gone = { id: SecureRandom.uuid, lock_version: 0, label: '<script>alert(2)</script>' }
+    text = scaffold(:put, '/en/tasks/0', { _batch_: [ stale, gone ], priority: 3 }).body.dig('_message_', 'text')
+    assert_includes text, '&lt;img src=x onerror=alert(1)&gt;Launch'
+    assert_includes text, '&lt;script&gt;alert(2)&lt;/script&gt;'
+    assert_not_includes text, '<img'
+    assert_not_includes text, '<script'
   end
 
   test "editor columns keep the editor's markup, and lose what runs" do
@@ -33,7 +34,7 @@ class SafeValuesTest < ScaffoldTestCase
       <form action="https://evil.example"><input type="password"></form><svg onload="alert(1)"></svg>
     HTML
     content = help.reload.content
-    assert_equal 'Tips', help.title                                         # (a plain column of the same record)
+    assert_equal '<i>Tips</i>', help.title                                  # (a plain column of the same record: as typed, shown as text)
     %w[<script alert(1) display:none onerror javascript: evil.example <form <input <svg position].each { |bad| assert_not_includes content, bad }
     assert_includes content, '<h2 class="title is-2">Tips</h2>'
     assert_includes content, '<p style="text-align:center;color:#f00">Hi <strong>there</strong></p>'

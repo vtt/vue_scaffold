@@ -44,7 +44,7 @@ String options add their own checks: `email: true`, `url: true`,
 | --- | --- |
 | `:string` | one-line text (default for strings and `citext`) |
 | `:text` | multi-line text (default for `text` and `xml`) |
-| `:editor` | rich text (Tiptap): headings, lists, links, tables, images, code, YouTube. The only input that keeps HTML: the server removes markup from every other string or text column, and what runs (scripts, event handlers, `javascript:` links) from this one |
+| `:editor` | rich text (Tiptap): headings, lists, links, tables, images, code, YouTube. Its HTML is sanitized on save (no scripts, event handlers, `javascript:` links, forms or inputs); every other column is kept as typed and shown as text |
 | `:integer`, `:decimal` | numbers (`oid` an integer; `money` a decimal shown with 2 places, searched as a number) |
 | `:date`, `:time`, `:datetime` | the browser's date, time or date-and-time picker, by column type (`timestamp` and `timestamptz` alike). A date-time is picked and shown in the user's local time and saved as that moment; dates and times of day are never shifted by a time zone |
 | `:checkbox` | booleans |

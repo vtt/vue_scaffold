@@ -33,3 +33,4 @@ describe('components render sanitized HTML', () => {
   })
 
 })
+

@@ -7,7 +7,7 @@
     "_message_": {
       "css_class": "is-warning",
       "label": "Batch Update Error",
-      "text": "Skipping 'Apollo': STALE RECORD"
+      "text": "Skipping &#39;Apollo&#39;: STALE RECORD"
     }
   }
 }

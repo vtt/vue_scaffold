@@ -6,7 +6,7 @@
         <a class="vs-help-burger" :class="{ 'is-active': burger_active }" @click="burger_active = !burger_active">
           <span class="icon"><i class="fas" :class="burger_active ? 'fa-times' : 'fa-bars'"></i></span>
         </a>
-        <p class="modal-card-title noselection" v-html="safe_html(title)"></p>
+        <p class="modal-card-title noselection">{{ title }}</p>
         <button @click="$emit('close')" class="delete"></button>
       </header>
       <div class="modal-card-body">

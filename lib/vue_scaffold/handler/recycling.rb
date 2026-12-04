@@ -250,7 +250,7 @@ module VueScaffold
           count = (recovered[@model] || []).count
           @status = count > 1 ? "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('audit.texts.recovered', label: VueScaffold.human_model_name(@model, count: 2).downcase)}" : I18n.t('audit.texts.recovered', label: @model.model_name.human.downcase)
         end
-        @json['_message_'] = { css_class: 'is-danger', label: I18n.t('audit.actions.recover'), text: failures.join('<br>') } if failures.any?
+        @json['_message_'] = { css_class: 'is-danger', label: I18n.t('audit.actions.recover'), text: failures.map { |f| ERB::Util.h(f) }.join('<br>') } if failures.any?
         @json['_refresh_'] = 'parent'
         @json['_unmark_'] = true if params.key?('_batch_')
         respond(@json, :ok)

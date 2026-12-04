@@ -4,7 +4,7 @@
     <div class="modal-card" :style="{ width: data.width }" role="dialog" aria-modal="true" :aria-labelledby="title_id" tabindex="-1" ref="card">
       <template v-if="data.components">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" :id="title_id" v-html="safe_html(data.label)"></p>
+          <p class="modal-card-title noselection" :id="title_id">{{ data.label }}</p>
           <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
@@ -18,7 +18,7 @@
       </template>
       <template v-else-if="data.promise">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" :id="title_id" v-html="safe_html(data.label)"></p>
+          <p class="modal-card-title noselection" :id="title_id">{{ data.label }}</p>
           <button @click="close" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
         <div class="modal-card-body">
@@ -34,7 +34,7 @@
         <div class="modal-content">
           <div class="message" :class="data.css_class" role="alertdialog" :aria-describedby="title_id + '-text'">
             <header class="message-header">
-              <p :id="title_id" v-html="safe_html(data.label)"></p>
+              <p :id="title_id">{{ data.label }}</p>
               <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
             </header>
             <div class="message-body" :id="title_id + '-text'" v-html="safe_html(local_times(data.text))"></div>

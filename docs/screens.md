@@ -184,18 +184,18 @@ end
 - For an **association** column the hook may also return `link`: `true` to
   make the cell open the associated record (default: when the user may read
   it), `false` for plain text, or HTML to show as the link.
-- What users type is cleaned on the server before it's saved, whatever
-  writes it (a form, an import, a hook, the console): string and text
-  columns hold plain text (markup removed), and `form_ui: :editor` columns
-  keep the editor's markup (headings, lists, tables, links, images, YouTube
-  videos, colors and alignment) without scripts, event handlers,
-  `javascript:` links, forms, `<style>`, positioning styles or the app's
-  layout classes (`modal`, `is-overlay`, ...). Only HTML's own elements are
-  removed from plain text, so `John <john@example.com>` or `a<b` stay as
-  typed. A column declared `html: true` (the gem's translations) keeps
-  markup by the editor's rules without the editor. Files, JSON,
-  passwords and a model's secrets are left as they are. A menu link must be
-  a model, a path of the site or an `http(s)://` address.
+- What users type is kept as typed and shown as text: the client renders
+  plain values (labels, association cells, dialog and help titles) as text,
+  and the HTML the gem builds (messages, list cells) escapes them. Columns
+  that hold HTML are sanitized on the server before they're saved, whatever
+  writes them (a form, a hook, the console): `form_ui: :editor` columns and
+  columns declared `html: true` (the gem's translations) keep the editor's
+  markup (headings, lists, tables, links, images, YouTube videos, colors and
+  alignment) without scripts, event handlers, `javascript:` links, forms or
+  inputs, `<style>`, positioning styles or the app's layout classes
+  (`modal`, `is-overlay`, ...). A menu link must be a model, a path of the
+  site or an `http(s)://` address. When your hooks build HTML around a
+  value, escape it (`ERB::Util.h`).
 - Every HTML the client shows (`html`, a link's HTML, messages, help pages,
   dashboard widgets, translations) is sanitized in the browser first
   (DOMPurify): markup and inline styles stay, scripts, event handlers and

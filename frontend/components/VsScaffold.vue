@@ -241,11 +241,15 @@
                   <div v-html="safe_html(item[col].html)"></div>
                 </template>
                 <template v-else-if="item[col].tooltip">
-                  <a v-if="scaffold.config.columns[col].association" @click.prevent="association(item, col, $event)" v-html="safe_html(item[col].link ? item[col].link : item[col].value)"></a>
-                  <span v-else class="vs-tooltip-target" @mouseover="tooltip_start(item[col].tooltip, $event)" @mouseleave="tooltip_stop" v-html="safe_html(item[col].value)"></span>
+                  <template v-if="scaffold.config.columns[col].association">
+                    <a v-if="typeof(item[col].link) == 'string'" @click.prevent="association(item, col, $event)" v-html="safe_html(item[col].link)"></a>
+                    <a v-else @click.prevent="association(item, col, $event)">{{ item[col].value }}</a>
+                  </template>
+                  <span v-else class="vs-tooltip-target" @mouseover="tooltip_start(item[col].tooltip, $event)" @mouseleave="tooltip_stop">{{ item[col].value }}</span>
                 </template>
                 <template v-else-if="scaffold.config.columns[col].association">
-                  <a v-if="item[col].link" @click.prevent="association(item, col, $event)" v-html="safe_html(typeof(item[col].link) == 'boolean' ? item[col].value : item[col].link)"></a>
+                  <a v-if="typeof(item[col].link) == 'string'" @click.prevent="association(item, col, $event)" v-html="safe_html(item[col].link)"></a>
+                  <a v-else-if="item[col].link" @click.prevent="association(item, col, $event)">{{ item[col].value }}</a>
                   <span v-else-if="item[col].html_safe" v-html="safe_html(item[col].value)"></span>
                   <span v-else-if="item[col].value != null">{{ item[col].value }}</span>
                   <span v-else>-</span>

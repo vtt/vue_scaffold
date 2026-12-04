@@ -331,7 +331,7 @@ module VueScaffold::Models::Audit
 
     def audit_event_column(record, config)
       event = I18n.t(record.event, scope: [:audit, :events], default: record.event)
-      { style: nil, value: event, html: %(<span class="vs-tooltip-target" title="#{record.event}">#{event}</span>) }
+      { style: nil, value: event, html: %(<span class="vs-tooltip-target" title="#{ERB::Util.h(record.event)}">#{ERB::Util.h(event)}</span>) }
     end
 
     def audit_operator_column(record, config)
@@ -381,8 +381,8 @@ module VueScaffold::Models::Audit
           end
         end
         if ['expunged', 'recovered'].include?(@audit.event)
-          components << { label: "<span style='color:red'>#{I18n.t('audit.texts.deleted_at')}</span>", value: @audit.created_at, ui: :datetime }
-          components << { label: "<span style='color:red'>#{I18n.t('audit.texts.deleted_by')}</span>", value: @audit.operator, ui: :string }
+          components << { label: I18n.t('audit.texts.deleted_at'), value: @audit.created_at, ui: :datetime } # (labels are text)
+          components << { label: I18n.t('audit.texts.deleted_by'), value: @audit.operator, ui: :string }
         end
         respond({ components: components }, :ok)
       else

@@ -157,8 +157,6 @@ class SerializationTest < ScaffoldTestCase
     task['priority'] = nil
     assert_equal 'is-success', import('/en/projects/deserialize_overwrite', document)['_message_']['css_class']
     assert_equal '<b>as exported</b>', Task.find(task['id']).name
-    Task.find(task['id']).update!(name: '<b>typed</b>')            # (saved anywhere else: cleaned)
-    assert_equal 'typed', Task.find(task['id']).name
   end
 
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do

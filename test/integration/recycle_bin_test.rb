@@ -16,7 +16,7 @@ class RecycleBinTest < ScaffoldTestCase
     scaffold(:post, "#{path}/#{audits.size > 1 ? 'x' : audits.first.id}/recycle_recover", params)
   end
 
-  def notice(result) = result.body.dig('_message_', 'text')
+  def notice(result) = CGI.unescapeHTML(result.body.dig('_message_', 'text').to_s) # (as it reads: its labels are escaped)
 
   test 'a record whose unique name was taken meanwhile stays in the bin, with a message' do
     sign_in(data.admin)

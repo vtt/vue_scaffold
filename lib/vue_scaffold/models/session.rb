@@ -145,7 +145,7 @@ module VueScaffold::Models::Session
       ip = VueScaffold.displayable_ip(record.ip_address)
       return { style: nil, value: '' } unless ip
       location = VueScaffold.ip_location(ip)
-      { style: nil, value: "#{ip}#{(' (' + location + ')') if location}", html: "#{ip}#{('<br>(' + location + ')') if location}" }
+      { style: nil, value: "#{ip}#{(' (' + location + ')') if location}", html: "#{ERB::Util.h(ip)}#{('<br>(' + ERB::Util.h(location) + ')') if location}" }
     end
   end
 

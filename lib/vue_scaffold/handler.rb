@@ -540,7 +540,7 @@ module VueScaffold
         @status = "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('scaffold.status.updated', label: VueScaffold.human_model_name(@model, count: count).downcase)}"
         @json['_refresh_'] = true
         @json['_unmark_'] = true
-        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_update'), text: errors.join('<br>') } if errors.count > 0
+        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_update'), text: errors.map { |e| ERB::Util.h(e) }.join('<br>') } if errors.count > 0
         respond(@json, :ok)
       else
         halt(:not_found)
@@ -551,14 +551,14 @@ module VueScaffold
       if @record
         return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'delete')
         if @record.try(:lock_version) != params['lock_version']
-          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: "#{I18n.t('scaffold.errors.stale_record')}: #{@record.to_label}" }
+          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: ERB::Util.h("#{I18n.t('scaffold.errors.stale_record')}: #{@record.to_label}") }
         elsif safe_destroy(@record)
           @json['_refresh_'] = true
           @status = I18n.t('scaffold.status.deleted', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
         elsif @write_refused
           return unauthorized
         else
-          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: [ @record.to_label, @record.errors.full_messages.to_sentence.presence ].compact.join(': ') }
+          @json['_message_'] = { css_class: 'is-danger', label: I18n.t('scaffold.errors.delete'), text: ERB::Util.h([ @record.to_label, @record.errors.full_messages.to_sentence.presence ].compact.join(': ')) }
         end
         respond(@json, :ok)
       elsif params['_batch_'].is_a?(Array) # batch destroy
@@ -582,7 +582,7 @@ module VueScaffold
           end
         end
         @status = "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('scaffold.status.deleted', label: VueScaffold.human_model_name(@model, count: count).downcase)}"
-        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_delete'), text: errors.join('<br>') } if errors.count > 0
+        @json['_message_'] = { css_class: 'is-warning', label: I18n.t('scaffold.errors.batch_delete'), text: errors.map { |e| ERB::Util.h(e) }.join('<br>') } if errors.count > 0
         @json['_refresh_'] = true
         @json['_unmark_'] = true
         respond(@json, :ok)
