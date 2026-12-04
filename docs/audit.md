@@ -423,7 +423,8 @@ between databases even when ids differ.
 
 **Restoring is all or nothing.** It runs in one transaction. Records are
 matched by id, then by their unique columns. Children always land under the
-record they're nested in. Validations and callbacks are skipped (a restore
+record they're nested in. Validations, callbacks and the cleaning of text
+(see `form_ui: :editor`) are skipped (a restore
 puts back data that was valid where it came from, without side effects like
 default records being created twice), but database constraints still apply.
 The first problem stops the import, nothing is saved, and the message says

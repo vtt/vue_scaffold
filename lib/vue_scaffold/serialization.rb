@@ -105,6 +105,11 @@ module VueScaffold::Serialization
     VueScaffold::Configuration.unscoped.where(name: KEY_SETTING).pick(:value).to_s
   end
 
+  # Whether an import is restoring records now: what it writes was checked
+  # when it was first saved (the file is encrypted and signed), so it isn't
+  # validated or cleaned again (VueScaffold::SafeHtml).
+  def importing? = Thread.current[:vs_importing] == true
+
   def encryptor(key, salt)
     secret = ActiveSupport::KeyGenerator.new(key, iterations: 100_000, hash_digest_class: OpenSSL::Digest::SHA256).generate_key(salt, 32)
     ActiveSupport::MessageEncryptor.new(secret, cipher: 'aes-256-gcm')
@@ -203,7 +208,11 @@ module VueScaffold::Serialization
             # the file's records with the import permission (WriteGuard); the
             # trees below them as exported (import_record)
             VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
+              importing = Thread.current[:vs_importing]
+              Thread.current[:vs_importing] = true
               records.each { |hash| import_record(model, hash, link, root: true) }
+            ensure
+              Thread.current[:vs_importing] = importing
             end
           end
         end

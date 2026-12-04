@@ -149,6 +149,18 @@ class SerializationTest < ScaffoldTestCase
     assert_empty Task.where('name LIKE ?', 'copy-%')
   end
 
+  test 'an import puts values back as exported, without validating or cleaning them again' do
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    task = document['records'].first['_children_']['tasks'].first
+    task['name'] = '<b>as exported</b>'  # (a file sealed with the key: as good as one the site made)
+    task['priority'] = nil
+    assert_equal 'is-success', import('/en/projects/deserialize_overwrite', document)['_message_']['css_class']
+    assert_equal '<b>as exported</b>', Task.find(task['id']).name
+    Task.find(task['id']).update!(name: '<b>typed</b>')            # (saved anywhere else: cleaned)
+    assert_equal 'typed', Task.find(task['id']).name
+  end
+
   test 'encrypted exports: unreadable records, restored with the same key, refused with another' do
     VueScaffold::Configuration.unscoped.find_or_create_by!(name: 'serialization_encryption_key').update!(value: 'backup secret for this site, 32+ chars')
     VueScaffold.config.cache.clear

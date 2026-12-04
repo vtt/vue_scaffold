@@ -16,7 +16,8 @@
 #   '<<b>script>x<</b>/script>'    -> 'x'             (until no markup is left)
 #
 # Left as they are: files (form_ui: :file), JSON, passwords and the model's
-# secrets (digests, tokens). The client sanitizes what it renders as well
+# secrets (digests, tokens); and what an import restores (the encrypted file
+# holds values as they were saved). The client sanitizes what it renders as well
 # (sanitize.js).
 module VueScaffold::SafeHtml
   extend ActiveSupport::Concern
@@ -79,6 +80,7 @@ module VueScaffold::SafeHtml
   private
 
   def vs_clean_text
+    return if VueScaffold::Serialization.importing? # (an encrypted export: as it was saved)
     self.class.vs_text_columns.slice(*changed).each do |col, kind|
       value = self[col]
       clean = ->(v) { VueScaffold::SafeHtml.send(kind, v) }
