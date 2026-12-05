@@ -330,7 +330,9 @@ module VueScaffold
           # (their model's own rules, visitors' by the Anonymous group)
           back = entries.drop(1).group_by(&:item_type).flat_map { |type, list| type.constantize.where(id: list.map(&:item_id)).to_a }
           ids = back.group_by(&:class).transform_values { |list| list.map(&:id) } # one query per model
+          recovered = entries.to_set { |entry| [ entry.item_type.to_s, entry.item_id.to_s ] }
           refused = back.find do |record|
+            next false if VueScaffold::Auditable.grant_on?(record, recovered) # (a recovered record's grants: back with it)
             next false unless record.class.respond_to?(:recycle_recover_authorized_for?)
             !record.class.recycle_recover_authorized_for?(@user, record, { constraints: ids[record.class] })
           end

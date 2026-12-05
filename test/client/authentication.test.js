@@ -22,3 +22,44 @@ describe('VsAuthentication password reset', () => {
     expect(refused(406)).toBeNull()
   })
 })
+
+describe('VsAuthentication single sign-on code', () => {
+  const dialog = (reply) => {
+    const calls = []
+    const http = (config) => { calls.push(config); return reply }
+    return { calls, ctx: { urls: { session: '/en/sessions' }, otp: '123456', sso_code: true, sso: { prompt: false }, message: '', visible: true, retry: null,
+      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } } }
+  }
+
+  it('sends the code to the waiting sign-in, and closes once signed in', async () => {
+    const { calls, ctx } = dialog(Promise.resolve({ data: { login: 'ana' } }))
+    ctx.retry = { target: { dispatchEvent: vi.fn() } }                       // (the request that opened the dialog: sent again)
+    VsAuthentication.methods.sso_sign_in.call(ctx)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/en/sessions/sso_code', vsTransport: 'http', data: { otp: '123456' } })
+    expect(ctx.sso_code).toBe(false)
+    expect(ctx.visible).toBe(false)
+    expect(ctx.$transport.reconnect).toHaveBeenCalled()
+    expect(ctx.retry.target.dispatchEvent).toHaveBeenCalled()
+  })
+
+  it('a wrong code says so and asks again; nothing waiting any more starts over', async () => {
+    const wrong = dialog(Promise.reject({ response: { status: 424 } }))
+    VsAuthentication.methods.sso_sign_in.call(wrong.ctx)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(wrong.ctx.message).toBe('Invalid one time password')
+    expect(wrong.ctx.sso_code).toBe(true)
+    const expired = dialog(Promise.reject({ response: { status: 408 } }))
+    VsAuthentication.methods.sso_sign_in.call(expired.ctx)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(expired.ctx.sso_code).toBe(false)
+    expect(expired.ctx.sso.prompt).toBe(true)
+  })
+
+  it('submitting with the code step open sends the code', () => {
+    const ctx = { sso_code: true, otp: '1', sso_sign_in: vi.fn(), $refs: {} }
+    VsAuthentication.methods.check_inputs.call(ctx)
+    expect(ctx.sso_sign_in).toHaveBeenCalled()
+  })
+})
+

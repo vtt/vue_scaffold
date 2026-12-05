@@ -29,6 +29,11 @@
           </template>
           </template>
         </template>
+        <!-- after a single sign-on: the user's own one-time password, when the provider asked for no second factor -->
+        <template v-else-if="sso_code">
+          <vs-input v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user-lock', required: true, vertical: true }" key="sso_otp" ref="otp">
+          </vs-input>
+        </template>
         <template v-else>
           <vs-input v-model="login" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.login', 'Login')" :options="{ disabled: reset_password > 0, minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user', required: true, vertical: true }" key="login" ref="login">
           </vs-input>
@@ -73,8 +78,13 @@
         // the server checked the sign-in itself)
         if (this.sso.win && e.source == this.sso.win && e.origin == window.location.origin && e.data && e.data.vsSso) {
           const result = e.data.vsSso;
-          if (result != 'ok') this.sso.prompt = true; // next time, ask the provider for a fresh login
-          if (result == 'disabled') {
+          if (result != 'ok' && result != 'otp_required') this.sso.prompt = true; // next time, ask the provider for a fresh login
+          if (result == 'otp_required') { // signed in at the provider without a second factor: the user's own code
+            this.sso_code = true;
+            this.otp = '';
+            this.message = '';
+            this.$nextTick(() => { if (this.$refs.otp) this.$refs.otp.focus() });
+          } else if (result == 'disabled') {
             this.message = this.$i18n.translate('security', 'texts.login_disabled', 'Account disabled!');
           } else if (result == 'noconsent') {
             this.message = this.$i18n.translate('security', 'texts.sso_noconsent', 'Unable to connect without consent!');
@@ -188,6 +198,7 @@
         visible: false,
         email: '',
         enabled_otp: false,
+        sso_code: false,
         otp_required: false,
         otp_secret: '',
         login: '',
@@ -225,6 +236,7 @@
         }
       },
       close: function() {
+        this.sso_code = false;
         this.enabled_otp = false;
         this.otp_required = false;
         this.otp_secret = '';
@@ -249,7 +261,10 @@
         } else this.visible = false;
       },
       check_inputs: function(e) {
-        if (this.update_password) {
+        if (this.sso_code) {
+          if (this.otp == '') this.$refs.otp.focus();
+          else this.sso_sign_in();
+        } else if (this.update_password) {
           if (this.new_password.length < this.password_minimum_length) {
             this.message = this.$i18n.translate('security', 'texts.password_too_short', 'Password too short (minimum %{minimum} characters)').replace('%{minimum}', this.password_minimum_length.toString());
             this.$refs.new_password.focus();
@@ -404,6 +419,36 @@
             this.message = this.$i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password');
           } else {
             this.message = this.$i18n.translate('security', 'texts.login_failed', 'Invalid login or password');
+          }
+        });
+      },
+      // the single sign-on's second step: the code (the session waits for it on the server)
+      sso_sign_in: function(e) {
+        if (!this.urls.session) return;
+        this.$http.indicator = e;
+        this.$http({
+          method: 'POST',
+          url: this.urls.session + '/sso_code',
+          vsTransport: 'http',
+          data: { otp: this.otp }
+        }).then((response) => {
+          this.sso_code = false;
+          this.otp = '';
+          this.$transport.reconnect();
+          this.visible = false;
+          if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
+          else window.location.reload();
+        }).catch((error) => {
+          const status = error.response && error.response.status;
+          this.otp = '';
+          if (status == 424) {
+            this.message = this.$i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password');
+          } else if (status == 423) {
+            this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account temporarily locked!');
+          } else { // (nothing waiting any more: expired; start again)
+            this.sso_code = false;
+            this.sso.prompt = true;
+            this.message = this.$i18n.translate('security', 'texts.sso_failed', 'Single sign-on failed. Please try again.');
           }
         });
       },

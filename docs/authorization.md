@@ -174,7 +174,10 @@ rules: neither side reaches past the other's rules.
   record rules, `:private`, answers for itself). Otherwise the delete is refused ("Deleting it would also
   delete ..."), naming the record only to whoever may read it (otherwise its
   model: "a Note"). The same goes for recovering from the recycle bin. This
-  applies to every model.
+  applies to every model. The grants on a record are the exception: they
+  are part of it, so they go with it and come back with it whoever may
+  delete and recover it (they grant nothing while it's gone, and come back
+  as they were).
 - A search through an association never matches associated records the user
   may not read, and a sort by one orders them as blanks; a count (and a sort
   by it) counts only the children they may read. Otherwise a search or a sort
@@ -447,6 +450,10 @@ Two further rules:
   child groups.
 - Group admins can't change the permissions of the groups they administer
   themselves, only of child groups below them.
+- Grants deleted while their parent group covered them (with their record,
+  their group, or alone) are turned off when recovered if it no longer
+  does, whoever recovers them. Grants never covered (a site admin's beyond
+  the parent) come back as they were.
 
 Admins are not restricted by any of this, and their grants are left alone.
 A site admin who saves a permission beyond what the parent group holds is

@@ -39,6 +39,11 @@ module VueScaffold
     # (default 'email'), or several, the first one present used:
     # %w[office365_email email].
     attr_accessor :sso_email_claim
+    # An "email" claim the provider doesn't say is verified (no
+    # email_verified): refused by default; true takes it. Safe only when the
+    # issuer is your organization alone (a single tenant: Entra ID sends no
+    # email_verified, and any tenant's admin can set any email on an account).
+    attr_accessor :sso_accept_unverified_email
     # The dashboard at the root path (VueScaffold::Dashboard):
     #   config.dashboard do |d| d.values(...) { |user| ... } ... end
     attr_writer :dashboard
@@ -135,6 +140,7 @@ module VueScaffold
       @sso = nil
       @sso_user = nil
       @sso_signup = false
+      @sso_accept_unverified_email = false
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil

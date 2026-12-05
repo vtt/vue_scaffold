@@ -16,6 +16,11 @@ module VueScaffold::Models::User
     # A disabled user is logged out of every open socket at once.
     after_update_commit { VueScaffold::Cable.disconnect_user(self) if saved_change_to_enabled? && !enabled }
 
+    # A new password signs the user out elsewhere: changed by the user, every
+    # other session ends (this one stays); by anyone else (an admin, a
+    # manager, a job), every session.
+    after_update_commit :end_sessions_after_password_change, if: :saved_change_to_password_digest?
+
     attr_accessor :simulated_user
 
     has_many :my_audits, class_name: 'VueScaffold::Audit', inverse_of: :user
@@ -310,6 +315,18 @@ module VueScaffold::Models::User
     return false if user.immutable
     return false if ['admin', 'immutable'].include?(col.to_s)
     true
+  end
+
+  def end_sessions_after_password_change
+    acting = Thread.current[:current_user]
+    own = acting.is_a?(VueScaffold::User) && acting.id == id
+    sessions = ActiveRecord::SessionStore::Session.where("data->>'user_id' = ?", id.to_s)
+    current = VueScaffold::Session.current_session_ids
+    sessions = sessions.where.not(session_id: current) if own && current.any?
+    ids = sessions.pluck(:session_id)
+    return if ids.empty?
+    VueScaffold::Cable.disconnect_sessions(ids)
+    sessions.delete_all
   end
 
   # (the version of Anonymous's grants too: every user holds them)

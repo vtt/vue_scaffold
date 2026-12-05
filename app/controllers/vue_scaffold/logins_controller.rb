@@ -39,7 +39,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
 
   def verify_code
     user = pending_user or return redirect_to(login_page, status: :see_other)
-    proceed(authenticator.one_time_password(user, params[:otp]), :code)
+    sso = authenticator.pending_sign_in(sso: true).present? # (after a single sign-on: its code)
+    proceed(authenticator.one_time_password(user, params[:otp], sso: sso), :code)
   end
 
   # A new password: the token checked (an admin's forced change brings it;
@@ -177,12 +178,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     I18n.t("security.texts.#{key}")
   end
 
-  # the user whose password checked out, waiting for the code
-  def pending_user
-    pending = session[:vs_pending_login]
-    return nil unless pending.is_a?(Hash) && Time.now.to_i - pending['at'].to_i <= STEP_TTL
-    VueScaffold::User.find_by(id: pending['user_id'], enabled: true)
-  end
+  # the user whose password (or single sign-on) checked out, waiting for the code
+  def pending_user = authenticator.pending_sign_in(sso: false) || authenticator.pending_sign_in(sso: true)
 
   # the password change under way (forced, or a reset), and its user
   def password_change(redirect: true)

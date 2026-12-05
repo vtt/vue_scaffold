@@ -34,6 +34,17 @@ module VueScaffold::SSO
 
   def enabled? = !VueScaffold.config.sso.nil?
 
+  # The sign-in methods (OpenID Connect "amr", RFC 8176) that are a second
+  # factor at the provider: multi-factor, one-time code, hardware or software
+  # key, biometrics, smart card; and Entra ID's Windows Hello and RSA token.
+  SECOND_FACTORS = %w[mfa otp hwk swk fpt face iris retina vbm sc ngcmfa rsa fido].freeze
+
+  # Whether the provider says the user signed in there with a second factor:
+  # then a user's local one-time password isn't asked again.
+  def second_factor?(claims)
+    (Array(claims['amr']).map(&:to_s) & SECOND_FACTORS).any?
+  end
+
   def provider
     sso = VueScaffold.config.sso
     sso && !sso.respond_to?(:claims) && sso.respond_to?(:token) ? LegacyProvider.new(sso) : sso
@@ -76,12 +87,17 @@ module VueScaffold::SSO
 
   # The email that identifies the user: the first config.sso_email_claim
   # present in the claims. email_verified describes the "email" claim, so an
-  # "email" the provider marks unverified is not used.
+  # "email" the provider doesn't say is verified is not used, unless
+  # config.sso_accept_unverified_email (one marked unverified: never).
   def email_from(claims)
     Array(VueScaffold.config.sso_email_claim.presence || 'email').each do |claim|
       value = claims[claim.to_s].to_s.strip.downcase
       next if value.empty?
-      next if claim.to_s == 'email' && [ false, 'false' ].include?(claims['email_verified'])
+      if claim.to_s == 'email'
+        verified = claims['email_verified']
+        next if [ false, 'false' ].include?(verified)
+        next unless [ true, 'true' ].include?(verified) || VueScaffold.config.sso_accept_unverified_email
+      end
       return value
     end
     nil

@@ -38,6 +38,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         return render(layout: false) unless page
         if @result == 'ok'
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
+        elsif @result == 'otp_required' # the user's one-time password: the sign-in pages' code step
+          redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_code_path(locale: I18n.locale), status: :see_other
         else
           flash[:alert] = I18n.t("security.texts.#{@result == 'disabled' ? 'login_disabled' : "sso_#{@result}"}")
           redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale), status: :see_other
@@ -56,6 +58,24 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         else
           render html: '', layout: VueScaffold.config.layout
         end
+      end
+      format.all { head :no_content }
+    end
+  end
+
+  # The login dialog's single sign-on, second step: the user's one-time
+  # password, when the provider asked for no second factor itself (the
+  # popup reported otp_required). 200 signed in; 424 a wrong code, 423
+  # locked, 408 nothing waiting (expired, or no single sign-on).
+  def sso_code
+    respond_to do |format|
+      format.json do
+        authenticator = VueScaffold::Authenticator.new(self)
+        user = authenticator.pending_sign_in(sso: true)
+        return head(:request_timeout) unless user
+        outcome = authenticator.one_time_password(user, params[:otp], sso: true)
+        return head(VueScaffold::Authenticator::STATUS_CODES[outcome.status]) unless outcome.status == :ok
+        render json: { login: user.login, name: user.name }, status: :ok
       end
       format.all { head :no_content }
     end

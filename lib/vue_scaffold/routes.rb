@@ -48,6 +48,7 @@ module VueScaffold::Routes
     resources :sessions, controller: 'vue_scaffold/sessions', only: %i[create destroy] do
       get 'sso', on: :collection
       get 'authorize', on: :collection
+      post 'sso_code', on: :collection
       post 'reset_password', on: :collection
     end
     get 'translations/download', to: 'vue_scaffold/translations#download', as: :download_translations

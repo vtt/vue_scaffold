@@ -44,7 +44,7 @@ class VueScaffold::Authenticator
     user = VueScaffold::User.find_by(login: login.to_s.downcase)
     unless user
       BCrypt::Password.new(self.class.dummy_digest).is_password?(password.to_s) # as long as a real check: no telling logins apart by time
-      return Outcome.new(status: :unknown)
+      return Outcome.new(status: unknown_login_failed(login)) # (locked as a real login would be: no telling them apart by the lockout either)
     end
     return Outcome.new(status: :locked, user: user) if locked?(user)
     return Outcome.new(status: :locked, user: user) if user.immutable && immutable_throttled?
@@ -66,12 +66,16 @@ class VueScaffold::Authenticator
 
   # The sign-in pages' second step: the code of a user whose password checked
   # out moments before (kept in the session, never the password)
-  def one_time_password(user, otp)
+  # (after a single sign-on: sso true)
+  def one_time_password(user, otp, sso: false)
     return Outcome.new(status: :locked, user: user) if locked?(user)
     return Outcome.new(status: :disabled, user: user) unless user.enabled
     VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
     return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp.to_s)
-    signed_in(user)
+    session.delete(:vs_pending_login)
+    return signed_in(user) unless sso
+    sso_signed_in(user)
+    Outcome.new(status: :ok, user: user)
   end
 
   # The user a password reset is for (an immutable user resets nothing:
@@ -189,6 +193,21 @@ class VueScaffold::Authenticator
     user = VueScaffold::SSO.user_for(claims, @request)
     return 'unknown' unless user.is_a?(VueScaffold::User)
     return 'disabled' unless user.enabled
+    VueScaffold.debug("single sign-on: amr #{Array(claims['amr']).inspect}")
+    if user.tokens['otp'].to_s.length > 0 && !VueScaffold::SSO.second_factor?(claims)
+      # the user's own one-time password, unless the provider asked for a
+      # second factor itself: the sign-in waits for the code
+      renew! # a half sign-in: never in a session someone else may hold the id of
+      session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true }
+      return 'otp_required'
+    end
+    sso_signed_in(user)
+    'ok'
+  end
+
+  # A single sign-on that checked out (and its code, when one was asked):
+  # the session, and what the user record keeps of it
+  def sso_signed_in(user)
     start_session!(user, 'sso')
     user.ips['sso'] = ip
     user.ips['sso_history'] ||= []
@@ -197,7 +216,16 @@ class VueScaffold::Authenticator
     VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso')
-    'ok'
+  end
+
+  # The user whose password, or single sign-on, checked out moments before,
+  # waiting for the code (sso: which of them), or nil
+  PENDING_TTL = 10.minutes
+
+  def pending_sign_in(sso:)
+    pending = session[:vs_pending_login]
+    return nil unless pending.is_a?(Hash) && Time.now.to_i - pending['at'].to_i <= PENDING_TTL && !!pending['sso'] == sso
+    VueScaffold::User.find_by(id: pending['user_id'], enabled: true)
   end
 
   # Where a sign-in goes on the sign-in pages: the page that sent the user
@@ -281,6 +309,22 @@ class VueScaffold::Authenticator
   def reset_failed!
     throttle_store.increment(reset_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry)
   end
+  # A wrong password for a login nobody has, counted as a real login's are
+  # (failed_password): after lockout_attempts the name is locked for
+  # lockout_expiry, and its count stays, so one more failure locks it again,
+  # as it would a real login's. Kept by the name's digest for a while.
+  UNKNOWN_LOGIN_MEMORY = 30.days
+
+  def unknown_login_failed(login)
+    key = "vue_scaffold/unknown_login/#{Digest::SHA256.hexdigest(login.to_s.downcase)}"
+    entry = throttle_store.read(key) || {}
+    return :locked if Time.now.to_i - entry['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
+    attempts = entry['attempts'].to_i + 1
+    locked = attempts >= VueScaffold::Security.lockout_attempts ? Time.now.to_i : entry['locked'].to_i
+    throttle_store.write(key, { 'attempts' => attempts, 'locked' => locked }, expires_in: UNKNOWN_LOGIN_MEMORY)
+    :unknown
+  end
+
   def ip = @request.remote_ip.to_s
   def notice_details = [ @request.referer, ip, @request.env['HTTP_USER_AGENT'], I18n.locale.to_s ]
   def locked?(user) = Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i

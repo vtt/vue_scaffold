@@ -15,7 +15,7 @@ module VueScaffold::Models::Session
 
   class_methods do
     # login, logout (DELETE /sessions/0), SSO and password reset set the cookie
-    def vs_http_actions = %w[create authorize reset_password]
+    def vs_http_actions = %w[create authorize reset_password sso_code]
     def vs_http_only?(action, id = nil) = super || (action == 'destroy' && id.to_s == '0')
 
     def current
@@ -79,6 +79,9 @@ module VueScaffold::Models::Session
     # The dashboard: anyone reaches the root; what it shows follows the
     # dashboard permission (action_root)
     def root_authorized_for?(user, record = nil, options = {}) = true
+
+    # (signing in: anyone; the code decides)
+    def sso_code_authorized_for?(user, record = nil, options = {}) = true
 
     def reset_password_authorized_for?(user, record = nil, options = {})
       true

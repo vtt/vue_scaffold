@@ -10,7 +10,7 @@ class SsoTest < ScaffoldTestCase
   JWK = JWT::JWK.new(KEY, kid: 'key-1')
 
   setup do
-    @saved = [ VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup ]
+    @saved = [ VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email ]
     VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret')
     VueScaffold.config.sso_user = nil
     VueScaffold.config.sso_signup = false
@@ -30,14 +30,14 @@ class SsoTest < ScaffoldTestCase
   end
 
   teardown do
-    VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup = @saved
+    VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email = @saved
   end
 
   def user = data.member
 
   def id_token
     now = Time.now.to_i
-    payload = { iss: ISSUER, aud: CLIENT_ID, sub: 'subject-1', email: user.email, name: 'Lis Master',
+    payload = { iss: ISSUER, aud: CLIENT_ID, sub: 'subject-1', email: user.email, email_verified: true, name: 'Lis Master',
                 nonce: @authorize['nonce'], iat: now, exp: now + 300 }.merge(@claims).compact
     @key.is_a?(JWT::JWK::RSA) ? JWT.encode(payload, @key.signing_key, 'RS256', kid: @key[:kid]) : @key.call(payload)
   end
@@ -282,12 +282,72 @@ class SsoTest < ScaffoldTestCase
 
   # Providers written for the earlier interface: authorize_url(request) and
   # token(code, request).
+  def with_otp
+    secret = ROTP::Base32.random
+    user.update_columns(tokens: user.tokens.merge('otp' => secret))
+    secret
+  end
+
+  test "a user with a one-time password gives it after single sign-on, unless the provider asked for a second factor itself" do
+    secret = with_otp
+    start
+    assert_equal 'otp_required', callback                                      # no amr: the provider asked for nothing more
+    assert_not signed_in?
+    post '/en/sessions/sso_code', params: { otp: '000000' }, as: :json
+    assert_response 424                                                        # a wrong code
+    post '/en/sessions/sso_code', params: { otp: ROTP::TOTP.new(secret).now }, as: :json
+    assert_response :ok
+    assert signed_in?
+    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'login_sso')
+    reset!
+    @claims = { amr: %w[pwd mfa] }                                             # the provider's own second factor
+    start
+    assert_equal 'ok', callback
+    assert signed_in?
+  end
+
+  test 'the code step waits only for a single sign-on that checked out, and not forever' do
+    post '/en/sessions/sso_code', params: { otp: '123456' }, as: :json
+    assert_response :request_timeout                                           # nothing waiting
+    with_otp
+    start
+    assert_equal 'otp_required', callback
+    travel 11.minutes do
+      post '/en/sessions/sso_code', params: { otp: '123456' }, as: :json
+      assert_response :request_timeout
+    end
+  end
+
+  test 'from the sign-in pages, the code step is the pages\' own' do
+    secret = with_otp
+    start_page
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_redirected_to '/en/login/code'
+    post '/en/login/code', params: { otp: ROTP::TOTP.new(secret).now }
+    assert_response :see_other
+    assert signed_in?
+    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'login_sso')
+  end
+
+  test "an email the provider doesn't say is verified is refused, unless the site accepts unverified ones" do
+    @claims = { email_verified: nil }
+    start
+    assert_equal 'unknown', callback
+    VueScaffold.config.sso_accept_unverified_email = true                     # (a single-tenant issuer: Entra ID sends none)
+    start
+    assert_equal 'ok', callback
+    reset!
+    @claims = { email_verified: false }                                        # marked unverified: never
+    start
+    assert_equal 'unknown', callback
+  end
+
   class LegacyProvider
     Token = Struct.new(:params)
     attr_accessor :email
 
     def authorize_url(_request) = 'https://legacy.example/authorize?client_id=abc&scope=openid'
-    def token(code, _request) = code == 'good' ? Token.new({ 'id_token' => JWT.encode({ email: email, exp: 5.minutes.from_now.to_i }, nil, 'none') }) : nil
+    def token(code, _request) = code == 'good' ? Token.new({ 'id_token' => JWT.encode({ email: email, email_verified: true, exp: 5.minutes.from_now.to_i }, nil, 'none') }) : nil
   end
 
   test 'a provider with the earlier interface still works, with the state checked here' do

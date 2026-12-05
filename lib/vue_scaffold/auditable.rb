@@ -169,6 +169,14 @@ module VueScaffold::Auditable
   # recycle-bin tree: those of an audited model, through no other association.
   CASCADING = %i[destroy destroy_async delete_all database_cascade].freeze
 
+  # Whether a record is a grant on one of `records` ([polymorphic name, id]
+  # pairs): a record's explicit grants go with it and come back with it,
+  # whoever deletes or recovers it (they grant nothing while it's gone, and
+  # come back as they were; VueScaffold::Delegation caps them on recovery).
+  def self.grant_on?(record, records)
+    record.is_a?(VueScaffold::Permission) && record.item_id.present? && records.include?([ record.item_type.to_s, record.item_id.to_s ])
+  end
+
   def self.cascades?(assoc)
     %i[has_many has_one].include?(assoc.macro) && !assoc.options[:through] && assoc.name != :audits &&
       CASCADING.include?(dependent_of(assoc)) && assoc.klass.respond_to?(:audit_config)
@@ -229,7 +237,8 @@ module VueScaffold::Auditable
     return if @audit_destroys[record.class.name].include?(record.id)
     @audit_destroys[record.class.name] << record.id
     @audit_destroy_records << record unless record.equal?(self)
-    audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
+    meta = VueScaffold::Delegation.deleted_meta(record) if record.is_a?(VueScaffold::Permission) # (covered by its parent group then: VueScaffold::Delegation)
+    audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, meta: meta, persisted: false)
     @audit_creates << audit
     return if @audit_delete_all_level # (deleted without callbacks, as Rails' delete_all: its own dependents aren't run)
     record.class.reflect_on_all_associations.each do |assoc|
@@ -276,7 +285,9 @@ module VueScaffold::Auditable
     return if user.respond_to?(:admin?) && (user.simulated_user || user).admin?
     # one query per model (constraints: the ids of its records here)
     ids = @audit_destroy_records.group_by(&:class).transform_values { |list| list.map(&:id) }
+    deleted = ([ self ] + @audit_destroy_records).to_set { |record| [ record.class.polymorphic_name, record.id.to_s ] }
     @audit_destroy_records.find do |record|
+      next false if VueScaffold::Auditable.grant_on?(record, deleted) # (the grants on a record deleted: part of it, back with it)
       next false unless record.respond_to?(:authorized_for?) # (no rules of its own, :private: the app's responsibility)
       !record.authorized_for?(user, 'delete', constraints: ids[record.class])
     end

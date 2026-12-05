@@ -13,7 +13,12 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   Signing in gives the browser a new session (no session fixation); the
   old session's sockets reconnect with it. Passwords are stored with `has_secure_password` (bcrypt). Repeated
   failures lock the account for a while (`session_lockout_attempts`,
-  `session_lockout_expiry`).
+  `session_lockout_expiry`). A login nobody has locks the same way, after
+  the same failures, so neither the answer, its timing nor the lockout tells
+  which logins exist (counted in `Rails.cache`, by the name's digest).
+- **A new password signs the user out elsewhere.** Changing their own
+  password ends the user's other sessions (this one stays); a password set
+  by someone else (an admin, a group manager) ends all of them.
 - **Password reset:** after a failed login the dialog offers "Reset your
   password". The user gives their login and email, and a token is emailed
   (valid `session_reset_password_expiry` minutes; turned off with
@@ -265,8 +270,29 @@ uses single sign-on and cached for an hour.
 ### Which user signs in
 
 By default the user whose email matches the token's **`email`** claim (case
-doesn't matter). If the provider says that email is unverified
-(`email_verified: false`), it isn't used.
+doesn't matter), **when the provider says it is verified**
+(`email_verified: true`). One marked unverified is never used; one without
+`email_verified` is refused unless you accept it:
+
+```ruby
+config.sso_accept_unverified_email = true
+```
+
+Accept it only when the issuer is your organization alone (one tenant):
+Microsoft Entra ID sends no `email_verified`, and an admin of any tenant can
+put any email on an account, so with a multi-tenant issuer (`/common`)
+another organization could sign in as your users. Claims other than `email`
+(`preferred_username`, ...) carry no verification: name them only with a
+single-tenant issuer too.
+
+**One-time passwords.** A user who has one gives it after single sign-on
+too (the login dialog asks for it, as do the sign-in pages), unless the
+provider says it asked for a second factor itself: its `amr` claim names
+one (`mfa`, `otp`, `hwk`, `swk`, `fpt`, `sc`, Entra ID's `ngcmfa`, ...).
+So users who turned on MFA at the provider aren't asked twice, and those
+who didn't give their local code. The `amr` a sign-in carried goes to
+`config.logger` at debug level (to check what your provider sends: some,
+like older Entra ID v2.0 tokens, send none, and then the code is asked).
 
 **Another claim.** Some providers put the address you want in another claim,
 or return several (a personal address in `email`, a work address in

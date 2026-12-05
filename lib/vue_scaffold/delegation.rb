@@ -73,9 +73,22 @@ module VueScaffold::Delegation
   # transaction; each change is audited and signals live clients.
   def disable_lost!(ids)
     return if ids.blank?
-    VueScaffold::Permission.unscoped.where(id: ids, enabled: true).includes(:group).find_each do |permission|
-      permission.update!(enabled: false) unless covered?(permission, permission.group&.parent_id)
+    Array(ids).uniq.each do |id|
+      # read afresh: disabling one disables what it covered below, which may be among ids
+      permission = VueScaffold::Permission.unscoped.includes(:group).find_by(id: id, enabled: true)
+      permission.update!(enabled: false) if permission && !covered?(permission, permission.group&.parent_id)
     end
+  end
+
+  # When a grant is deleted (with its record, its group, or alone): whether
+  # its parent group covered it then, kept in its audit entry. Recovered, it
+  # is turned off if it no longer is (VueScaffold::Permission.recycle_recover_callback),
+  # as when a parent group loses a grant; one never covered (a site admin's
+  # beyond the parent) comes back as it was.
+  def deleted_meta(permission)
+    parent_id = permission.group&.parent_id
+    return nil if parent_id.nil? || !permission.enabled || deny?(permission)
+    covered?(permission, parent_id) ? { 'covered' => true } : nil
   end
 
   # Enabled permissions that exceed their parent group (granted by an admin,
