@@ -215,6 +215,12 @@ module VueScaffold
       # accompany a change the parent already signals).
       def vs_live_parents? = true
 
+      # Columns visitors never see (lists, show, search, sorting, the recycle
+      # bin): who made a change. A visitor is anonymous, and sees others'
+      # changes anonymously too. Add an app's own (an author column) with
+      # super + [ 'author' ].
+      def vs_visitor_hidden_columns = %w[created_by updated_by]
+
       # Path of the model's scaffold (VueScaffold::Paths): "email/domains".
       def vs_path = model_name.collection
 

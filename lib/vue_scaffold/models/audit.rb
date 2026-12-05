@@ -42,6 +42,9 @@ module VueScaffold::Models::Audit
     # An audit entry accompanies a change its item already signals.
     def vs_live_parents? = false
 
+    # Visitors see what changed, never who changed it, nor from where.
+    def vs_visitor_hidden_columns = super + %w[operator location ip_address]
+
     # Users see the audit trail of what they may read:
     # - audits of existing records the record's model lets them read (its own
     #   authorized_query, so custom rules and parent chains apply)
@@ -384,7 +387,7 @@ module VueScaffold::Models::Audit
         end
         if ['expunged', 'recovered'].include?(@audit.event)
           components << { label: I18n.t('audit.texts.deleted_at'), value: @audit.created_at, ui: :datetime } # (labels are text)
-          components << { label: I18n.t('audit.texts.deleted_by'), value: VueScaffold::Audit.operator_name(*audit_actor(@audit).values_at(0, 2)), ui: :string }
+          components << { label: I18n.t('audit.texts.deleted_by'), value: VueScaffold::Audit.operator_name(*audit_actor(@audit).values_at(0, 2)), ui: :string } unless VueScaffold.visitor?(@user) # (visitors: nobody's name)
         end
         respond({ components: components }, :ok)
       else
@@ -485,7 +488,8 @@ module VueScaffold::Models::Audit
 
     def vs_restore_preview_html(audit, rows, problems)
       h = ->(text) { ERB::Util.h(text.to_s) }
-      version = "#{h.(I18n.t("audit.events.#{audit.event}", default: audit.event))} #{vs_restore_html(audit.created_at)} (#{h.(VueScaffold::Audit.operator_name(audit.operator, audit.ip_address))})"
+      version = "#{h.(I18n.t("audit.events.#{audit.event}", default: audit.event))} #{vs_restore_html(audit.created_at)}"
+      version << " (#{h.(VueScaffold::Audit.operator_name(audit.operator, audit.ip_address))})" unless VueScaffold.visitor?(@user) # (visitors: nobody's name)
       html = +"<p>#{I18n.t('audit.texts.restore_preview', version: version, default: 'Back to the version %{version}:')}</p>"
       html << '<table class="table is-narrow is-fullwidth vs-restore-preview"><thead><tr>'
       html << "<th>#{h.(I18n.t('audit.texts.restore_field', default: 'Field'))}</th><th>#{h.(I18n.t('audit.texts.restore_now', default: 'Now'))}</th><th>#{h.(I18n.t('audit.texts.restore_then', default: 'Restored'))}</th></tr></thead><tbody>"

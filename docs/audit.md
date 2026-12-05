@@ -51,8 +51,9 @@ record's notes and the grants on it).
 - the permissions `recycle` (see the bin), `recover` and `expunge`.
 
 Users see the audits of the records they may read, including the history of
-deleted records they could read. IP addresses and locations are always shown:
-the trail is for transparency.
+deleted records they could read. IP addresses and locations are always shown
+to signed-in users: the trail is for transparency. Visitors see what changed,
+never who changed it nor from where (see [Visitors](authorization.md#visitors-the-anonymous-group)).
 
 ### Restoring a version
 

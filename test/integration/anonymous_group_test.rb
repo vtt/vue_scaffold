@@ -182,4 +182,36 @@ class AnonymousGroupTest < ScaffoldTestCase
     end
   end
 
+  test "visitors see what changed, never who changed it nor from where: no operator, address, location, created or updated by" do
+    grant('read', Project); grant('update', Project)
+    project = data[:project]
+    editor = user('zelda-editor')
+    VueScaffold::Audit.set(ip_address: '203.0.113.7', user_id: editor.id, user_login: editor.login) { project.update!(name: 'Apollo II') }
+    list = visit(:get, '/en/audits')
+    columns = list.body.dig('_scaffold_', 'config', 'list', 'columns')
+    assert_includes columns, 'event'
+    assert_empty columns & %w[operator location ip_address]
+    rows = items(list)
+    assert rows.any?
+    rows.each { |row| assert_empty row.keys & %w[operator location ip_address] }
+    assert_no_match(/#{editor.login}|203\.0\.113/, list.body.to_json)
+    hit = visit(:get, '/en/audits', { _searching_: { columns: {}, text: editor.login } })
+    miss = visit(:get, '/en/audits', { _searching_: { columns: {}, text: 'zz-nobody-zz' } })
+    assert_equal items(hit).size, items(miss).size                                # (searching by who: ignored, no oracle)
+    projects = visit(:get, '/en/projects')
+    assert_not_includes projects.body.dig('_scaffold_', 'config', 'list', 'columns'), 'updated_by'
+    assert_no_match(/#{editor.login}/, projects.body.to_json)
+    show = visit(:get, "/en/projects/#{project.id}")
+    assert_nil show.body.dig('_panel_', 'components').find { |c| %w[updated_by created_by].include?(c['column']) }
+    entry = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id, event: 'updated').order(:created_at).last
+    details = visit(:get, "/en/audits/#{entry.id}/details")
+    assert_no_match(/#{editor.login}/, details.body.to_json)
+    preview = visit(:put, "/en/audits/#{entry.id}/restore", { _nesting_: { parent: 'Project', parent_id: project.id, association: 'audits' }, _preview_: true })
+    assert preview.body.dig('_preview_', 'text').present?
+    assert_no_match(/#{editor.login}|Anonymous|System/, preview.body.dig('_preview_', 'text'))
+    sign_in(data.member)                                                           # signed in: all of it, as before
+    member_columns = scaffold(:get, '/en/audits').body.dig('_scaffold_', 'config', 'list', 'columns')
+    assert_includes member_columns, 'operator'
+    assert_includes member_columns, 'location'
+  end
 end

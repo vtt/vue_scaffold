@@ -66,6 +66,13 @@ anonymous.permissions.create!(name: 'read', item: directory, permissible_self: t
   as **Anonymous**). Their comments have no author (see
   [Comments](audit.md#comments)), and an import they make reports to their
   own browser session only.
+- **Visitors are anonymous, and see others anonymously.** They see what
+  changed in the records they may read (their audit trail), never who
+  changed it nor from where: no operator, IP address or location in Audits
+  (its details and restore preview included), no created-by or updated-by
+  on any record, and those columns can't be searched or sorted by. Signed-in
+  users see them all. A model hides more from visitors with
+  `def self.vs_visitor_hidden_columns = super + [ 'author' ]`.
 - The socket accepts visitors; their menu shows what they may use plus a
   **Sign in** entry, and everything else answers them 401, which opens the
   login dialog. A session whose user has expired or been disabled is still

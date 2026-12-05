@@ -219,6 +219,9 @@ module VueScaffold
     # locale's inflections (none defined: unchanged).
     # Both lookups pass their fallback text, so a missing name is recorded
     # (VueScaffold::Translations) with one/other values to correct, not blank.
+    # Whether `user` is a visitor (nobody signed in: the Anonymous identity).
+    def visitor?(user) = principal(user).is_a?(VueScaffold::Anonymous)
+
     # Whether a parent model's grants reach its children (a belongs_to to
     # it): models in the permission framework. The platform's own (users,
     # groups, memberships, grants, ...: NON_PERMISSIBLES) pass nothing down:

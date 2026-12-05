@@ -631,17 +631,15 @@ module VueScaffold
           @list_config.delete('recycle')
         end
       end
-      if @model.respond_to?(:authorized_column_for?)
-        # remove unauthorized columns: from the list, the search (it could
-        # reveal their values) and the config sent
-        (@config['list']['columns'] | @config['search']['columns'].to_a | @config['search']['optional_columns'].to_a).each do |col|
-          next if @model.authorized_column_for?(@user, 'read', col)
-          @list_config['list']['columns'].delete(col)
-          @list_config['search']['columns']&.delete(col)
-          @list_config['search']['optional_columns']&.delete(col)
-          @list_config['search']['text']&.delete(col)
-          @list_config['columns'].delete(col)
-        end
+      # remove unauthorized columns: from the list, the search (it could
+      # reveal their values) and the config sent
+      (@config['list']['columns'] | @config['search']['columns'].to_a | @config['search']['optional_columns'].to_a | @config['search']['text'].to_a).each do |col|
+        next if column_readable?(col)
+        @list_config['list']['columns'].delete(col)
+        @list_config['search']['columns']&.delete(col)
+        @list_config['search']['optional_columns']&.delete(col)
+        @list_config['search']['text']&.delete(col)
+        @list_config['columns'].delete(col)
       end
       if notes_hidden? # no comment permission on this model: no Notes column
         @list_config['list']['columns'].delete('notes')
@@ -718,6 +716,7 @@ module VueScaffold
         ui = @config['columns'][col]['ui']
         next if ui.nil? || col == @nesting_parent_inverse_association_column
         next if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
+        next unless column_readable?(col)
         next if col == 'permissions' && !@user.try(:admin?) && !%w[VueScaffold::Group VueScaffold::User].include?(@model.name)
         next if col == 'notes' && notes_hidden?
         options = @config['columns'][col]['options'] || {}
@@ -1233,6 +1232,7 @@ module VueScaffold
     # Notes need the comment permission (their count too).
     def column_readable?(col)
       return false if col.to_s == 'notes' && notes_hidden?
+      return false if VueScaffold.visitor?(@user) && @model.respond_to?(:vs_visitor_hidden_columns) && @model.vs_visitor_hidden_columns.include?(col.to_s) # (who made a change: never to visitors)
       !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, 'read', col)
     end
 
