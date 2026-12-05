@@ -527,6 +527,7 @@ de:
     truncated: "Die Datei ist unvollständig: Sie endet vor ihrem letzten Teil (beim Kopieren oder Herunterladen abgeschnitten), daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine vollständige Kopie"
     tampered: "Diese Datei wurde seit dem Export verändert oder beschädigt (Teil %{part} passt nicht): Sie ist nicht mehr der ursprüngliche Export, daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine unveränderte Kopie"
     upload_gone: "Die hochgeladene Datei ist nicht mehr auf dem Server (abgelaufen): wählen Sie sie erneut"
+    rerun_refused: "Der Import wurde nach einem Fehler erneut gestartet, und Sie dürfen hier nicht mehr importieren (Ihre Rechte haben sich seit dem Start geändert), daher wurde nichts importiert"
     association: "Verknüpfung"
     schema_added: "Seit dem Export neu: vorhandene Datensätze behalten ihren Wert, neue erhalten den Standardwert"
     schema_changed: "Diese Datei wurde exportiert, bevor sich das Schema geändert hat. Beim Import wird wiederhergestellt, was beide gemeinsam haben:"

@@ -614,6 +614,7 @@ module VueScaffold::Serialization
   # after the import, on cancel, or after TTL unanswered.
   module Pending
     TTL = 3600 # seconds an upload waits for its confirmation
+    QUEUED_TTL = 7 * 86_400 # once queued: until its job is done (a long queue, reruns), at most a week
     TOKEN = /\A\h{32}\z/
 
     module_function
@@ -639,10 +640,25 @@ module VueScaffold::Serialization
     # its path, for that user and model only (nil: someone else's, gone or expired)
     def find(token, user:, model:)
       return nil unless token.to_s.match?(TOKEN)
-      meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
+      meta = meta(token)
       return nil unless meta && meta['user'] == user.try(:id).to_s && meta['model'] == model.name
-      return nil unless File.exist?(path(token)) && File.mtime(path(token)) >= Time.now - TTL
+      return nil unless File.exist?(path(token)) && File.mtime(path(token)) >= Time.now - (meta['queued_at'] ? QUEUED_TTL : TTL)
       path(token)
+    end
+
+    def meta(token) = (JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil)
+
+    def write_meta(token, values) = File.write(dir.join("#{token}.meta"), meta(token).to_h.merge(values).to_json)
+
+    # handed to its job: kept until the job is done (QUEUED_TTL), not TTL
+    def queued!(token) = write_meta(token, 'queued_at' => Time.now.to_i)
+
+    # the job starts on it; true when one started before (a rerun: everything
+    # the request authorized is authorized again)
+    def started!(token)
+      rerun = meta(token)&.key?('started_at')
+      write_meta(token, 'started_at' => Time.now.to_i)
+      rerun
     end
 
     def delete(token, user: nil)
@@ -654,9 +670,15 @@ module VueScaffold::Serialization
       [ "#{token}.dump", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
     end
 
-    # (unanswered ones)
+    # (unanswered ones, and queued ones a job never finished)
     def sweep
-      Dir.glob(dir.join('*')).each { |f| File.delete(f) if File.mtime(f) < Time.now - TTL rescue nil }
+      Dir.glob(dir.join('*.dump')).each do |file|
+        token = File.basename(file, '.dump')
+        ttl = meta(token)&.key?('queued_at') ? QUEUED_TTL : TTL
+        delete(token) if File.mtime(file) < Time.now - ttl
+      rescue SystemCallError
+        nil
+      end
     end
   end
 end

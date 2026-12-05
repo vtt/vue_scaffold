@@ -23,17 +23,26 @@ class VueScaffold::ImportJob < ActiveJob::Base
   # options: user_id (who imports), current_user_id (who is signed in: the
   # same, or the site admin simulating them), model, overwrite, locale, ip,
   # nesting ({ parent:, parent_id:, association: }: under a parent row)
+  # Authorized once, when the request queued it (the action's start): the
+  # first run imports whatever changed since. A rerun (the job failed and
+  # its queue runs it again) is a new start, so it authorizes everything
+  # the request did, as things are now (rerun_allowed?).
   def perform(token, options)
     options = options.stringify_keys
     model = options['model'].to_s.safe_constantize
-    current_user = VueScaffold::User.unscoped.find_by(id: options['current_user_id'], enabled: true)
-    user = options['user_id'] == options['current_user_id'] ? current_user : VueScaffold::User.unscoped.find_by(id: options['user_id'], enabled: true)
+    current_user = VueScaffold::User.unscoped.find_by(id: options['current_user_id'])
+    user = options['user_id'] == options['current_user_id'] ? current_user : VueScaffold::User.unscoped.find_by(id: options['user_id'])
     return unless model && user && current_user
     current_user.simulated_user = user unless user == current_user
-    path = VueScaffold::Serialization::Pending.find(token, user: user, model: model)
+    pending = VueScaffold::Serialization::Pending
+    path = pending.find(token, user: user, model: model)
     return notify(current_user, token, 'done', message: failure([ I18n.t('serialization.upload_gone') ])) unless path
     I18n.with_locale(options['locale'].presence || I18n.default_locale) do
       parent, association = nesting(options['nesting'])
+      if pending.started!(token) && !rerun_allowed?(current_user, user, model, parent, association, options['nesting'])
+        pending.delete(token)
+        return notify(current_user, token, 'done', ok: false, message: failure([ I18n.t('serialization.rerun_refused') ]))
+      end
       last = 0
       progress = lambda do |fraction, records|
         next if Time.now.to_f - last < PROGRESS_INTERVAL
@@ -44,16 +53,33 @@ class VueScaffold::ImportJob < ActiveJob::Base
         VueScaffold::Audit.set(operator: nil, user_id: current_user.id, user_login: current_user.login)
         VueScaffold::Serialization::Importer.new(user, overwrite: options['overwrite'], progress: progress).import(model, path, parent: parent, association: association)
       end
+      pending.delete(token) # done (imported, or refused with its reasons): the file goes
       notify(current_user, token, 'done', ok: result.ok?, model: model.name, message: result.ok? ? success(result) : failure(result.errors))
     end
   rescue StandardError => e
+    # failed: the file stays for a rerun (its queue may run the job again)
     notify(current_user, token, 'done', ok: false, message: failure([ e.message ])) if current_user
     raise
-  ensure
-    VueScaffold::Serialization::Pending.delete(token)
   end
 
   private
+
+  # A rerun authorizes what the request did, as things are now: the person
+  # signed in (still enabled; a simulation still allowed), the import's
+  # permission on the model, and the parent row of a nested import.
+  def rerun_allowed?(current_user, user, model, parent, association, nesting)
+    return false unless current_user.enabled
+    if user != current_user
+      return false unless VueScaffold::User.simulation_target(current_user, user.id) == user
+    else
+      return false unless user.enabled
+    end
+    return false if nesting.is_a?(Hash) && nesting['parent'].present? && !(parent && association) # (the parent row is gone)
+    options = parent ? { nesting: nesting, nesting_parent: parent } : {}
+    return false unless model.deserialize_authorized_for?(user, nil, options)
+    return true unless parent && !VueScaffold.public_model?(parent.class) && parent.respond_to?(:authorized_for?)
+    parent.authorized_for?(user, 'read')
+  end
 
   def nesting(value)
     return [ nil, nil ] unless value.is_a?(Hash) && value['parent'].present?
