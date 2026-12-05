@@ -31,9 +31,10 @@ require 'zlib'
 # - A belongs_to is a reference: the target's model, id, and its unique
 #   columns ("key"), so a restore finds it in another database by id or key.
 # - Children are every has_many and has_one (not :through, not scoped), all
-#   the way down; left out: the audit trail, sessions, and the permission
-#   grants on a record (they belong to the destination database), and the
-#   model's serialization_skip_associations.
+#   the way down; left out, by the associated model whatever the
+#   association's name or keys: the audit trail, sessions, and permission
+#   grants (they belong to the destination database; a group's own grants
+#   travel with it), and the model's serialization_skip_associations.
 # - Grants are checked on the records exported or imported (the screen's
 #   model), not on what is below them: "serialize" on a project exports it
 #   with its whole tree, "deserialize" restores that tree. The file is
@@ -84,9 +85,11 @@ module VueScaffold::Serialization
     skipped = Array(model.try(:serialization_skip_associations)).map(&:to_s)
     (model.reflect_on_all_associations(:has_many) + model.reflect_on_all_associations(:has_one)).select do |assoc|
       next false if assoc.options[:through] || assoc.scope || skipped.include?(assoc.name.to_s)
-      next false if assoc.name.to_s == 'permissions' && assoc.options[:as] # grants on the record
       klass = assoc.klass rescue nil
-      klass && !SKIP_MODELS.include?(klass.name)
+      next false unless klass && !SKIP_MODELS.include?(klass.name)
+      # grants: only a group's own (they are the group); grants on a record,
+      # under any association name or key, belong to the destination database
+      klass.name != 'VueScaffold::Permission' || model.name == 'VueScaffold::Group'
     end
   end
 
