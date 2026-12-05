@@ -12,6 +12,14 @@ class Project < ApplicationRecord
     (record || Project).authorized_for?(user, 'update', options)
   end
 
+  # a project's brief, a link the browser opens (ProjectsController#brief);
+  # its raw dump (#raw) names no rule: site admins only
+  def self.vs_download_actions = %w[brief raw]
+
+  def self.brief_authorized_for?(user, record = nil, options = {})
+    (record || Project).authorized_for?(user, 'read', options)
+  end
+
   def to_label = name
 
   def self.vs_config

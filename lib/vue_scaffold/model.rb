@@ -227,7 +227,11 @@ module VueScaffold
       # Actions served over HTTP only (uploads, downloads, links in emails);
       # the socket answers them 405 and the client repeats them over HTTP.
       def vs_http_actions = []
-      def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s)
+      # HTTP-only actions a browser opens as a link (a file download): the
+      # only ones answered to a request that isn't JSON (VueScaffold::Controller),
+      # authorized all the same
+      def vs_download_actions = []
+      def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s) || vs_download_actions.include?(action.to_s)
 
       # Built-in actions served over HTTP: export and import (files).
       def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : [])

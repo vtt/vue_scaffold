@@ -76,11 +76,12 @@ module VueScaffold::Paths
   # columns, see Handler::Preferences), the recycle bin with :auditing,
   # and the model's own (ScaffoldActions#action_<name>) that it declares: in
   # vs_config actions: (menu: false for one without a menu entry) or
-  # vs_http_actions. A method nobody declared is not an action.
+  # vs_http_actions / vs_download_actions. A method nobody declared is not
+  # an action.
   def actions(model)
     VueScaffold.request_cache('scaffold_actions', model.name) do
       declared = (model.vs_normalized_config['actions'] || {}).keys
-      builtin_actions(model) + model.vs_http_actions + (custom_actions(model) & declared) # (an HTTP-only action may be the controller's: no method here)
+      builtin_actions(model) + model.vs_http_actions + model.vs_download_actions + (custom_actions(model) & declared) # (an HTTP-only action may be the controller's: no method here)
     end
   end
 
@@ -99,10 +100,13 @@ module VueScaffold::Paths
                         .filter_map { |m| m.to_s.delete_prefix('action_') if m.to_s.start_with?('action_') } - builtin_actions(model)
   end
 
-  # A custom action that names no rule (no permission:, no
+  # A model's own action (ScaffoldActions, or an HTTP-only / download action
+  # its app's controller serves) that names no rule (no permission:, no
   # <name>_authorized_for?): site admins only.
   def ruleless_action?(model, action)
-    custom_actions(model).include?(action.to_s) && !model.respond_to?("#{action}_authorized_for?", true)
+    action = action.to_s
+    own = custom_actions(model) | (model.vs_http_actions + model.vs_download_actions - builtin_actions(model))
+    own.include?(action) && !model.respond_to?("#{action}_authorized_for?", true)
   end
 
   # Actions declared in the model's config as acting on a record.

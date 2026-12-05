@@ -1,5 +1,11 @@
 class VueScaffold::SessionsController < VueScaffold::ApplicationController
   scaffold_model 'VueScaffold::Session'
+  # pages a browser opens: the single sign-on steps (redirects to and from
+  # the provider) and the site root (the page shell, the status report);
+  # they are the sign-in itself and check what they show. The rest (sign-in,
+  # logout, password reset) are JSON requests, prepared and authorized as any
+  # scaffold controller's (VueScaffold::Controller).
+  skip_before_action :vs_init, only: %i[sso authorize root]
 
 
 

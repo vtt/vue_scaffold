@@ -6,10 +6,12 @@ module VueScaffold
   #   - index as HTML: the page shell that boots the Vue client, so links and
   #     reloads of any scaffold URL work
   #   - actions the controller defines itself that must stay on HTTP (file
-  #     upload/download, login/logout); for JSON requests to those, the
-  #     request is prepared like a socket command (model, record, nesting,
-  #     per-action authorization) and @model, @record, @config, @user and
-  #     @json are set
+  #     uploads and downloads): JSON requests only, except the downloads the
+  #     model declares (vs_download_actions: a link a browser opens); every
+  #     one is prepared like a socket command (model, record, nesting,
+  #     per-action authorization), whatever its format, and @model, @record,
+  #     @config, @user and @json are set. Any other request (another format,
+  #     forged or not) is answered 406 before the action runs.
   #
   # The routes of all scaffold actions stay defined: the socket dispatcher
   # routes commands with them.
@@ -48,11 +50,13 @@ module VueScaffold
     end
 
     def vs_init
-      return unless request.format.json?
-      @json = {}
-      @user = vs_user
+      json = request.format.json?
+      return if action_name == 'index' && !json # the page shell: no data
       model = self.class.vs_model
       return head(:not_found) unless model
+      return head(:not_acceptable) unless json || model.vs_download_actions.include?(action_name) # JSON only, but a declared download (nothing unchecked)
+      @json = {}
+      @user = vs_user
       @scaffold = VueScaffold::Handler.new(model: model, action: action_name, params: params, session: session,
                                            path: request.path, verb: request.request_method, user: @user, current_user: current_user)
       halted = @scaffold.prepare
@@ -64,7 +68,7 @@ module VueScaffold
 
     def vs_render(result)
       @status = @scaffold.status
-      if result.json
+      if result.json && request.format.json?
         render json: @json.merge(result.json), status: result.status
       else
         head result.status

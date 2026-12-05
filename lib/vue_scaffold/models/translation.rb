@@ -20,7 +20,7 @@ module VueScaffold::Models::Translation
   end
 
   class_methods do
-    def vs_http_actions = %w[download]
+    def vs_download_actions = %w[download] # (the YAML file, a link the browser opens)
 
     # the YAML download of all translations: admins (menu and download)
     def download_authorized_for?(user, record = nil, options = {})

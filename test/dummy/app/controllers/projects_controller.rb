@@ -10,4 +10,8 @@ class ProjectsController < ApplicationController
     names.each { |name| @record.tasks.find_or_create_by!(name: name) }
     render json: @json.merge('_refresh_' => true, '_message_' => { css_class: 'is-success', text: "#{names.size} imported" }), status: :ok
   end
+
+  def brief = send_data("Brief: #{@record.name}", filename: 'brief.txt')
+
+  def raw = send_data(@record.attributes.to_json, filename: 'raw.json')
 end

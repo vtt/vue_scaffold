@@ -377,17 +377,22 @@ answers instead of the gem's permissions.
 ## Actions that must stay on HTTP
 
 File uploads, downloads and links in emails can't go over a WebSocket. List
-such actions on the model, and route them in your app:
+such actions on the model, give each its rule, and route them in your app:
 
 ```ruby
 class Project < ApplicationRecord
-  def self.vs_http_actions = %w[import]
+  def self.vs_http_actions = %w[import]          # JSON requests (the client's upload)
+  def self.vs_download_actions = %w[brief]       # a link the browser opens (a file)
+
+  def self.import_authorized_for?(user, record = nil, options = {}) = (record || Project).authorized_for?(user, 'update', options)
+  def self.brief_authorized_for?(user, record = nil, options = {}) = (record || Project).authorized_for?(user, 'read', options)
 end
 ```
 
 ```ruby
 # config/routes.rb, in the vue_scaffold block
 post 'projects/:id/import', to: 'projects#import'
+get 'projects/:id/brief', to: 'projects#brief'
 ```
 
 ```ruby
@@ -401,8 +406,29 @@ class ProjectsController < ApplicationController
     # ... read file.tempfile, change @record ...
     render json: @json.merge('_refresh_' => true), status: :ok
   end
+
+  def brief = send_data(@record.brief, filename: 'brief.txt')
 end
 ```
+
+**JSON requests only, but declared downloads.** An action in a scaffold
+controller answers JSON requests (`Accept: application/json`), as the Vue
+client sends them, uploads included. Write your HTTP actions that way: take
+JSON, answer JSON. The only exception is a download a browser opens (a
+link, an emailed URL): list it in `vs_download_actions`. Any other request
+(HTML, `*/*`, a forged `Accept` header) is answered **406** before the action
+runs.
+
+**Every request is authorized**, whatever its format, before the action
+runs: the record (`@record`), its nesting and the action's rule
+(`<name>_authorized_for?`), as over the socket. An HTTP action naming no rule
+is for site admins only (as a custom action). So use `@record`, never
+`params[:id]` yourself.
+
+This applies only to controllers that include `VueScaffold::Controller`.
+Your app's own pages and controllers (plain MVC, with
+`VueScaffold::Authentication` for sign-in or not) are untouched: they don't
+go through the gem's checks, and their authorization is yours.
 
 The socket answers these actions with 405, and the client automatically
 repeats them over HTTP. Uploads are sent as POST with `files[]`.

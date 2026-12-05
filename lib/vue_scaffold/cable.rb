@@ -5,7 +5,7 @@
 # verb (VueScaffold::Paths: model, action, id), re-checks the user and
 # session, and runs through VueScaffold::Handler, so permissions and session
 # changes apply on the next command. Actions a model serves over HTTP only
-# (Model.vs_http_actions: uploads, downloads, login/logout) are answered 405.
+# (Model.vs_http_actions, vs_download_actions: uploads, downloads, login/logout) are answered 405.
 module VueScaffold::Cable
 
   # headers: the vs-* values an HTTP response would carry (status text, user,

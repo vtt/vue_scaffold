@@ -36,7 +36,9 @@ end
 | --- | --- |
 | `vs_config` | the configuration hash |
 | `vs_path` | the model's URL path (default `model_name.collection`, e.g. `billing/invoices`) |
-| `vs_http_actions` | actions served over HTTP only |
+| `vs_http_actions` | actions served over HTTP only (JSON requests: uploads, ...) |
+| `vs_download_actions` | HTTP-only actions a browser opens as a link (file downloads): the only ones answered to a request that isn't JSON |
+| `vs_visitor_hidden_columns` | columns visitors never see (default `created_by`, `updated_by`) |
 | `vs_list_scope(nesting:, params:)` | base query for the list, before authorization |
 | `vs_live_parents?` | `false` to stop `related` signals to parents |
 | `<action>_authorized_for?(user, record = nil, options = {})` | authorization per action |
