@@ -56,31 +56,31 @@
               ],
               [
                 "<uuid:7>",
-                "Memberships"
-              ],
-              [
-                "<uuid:8>",
-                "System"
-              ],
-              [
-                "<uuid:9>",
-                "Comments"
-              ],
-              [
-                "<uuid:10>",
                 "Permissions"
               ],
               [
-                "<uuid:11>",
+                "<uuid:8>",
+                "Memberships"
+              ],
+              [
+                "<uuid:9>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:10>",
                 "Groups"
+              ],
+              [
+                "<uuid:11>",
+                "System"
+              ],
+              [
+                "<uuid:12>",
+                "Comments"
               ],
               [
                 "<uuid:1>",
                 "Audits"
-              ],
-              [
-                "<uuid:12>",
-                "Internationalization"
               ],
               [
                 "<uuid:13>",
@@ -100,15 +100,15 @@
               ],
               [
                 "<uuid:17>",
-                "Helps"
+                "Languages"
               ],
               [
                 "<uuid:18>",
-                "Configurations"
+                "Helps"
               ],
               [
                 "<uuid:19>",
-                "Languages"
+                "Configurations"
               ],
               [
                 "<uuid:20>",

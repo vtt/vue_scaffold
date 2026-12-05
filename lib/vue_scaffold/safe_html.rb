@@ -61,7 +61,7 @@ module VueScaffold::SafeHtml
     # the string and text columns that hold HTML (editor, html: true)
     def vs_text_columns
       VueScaffold::Model::TEXT_COLUMNS.compute_if_absent(name) do
-        declared = ((vs_config rescue nil) || {}).deep_stringify_keys['columns'] || {} # (as declared: the normalized config is built per request)
+        declared = (vs_config || {}).deep_stringify_keys['columns'] || {} # (as declared: the normalized config is built per request)
         secrets = vs_secret_columns
         columns_hash.each_with_object([]) do |(name, column), result|
           next unless %i[string text citext].include?(column.type)

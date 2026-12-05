@@ -55,6 +55,9 @@ module VueScaffold
   autoload :Connection, 'vue_scaffold/connection'
   autoload :Live, 'vue_scaffold/live'
 
+  # A model's vs_config that can't be read (VueScaffold::Model.check_configs!): the app won't start.
+  class ConfigError < StandardError; end
+
   # A write the signed-in user may not make (VueScaffold::WriteGuard).
   class WriteRefused < StandardError
     attr_reader :record, :permission

@@ -27,6 +27,21 @@ module VueScaffold
     # model name => its unique columns (VueScaffold::Serialization.unique_indexes)
     UNIQUE_INDEXES = Concurrent::Map.new
 
+    # A model's vs_config is code: one that raises, or doesn't give a Hash,
+    # stops the app at boot (and on each reload in development), naming the
+    # model, rather than leaving it running on a config that isn't there
+    # (no editor columns to sanitize, no secrets kept out of the trail, ...).
+    def self.check_configs!
+      VueScaffold::Paths.registry.each_value do |model|
+        config = begin
+          model.vs_config
+        rescue StandardError, ScriptError => e
+          raise VueScaffold::ConfigError, "#{model.name}.vs_config raised #{e.class}: #{e.message}"
+        end
+        raise VueScaffold::ConfigError, "#{model.name}.vs_config must return a Hash (it gave #{config.class})" unless config.nil? || config.is_a?(Hash)
+      end
+    end
+
     def self.clear_configs
       CONFIGS.clear
       SECRETS.clear
@@ -361,7 +376,7 @@ module VueScaffold
 
       # whether the model's vs_config gives the list's columns (its order)
       def vs_list_order?
-        raw = (vs_config rescue nil) || {}
+        raw = vs_config || {}
         list = raw[:list] || raw['list']
         list.is_a?(Hash) && (list[:columns] || list['columns']).is_a?(Array)
       end
@@ -381,7 +396,7 @@ module VueScaffold
       # written to the audit trail, so never restored or recovered either.
       def vs_secret_columns
         VueScaffold::Model::SECRETS.compute_if_absent(name) do
-          config = (vs_config rescue nil) || {}
+          config = vs_config || {}
           Array(config[:secrets] || config['secrets']).map(&:to_s).freeze
         end
       end
@@ -389,7 +404,7 @@ module VueScaffold
       def vs_build_normalized_config
         begin
           model = self
-          config = self.vs_config.deep_stringify_keys rescue {}
+          config = (self.vs_config || {}).deep_stringify_keys # (a broken one stops the app at boot: Model.check_configs!)
           config.delete('menu') # menus are kept in the Menu table (VueScaffold::Menus)
           config.delete('secrets') # server only (vs_secret_columns)
           config['model'] ||= model.name

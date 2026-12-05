@@ -306,6 +306,7 @@ the app.
 | `scaffold :public and :private exclude each other` | pick one (`:public`: everyone; `:private`: the model's own rules) |
 | `a public model (scaffold :public) must not include VueScaffold::Authorizable` | remove the include, or drop `:public` |
 | A `:private` model is only usable by admins | it defines no rules (`authorized_query` / `authorized_for?`): see [Your own authorization](authorization.md#your-own-authorization-scaffold-private) |
+| The app won't start: `VueScaffold::ConfigError: Project.vs_config raised …` | a model's `vs_config` raises or doesn't return a Hash (checked at boot and on each reload in development): fix that method; the message names the model and the error |
 | `VueScaffold::WriteRefused` (or a 403) from code that writes during a request | the user signed in may not make that write: grant the permission, move it into an `after_` callback (the system's), or wrap writes your app makes for itself in `VueScaffold.trusted_write` (see [Every write is checked](authorization.md#every-write-is-checked)) |
 | A form field's value is ignored when saved | the field isn't one of the form's columns for that action (create, update, batch), or the user may not write it |
 | A `:private` model's recycle bin is empty for non-admins | define `self.recycle_scope(user, audits, permission)` |
