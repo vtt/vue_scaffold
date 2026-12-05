@@ -47,7 +47,7 @@ The rest of the documentation, in [docs/](docs/):
 - [Column types](docs/column-types.md): The input, output and search of each column type, the limits the schema gives, and what the database's own rules turn into.
 - [Files](docs/files.md): Files kept in a record's own row (`bytea`, or `text` in base64): forms, lists, downloads, the HTTP API, public links.
 - [Authentication](docs/authentication.md): Sessions, password reset, API tokens, single sign-on, and apps that already have users.
-- [Authorization](docs/authorization.md): Groups, memberships and permissions; public, private and mixed models; delegation.
+- [Authorization](docs/authorization.md): Groups, memberships and permissions; visitors (the Anonymous group); private and mixed models; delegation.
 - [Audit trail, comments, export and import](docs/audit.md): The audit trail and recycle bin, IP locations, comments on records, and export/import.
 - [Actions, menus and the dashboard](docs/actions.md): Custom actions (with a worked example), actions that stay on HTTP, menus and the dashboard.
 - [The client](docs/client.md): Translations, live updates, accessibility, color themes and the Vue client.
@@ -452,7 +452,7 @@ Add `scaffold` and a configuration to both models:
 # app/models/project.rb
 class Project < ApplicationRecord
   scaffold :auditing, :commenting     # :auditing: audit trail, recycle bin, audit columns; :commenting: comments
-                                      # (:public: open to everyone; :private: your own authorization)
+                                      # (:private: your own authorization; visitors: grants to the Anonymous group)
 
   has_many :tasks, inverse_of: :project
 

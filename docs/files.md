@@ -146,8 +146,8 @@ route or renderer of its own for a record's files:
 - Signed in by the session (the site's own pages; state-changing requests
   pass `VueScaffold::OriginCheck`) or by an [API token](authentication.md#authentication)
   (headers `Token-Login`, `Token-Key`, optional `Token-Operator`).
-- Checked like the screens: the model's rules (a public model: anyone; one
-  without rules: site admins), the record's `read` permission and the
+- Checked like the screens: the model's rules (visitors: the Anonymous group's
+  grants; a model without rules: site admins), the record's `read` permission and the
   column's (the model's and the record's `authorized_column_for?`) to
   download; `update` to change. A change runs the size and type checks,
   saves the record (audited, pushed to open screens) and answers JSON:

@@ -250,7 +250,7 @@ DB_HOST=... bin/test test/integration/mixed_authorization_test.rb   # one file
 They cover the gem's features through the dummy app: list, show, forms,
 search, nested lists, batch and custom actions, notes and replies, the
 recycle bin, export and import, the audit trail (visibility, partitions,
-`__vs_data__`), authorization modes (public, private, mixed), custom
+`__vs_data__`), authorization modes (the Anonymous group, private, mixed), custom
 permissions, group roles and delegation, sign-in, password reset, one-time
 passwords and single sign-on, the WebSocket channel and live updates, menus,
 configurations, the install generator, and the README's examples, which they
@@ -304,8 +304,8 @@ the app.
 | A model has no menu entry | add `menu:` to `vs_config` and restart (or `VueScaffold::Menus.sync!`); it shows only to users who may list the model |
 | A has-many count doesn't open a nested list | add `inverse_of` on both associations, and scaffold the child model |
 | Everyone but admins sees an empty list | nobody has a `read` permission yet: create a group, grant it, add members |
-| `scaffold :public and :private exclude each other` | pick one (`:public`: everyone; `:private`: the model's own rules) |
-| `a public model (scaffold :public) must not include VueScaffold::Authorizable` | remove the include, or drop `:public` |
+| `scaffold :public is gone: grant the Anonymous group what visitors may do` | remove `:public`, and grant the [Anonymous group](authorization.md#visitors-the-anonymous-group) what visitors may do (`read`, `comment`, ...) |
+| Visitors see nothing (or a menu without an entry) | the Anonymous group holds no grant for it: grant it, like any group |
 | A `:private` model is only usable by admins | it defines no rules (`authorized_query` / `authorized_for?`): see [Your own authorization](authorization.md#your-own-authorization-scaffold-private) |
 | The app won't start: `VueScaffold::ConfigError: Project.vs_config raised …` | a model's `vs_config` raises or doesn't return a Hash (checked at boot and on each reload in development): fix that method; the message names the model and the error |
 | `VueScaffold::WriteRefused` (or a 403) from code that writes during a request | the user signed in may not make that write: grant the permission, move it into an `after_` callback (the system's), or wrap writes your app makes for itself in `VueScaffold.trusted_write` (see [Every write is checked](authorization.md#every-write-is-checked)) |

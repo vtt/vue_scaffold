@@ -1,6 +1,6 @@
 # Authorization
 
-Groups, memberships and permissions; public, private and mixed models; delegation. Back to the [README](../README.md).
+Groups, memberships and permissions; visitors (the Anonymous group); private and mixed models; delegation. Back to the [README](../README.md).
 
 ## Authorization
 
@@ -9,8 +9,7 @@ Groups, memberships and permissions; public, private and mixed models; delegatio
 
 | `scaffold ...` | Who may do what |
 | --- | --- |
-| (nothing) | the gem's groups and permissions: `VueScaffold::Authorizable` is included for you (see [The model](#the-model) below) |
-| `:public` | everyone: every session, signed in or not, has full access to the model, its audit trail, recycle bin and comments |
+| (nothing) | the gem's groups and permissions: `VueScaffold::Authorizable` is included for you (see [The model](#the-model) below); visitors hold what the [Anonymous group](#visitors-the-anonymous-group) is granted |
 | `:private` | the model itself: you define the rules, for apps with their own authorization (the gem's own models use it) |
 
 ```ruby
@@ -19,7 +18,7 @@ class Project < ApplicationRecord
 end
 
 class Announcement < ApplicationRecord
-  scaffold :public, :commenting      # open to everyone, visitors included
+  scaffold :commenting               # visitors: as the Anonymous group is granted
 end
 
 class Ticket < ApplicationRecord
@@ -27,26 +26,52 @@ class Ticket < ApplicationRecord
 end
 ```
 
-`:public` and `:private` exclude each other, and a public model must not
-include `Authorizable`. Either mistake raises an error when the class loads. A
-model that is not public and ends up with no rules at all (`:private` with
-nothing defined) is for **site admins only**: forgetting something closes a
-model, it never opens it.
+A model that ends up with no rules at all (`:private` with nothing defined)
+is for **site admins only**: forgetting something closes a model, it never
+opens it. (`scaffold :public` is gone: it raises an error naming the
+[Anonymous group](#visitors-the-anonymous-group), which replaces it.)
 
-### Public models
+### Visitors: the Anonymous group
 
-`scaffold :public` is for data meant for everyone: announcements, a public
-directory, a shared notice board.
+Visitors (nobody signed in) are judged by a built-in group, **Anonymous**.
+Whatever site admins grant it, visitors may do; with no grants, nothing. It
+holds ordinary permissions, like any group: model-wide or on single records,
+with `permissible_self` and `permissible_descendants`.
 
-- Visitors who are not signed in can use it. The socket accepts them, their
-  menu shows what they may use plus a **Sign in** entry, and every other model
-  answers them 401, which opens the login dialog. A session whose user has
-  expired or been disabled is still asked to sign in again.
-- Their changes are audited with their IP address and no operator. Their
-  comments have no author, and anyone may edit or delete comments on public
-  records.
-- On a site reachable from the internet, a public model is open to the
-  internet: make public only what may be read and changed by anyone.
+```ruby
+anonymous = VueScaffold::Group.find(VueScaffold::Models::Group::ANONYMOUS_ID)
+anonymous.permissions.create!(name: 'read', item_type: 'Announcement', permissible_self: true)  # every announcement, read only
+anonymous.permissions.create!(name: 'read', item: directory, permissible_self: true,
+                              permissible_descendants: true)                                    # one record and what's below it
+```
+
+- **It is a group like the others** for authorization: the screens, the audit
+  trail, comments, the recycle bin (`recycle`, `recover`, `expunge`), export
+  and import (`serialize`, `deserialize`) all follow its grants. No permission
+  is off limits to it: a demo site may open a whole model to visitors.
+- **Signed-in users hold its grants too**, on top of their own groups'.
+  What visitors may do, everyone may do.
+- **Site admins only** manage it and grant to it. Nobody, site admins
+  included, deletes or renames it, gives it a parent or children, or makes
+  anyone a member. The gem creates it on the first request, with its
+  settings (`VueScaffold::Models::Configuration.seed!`, for `db/seeds.rb`).
+  Its id is fixed, `00000000-0000-0000-0000-000000000001`, outside the range
+  of generated ids, so it is the same group on every site: an export of
+  Groups imports onto it.
+- **Changes apply at once**: granting, revoking or disabling the group
+  rebuilds everyone's cached rights, and open screens reload them.
+- **The gem's own users, groups, memberships, permissions and sessions refuse
+  visitors**, whatever Anonymous is granted.
+- Visitors' changes are audited with their IP address and no operator (shown
+  as **Anonymous**). Their comments have no author (see
+  [Comments](audit.md#comments)), and an import they make reports to their
+  own browser session only.
+- The socket accepts visitors; their menu shows what they may use plus a
+  **Sign in** entry, and everything else answers them 401, which opens the
+  login dialog. A session whose user has expired or been disabled is still
+  asked to sign in again.
+- On a site reachable from the internet, a grant to Anonymous opens to the
+  internet: grant only what may be read and changed by anyone.
 
 ### Your own authorization (`scaffold :private`)
 
@@ -110,8 +135,11 @@ end
 
 Things to keep in mind:
 
-- `user` may be `nil` (a visitor who is not signed in). Answer `none` /
-  `false` unless the model should be open to visitors.
+- `user` may be `nil`, or `VueScaffold.anonymous` (a visitor who is not
+  signed in: no id, never an admin). Answer `none` / `false` unless the model
+  should be open to visitors. `VueScaffold.principal(user)` turns `nil` into
+  that identity, whose `grant_group_ids` are the Anonymous group's. Never
+  compare a record's `user_id` with a visitor's (`nil == nil`).
 - Site admins are not let through for you: return everything for
   `user.admin?` yourself, as above.
 - The user an admin simulates arrives as `user.simulated_user`; the example
@@ -128,19 +156,19 @@ Things to keep in mind:
 
 ### Mixed authorization
 
-A public model next to models with rules (or models with different rules):
-neither side reaches past the other's rules.
+Models open to visitors next to closed ones, or models with different
+rules: neither side reaches past the other's rules.
 
 - Deleting a record also deletes the audited records below it, so each of
   them must be the user's to delete. Otherwise the delete is refused ("Deleting
   it would also delete ..."). The same goes for recovering from the recycle
-  bin. This applies to every model, not only public ones.
+  bin. This applies to every model.
 - A search through an association never matches associated records the user
   may not read. Otherwise a search could reveal what they hold.
 - An associated record's name, link and count show only to whoever may read
   it. A comment's author shows to whoever may read the comment.
-- A public model's record can be put under (or moved to) only associated
-  records the user may read.
+- A record can be put under (or moved to) only associated records the user
+  may read.
 
 ### The model
 
@@ -186,7 +214,7 @@ Admins manage all of this on the **Groups**, **Users**, **Memberships** and
 
 ### In your model
 
-`VueScaffold::Authorizable` (included by `scaffold` unless `:public` or `:private`) gives the model:
+`VueScaffold::Authorizable` (included by `scaffold` unless `:private`) gives the model:
 
 ```ruby
 Project.authorized_query(user, 'read')     # the records user may read (an ActiveRecord relation)

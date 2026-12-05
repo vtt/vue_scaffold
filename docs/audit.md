@@ -8,6 +8,10 @@ The audit trail and recycle bin, IP locations, comments on records, and export/i
 create, update and delete in `admin.audits`. Each entry holds the attributes
 and changes, the operator, the IP address and its location (through
 `config.ip2location`, see [IP locations](#ip-locations-ip2location)), and the time.
+An entry with no operator is shown as **Anonymous** when it has an IP address
+(a visitor's change, by the
+[Anonymous group's](authorization.md#visitors-the-anonymous-group) grants)
+and as **System** when it has none (a job, a task).
 
 Who created and who last updated each record (`record.created_by`,
 `record.updated_by`, the lists' **Updated by** column) are kept on the record
@@ -346,8 +350,9 @@ goes.
 `scaffold :commenting` turns it on for a model. It adds a **Notes** column
 (`scaffold.texts.notes`) with the number of comments the user may read on
 each record, for users who may comment in that model: site admins, users
-whose groups hold the `comment` permission somewhere in it, everyone on a
-public model, or whoever the model's own rules allow. Others don't see the
+whose groups hold the `comment` permission somewhere in it (the
+[Anonymous group](authorization.md#visitors-the-anonymous-group) included,
+for visitors and everyone), or whoever the model's own rules allow. Others don't see the
 column (in lists or Properties). The gem's own users, groups, memberships
 and permissions take no permission records: there, whoever may update a
 record may comment on it (`VueScaffold.comment_permission(model)` says which
@@ -355,7 +360,8 @@ permission a model asks).
 Clicking the count opens the record's comments, like any nested list (in a
 pop-out window, or under the row):
 
-- **New** adds a comment; the author is whoever is signed in.
+- **New** adds a comment; the author is whoever is signed in (a visitor's
+  comment has none).
 - Each comment has its own **Notes** count, which opens its replies the
   same way, at any depth. A reply follows the rules of the record at the
   top of its thread.
@@ -364,19 +370,25 @@ pop-out window, or under the row):
 
 Who may do what with a comment (site admins anything):
 
-| | A model with permissions | The gem's users, groups, memberships, permissions | A public model |
-| --- | --- | --- | --- |
-| Read | read the record, and hold `comment` on it | read the record | everyone |
-| Add | `comment` on the record | `update` on the record | everyone |
-| Edit | its author, holding `comment` | its author | its author |
-| Delete | holding `comment`: its author, or who may delete the record | its author, who may delete the record, or the user it is about | its author |
-| Recycle bin (recover, expunge) | as delete | as delete | site admins |
+| | A model with permissions | The gem's users, groups, memberships, permissions |
+| --- | --- | --- |
+| Read | read the record, and hold `comment` on it | read the record |
+| Add | `comment` on the record | `update` on the record |
+| Edit | its author, holding `comment`; a comment with no author (a visitor's): who holds `comment` and `update` on the record | its author |
+| Delete | holding `comment`: its author, or who may delete the record | its author, who may delete the record, or the user it is about |
+| Recycle bin (recover, expunge) | as delete | as delete |
 
 So without `comment` on a record, its comments don't exist for that person,
 their own included; nobody rewrites what someone else wrote; and a user
 reads, adds and removes comments about themselves (they may update their own
-user record), but never rewrites another's. A visitor's comment on a public
-model has no author: only site admins edit or remove it.
+user record), but never rewrites another's.
+
+Visitors follow the Anonymous group's grants, like anyone. They are nobody's
+author: a comment with an author is never theirs to edit, and theirs have no
+author, so whoever may update the record (`comment` and `update`), visitors
+included when Anonymous holds both, may edit them instead of deleting and
+adding them again. The gem's own users, groups, memberships and permissions
+refuse visitors.
 
 The column is called Notes so that a model listing comments of its own, like
 Users (the comments a user wrote), doesn't show two Comments columns. The
