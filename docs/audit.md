@@ -172,7 +172,11 @@ Removing a month also removes those deletions from the recycle bin.
   screen, site admins) removes old months: `0` = unlimited, the default,
   keeps the whole trail; `12` removes a month once its last day is 12 months past, so every
   entry is kept at least 12 months. The same daily check removes them
-  (`DETACH PARTITION`, then `DROP TABLE`), and logs each one. The app sets a
+  (`DETACH PARTITION`, then `DROP TABLE`). Each removal is recorded in the
+  setting's own history (its Audits), as a `retention` entry by System:
+  "Audit trail of 2025-05 removed (entries: 12,345; retention: 12 months)",
+  written in the current month, so a removal never takes its own record.
+  It is logged too. The app sets a
   floor in code, `config.audits_minimum_retention_months` (6 by default):
   the setting can't be saved lower, and reads as at least the floor if it is
   raised later. A removed month is gone for good, except from your

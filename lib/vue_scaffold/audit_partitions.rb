@@ -145,6 +145,19 @@ module VueScaffold::AuditPartitions
     [ months, VueScaffold.config.audits_minimum_retention_months.to_i ].max
   end
 
+  # The removal, in the trail itself for users to see: a 'retention' entry
+  # in the history of the audits_retention_months setting, by the system
+  # (no operator, no address: shown as System), in this month's partition
+  # (never one a removal takes).
+  def record_removal(month, entries, months)
+    setting = VueScaffold::Configuration.unscoped.find_by(name: 'audits_retention_months')
+    return unless setting
+    VueScaffold::Audit.set(operator: nil, user_id: nil, user_login: nil, ip_address: nil, api: nil, message: nil) do
+      VueScaffold::Audit.generate(event: 'retention', item_type: setting.class.name, item_id: setting.id, message: 'retention_removed',
+                                  meta: { 'month' => month.strftime('%Y-%m'), 'entries' => entries, 'months' => months })
+    end
+  end
+
   # Removes (DETACH, then DROP) the month partitions whose every entry is
   # older than the retention: a month goes once its last day is that many
   # months past, so each entry is kept at least that long. Each removal is
@@ -157,9 +170,11 @@ module VueScaffold::AuditPartitions
       match = partition.match(/\A#{name}_(\d{4})_(\d{2})\z/) or next # (the default partition stays)
       month = Date.new(match[1].to_i, match[2].to_i, 1)
       next unless (month >> 1) <= cutoff
+      entries = conn.select_value("SELECT count(*) FROM #{schema}.#{partition}").to_i
       conn.execute "ALTER TABLE #{schema}.#{name} DETACH PARTITION #{schema}.#{partition}"
       conn.execute "DROP TABLE IF EXISTS #{schema}.#{partition}"
-      VueScaffold.config.logger&.warn("vue_scaffold: removed audit partition #{schema}.#{partition} (audits_retention_months: #{months})")
+      VueScaffold.config.logger&.warn("vue_scaffold: removed audit partition #{schema}.#{partition} (#{entries} entries; audits_retention_months: #{months})")
+      record_removal(month, entries, months) if name == 'audits'
       partition
     end
   end

@@ -132,6 +132,7 @@ es:
       expunged: eliminado definitivamente
       recovered: recuperado
       restored: restaurado
+      retention: "retención"
       security: seguridad
       updated: modificado
     messages:
@@ -150,6 +151,7 @@ es:
       reset_api_token: Token de API restablecido
       reset_password_attempt: Intento de restablecer la contraseña
       reset_password_success: Contraseña restablecida
+      retention_removed: "Registro de auditoría de %{month} eliminado: %{entries} entradas (retención: %{months} meses)"
     texts:
       confirm_expunge: "¿Está seguro de que desea eliminar definitivamente '%{label}'?"
       confirm_expunge_all: "¿Está seguro de que desea vaciar la papelera?"

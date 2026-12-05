@@ -132,6 +132,7 @@ fr:
       expunged: supprimé définitivement
       recovered: récupéré
       restored: restauré
+      retention: "conservation"
       security: sécurité
       updated: modifié
     messages:
@@ -150,6 +151,7 @@ fr:
       reset_api_token: Jeton d'API réinitialisé
       reset_password_attempt: Tentative de réinitialisation du mot de passe
       reset_password_success: Mot de passe réinitialisé
+      retention_removed: "Journal d'audit de %{month} supprimé : %{entries} entrées (conservation : %{months} mois)"
     texts:
       confirm_expunge: Voulez-vous vraiment supprimer définitivement '%{label}' ?
       confirm_expunge_all: Voulez-vous vraiment vider la corbeille ?

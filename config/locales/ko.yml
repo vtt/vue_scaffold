@@ -132,6 +132,7 @@ ko:
       expunged: 영구 삭제됨
       recovered: 되살려짐
       restored: 복원됨
+      retention: "보관 기간"
       security: 보안
       updated: 수정됨
     messages:
@@ -150,6 +151,7 @@ ko:
       reset_api_token: API 토큰 재발급 성공
       reset_password_attempt: 비밀번호 재설정 시도
       reset_password_success: 비밀번호 재설정 성공
+      retention_removed: "%{month}의 감사 기록을 삭제했습니다: %{entries}건(보관 기간: %{months}개월)"
     texts:
       confirm_expunge: "'%{label}'을(를) 영구 삭제하시겠습니까?"
       confirm_expunge_all: 휴지통을 비우시겠습니까?

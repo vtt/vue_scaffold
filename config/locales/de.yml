@@ -132,6 +132,7 @@ de:
       expunged: endgültig gelöscht
       recovered: zurückgeholt
       restored: wiederhergestellt
+      retention: "Aufbewahrung"
       security: Sicherheit
       updated: geändert
     messages:
@@ -150,6 +151,7 @@ de:
       reset_api_token: API-Token erfolgreich neu erstellt
       reset_password_attempt: Versuch, das Passwort zurückzusetzen
       reset_password_success: Passwort erfolgreich zurückgesetzt
+      retention_removed: "Audit-Protokoll von %{month} entfernt: %{entries} Einträge (Aufbewahrung: %{months} Monate)"
     texts:
       confirm_expunge: Möchten Sie '%{label}' wirklich endgültig löschen?
       confirm_expunge_all: Möchten Sie den Papierkorb wirklich leeren?

@@ -132,6 +132,7 @@ zh-CN:
       expunged: 已彻底删除
       recovered: 已恢复
       restored: 已还原
+      retention: "保留期限"
       security: 安全
       updated: 已更新
     messages:
@@ -150,6 +151,7 @@ zh-CN:
       reset_api_token: 已重置 API 令牌
       reset_password_attempt: 请求重置密码
       reset_password_success: 密码重置成功
+      retention_removed: "已删除 %{month} 的审计记录：%{entries} 条（保留期限：%{months} 个月）"
     texts:
       confirm_expunge: 确定要彻底删除“%{label}”吗？
       confirm_expunge_all: 确定要清空回收站吗？

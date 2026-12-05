@@ -132,6 +132,7 @@ ja:
       expunged: 完全削除済み
       recovered: 復元済み
       restored: 元に戻し済み
+      retention: "保持期間"
       security: セキュリティ
       updated: 更新済み
     messages:
@@ -150,6 +151,7 @@ ja:
       reset_api_token: API トークンを再発行しました
       reset_password_attempt: パスワードリセットの要求
       reset_password_success: パスワードのリセットに成功
+      retention_removed: "%{month} の監査証跡を削除しました: %{entries} 件（保持期間: %{months} か月）"
     texts:
       confirm_expunge: "「%{label}」を完全に削除してもよろしいですか？"
       confirm_expunge_all: ごみ箱を空にしてもよろしいですか？

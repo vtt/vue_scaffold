@@ -98,6 +98,7 @@
                 "expunged": "expunged",
                 "restored": "restored",
                 "recovered": "recovered",
+                "retention": "retention",
                 "security": "security",
                 "updated": "updated"
               },

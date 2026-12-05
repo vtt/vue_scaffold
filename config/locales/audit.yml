@@ -30,6 +30,7 @@ en:
       expunged: expunged
       recovered: recovered
       restored: restored
+      retention: "retention"
       security: security
       updated: updated
     messages:
@@ -48,6 +49,7 @@ en:
       reset_api_token: Reset API token successful
       reset_password_attempt: Reset password attempt
       reset_password_success: Reset password successful
+      retention_removed: "Audit trail of %{month} removed (entries: %{entries}; retention: %{months} months)"
     texts:
       confirm_expunge: Are you sure you want to expunge '%{label}'?
       confirm_expunge_all: Are you sure you want to empty the Recycle Bin?
@@ -101,6 +103,7 @@ vi:
       expunged: đã xóa vĩnh viễn
       recovered: đã khôi phục
       restored: đã phục hồi
+      retention: "lưu giữ"
       security: bảo mật
       updated: đã cập nhật
     messages:
@@ -119,6 +122,7 @@ vi:
       reset_api_token: Đã tạo lại mã API
       reset_password_attempt: Yêu cầu đặt lại mật khẩu
       reset_password_success: Đặt lại mật khẩu thành công
+      retention_removed: "Đã xóa nhật ký kiểm tra tháng %{month}: %{entries} mục (thời gian lưu giữ: %{months} tháng)"
     texts:
       confirm_expunge: Bạn có chắc muốn xóa vĩnh viễn '%{label}'?
       confirm_expunge_all: Bạn có chắc muốn dọn sạch Thùng rác?

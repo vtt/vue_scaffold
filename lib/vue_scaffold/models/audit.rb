@@ -161,6 +161,17 @@ module VueScaffold::Models::Audit
       end
     end
 
+    # An entry's message, translated, with the values it names (kept in its
+    # meta: a retention removal's month, entries and months), escaped
+    MESSAGE_VALUES = %w[month entries months].freeze
+
+    def message_text(record)
+      values = (record.meta.is_a?(Hash) ? record.meta.slice(*MESSAGE_VALUES) : {}).to_h do |key, value|
+        [ key.to_sym, ERB::Util.h(value.is_a?(Integer) ? ActiveSupport::NumberHelper.number_to_delimited(value) : value.to_s) ]
+      end
+      I18n.t(record.message, scope: [ :audit, :messages ], default: record.message.humanize, **values)
+    end
+
     # Lists show top-level entries unless nested or refreshing one row.
     def vs_list_scope(nesting:, params:)
       where(parent_id: nil) if nesting.nil? && !params.key?('id')
@@ -258,7 +269,7 @@ module VueScaffold::Models::Audit
             css_class: 'vs-center',
             form_ui: :select,
             options: {
-              select: { 'created' => :'audit.events.created', 'deleted' => :'audit.events.deleted', 'expunged' => :'audit.events.expunged', 'restored' => :'audit.events.restored', 'recovered' => :'audit.events.recovered', 'security' => :'audit.events.security', 'updated' => :'audit.events.updated' }
+              select: { 'created' => :'audit.events.created', 'deleted' => :'audit.events.deleted', 'expunged' => :'audit.events.expunged', 'restored' => :'audit.events.restored', 'recovered' => :'audit.events.recovered', 'retention' => :'audit.events.retention', 'security' => :'audit.events.security', 'updated' => :'audit.events.updated' }
             },
             search_ui: :select
           },
@@ -333,7 +344,7 @@ module VueScaffold::Models::Audit
       if record.children.any?
         output[:link] = "#{I18n.t('audit.messages.more')} &#8628;"
       elsif record.message
-        output[:html] = %(<span class="vs-tooltip-target" title="#{record.message.humanize(capitalize: false)}">#{I18n.t(record.message, scope: [:audit, :messages], default: record.message.humanize)}</span>)
+        output[:html] = %(<span class="vs-tooltip-target" title="#{record.message.humanize(capitalize: false)}">#{VueScaffold::Audit.message_text(record)}</span>)
       else
       end
       output
@@ -346,7 +357,7 @@ module VueScaffold::Models::Audit
     end
 
     def audit_message_show_column(record, config)
-      "#{I18n.t(record.message, scope: [ :audit, :messages ])} [#{record.message}]" if record.message.to_s.length > 0
+      "#{VueScaffold::Audit.message_text(record)} [#{record.message}]" if record.message.to_s.length > 0
     end
   end
 

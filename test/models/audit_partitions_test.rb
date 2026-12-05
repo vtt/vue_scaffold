@@ -103,8 +103,8 @@ class AuditPartitionsTest < ActiveSupport::TestCase
     gone = VueScaffold::Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, timestamp: stamp).tap { |a| a.update_columns(id: Random.uuid_v7.sub(/\A.{8}-.{4}/) { format('%012x', stamp.to_i * 1000).insert(8, '-') }) }
     assert_equal "admin.audits_#{old.strftime('%Y_%m')}", partition_of(gone.id)
     assert_empty Partitions.prune!                                                 # (0: unlimited)
-    retention(12).save!
-    removed = Partitions.prune!
+    setting = retention(12).tap(&:save!)
+    removed = VueScaffold::RequestContext.with_request_data(ip: '203.0.113.9', session: {}, user: VueScaffold::User.create!(login: 'keeper', name: 'Keeper', email: 'keeper@example.org', password: 'secret-pass-123', enabled: true, admin: true)) { Partitions.prune! } # (the daily check runs in someone's request)
     cutoff = Date.current << 12
     expected = (0..14).map { |n| first >> n }.select { |month| (month >> 1) <= cutoff }.map { |month| "audits_#{month.strftime('%Y_%m')}" }
     assert_equal expected.sort, removed.sort
@@ -113,6 +113,18 @@ class AuditPartitionsTest < ActiveSupport::TestCase
     assert_includes Partitions.partitions, "audits_#{Date.current.strftime('%Y_%m')}"
     assert_includes Partitions.partitions, 'audits_default'
     assert_not VueScaffold::Audit.unscoped.exists?(gone.id)
+    entries = VueScaffold::Audit.unscoped.where(event: 'retention', item_type: 'VueScaffold::Configuration', item_id: setting.id)
+    assert_equal removed.map { |name| name.delete_prefix('audits_').tr('_', '-') }.sort, entries.map { |e| e.meta['month'] }.sort # one per month, in the setting's history
+    entries.each do |entry|
+      assert_nil entry.operator                                                    # by the system, not the request's user
+      assert_nil entry.ip_address
+      assert_equal "admin.audits_#{Date.current.strftime('%Y_%m')}", partition_of(entry.id)
+      assert_equal 12, entry.meta['months']
+    end
+    old_entry = entries.find { |e| e.meta['month'] == old.strftime('%Y-%m') }
+    assert_equal 1, old_entry.meta['entries']
+    assert_equal "Audit trail of #{old.strftime('%Y-%m')} removed (entries: 1; retention: 12 months)", VueScaffold::Audit.message_text(old_entry)
+    assert_equal 'System', VueScaffold::Audit.operator_name(old_entry.operator, old_entry.ip_address)
     VueScaffold.config.audits_minimum_retention_months = 13                        # (a floor raised later: the setting reads as at least it)
     assert_equal 13, Partitions.retention_months
   ensure
