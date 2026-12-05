@@ -59,7 +59,9 @@ require 'zlib'
 module VueScaffold::Serialization
   FORMAT = 'vue_scaffold'.freeze
   VERSION = 1
-  CHUNK_SIZE = 1000 # records per chunk
+  CHUNK_SIZE = 1000 # records per chunk, at most
+  CHUNK_BYTES = 8 * 1024 * 1024 # a chunk's records' JSON, about (one bigger record: a chunk of its own)
+  HEAD_LIMIT = 5 * 1024 * 1024 # the header and the schema chunk: what the upload request reads, at most
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
   SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze
   ENTRY_KEYS = %w[_model _parent].freeze
@@ -154,14 +156,20 @@ module VueScaffold::Serialization
   # A chunk as a line: its payload deflated, encrypted and signed with the
   # file id and its number bound in (moved or taken from another file, it
   # fails to open).
+  # (payload: a Hash, or its JSON already)
   def seal_chunk(key, file_id, index, payload)
     cipher = OpenSSL::Cipher.new('aes-256-gcm').encrypt
     cipher.key = key
     iv = cipher.random_iv
     cipher.auth_data = "#{file_id}:#{index}"
-    body = cipher.update(Zlib::Deflate.deflate(payload.to_json)) + cipher.final
+    body = cipher.update(Zlib::Deflate.deflate(payload.is_a?(String) ? payload : payload.to_json)) + cipher.final
     Base64.strict_encode64(iv + body + cipher.auth_tag)
   end
+
+  # A record chunk's line, at most: a chunk of CHUNK_BYTES, or one record
+  # holding a few files of the largest size allowed (config.attachment_max_size),
+  # compressed, encrypted and base64'd. A longer line isn't an export's.
+  def chunk_limit = 64 * 1024 * 1024 + 4 * VueScaffold.config.attachment_max_size.to_i
 
   def open_chunk(key, file_id, index, line)
     raw = Base64.strict_decode64(line.to_s.strip)
@@ -190,6 +198,7 @@ module VueScaffold::Serialization
       @key = VueScaffold::Serialization.chunk_key(salt)
       @out = ->(line) { yield "#{line}\n" }
       @buffer = []
+      @buffer_bytes = 0
       @index = 0
       @records = 0
       @references = {}
@@ -217,8 +226,9 @@ module VueScaffold::Serialization
 
     def flush
       return if @buffer.empty?
-      chunk('records' => @buffer)
+      chunk(%({"records":[#{@buffer.join(',')}]})) # (each record's JSON, made once)
       @buffer = []
+      @buffer_bytes = 0
     end
 
     def each_record(scope, &block)
@@ -245,9 +255,12 @@ module VueScaffold::Serialization
       entry = record_hash(record)
       entry['_model'] = record.class.name
       entry['_parent'] = parent if parent
-      @buffer << entry
+      json = entry.to_json
+      flush if @buffer.any? && @buffer_bytes + json.bytesize > CHUNK_BYTES # (a big record: a chunk of its own)
+      @buffer << json
+      @buffer_bytes += json.bytesize
       @records += 1
-      flush if @buffer.size >= CHUNK_SIZE
+      flush if @buffer.size >= CHUNK_SIZE || @buffer_bytes >= CHUNK_BYTES
       model = record.class
       VueScaffold::Serialization.child_associations(model).each do |assoc|
         next unless child_model_allowed?(assoc.klass)
@@ -333,9 +346,9 @@ module VueScaffold::Serialization
     # are dropped); required: added ones that are NOT NULL without a default
     # (a recreated record fails). source: the file's path, an IO, or its text.
     def schema_changes(model, source)
-      reader(source) do |lines|
-        header(lines, model)
-        schema = next_chunk(lines)['schema']
+      reader(source) do
+        header(model)
+        schema = next_chunk(HEAD_LIMIT)&.dig('schema')
         raise Error, I18n.t('serialization.json_invalid') unless schema.is_a?(Hash)
         schema.filter_map do |name, info|
           klass = name.safe_constantize
@@ -369,9 +382,9 @@ module VueScaffold::Serialization
         @link[association.type.to_s] = parent.class.polymorphic_name if association.type
       end
       begin
-        reader(source) do |lines|
-          header(lines, model)
-          next_chunk(lines) # (the schema: compared before, schema_changes)
+        reader(source) do
+          header(model)
+          next_chunk(HEAD_LIMIT) # (the schema: compared before, schema_changes)
           # a savepoint when called inside a transaction: only the restore is undone
           ActiveRecord::Base.transaction(requires_new: true) do
             ActiveRecord::Base.no_touching do
@@ -381,7 +394,7 @@ module VueScaffold::Serialization
               VueScaffold::WriteGuard.with_action_permission(nil, 'deserialize') do
                 importing = Thread.current[:vs_importing]
                 Thread.current[:vs_importing] = true
-                restore(lines)
+                restore
               ensure
                 Thread.current[:vs_importing] = importing
               end
@@ -399,30 +412,36 @@ module VueScaffold::Serialization
 
     private
 
-    # The file's lines (gzipped files too), with how far it has been read.
+    # The file, read a line at a time, each line no longer than its limit
+    # (read_line): a crafted file can't make it hold more. source: the
+    # file's path (a Pathname: only then is anything opened), an IO, or its
+    # text (a String is always content).
     def reader(source)
-      io = case source
-           when Pathname then File.open(source, 'rb')
-           when String then (source.include?("\n") || source.start_with?('{', "\x1F\x8B".b) ? StringIO.new(source.b) : File.open(source, 'rb'))
-           else source
-           end
-      size = (io.respond_to?(:size) && io.size) || 0
-      raw = io
-      gzip = io.read(2) == "\x1F\x8B".b
-      io.rewind
-      io = Zlib::GzipReader.new(io) if gzip
+      @io = case source
+            when Pathname then File.open(source, 'rb')
+            when String then StringIO.new(source.b)
+            else source
+            end
+      @size = (@io.respond_to?(:size) && @io.size) || 0
       @index = 0
-      @size = size
-      @raw = raw
-      yield io.each_line
+      yield
     rescue Errno::ENOENT
       raise Error, I18n.t('serialization.json_invalid')
     ensure
-      io.close if io.respond_to?(:close) && !source.is_a?(IO) && !source.is_a?(StringIO) rescue nil
+      @io.close if source.is_a?(Pathname) && @io.respond_to?(:close) rescue nil
     end
 
-    def header(lines, model)
-      line = (lines.next rescue nil)
+    # the next line, without its newline (nil at the end); one that doesn't
+    # end within `limit` bytes isn't an export's (never read any further)
+    def read_line(limit)
+      line = @io.gets("\n", limit + 1)
+      return nil if line.nil?
+      raise Error, I18n.t('serialization.json_invalid') if line.bytesize > limit && !line.end_with?("\n")
+      line.chomp
+    end
+
+    def header(model)
+      line = read_line(HEAD_LIMIT)
       document = (JSON.parse(line.to_s) rescue nil)
       raise Error, I18n.t('serialization.json_invalid') unless document.is_a?(Hash) && document['format'] == FORMAT
       raise Error, I18n.t('serialization.version_mismatch', version: document['version']) unless document['version'] == VERSION
@@ -440,8 +459,9 @@ module VueScaffold::Serialization
     # A chunk that fails to open, whichever it is: the key is right (the
     # header's check), so the file was changed or damaged since it was
     # exported.
-    def next_chunk(lines)
-      line = lines.next
+    def next_chunk(limit = VueScaffold::Serialization.chunk_limit)
+      line = read_line(limit)
+      return nil if line.nil?
       payload = begin
         VueScaffold::Serialization.open_chunk(@key, @file_id, @index, line)
       rescue Error
@@ -449,23 +469,21 @@ module VueScaffold::Serialization
       end
       @index += 1
       payload
-    rescue StopIteration
-      nil
     end
 
-    def restore(lines)
+    def restore
       records = 0
       loop do
-        payload = next_chunk(lines)
+        payload = next_chunk
         raise Error, I18n.t('serialization.truncated') unless payload.is_a?(Hash) # no end: cut short
         if payload.key?('end')
           ending = payload['end']
           raise Error, I18n.t('serialization.tampered', part: @index) unless ending.is_a?(Hash) && ending['records'] == records && ending['chunks'] == @index - 2
-          raise Error, I18n.t('serialization.tampered', part: @index + 1) unless next_chunk(lines).nil? # (nothing after the end)
+          raise Error, I18n.t('serialization.tampered', part: @index + 1) unless read_line(VueScaffold::Serialization.chunk_limit).nil? # (nothing after the end)
           break
         end
         Array(payload['records']).each { |entry| import_entry(entry); records += 1 }
-        @progress&.call(@size.to_i > 0 && @raw.respond_to?(:pos) ? [ @raw.pos.to_f / @size, 1.0 ].min : 0.0, records)
+        @progress&.call(@size.to_i > 0 && @io.respond_to?(:pos) ? [ @io.pos.to_f / @size, 1.0 ].min : 0.0, records)
       end
     end
 

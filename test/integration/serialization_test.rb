@@ -335,6 +335,29 @@ class SerializationTest < ScaffoldTestCase
     assert_empty pending.statuses(data.admin)
   end
 
+  test "a file can't make an import hold more than an export's lines: no oversized line, no gzip" do
+    sign_in(data.admin)
+    huge = ('{"format":"vue_scaffold"' + (' ' * (6 * 1024 * 1024))) # a 6 MB "header" with no end
+    assert_match(/Not an export file/, import('/en/projects/deserialize', huge)['_message_']['text'])
+    file = export_file("/en/projects/#{project.id}/serialize")
+    assert_match(/Not an export file/, import('/en/projects/deserialize', ActiveSupport::Gzip.compress(file))['_message_']['text']) # (chunks are compressed already)
+    bad_schema = file.lines.first + ('A' * (6 * 1024 * 1024)) + "\n"   # a schema chunk past 5 MB
+    assert_match(/Not an export file/, import('/en/projects/deserialize', bad_schema)['_message_']['text'])
+    error = assert_raises(VueScaffold::Serialization::Error) { Project.serialization_schema_changes('config/master.key', user: data.admin) }
+    assert_match(/Not an export file/, error.message)                         # a string is content, never a path opened
+  end
+
+  test 'chunks close at about 8 MB as well as at 1,000 records, and come back whole' do
+    long = 'x' * 200_000
+    Task.insert_all((1..60).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Long #{i} #{long}", created_at: Time.now, updated_at: Time.now } })
+    sign_in(data.admin)
+    lines = export_file("/en/projects/#{project.id}/serialize").lines
+    assert_operator lines.size - 3, :>=, 2                                     # 12 MB of tasks: two record chunks, not one
+    VueScaffold::Audit.disable { Task.where(project_id: project.id).delete_all }
+    assert_equal 'is-success', import('/en/projects/deserialize', lines.join).dig('_message_', 'css_class')
+    assert_equal 61, Task.where(project_id: project.id).count
+  end
+
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do
     previous = VueScaffold.config.import_queue_adapter
     VueScaffold.config.import_queue_adapter = :async

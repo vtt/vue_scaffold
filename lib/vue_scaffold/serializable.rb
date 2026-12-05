@@ -27,7 +27,7 @@ module VueScaffold::Serializable
     # How a file's columns differ from this database's (see
     # Serialization::Importer#schema_changes: it reads the file's header and
     # schema only); raises Serialization::Error for a file that can't be read.
-    # file: its text, its path (a Pathname) or an IO.
+    # file: its text (a String is always content), its path (a Pathname) or an IO.
     def serialization_schema_changes(file, user:)
       VueScaffold::Serialization::Importer.new(user).schema_changes(self, file)
     end

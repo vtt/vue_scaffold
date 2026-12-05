@@ -528,8 +528,12 @@ for the export (`file`, signed into every chunk), the `salt` that gives the
 file its own key, and a key `check` (the file id signed with that key): an
 import with another key stops there and says so, and once it matches, any
 chunk that doesn't open means the file was changed or damaged ("part N
-doesn't match"); a missing end, that it's incomplete. Gzipped files are
-accepted on import.
+doesn't match"); a missing end, that it's incomplete. Chunks hold up to
+1,000 records or about 8 MB (a bigger record, a chunk of its own), already
+compressed: the file isn't gzipped. An import reads only what a real export
+can hold: the header and the schema chunk up to 5 MB each (what the upload
+request reads), a record chunk up to 64 MB plus room for a few files of
+`attachment_max_size`; a longer line isn't an export.
 
 ```
 {"format":"vue_scaffold","version":1,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","compression":"deflate"}
