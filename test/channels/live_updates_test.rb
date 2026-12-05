@@ -135,4 +135,26 @@ class LiveWatchTest < ActionCable::Channel::TestCase
     assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('VueScaffold::Configuration')
     assert_has_stream VueScaffold::ScaffoldChannel.broadcasting_for(@data.member) # (the simulated user's rights signals, too)
   end
+
+  test "a browser that connects gets the user's imports: running ones, and results not seen yet" do
+    begin
+      pending = VueScaffold::Serialization::Pending
+      pending.write_status('a' * 32, @data.member, state: 'running', percent: 40, records: 4000)
+      pending.write_status('b' * 32, @data.member, state: 'done', ok: true, message: { 'label' => 'Import finished', 'text' => 'x', 'css_class' => 'is-success' })
+      pending.write_status('c' * 32, @data.admin, state: 'running', percent: 10)   # someone else's
+      connect_as(@data.member)
+      imports = transmissions.select { |t| t['type'] == 'import' }
+      assert_equal [ [ 'a' * 32, 'running', 40 ], [ 'b' * 32, 'done', nil ] ], imports.map { |t| t.values_at('id', 'state', 'percent') }
+      assert imports.none? { |t| t.key?('user') }
+      # seen in this browser: gone, and the user's other browsers told
+      assert_broadcast_on(VueScaffold::ScaffoldChannel.broadcasting_for(@data.member), { type: 'import', id: 'b' * 32, state: 'seen' }) do
+        perform :import_seen, { 'id' => 'b' * 32 }
+      end
+      assert_equal [ 'a' * 32 ], pending.statuses(@data.member).map { |s| s['id'] }
+      perform :import_seen, { 'id' => 'c' * 32 }                                   # not theirs: nothing
+      assert_equal 1, pending.statuses(@data.admin).size
+    ensure
+      %w[a c].each { |c| File.delete(pending.status_path(c * 32)) rescue nil }
+    end
+  end
 end

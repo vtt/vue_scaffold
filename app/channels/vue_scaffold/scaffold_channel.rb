@@ -26,6 +26,19 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     @watched = []
     @origin = SecureRandom.hex(8)
     transmit({ type: 'hello', by: @origin })
+    # the user's imports (connected again, another browser): running ones,
+    # and results not seen yet
+    VueScaffold::Serialization::Pending.statuses(connection.current_user).each do |status|
+      transmit(status.except('user').merge('type' => 'import'))
+    end
+  end
+
+  # An import's result seen in one of the user's browsers: gone, and the
+  # others drop it too.
+  def import_seen(data)
+    user = connection.current_user
+    return unless VueScaffold::Serialization::Pending.seen!(data['id'].to_s, user)
+    VueScaffold::ScaffoldChannel.broadcast_to(user, { type: 'import', id: data['id'].to_s, state: 'seen' })
   end
 
   # Streams change signals for the given models, limited to models the user

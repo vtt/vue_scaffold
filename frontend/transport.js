@@ -221,5 +221,11 @@ export function createCableTransport(consumer, { channel = 'VueScaffold::Scaffol
     })
   }
 
-  return { adapter, reconnect, watch, isReady: () => ready }
+  // A message to the channel itself (not a scaffold command), e.g. an
+  // import's result seen: import_seen { id }. Dropped when not connected.
+  function signal(action, data = {}) {
+    if (ready && subscription) subscription.perform(action, data)
+  }
+
+  return { adapter, reconnect, watch, signal, isReady: () => ready }
 }

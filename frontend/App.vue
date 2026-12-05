@@ -54,6 +54,14 @@
         if (e.detail.type === 'settings') Object.assign(this.$util.shared.settings, e.detail.settings);
         if (e.detail.type === 'import') this.import_signal(e.detail);
       });
+      // an import's result dialog closed: seen (the server drops it, and the user's other browsers)
+      this.$watch(() => this.dialog.visible, (visible, was) => {
+        const id = this.dialog.import_id;
+        if (was && !visible && id) {
+          this.dialog.import_id = null;
+          if (this.$transport && this.$transport.signal) this.$transport.signal('import_seen', { id: id });
+        }
+      });
       try {
         const meta = document.querySelector('meta[name=vs-settings]');
         if (meta) Object.assign(this.$util.shared.settings, JSON.parse(meta.content));
@@ -159,12 +167,21 @@
       // An import's progress and result, sent to this user's socket by the
       // background job (VueScaffold::ImportJob)
       import_signal: function(signal) {
-        if (signal.state === 'running') {
+        if (signal.state === 'queued' || signal.state === 'running') {
           this.imports[signal.id] = { percent: signal.percent || 0, records: signal.records || 0 };
           return;
         }
         delete this.imports[signal.id];
-        if (signal.message) this.$dialog.alert(signal.message.label, signal.message.text, signal.message.css_class);
+        const dialog = this.$dialog.data;
+        if (signal.state === 'seen') { // seen in another browser: dropped here too
+          if (dialog.visible && dialog.import_id === signal.id) { dialog.import_id = null; dialog.visible = false; } // (not sent back as seen)
+          return;
+        }
+        if (dialog.visible && dialog.import_id === signal.id) return; // (shown already: sent again on a reconnect)
+        if (signal.message) {
+          this.$dialog.alert(signal.message.label, signal.message.text, signal.message.css_class);
+          dialog.import_id = signal.id; // closing it: seen (import_seen), in every browser of the user
+        }
         if (signal.ok && this.view === 'scaffold' && this.$refs.scaffold && this.$refs.scaffold.live_reload) this.$refs.scaffold.live_reload();
       },
       disable_double_click: function(e) {

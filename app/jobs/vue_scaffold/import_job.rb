@@ -89,7 +89,10 @@ class VueScaffold::ImportJob < ActiveJob::Base
     parent && association ? [ parent, association ] : [ nil, nil ]
   end
 
+  # to every browser of the person signed in, and kept for the ones that
+  # connect later (Serialization::Pending.statuses: until its result is seen)
   def notify(user, token, state, **data)
+    VueScaffold::Serialization::Pending.write_status(token, user, { state: state }.merge(data))
     VueScaffold::ScaffoldChannel.broadcast_to(user, { type: 'import', id: token, state: state }.merge(data))
   rescue StandardError => e
     VueScaffold.debug("import signal failed: #{e.message}")

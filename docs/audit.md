@@ -505,7 +505,11 @@ times smaller than its records' JSON.
 **Imports run in the background.** Once the file is uploaded (and the
 schema question answered), the request authorizes queuing the import, and
 the import runs as a job (`VueScaffold::ImportJob`); the page shows its
-progress at the bottom, and its result when it's done. The job authorizes
+progress at the bottom, and its result when it's done, in every browser
+where the person is signed in. Its state is kept next to the upload, so a
+browser that reconnects (or opens later) shows it too, until its result is
+seen: closing the result in one browser drops it from the others (unseen
+results go after a day). The job authorizes
 the import again at the start of every run, the first and any rerun after a
 failure (a restart, a database error): the person signed in is still
 enabled (and may still simulate whom they simulate), still holds

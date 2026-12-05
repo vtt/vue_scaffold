@@ -177,23 +177,23 @@ class SerializationTest < ScaffoldTestCase
     assert_includes text, '<li><b>legacy_code</b> — In the file but no longer in the database'
     assert_includes text, '<li>Comments<ul><li><b>mood</b> — In the file but no longer in the database' # the leaf too
     assert_equal 'Launch', data[:task].reload.name
-    kept = Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*"))
+    kept = Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.{dump,meta}"))
     assert_equal 2, kept.size                                                        # the file (as uploaded: encrypted) and who it is for
     # someone else can't use it
     grant('deserialize')                                                            # a member who may import here, all the same
     as(data.member)
     assert answer.(_upload_: ask['upload'])['_reupload_']                            # not theirs: as if gone
-    assert_equal 2, Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")).size
+    assert_equal 2, Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.{dump,meta}")).size
     as(data.admin)
     body = answer.(_upload_: ask['upload'])                                         # continue: no file sent again
     assert_equal 'is-success', body.dig('_message_', 'css_class')
     assert_match(/from the file/, data[:task].reload.name)
-    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")) # gone once imported
+    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.{dump,meta}")) # gone once imported
     assert answer.(_upload_: ask['upload'])['_reupload_']                            # (once only)
     # cancel: the file goes, nothing imported
     ask = upload.call
     answer.(_upload_: ask['upload'], _cancel_: '1')
-    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*"))
+    assert_empty Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.{dump,meta}"))
     # unanswered for an hour: gone too (the client then sends the file again)
     ask = upload.call
     Dir.glob(VueScaffold::Attachments.cache_dir.join('imports', "#{ask['upload']}.*")).each { |f| File.utime(Time.now - 7200, Time.now - 7200, f) }
@@ -320,6 +320,19 @@ class SerializationTest < ScaffoldTestCase
     assert kept?(token)                                                         # failed: kept for a rerun
   ensure
     VueScaffold::Serialization::Importer.class_eval { alias_method :import, :queue_test_import; remove_method :queue_test_import } if VueScaffold::Serialization::Importer.method_defined?(:queue_test_import)
+  end
+
+  test "an import's progress and result are kept for the user's browsers, until its result is seen" do
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    token = queue_import(document)
+    pending = VueScaffold::Serialization::Pending
+    assert_equal [ 'queued' ], pending.statuses(data.admin).map { |s| s['state'] } # a reload before the job runs: shown
+    run_import(token)
+    done = pending.statuses(data.admin).first
+    assert_equal [ token, 'done', true, 'is-success' ], [ done['id'], done['state'], done['ok'], done.dig('message', 'css_class') ]
+    assert pending.seen!(token, data.admin)
+    assert_empty pending.statuses(data.admin)
   end
 
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do

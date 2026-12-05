@@ -19,6 +19,7 @@ function setup({ answer, settingsMeta } = {}) {
   const globals = createGlobals()
   const adapter = vi.fn(answer || ((config) => Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config })))
   globals.$http = axios.create({ adapter })
+  globals.$transport = { signal: vi.fn() } // (messages to the channel: an import's result seen)
   const wrapper = shallowMount(App, { global: { config: { globalProperties: globals } } })
   return { wrapper, globals, adapter }
 }
@@ -147,6 +148,26 @@ describe('App: imports in the background', () => {
     await nextTick()
     expect(wrapper.find('.vs-import').exists()).toBe(false)                                     // gone, and its result said
     expect([ globals.$dialog.data.label, globals.$dialog.data.css_class ]).toEqual([ 'Import finished', 'is-success' ])
+  })
+
+  it('marks a result seen when its dialog closes, and drops one seen in another browser', async () => {
+    const { wrapper, globals } = setup()
+    const done = (id) => window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id, state: 'done', ok: true, message: { label: 'Import finished', text: 'ok', css_class: 'is-success' } } }))
+    done('job2')
+    await nextTick()
+    done('job2')                                                                                // sent again (a reconnect): shown once
+    await nextTick()
+    globals.$dialog.data.visible = false                                                        // closed here
+    await nextTick()
+    expect(globals.$transport.signal).toHaveBeenCalledTimes(1)
+    expect(globals.$transport.signal).toHaveBeenCalledWith('import_seen', { id: 'job2' })
+    done('job3')
+    await nextTick()
+    window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id: 'job3', state: 'seen' } })) // seen in another browser
+    await nextTick()
+    expect(globals.$dialog.data.visible).toBe(false)
+    expect(globals.$transport.signal).toHaveBeenCalledTimes(1)                                  // (not sent back again)
+    wrapper.unmount()
   })
 })
 })

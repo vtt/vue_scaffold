@@ -42,6 +42,7 @@ export function createGlobals() {
   globals.$dialog = {
     data: {},
     alert: function(label, text, css_class) {
+      this.data.import_id = null; // (an import's result sets it after: App.import_signal)
       this.data.buttons = null;
       this.data.components = null;
       this.data.css_class = css_class || 'is-info';
@@ -53,6 +54,7 @@ export function createGlobals() {
       this.data.visible = true;
     },
     confirm: function(label, text, resolve_label, reject_label, css_class) {
+      this.data.import_id = null;
       this.data.buttons = null;
       this.data.components = null;
       this.data.label = label;
@@ -67,6 +69,7 @@ export function createGlobals() {
     },
     show: function(options) {
       if (options == null) return;
+      this.data.import_id = null;
       Object.assign(this.data, options);
       this.data.visible = true;
     }

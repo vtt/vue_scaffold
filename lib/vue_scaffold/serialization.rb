@@ -615,6 +615,7 @@ module VueScaffold::Serialization
   module Pending
     TTL = 3600 # seconds an upload waits for its confirmation
     QUEUED_TTL = 7 * 86_400 # once queued: until its job is done (a long queue, reruns), at most a week
+    STATUS_TTL = 86_400 # an import's last state (its result, until seen) after its last change
     TOKEN = /\A\h{32}\z/
 
     module_function
@@ -664,6 +665,43 @@ module VueScaffold::Serialization
       [ "#{token}.dump", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
     end
 
+    # An import's last state, for its owner's browsers (the person signed in:
+    # they get it again when they connect, until they've seen its result):
+    # { 'id', 'user', 'state' => queued | running | done, 'percent', 'records',
+    #   'ok', 'model', 'message' }. A small file next to the upload, in the
+    # directory the app's servers and job workers already share: no shared
+    # cache needed.
+    def status_path(token) = dir.join("#{token}.status")
+
+    def write_status(token, user, values)
+      return unless token.to_s.match?(TOKEN) && user
+      file = status_path(token)
+      File.write("#{file}.tmp", values.stringify_keys.merge('id' => token, 'user' => user.id.to_s).to_json)
+      File.rename("#{file}.tmp", file) # (whole: a browser connecting meanwhile never reads half of it)
+    rescue SystemCallError
+      nil
+    end
+
+    def statuses(user)
+      return [] unless user
+      Dir.glob(dir.join('*.status')).sort.filter_map do |file|
+        next if File.mtime(file) < Time.now - STATUS_TTL
+        status = JSON.parse(File.read(file)) rescue nil
+        status if status.is_a?(Hash) && status['user'] == user.id.to_s
+      end
+    end
+
+    # its result seen (in one of the owner's browsers): gone
+    def seen!(token, user)
+      return false unless token.to_s.match?(TOKEN) && user
+      status = JSON.parse(File.read(status_path(token))) rescue nil
+      return false unless status.is_a?(Hash) && status['user'] == user.id.to_s
+      File.delete(status_path(token))
+      true
+    rescue SystemCallError
+      false
+    end
+
     # (unanswered ones, and queued ones a job never finished)
     def sweep
       Dir.glob(dir.join('*.dump')).each do |file|
@@ -673,6 +711,7 @@ module VueScaffold::Serialization
       rescue SystemCallError
         nil
       end
+      Dir.glob(dir.join('*.status')).each { |file| File.delete(file) if File.mtime(file) < Time.now - STATUS_TTL rescue nil } # (results never seen)
     end
   end
 end

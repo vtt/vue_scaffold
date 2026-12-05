@@ -75,6 +75,7 @@ module VueScaffold
       def serialization_enqueue(token, overwrite)
         nesting = { 'parent' => @nesting_parent_model&.name, 'parent_id' => @nesting_parent_record&.id, 'association' => @nesting_parent_association&.name&.to_s } if @nesting_parent_record
         VueScaffold::Serialization::Pending.queued!(token)
+        VueScaffold::Serialization::Pending.write_status(token, @current_user || @user, 'state' => 'queued', 'percent' => 0, 'records' => 0)
         VueScaffold::ImportJob.perform_later(token, { 'user_id' => @user.id.to_s, 'current_user_id' => (@current_user || @user).id.to_s, 'model' => @model.name,
                                                        'overwrite' => overwrite, 'locale' => I18n.locale.to_s, 'ip' => VueScaffold::Audit.data[:ip_address].to_s, 'nesting' => nesting })
         @status = I18n.t('serialization.import_started')
