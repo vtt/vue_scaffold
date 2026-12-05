@@ -503,9 +503,15 @@ records are compressed (deflate) before they're encrypted: a file is several
 times smaller than its records' JSON.
 
 **Imports run in the background.** Once the file is uploaded (and the
-schema question answered), the import runs as a job
-(`VueScaffold::ImportJob`) and the page shows its progress at the bottom;
-its result appears when it's done. It runs on `config.import_queue_adapter`:
+schema question answered), the request authorizes queuing the import, and
+the import runs as a job (`VueScaffold::ImportJob`); the page shows its
+progress at the bottom, and its result when it's done. The job authorizes
+the import again at the start of every run, the first and any rerun after a
+failure (a restart, a database error): the person signed in is still
+enabled (and may still simulate whom they simulate), still holds
+`deserialize` there, and still reads the parent row of a nested import; the
+file's records are then judged by the rights the run started with. A
+failed run keeps the file for a rerun; it goes once the import is done. It runs on `config.import_queue_adapter`:
 `:async` by default, a thread in the web process with nothing to set up (a
 restart stops it, and the whole import rolls back). An app with its own job
 workers sets `nil` to use its adapter (Solid Queue, Sidekiq, ...); its

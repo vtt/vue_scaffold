@@ -527,7 +527,7 @@ es:
     truncated: "El archivo está incompleto: termina antes de su última parte (cortado al copiarlo o descargarlo), así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia completa"
     tampered: "Este archivo se modificó o dañó después de exportarse (la parte %{part} no coincide): ya no es la exportación original, así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia intacta"
     upload_gone: "El archivo subido ya no está en el servidor (caducó): elíjalo de nuevo"
-    rerun_refused: "La importación se volvió a ejecutar tras un fallo y ya no puede importar aquí (sus permisos cambiaron desde que se inició), así que no se importó nada"
+    import_refused: "Ya no puede importar aquí (sus permisos cambiaron después de poner la importación en cola), así que no se importó nada"
     association: "asociación"
     schema_added: "Nuevas desde la exportación: los registros existentes conservan su valor, los nuevos reciben el valor predeterminado"
     schema_changed: "Este archivo se exportó antes de que cambiara el esquema. Al importarlo se restaura lo que ambos tienen en común:"

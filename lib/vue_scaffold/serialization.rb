@@ -653,13 +653,7 @@ module VueScaffold::Serialization
     # handed to its job: kept until the job is done (QUEUED_TTL), not TTL
     def queued!(token) = write_meta(token, 'queued_at' => Time.now.to_i)
 
-    # the job starts on it; true when one started before (a rerun: everything
-    # the request authorized is authorized again)
-    def started!(token)
-      rerun = meta(token)&.key?('started_at')
-      write_meta(token, 'started_at' => Time.now.to_i)
-      rerun
-    end
+
 
     def delete(token, user: nil)
       return unless token.to_s.match?(TOKEN)

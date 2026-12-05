@@ -23,10 +23,10 @@ class VueScaffold::ImportJob < ActiveJob::Base
   # options: user_id (who imports), current_user_id (who is signed in: the
   # same, or the site admin simulating them), model, overwrite, locale, ip,
   # nesting ({ parent:, parent_id:, association: }: under a parent row)
-  # Authorized once, when the request queued it (the action's start): the
-  # first run imports whatever changed since. A rerun (the job failed and
-  # its queue runs it again) is a new start, so it authorizes everything
-  # the request did, as things are now (rerun_allowed?).
+  # The request authorized queuing the import; the import itself starts
+  # here, so every run (the first, and any rerun after a failure: a restart,
+  # a database error) authorizes it first, as things are now (allowed?), and
+  # then imports, judging the file's records by the rights it starts with.
   def perform(token, options)
     options = options.stringify_keys
     model = options['model'].to_s.safe_constantize
@@ -39,9 +39,9 @@ class VueScaffold::ImportJob < ActiveJob::Base
     return notify(current_user, token, 'done', message: failure([ I18n.t('serialization.upload_gone') ])) unless path
     I18n.with_locale(options['locale'].presence || I18n.default_locale) do
       parent, association = nesting(options['nesting'])
-      if pending.started!(token) && !rerun_allowed?(current_user, user, model, parent, association, options['nesting'])
+      unless allowed?(current_user, user, model, parent, association, options['nesting'])
         pending.delete(token)
-        return notify(current_user, token, 'done', ok: false, message: failure([ I18n.t('serialization.rerun_refused') ]))
+        return notify(current_user, token, 'done', ok: false, message: failure([ I18n.t('serialization.import_refused') ]))
       end
       last = 0
       progress = lambda do |fraction, records|
@@ -64,10 +64,10 @@ class VueScaffold::ImportJob < ActiveJob::Base
 
   private
 
-  # A rerun authorizes what the request did, as things are now: the person
-  # signed in (still enabled; a simulation still allowed), the import's
-  # permission on the model, and the parent row of a nested import.
-  def rerun_allowed?(current_user, user, model, parent, association, nesting)
+  # What the request checked, as things are now: the person signed in
+  # (enabled; a simulation still allowed), the import's permission on the
+  # model, and the parent row of a nested import.
+  def allowed?(current_user, user, model, parent, association, nesting)
     return false unless current_user.enabled
     if user != current_user
       return false unless VueScaffold::User.simulation_target(current_user, user.id) == user

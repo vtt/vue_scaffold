@@ -275,49 +275,37 @@ class SerializationTest < ScaffoldTestCase
 
   def kept?(token) = File.exist?(VueScaffold::Serialization::Pending.path(token))
 
-  test "an import's job runs on what the request authorized; a rerun authorizes it all again" do
+  test "the request authorizes queuing an import; the job authorizes the import at each run's start (reruns included)" do
     grant('serialize')
     grant('deserialize')
     sign_in(data.member)
     document = export("/en/projects/#{project.id}/serialize")
     document['records'].first['_children_']['tasks'].first['name'] = 'From the file'
-    # a rerun (a run started before) with the import's permission gone: refused, nothing imported, the file goes
+    # the permission gone once it was queued: the job refuses, nothing imported, the file goes
     token = queue_import(document)
-    VueScaffold::Serialization::Pending.started!(token)
     data[:group].permissions.where(name: 'deserialize').destroy_all
     bump(data.member)
-    assert_match(/run again after a failure/, run_import(token)['text'])
+    assert_match(/no longer import here/, run_import(token)['text'])
     assert_not_equal 'From the file', data[:task].reload.name
     assert_not kept?(token)
-    # a rerun still allowed: imported
+    # still allowed when it runs: imported (a rerun: the same check again)
     grant('deserialize')
     token = queue_import(document)
-    VueScaffold::Serialization::Pending.started!(token)
     assert_equal 'is-success', run_import(token)['css_class']
     assert_equal 'From the file', data[:task].reload.name
     assert_not kept?(token)
   end
 
-  test 'a first run continues a simulation the request authorized; a rerun checks it again' do
+  test "a simulation is checked again when the job runs" do
     boss = user('boss', admin: true)
     grant('deserialize')
     sign_in(data.admin)
     document = export("/en/projects/#{project.id}/serialize")
-    document['records'].first['_children_']['tasks'].first['name'] = 'Simulated'
     as(boss)
     assert_equal 200, scaffold(:get, "/en/users/#{data.member.id}/simulate").status
     token = queue_import(document)
-    VueScaffold::User.where(id: boss.id).update_all(admin: false)              # an admin no more, after it was queued
-    assert_equal 'is-success', run_import(token)['css_class']                  # the first run: as the request authorized (the member's import)
-    assert_equal 'Simulated', data[:task].reload.name
-    VueScaffold::User.where(id: boss.id).update_all(admin: true)
-    VueScaffold.config.cache.clear
-    as(boss)
-    scaffold(:get, "/en/users/#{data.member.id}/simulate")
-    token = queue_import(document)
-    VueScaffold::Serialization::Pending.started!(token)
-    VueScaffold::User.where(id: boss.id).update_all(admin: false)
-    assert_match(/run again after a failure/, run_import(token)['text'])      # a rerun: the simulation checked again
+    VueScaffold::User.where(id: boss.id).update_all(admin: false)              # an admin no more, once it was queued
+    assert_match(/no longer import here/, run_import(token)['text'])
   end
 
   test 'a queued upload outlives the hour an unanswered one gets, and stays when its job fails' do
