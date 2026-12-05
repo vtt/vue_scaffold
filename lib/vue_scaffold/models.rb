@@ -3,6 +3,7 @@ module VueScaffold
   # (their names are stored in polymorphic type columns) and includes these.
   module Models
     autoload :User, 'vue_scaffold/models/user'
+    autoload :Identity, 'vue_scaffold/models/identity'
     autoload :Membership, 'vue_scaffold/models/membership'
     autoload :Group, 'vue_scaffold/models/group'
     autoload :Permission, 'vue_scaffold/models/permission'

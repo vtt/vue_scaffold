@@ -39,12 +39,18 @@ fr:
         admin: Administrateur
         comments: Commentaires
         force_password_change: Forcer le changement de mot de passe
-        sso_issuer: "Authentification unique"
+        identities: "Méthodes de connexion"
         immutable: Immuable
         memberships: Groupes
         password: Mot de passe
         password_confirmation: Confirmation du mot de passe
         picture: Photo
+      identity:
+        issuer: "Fournisseur (issuer)"
+        subject: "Compte (subject)"
+        provider: "Fournisseur"
+        last_used_at: "Dernière utilisation"
+        last_used_ip: "Dernière utilisation depuis"
       group:
         memberships: Membres
       permission:
@@ -108,6 +114,9 @@ fr:
       group:
         one: Groupe
         other: Groupes
+      identity:
+        one: "Méthode de connexion"
+        other: "Méthodes de connexion"
       membership:
         one: Appartenance
         other: Appartenances
@@ -469,6 +478,11 @@ fr:
       notice_password_reset_subject: Code de réinitialisation du mot de passe pour l'identifiant '%{login}'
       notice_password_update: Nouveau mot de passe enregistré
       notice_password_update_subject: Avis de modification du mot de passe pour l'identifiant '%{login}'
+      notice_sign_in_method: "Méthode de connexion"
+      notice_sign_in_method_added: "Méthode de connexion connectée"
+      notice_sign_in_method_added_subject: "Une méthode de connexion a été connectée à '%{login}'"
+      notice_sign_in_method_removed: "Méthode de connexion supprimée"
+      notice_sign_in_method_removed_subject: "Une méthode de connexion a été retirée de '%{login}'"
       notice_referer: Page d'origine
       notice_time: Heure
     pages:
@@ -497,6 +511,8 @@ fr:
     texts:
       sso_linked: "Authentification unique connectée : vous pouvez désormais vous connecter avec"
       sso_taken: "Ce compte d'authentification unique est déjà connecté à un autre utilisateur"
+      sso_exists: "Vous avez déjà un compte de ce fournisseur connecté : déconnectez-le d'abord"
+      sso_reauthenticate: "Pour connecter une méthode de connexion, reconnectez-vous d'abord"
       sso_unlinked: "Authentification unique déconnectée"
       role_scope: Les gestionnaires et les administrateurs peuvent modifier les utilisateurs de leurs groupes et sous-groupes, y compris réinitialiser leurs mots de passe, ce qui leur permet de se connecter en tant que ces utilisateurs et d'utiliser toutes les autorisations que ceux-ci tiennent d'autres groupes. Les administrateurs créent aussi des sous-groupes et leur accordent des autorisations. N'attribuez ces rôles qu'à des personnes dignes de cette confiance.
       api_token_title: Nouveau jeton d'API (ne pourra plus être affiché)

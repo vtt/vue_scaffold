@@ -110,6 +110,11 @@ import VsInput from './VsInput.vue'
       },
       click: function(button, e) {
         if (button.href) window.location.assign(button.href); // a page of the site (e.g. connecting single sign-on: the provider and back)
+        else if (button.request) { // a request of its own, not the form (e.g. disconnecting a single sign-on account): then closed
+          this.$http.indicator = e;
+          this.$http({ method: button.method || 'POST', url: button.url, data: button.params || {}, headers: { 'vs-id': this.vsid } })
+            .then(() => this.$emit('close')).catch(() => {});
+        }
         else if (button.promise) button.promise([e, (result) => {
           if (result && (result.data._dialog_ || result.data._message_)) return;
           this.$emit('close');

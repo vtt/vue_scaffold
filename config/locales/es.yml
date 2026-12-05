@@ -39,12 +39,18 @@ es:
         admin: Administrador
         comments: Comentarios
         force_password_change: Forzar cambio de contraseña
-        sso_issuer: "Inicio de sesión único"
+        identities: "Métodos de inicio de sesión"
         immutable: Inmutable
         memberships: Grupos
         password: Contraseña
         password_confirmation: Confirmación de contraseña
         picture: Foto
+      identity:
+        issuer: "Proveedor (issuer)"
+        subject: "Cuenta (subject)"
+        provider: "Proveedor"
+        last_used_at: "Último uso"
+        last_used_ip: "Último uso desde"
       group:
         memberships: Miembros
       permission:
@@ -108,6 +114,9 @@ es:
       group:
         one: Grupo
         other: Grupos
+      identity:
+        one: "Método de inicio de sesión"
+        other: "Métodos de inicio de sesión"
       membership:
         one: Pertenencia
         other: Pertenencias
@@ -469,6 +478,11 @@ es:
       notice_password_reset_subject: Código de restablecimiento de contraseña para el usuario '%{login}'
       notice_password_update: Nueva contraseña guardada
       notice_password_update_subject: Aviso de cambio de contraseña para el usuario '%{login}'
+      notice_sign_in_method: "Método de inicio de sesión"
+      notice_sign_in_method_added: "Método de inicio de sesión conectado"
+      notice_sign_in_method_added_subject: "Se conectó un método de inicio de sesión a '%{login}'"
+      notice_sign_in_method_removed: "Método de inicio de sesión eliminado"
+      notice_sign_in_method_removed_subject: "Se eliminó un método de inicio de sesión de '%{login}'"
       notice_referer: Página de origen
       notice_time: Hora
     pages:
@@ -497,6 +511,8 @@ es:
     texts:
       sso_linked: "Inicio de sesión único conectado: ya puede iniciar sesión con él"
       sso_taken: "Esa cuenta de inicio de sesión único ya está conectada a otro usuario"
+      sso_exists: "Ya tiene una cuenta de ese proveedor conectada: desconéctela primero"
+      sso_reauthenticate: "Para conectar un método de inicio de sesión, vuelva a iniciar sesión primero"
       sso_unlinked: "Inicio de sesión único desconectado"
       role_scope: Los gestores y administradores pueden editar los usuarios de sus grupos y subgrupos, incluido restablecer sus contraseñas, lo que les permite iniciar sesión como esos usuarios y usar todos los permisos que estos tengan por otros grupos. Los administradores además crean subgrupos y les conceden permisos. Asigne estos roles solo a personas de confianza para ello.
       api_token_title: Nuevo token de API (no se podrá volver a mostrar)

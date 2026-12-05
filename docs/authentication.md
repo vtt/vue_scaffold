@@ -258,9 +258,8 @@ another issuer is refused). Register the same redirect URI with each
 `accept_unverified_email`, `link_email` and `email_claim` take over the
 `sso_*` settings of the same names (which apply to providers that don't set
 them): trust one company's tenant for sign-up, not a public provider. A
-user links one provider account (`sso_issuer`, `sso_subject`); different
-users may use different providers. Without `label:`, the link reads
-**Connect with single sign-on**.
+user may connect one account of each provider (a work and a personal one).
+Without `label:`, the link reads **Connect with single sign-on**.
 
 ### What happens when someone signs in
 
@@ -296,26 +295,37 @@ uses single sign-on and cached for an hour.
 ### Which user signs in
 
 A provider account is identified by its **issuer and subject** (the ID
-token's `iss` and `sub`), never by its email: users are linked to one in
-`sso_issuer` and `sso_subject`, and single sign-on signs in the user linked
-to the account. Emails change and can be put on an account by its
-organization's admins; the subject can't. (The user's email is a contact
-address, for resets and notices: several accounts may share one. The login
-identifies the user.)
+token's `iss` and `sub`), never by its email. Each account linked to a user
+is a **sign-in method** (`VueScaffold::Identity`, table `admin.identities`):
+an account belongs to one user, ever, and a user has at most one per
+provider (a work account and a personal one, from two providers). Single
+sign-on signs in the user an account is linked to. Emails change and can be
+put on an account by its organization's admins; the subject can't. (The
+user's email is their primary contact address, for resets and notices:
+several users may share one. The login identifies the user.)
 
 **Linking.** Nothing links an account by itself:
 
-- **The user connects it.** Signed in with their password, they choose
-  **Connect single sign-on** in their profile, sign in at the provider, and
-  come back linked. They prove both identities; an account already linked to
-  another user is refused. A site admin disconnects it (**Disconnect single
-  sign-on** on the Users screen).
+- **The user connects it.** Signed in, they choose **Connect single sign-on**
+  (one per provider) in their profile, sign in at the provider, and come
+  back linked: they prove both identities. Connecting needs a sign-in in the
+  last 10 minutes, so someone at an unlocked screen can't add their own
+  account: after that the user signs in again and goes on. An account
+  already linked to another user is refused, and so is a second account of
+  a provider the user has one of.
 - **New users** (`config.sso_signup = true`, below) are created linked to the
   account they signed up with.
 - **Existing users, by a column you name** (an app whose users exist before
-  single sign-on): an account linked to nobody is linked to the one enabled,
-  unlinked user whose column holds its email (with the email rules below);
-  several users with that email: none.
+  single sign-on): an account linked to nobody is linked to the one enabled
+  user whose column holds its email and who has no account of that provider
+  yet (with the email rules below); several users with that email: none.
+
+**Disconnecting.** The user disconnects their own accounts from the profile
+(**Disconnect single sign-on**), but never their last way in: they keep a
+password or another account. Site admins see every user's sign-in methods
+(the user's Properties) and remove any. Removing one ends the sessions
+signed in with it. Every account connected or removed is audited on the
+user and emailed to them.
 
 ```ruby
 config.sso_link_email = :email            # or your users' own column: :office365_email
@@ -377,7 +387,7 @@ sign in, or `nil` to refuse. It receives the verified claims and the request:
 # linked users, only from your domain
 config.sso_user = ->(claims, request) {
   next nil unless claims['email'].to_s.downcase.end_with?('@example.org')
-  VueScaffold::User.find_by(sso_issuer: claims['iss'], sso_subject: claims['sub'])
+  VueScaffold::Identity.find_by(issuer: claims['iss'], subject: claims['sub'])&.user
 }
 ```
 

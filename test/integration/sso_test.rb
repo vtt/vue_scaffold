@@ -261,7 +261,8 @@ class SsoTest < ScaffoldTestCase
   end
 
   test 'a disabled user is refused' do
-    user.update_columns(enabled: false, sso_issuer: ISSUER, sso_subject: 'subject-1') # (linked; a disabled user is never linked by email)
+    user.update_columns(enabled: false)
+    link!(user)                                                               # (linked; a disabled user is never linked by email)
     start
     assert_equal 'disabled', callback
     assert_not signed_in?
@@ -284,7 +285,9 @@ class SsoTest < ScaffoldTestCase
 
   # Providers written for the earlier interface: authorize_url(request) and
   # token(code, request).
-  def unlink! = user.reload.update_columns(sso_issuer: nil, sso_subject: nil) # (reloaded: signing in saved the user, and update_columns checks lock_version)
+  def unlink! = VueScaffold::Identity.where(user_id: user.id).delete_all
+  def link!(who, issuer: ISSUER, subject: 'subject-1') = VueScaffold::Identity.create!(user: who, issuer: issuer, subject: subject)
+  def subjects(who) = VueScaffold::Identity.where(user_id: who.id).order(:created_at).pluck(:issuer, :subject)
 
   def with_otp
     secret = ROTP::Base32.random
@@ -351,11 +354,11 @@ class SsoTest < ScaffoldTestCase
     VueScaffold.config.sso_link_email = nil
     start
     assert_equal 'unknown', callback                                           # the email matches, nothing linked: refused
-    assert_nil user.reload.sso_subject
+    assert_empty subjects(user)
     VueScaffold.config.sso_link_email = :email
     start
     assert_equal 'ok', callback                                                # linked by its email, this once
-    assert_equal [ ISSUER, 'subject-1' ], [ user.reload.sso_issuer, user.sso_subject ]
+    assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
     reset!
     VueScaffold.config.sso_link_email = nil
     @claims = { email: 'changed@elsewhere.example' }                           # the provider's email changed: still them
@@ -372,8 +375,8 @@ class SsoTest < ScaffoldTestCase
     twin = VueScaffold::User.create!(login: 'twin', name: 'Twin', email: user.email, password: GemData::PASSWORD, enabled: true) # (emails aren't unique)
     start
     assert_equal 'unknown', callback
-    assert_nil user.reload.sso_subject
-    assert_nil twin.reload.sso_subject
+    assert_empty subjects(user)
+    assert_empty subjects(twin)
   end
 
   test 'a signed-in user connects their own account from the profile; an account already connected to another user is refused' do
@@ -386,7 +389,7 @@ class SsoTest < ScaffoldTestCase
     @authorize = Rack::Utils.parse_query(uri.query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
     assert_response :see_other
-    assert_equal 'subject-1', user.reload.sso_subject
+    assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
     assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'sso_linked')
     assert_nil scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['href'] } # (connected: no button)
     reset!
@@ -398,8 +401,8 @@ class SsoTest < ScaffoldTestCase
     @authorize = Rack::Utils.parse_query(URI(response.location).query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
     assert_equal 'That single sign-on account is already connected to another user', flash[:alert]
-    assert_nil data.admin.reload.sso_subject
-    assert_equal 'subject-1', user.reload.sso_subject
+    assert_empty subjects(data.admin)
+    assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
   end
 
   test 'connecting needs a signed-in user' do
@@ -407,14 +410,68 @@ class SsoTest < ScaffoldTestCase
     assert_redirected_to '/en/login'
   end
 
-  test 'site admins disconnect a user\'s account; nobody else' do
-    user.reload.update_columns(sso_issuer: ISSUER, sso_subject: 'subject-1')
-    sign_in(data.member)
-    assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink").status
+  test "a user disconnects their own accounts from the profile, never their last way in; site admins remove any; its sessions end" do
+    identity = link!(user)
+    sign_in(data.admin)
+    assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink", { identity: identity.id }).status # (the profile's: the user's own)
+    reset!
+    start
+    assert_equal 'ok', callback                                                # a session signed in with it
+    sso_session = ActiveRecord::SessionStore::Session.where("data->>'vs_identity_id' = ?", identity.id.to_s).count
+    assert_equal 1, sso_session
+    user.reload.update_columns(password_digest: nil)                           # no password: it's their last way in
+    button = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['request'] }
+    assert_nil button                                                          # (not offered)
+    assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink", { identity: identity.id }).status
+    other = link!(user, issuer: 'https://personal.example', subject: 'p-1')    # another way in
+    button = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['request'] && b['params']['identity'] == identity.id }
+    assert button
+    assert_emails(1) { perform_enqueued_jobs { assert_equal 200, scaffold(:put, button['url'], button['params']).status } } # (and the user hears of it)
+    assert_not VueScaffold::Identity.exists?(identity.id)
+    assert_equal 0, ActiveRecord::SessionStore::Session.where("data->>'vs_identity_id' = ?", identity.id.to_s).count
     as(data.admin)
-    assert_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink").status
-    assert_nil user.reload.sso_subject
-    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'sso_unlinked')
+    assert_equal 200, scaffold(:delete, "/en/identities/#{other.id}", { lock_version: other.reload.lock_version }).status
+    assert_empty subjects(user)
+  end
+
+  test 'a user connects accounts of several providers; one per provider' do
+    second_provider!
+    VueScaffold.config.sso_link_email = nil
+    sign_in(user)
+    buttons = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').filter_map { |b| b['href'] }
+    assert_equal [ '/en/login/sso?link=1&provider=corp', '/en/login/sso?link=1&provider=other' ], buttons
+    [ [ 'corp', ISSUER, 'work-1' ], [ 'other', OTHER, 'personal-1' ] ].each do |key, issuer, subject|
+      @claims = { iss: issuer, sub: subject }
+      get '/en/login/sso', params: { link: 1, provider: key }
+      @authorize = Rack::Utils.parse_query(URI(response.location).query)
+      get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    end
+    assert_equal [ [ ISSUER, 'work-1' ], [ OTHER, 'personal-1' ] ], subjects(user)
+    @claims = { iss: OTHER, sub: 'personal-2' }                                # a second account of the same provider
+    get '/en/login/sso', params: { link: 1, provider: 'other' }
+    @authorize = Rack::Utils.parse_query(URI(response.location).query)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_equal 'You already have an account of that provider connected: disconnect it first', flash[:alert]
+    reset!
+    [ [ 'corp', ISSUER, 'work-1' ], [ 'other', OTHER, 'personal-1' ] ].each do |key, issuer, subject|
+      @claims = { iss: issuer, sub: subject }
+      start(provider: key)
+      assert_equal 'ok', callback                                              # either signs them in
+      reset!
+    end
+  end
+
+  test 'connecting asks a recent sign-in: after a while, the user signs in again and goes on' do
+    VueScaffold.config.sso_link_email = nil
+    sign_in(user)
+    travel 11.minutes do
+      get '/en/login/sso', params: { link: 1 }
+      assert_redirected_to '/en/login'
+      assert_equal 'To connect a sign-in method, sign in again first', flash[:alert]
+      assert_not signed_in?
+      post '/en/login', params: { login: user.login, password: GemData::PASSWORD }
+      assert_redirected_to '/en/login/sso?link=1'                                # (back to connecting)
+    end
   end
 
   test 'a user made at sign-up is linked to the account that made it' do
@@ -423,13 +480,14 @@ class SsoTest < ScaffoldTestCase
     @claims = { sub: 'brand-new', email: 'fresh.person@example.org' }
     start
     assert_equal 'ok', callback
-    made = VueScaffold::User.find_by!(sso_subject: 'brand-new')
-    assert_equal [ ISSUER, 'fresh.person@example.org' ], [ made.sso_issuer, made.email ]
+    made = VueScaffold::Identity.find_by!(subject: 'brand-new').user
+    assert_equal [ [ ISSUER, 'brand-new' ] ], subjects(made)
+    assert_equal 'fresh.person@example.org', made.email
     reset!
     @claims = { sub: 'brand-new', email: 'renamed@example.org' }
     start
     assert_equal 'ok', callback
-    assert_equal 1, VueScaffold::User.where(sso_subject: 'brand-new').count     # the same user, not a second one
+    assert_equal 1, VueScaffold::Identity.where(subject: 'brand-new').count    # the same user, not a second one
   end
 
   OTHER = 'https://other-idp.example.test'
@@ -461,7 +519,7 @@ class SsoTest < ScaffoldTestCase
     @claims = { iss: OTHER }
     start(provider: 'other')
     assert_equal 'ok', callback                                                # (linked by its email: config.sso_link_email)
-    assert_equal OTHER, user.reload.sso_issuer
+    assert_equal [ OTHER ], subjects(user).map(&:first)
     get '/en/sessions/sso', params: { provider: 'nowhere' }
     assert_response :not_found
   end
@@ -473,7 +531,7 @@ class SsoTest < ScaffoldTestCase
     @claims = { iss: OTHER, sub: 'fresh-1', email: 'fresh@example.org' }
     start(provider: 'other')
     assert_equal 'ok', callback                                                # this provider signs up
-    assert_equal OTHER, VueScaffold::User.find_by!(sso_subject: 'fresh-1').sso_issuer
+    assert_equal OTHER, VueScaffold::Identity.find_by!(subject: 'fresh-1').issuer
     reset!
     @claims = { sub: 'fresh-2', email: 'fresh2@example.org' }
     start(provider: 'corp')

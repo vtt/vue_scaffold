@@ -29,6 +29,9 @@ module VueScaffold::Models::User
 
     has_many :memberships, inverse_of: :user, dependent: :destroy
 
+    # single sign-on accounts linked to the user (one per provider)
+    has_many :identities, class_name: 'VueScaffold::Identity', inverse_of: :user, dependent: :destroy
+
     has_many :groups, through: :memberships, inverse_of: :users
 
     # the grants the user holds: enabled ones, of enabled groups, through
@@ -37,7 +40,6 @@ module VueScaffold::Models::User
 
     validates :login, presence: true, uniqueness: true
     validates :email, presence: true # (not unique: a contact address; the login identifies the user)
-    validates :sso_subject, uniqueness: { scope: :sso_issuer }, allow_nil: true # one provider account, one user
 
     validates :name, presence: true, allow_blank: false
 
@@ -192,9 +194,12 @@ module VueScaffold::Models::User
       user.is_a?(VueScaffold::User) && user.enabled
     end
 
-    # Disconnecting a user's single sign-on: site admins, a user linked
+    # Disconnecting one of a user's single sign-on accounts (params identity):
+    # the user themselves, from the profile; the account's own rule decides
+    # (never their last way in). Site admins use the Sign-in methods list.
     def sso_unlink_authorized_for?(user, record = nil, options = {})
-      VueScaffold.admin_user?(user) && (record.nil? || record.sso_subject.present?)
+      user = VueScaffold.principal(user)
+      user.is_a?(VueScaffold::User) && user.enabled && (record.nil? || record.id == (user.simulated_user || user).id)
     end
 
     # Choosing a color theme: any signed-in user, for themselves.
@@ -225,8 +230,8 @@ module VueScaffold::Models::User
           'simulate': { icon: 'fa-user-ninja', label: :'security.actions.simulate', order: 9999, member: true, type: 'security' },
           # the navbar's own: the person's profile, language and color theme
           'profile': { menu: false }, 'language': { menu: false }, 'theme': { menu: false },
-          # single sign-on linked: site admins disconnect it (the user connects it, from the profile)
-          'sso_unlink': { icon: 'fa-unlink', hidden: true, confirm: true, label: :'security.actions.sso_unlink', order: 1100, type: 'member' }
+          # the profile's: disconnecting one of the user's single sign-on accounts
+          'sso_unlink': { menu: false, type: 'member' }
         },
         batch: {
           columns: [ 'enabled' ]
@@ -247,7 +252,7 @@ module VueScaffold::Models::User
         # admins only, like the field)
         search: { optional_columns: [ :immutable ] },
         show: {
-          columns: [:id, :login, :name, :picture, :email, :sso_issuer, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :login, :name, :picture, :email, :identities, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
@@ -463,15 +468,38 @@ module VueScaffold::Models::User
 
   # Custom scaffold actions (run inside VueScaffold::Handler).
   module ScaffoldActions
-    # A site admin disconnects a user's single sign-on: the user signs in with
-    # the provider again only once they connect it again (from their profile)
+    # The user disconnects one of their single sign-on accounts (identity:
+    # its id), from the profile: its own rule decides (never their last way
+    # in); removing it ends its sessions and emails the user
     def action_sso_unlink
       return halt(:not_found) unless @record
-      VueScaffold.trusted_write { @record.update!(sso_issuer: nil, sso_subject: nil) }
+      identity = @record.identities.find_by(id: params['identity'].to_s)
+      return halt(:not_found) unless identity
+      return unauthorized unless identity.authorized_for?(@user, 'delete')
+      identity.destroy!
       VueScaffold::Audit.generate(event: :security, item_type: @model.name, item_id: @record.id, message: 'sso_unlinked')
       @status = I18n.t('security.texts.sso_unlinked')
-      @json['_refresh_'] = true
+      @json['_message_'] = { css_class: 'is-success', text: I18n.t('security.texts.sso_unlinked') }
       respond(@json, :ok)
+    end
+
+    # The profile's single sign-on buttons: Connect for each provider the
+    # user has no account of (the user's own step, through the provider: the
+    # sign-in pages' flow), Disconnect for each account they may remove
+    def sso_profile_buttons(user)
+      urls = Rails.application.routes.url_helpers
+      linked = user.identities.to_a
+      connect = VueScaffold::SSO.providers.filter_map do |key, provider|
+        issuer = provider.respond_to?(:issuer) ? provider.issuer.to_s.chomp('/') : nil
+        next if linked.any? { |identity| identity.provider == key || (issuer && identity.issuer.to_s.chomp('/') == issuer) }
+        query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
+        name = VueScaffold::SSO.name(key)
+        { label: [ I18n.t('security.actions.sso_link'), name ].compact.join(': '), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, **query) }
+      end
+      disconnect = linked.select { |identity| identity.authorized_for?(@user, 'delete') }.map do |identity|
+        { label: "#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}", request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id } }
+      end
+      connect + disconnect
     end
 
     def action_api_token
@@ -533,16 +561,7 @@ module VueScaffold::Models::User
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        # single sign-on: connecting it is the user's own step (signed in with
-        # their password, through the provider: the sign-in pages' flow)
-        if VueScaffold::SSO.enabled? && @record.sso_subject.blank? && !@current_user&.simulated_user
-          several = VueScaffold::SSO.providers.size > 1
-          VueScaffold::SSO.providers.keys.reverse_each do |key| # (one per provider, in their order)
-            query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
-            label = several ? "#{I18n.t('security.actions.sso_link')}: #{VueScaffold::SSO.label(key)}" : I18n.t('security.actions.sso_link')
-            buttons.insert(1, { label: label, href: Rails.application.routes.url_helpers.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, **query) })
-          end
-        end
+        buttons.insert(1, *sso_profile_buttons(@record)) unless @current_user&.simulated_user
         @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: get_form_components(@record, 'update') }
         @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
       end

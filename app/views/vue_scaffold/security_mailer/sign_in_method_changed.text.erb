@@ -1,0 +1,6 @@
+<%= I18n.t(@added ? 'security.mailers.notice_sign_in_method_added' : 'security.mailers.notice_sign_in_method_removed', locale: @locale) %>
+
+<%= I18n.t('security.labels.login', locale: @locale) %>: <%= @login %>
+<%= I18n.t('security.mailers.notice_sign_in_method', locale: @locale) %>: <%= @method %>
+<%= I18n.t('security.mailers.notice_time', locale: @locale) %>: <%= @time %>
+<%= I18n.t('security.mailers.notice_ip', locale: @locale) %>: <%= @ip %>

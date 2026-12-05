@@ -67,15 +67,17 @@ module VueScaffold::SSO
     own.nil? ? VueScaffold.config.public_send("sso_#{name}") : own
   end
 
-  # The text of a provider's sign-in link: its label (a Symbol: translated),
-  # else "Connect with single sign-on"
-  def label(key)
+  # The text of a provider's sign-in link: its label, else "Connect with
+  # single sign-on"
+  def label(key) = name(key) || I18n.t('security.texts.sso_connect')
+
+  # A provider's own label (a Symbol: translated), or nil
+  def name(key)
     provider = providers[key.to_s]
     own = provider.respond_to?(:label) ? provider.label : nil
     case own
     when Symbol then I18n.t(own, default: own.to_s.split('.').last.humanize)
-    when String then own.presence || I18n.t('security.texts.sso_connect')
-    else I18n.t('security.texts.sso_connect')
+    when String then own.presence
     end
   end
 
@@ -152,26 +154,26 @@ module VueScaffold::SSO
     nil
   end
 
-  # The provider's account: its issuer and subject ("sub"), the pair a user
-  # is linked by; nil without both.
+  # The provider's account: its issuer and subject ("sub"), the pair an
+  # identity (VueScaffold::Identity) links to a user; nil without both.
   def account(claims)
     issuer = claims['iss'].to_s
     subject = claims['sub'].to_s
     [ issuer, subject ] unless issuer.empty? || subject.empty?
   end
 
-  # The user linked to the provider's account (sso_issuer, sso_subject),
-  # never one found by email: a user links their account themselves, signed
-  # in, from their profile (Authenticator#sso_link). With config.sso_signup,
+  # The user an identity links to the provider's account (issuer, subject),
+  # never one found by email: a user connects their accounts themselves,
+  # signed in, from their profile (Authenticator#sso_link). With sso_signup,
   # an account linked to nobody gets a new user, linked to it, with no
   # permissions until a group admin adds them to groups (its email, from
-  # config.sso_email_claim, only a contact address).
+  # the email claim, the user's primary contact address).
   def default_user(claims, key = nil)
     key = key_for(key)
     issuer, subject = account(claims)
     return nil unless subject
-    user = VueScaffold::User.find_by(sso_issuer: issuer, sso_subject: subject)
-    return user if user
+    identity = VueScaffold::Identity.find_by(issuer: issuer, subject: subject)
+    return identity.user if identity
     email = email_from(claims, key)
     linked = email && link_by_email(email, issuer, subject, key)
     return linked unless linked.nil?
@@ -180,10 +182,25 @@ module VueScaffold::SSO
     login = email.split('@').first
     10.times do |retry_count|
       candidate = retry_count.zero? ? login : "#{login}_#{retry_count}"
-      user = VueScaffold.trusted_write { VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate, sso_issuer: issuer, sso_subject: subject) }
-      return user if user.persisted?
+      user = VueScaffold.trusted_write do
+        VueScaffold::User.transaction(requires_new: true) do
+          made = VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate)
+          raise ActiveRecord::Rollback unless made.persisted?
+          made.identities.create!(issuer: issuer, subject: subject, provider: key, email: email)
+          made
+        end
+      end
+      return user if user&.persisted?
     end
     nil
+  end
+
+  # Records an identity for the user (the account linked): config key and
+  # email kept for display; audited, and the user emailed
+  def link!(user, issuer, subject, key, email)
+    identity = VueScaffold.trusted_write { user.identities.create!(issuer: issuer, subject: subject, provider: key, email: email) }
+    VueScaffold::SecurityMailer.sign_in_method_notice(user, identity.to_label, added: true).deliver_later
+    identity
   end
 
   # config.sso_link_email: the one enabled, unlinked user whose column holds
@@ -196,11 +213,12 @@ module VueScaffold::SSO
       VueScaffold.config.logger&.error("vue_scaffold: config.sso_link_email names #{column}, which #{VueScaffold::User.table_name} hasn't: nobody linked by email")
       return nil
     end
-    candidates = VueScaffold::User.where(enabled: true, sso_subject: nil).where("lower(#{VueScaffold::User.connection.quote_column_name(column)}) = ?", email).limit(2).to_a
+    unlinked = VueScaffold::User.where.not(id: VueScaffold::Identity.where(issuer: issuer).select(:user_id)) # (none of this provider yet)
+    candidates = unlinked.where(enabled: true).where("lower(#{VueScaffold::User.connection.quote_column_name(column)}) = ?", email).limit(2).to_a
     return nil if candidates.empty?
     return false if candidates.size > 1 # (which of them: an admin's call; they connect it themselves)
     user = candidates.first
-    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.update_columns(sso_issuer: issuer, sso_subject: subject) } }
+    link!(user, issuer, subject, key_for(key), email)
     VueScaffold::Audit.set(operator: nil, user_id: user.id, user_login: user.login)
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
     user

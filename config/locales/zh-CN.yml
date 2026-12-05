@@ -39,12 +39,18 @@ zh-CN:
         admin: 管理员
         comments: 评论
         force_password_change: 强制修改密码
-        sso_issuer: "单点登录"
+        identities: "登录方式"
         immutable: 固定用户
         memberships: 所属群组
         password: 密码
         password_confirmation: 确认密码
         picture: 头像
+      identity:
+        issuer: "提供方（issuer）"
+        subject: "账号（subject）"
+        provider: "提供方"
+        last_used_at: "最近使用"
+        last_used_ip: "最近使用来源"
       group:
         memberships: 成员
       permission:
@@ -108,6 +114,9 @@ zh-CN:
       group:
         one: 群组
         other: 群组
+      identity:
+        one: "登录方式"
+        other: "登录方式"
       membership:
         one: 群组成员
         other: 群组成员
@@ -469,6 +478,11 @@ zh-CN:
       notice_password_reset_subject: 账户“%{login}”的密码重置码
       notice_password_update: 密码已更新
       notice_password_update_subject: 账户“%{login}”的密码已更新通知
+      notice_sign_in_method: "登录方式"
+      notice_sign_in_method_added: "已连接登录方式"
+      notice_sign_in_method_added_subject: "已为 '%{login}' 连接一种登录方式"
+      notice_sign_in_method_removed: "已移除登录方式"
+      notice_sign_in_method_removed_subject: "已从 '%{login}' 移除一种登录方式"
       notice_referer: 来源页面
       notice_time: 时间
     pages:
@@ -497,6 +511,8 @@ zh-CN:
     texts:
       sso_linked: "已连接单点登录：现在可以用它登录"
       sso_taken: "该单点登录账号已连接到其他用户"
+      sso_exists: "您已连接该提供方的账号：请先断开"
+      sso_reauthenticate: "要连接登录方式，请先重新登录"
       sso_unlinked: "已断开单点登录"
       role_scope: 经理和管理员可以编辑其群组及子群组中的用户，包括重置他们的密码，这意味着他们可以以这些用户的身份登录，并使用这些用户从其他群组获得的所有权限。管理员还可以创建子群组并为其授予权限。请仅将这些角色授予值得信任的人。
       api_token_title: 新的 API 令牌（之后无法再次显示）

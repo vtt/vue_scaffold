@@ -30,9 +30,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.boolean :immutable, null: false, default: false
       t.string :login, null: false
       t.string :name, null: false
-      t.string :email, null: false # a contact address (resets, notices): several accounts may share one
-      t.string :sso_issuer         # single sign-on: the provider (its issuer URL) and the account's
-      t.string :sso_subject        # subject there ("sub"), linked by the user; the pair is unique
+      t.string :email, null: false # the primary contact address (resets, notices): several accounts may share one
       t.string :password_digest
       t.binary :picture # an avatar or a photo (a file column: VueScaffold::Attachments)
       t.jsonb :data, null: false, default: {}
@@ -48,7 +46,25 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :users, :admin, :created_at, :enabled, :force_password_change, :immutable, :name, :updated_at
     indexes :users, :login, unique: true
     indexes :users, :email
-    add_index table(:users), %i[sso_issuer sso_subject], unique: true, where: 'sso_subject IS NOT NULL', name: 'index_users_on_sso_issuer_and_sso_subject'
+
+    # single sign-on accounts linked to users (VueScaffold::Identity): a user
+    # may have one per provider; an account belongs to one user, ever
+    create(:identities) do |t|
+      t.uuid :user_id, null: false
+      t.string :issuer, null: false  # the provider (its issuer URL: the token's iss)
+      t.string :subject, null: false # the account there (the token's sub)
+      t.string :provider             # its key in config.sso when linked (display only)
+      t.string :email                # the provider's email for it, last seen (display only)
+      t.datetime :last_used_at
+      t.string :last_used_ip
+      t.jsonb :data, null: false, default: {}
+      t.integer :lock_version, null: false, default: 0
+      t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
+      t.timestamps null: false
+    end
+    indexes :identities, :created_at, :updated_at, :user_id
+    indexes :identities, %i[issuer subject], %i[user_id issuer], unique: true
+    references :identities, :user_id, :users
 
     create(:groups) do |t|
       t.uuid :parent_id
@@ -212,7 +228,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
   end
 
   def down
-    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups users].each do |name|
+    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups identities users].each do |name|
       drop_table table(name), if_exists: true
     end
     execute "DROP SCHEMA IF EXISTS #{connection.quote_table_name(schema)}"

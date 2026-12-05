@@ -41,12 +41,18 @@ en:
         admin: Admin
         comments: Comments
         force_password_change: Force password change
-        sso_issuer: "Single sign-on"
+        identities: "Sign-in methods"
         immutable: Immutable
         memberships: Memberships
         password: Password
         password_confirmation: Password confirmation
         picture: Picture
+      identity:
+        issuer: "Provider (issuer)"
+        subject: "Account (subject)"
+        provider: "Provider"
+        last_used_at: "Last used"
+        last_used_ip: "Last used from"
       group:
         memberships: Memberships
       permission:
@@ -112,12 +118,18 @@ vi:
         admin: Quản trị viên
         comments: Bình luận
         force_password_change: Buộc đổi mật khẩu
-        sso_issuer: "Đăng nhập một lần"
+        identities: "Phương thức đăng nhập"
         immutable: Cố định
         memberships: Nhóm tham gia
         password: Mật khẩu
         password_confirmation: Xác nhận mật khẩu
         picture: Ảnh
+      identity:
+        issuer: "Nhà cung cấp (issuer)"
+        subject: "Tài khoản (subject)"
+        provider: "Nhà cung cấp"
+        last_used_at: "Dùng lần cuối"
+        last_used_ip: "Dùng lần cuối từ"
       group:
         memberships: Thành viên
       permission:

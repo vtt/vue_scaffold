@@ -39,12 +39,18 @@ de:
         admin: Administrator
         comments: Kommentare
         force_password_change: Passwortänderung erzwingen
-        sso_issuer: "Single Sign-On"
+        identities: "Anmeldemethoden"
         immutable: Unveränderlich
         memberships: Mitgliedschaften
         password: Passwort
         password_confirmation: Passwort bestätigen
         picture: Bild
+      identity:
+        issuer: "Anbieter (Issuer)"
+        subject: "Konto (Subject)"
+        provider: "Anbieter"
+        last_used_at: "Zuletzt verwendet"
+        last_used_ip: "Zuletzt verwendet von"
       group:
         memberships: Mitglieder
       permission:
@@ -108,6 +114,9 @@ de:
       group:
         one: Gruppe
         other: Gruppen
+      identity:
+        one: "Anmeldemethode"
+        other: "Anmeldemethoden"
       membership:
         one: Mitgliedschaft
         other: Mitgliedschaften
@@ -469,6 +478,11 @@ de:
       notice_password_reset_subject: Code zum Zurücksetzen des Passworts für '%{login}'
       notice_password_update: Neues Passwort festgelegt
       notice_password_update_subject: 'Benachrichtigung: neues Passwort für ''%{login}'' festgelegt'
+      notice_sign_in_method: "Anmeldemethode"
+      notice_sign_in_method_added: "Anmeldemethode verbunden"
+      notice_sign_in_method_added_subject: "Eine Anmeldemethode wurde mit '%{login}' verbunden"
+      notice_sign_in_method_removed: "Anmeldemethode entfernt"
+      notice_sign_in_method_removed_subject: "Eine Anmeldemethode wurde von '%{login}' entfernt"
       notice_referer: Verweisende Seite
       notice_time: Zeit
     pages:
@@ -497,6 +511,8 @@ de:
     texts:
       sso_linked: "Single Sign-On verbunden: Sie können sich jetzt damit anmelden"
       sso_taken: "Dieses Single-Sign-On-Konto ist bereits mit einem anderen Benutzer verbunden"
+      sso_exists: "Sie haben bereits ein Konto dieses Anbieters verbunden: trennen Sie es zuerst"
+      sso_reauthenticate: "Um eine Anmeldemethode zu verbinden, melden Sie sich zuerst erneut an"
       sso_unlinked: "Single Sign-On getrennt"
       role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
       api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)

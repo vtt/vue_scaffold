@@ -39,12 +39,18 @@ hi:
         admin: व्यवस्थापक
         comments: टिप्पणियाँ
         force_password_change: पासवर्ड बदलना अनिवार्य करें
-        sso_issuer: "सिंगल साइन-ऑन"
+        identities: "साइन-इन विधियाँ"
         immutable: अपरिवर्तनीय
         memberships: सदस्यताएँ
         password: पासवर्ड
         password_confirmation: पासवर्ड की पुष्टि
         picture: चित्र
+      identity:
+        issuer: "प्रदाता (issuer)"
+        subject: "खाता (subject)"
+        provider: "प्रदाता"
+        last_used_at: "अंतिम उपयोग"
+        last_used_ip: "अंतिम उपयोग यहाँ से"
       group:
         memberships: सदस्य
       permission:
@@ -108,6 +114,9 @@ hi:
       group:
         one: समूह
         other: समूह
+      identity:
+        one: "साइन-इन विधि"
+        other: "साइन-इन विधियाँ"
       membership:
         one: सदस्यता
         other: सदस्यताएँ
@@ -469,6 +478,11 @@ hi:
       notice_password_reset_subject: लॉगिन '%{login}' के लिए पासवर्ड रीसेट कोड
       notice_password_update: नया पासवर्ड सेट किया गया
       notice_password_update_subject: लॉगिन '%{login}' के लिए नया पासवर्ड सेट होने की सूचना
+      notice_sign_in_method: "साइन-इन विधि"
+      notice_sign_in_method_added: "साइन-इन विधि जोड़ी गई"
+      notice_sign_in_method_added_subject: "'%{login}' से एक साइन-इन विधि जोड़ी गई"
+      notice_sign_in_method_removed: "साइन-इन विधि हटाई गई"
+      notice_sign_in_method_removed_subject: "'%{login}' से एक साइन-इन विधि हटाई गई"
       notice_referer: संदर्भ पेज
       notice_time: समय
     pages:
@@ -497,6 +511,8 @@ hi:
     texts:
       sso_linked: "सिंगल साइन-ऑन जुड़ गया: अब आप इससे साइन इन कर सकते हैं"
       sso_taken: "यह सिंगल साइन-ऑन खाता पहले से किसी अन्य उपयोगकर्ता से जुड़ा है"
+      sso_exists: "इस प्रदाता का एक खाता पहले से जुड़ा है: पहले उसे हटाएँ"
+      sso_reauthenticate: "साइन-इन विधि जोड़ने के लिए पहले फिर से साइन इन करें"
       sso_unlinked: "सिंगल साइन-ऑन हटा दिया गया"
       role_scope: प्रबंधक और व्यवस्थापक अपने समूहों और उप-समूहों के उपयोगकर्ताओं को संपादित कर सकते हैं, जिसमें उनके पासवर्ड रीसेट करना भी शामिल है। इससे वे उन उपयोगकर्ताओं के रूप में साइन इन कर सकते हैं और उन उपयोगकर्ताओं को अन्य समूहों से मिली हर अनुमति का उपयोग कर सकते हैं। व्यवस्थापक उप-समूह भी बनाते हैं और उन्हें अनुमतियाँ देते हैं। ये भूमिकाएँ केवल ऐसे लोगों को दें जिन पर इसके लिए भरोसा किया जा सके।
       api_token_title: नया API टोकन (इसे दोबारा नहीं दिखाया जा सकता)

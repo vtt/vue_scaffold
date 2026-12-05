@@ -25,16 +25,6 @@
             "enabled": true,
             "url": "/en/users/:id/simulate"
           },
-          "sso_unlink": {
-            "icon": "fa-unlink",
-            "hidden": true,
-            "confirm": true,
-            "label": "Disconnect single sign-on",
-            "order": 1100,
-            "type": "member",
-            "enabled": true,
-            "url": "/en/users/:id/sso_unlink"
-          },
           "create": {
             "enabled": true,
             "type": "collection",
@@ -411,7 +401,6 @@
           "_actions_": {
             "api_token": true,
             "simulate": false,
-            "sso_unlink": false,
             "update": true,
             "delete": false,
             "show": true,
@@ -488,7 +477,6 @@
           "_actions_": {
             "api_token": true,
             "simulate": true,
-            "sso_unlink": false,
             "update": true,
             "delete": true,
             "show": true,

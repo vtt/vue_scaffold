@@ -113,6 +113,12 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     if params[:link].present? # connecting the signed-in user's account (from the profile): never while simulating
       user = current_user
       return redirect_to(login_page, status: :see_other) unless user && !session[:simulated_user_id]
+      unless authenticator.recently_signed_in? # (someone at an unlocked screen can't add their own account): sign in again, then on
+        session[:vs_return_to] = request.fullpath
+        authenticator.sign_out!
+        flash[:alert] = I18n.t('security.texts.sso_reauthenticate')
+        return redirect_to(login_page, status: :see_other)
+      end
       session[:vs_sso_link] = user.id
     end
     attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key)

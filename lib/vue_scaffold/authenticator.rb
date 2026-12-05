@@ -72,8 +72,9 @@ class VueScaffold::Authenticator
     return Outcome.new(status: :disabled, user: user) unless user.enabled
     VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
     return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp.to_s)
-    session.delete(:vs_pending_login)
+    pending = session.delete(:vs_pending_login)
     return signed_in(user) unless sso
+    @sso_identity = VueScaffold::Identity.find_by(id: pending['identity']) if pending.is_a?(Hash) && pending['identity'] # (the account it signed in with)
     sso_signed_in(user)
     Outcome.new(status: :ok, user: user)
   end
@@ -190,7 +191,7 @@ class VueScaffold::Authenticator
     end
     return 'failed' unless claims.is_a?(Hash)
     link = session.delete(:vs_sso_link)
-    return sso_link(link, claims) if link # (connecting a signed-in user's account, not signing in)
+    return sso_link(link, claims, attempt.provider) if link # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
     return 'unknown' unless user.is_a?(VueScaffold::User)
@@ -200,9 +201,11 @@ class VueScaffold::Authenticator
       # the user's own one-time password, unless the provider asked for a
       # second factor itself: the sign-in waits for the code
       renew! # a half sign-in: never in a session someone else may hold the id of
-      session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true }
+      session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true,
+                                     'identity' => VueScaffold::Identity.find_by(issuer: claims['iss'].to_s, subject: claims['sub'].to_s)&.id }
       return 'otp_required'
     end
+    @sso_identity = VueScaffold::Identity.find_by(issuer: claims['iss'].to_s, subject: claims['sub'].to_s) # (an app's sso_user may pick a user without one)
     sso_signed_in(user)
     'ok'
   end
@@ -211,14 +214,16 @@ class VueScaffold::Authenticator
   # started it, still signed in here): 'linked'; 'taken' when the account is
   # another user's; 'failed' otherwise. The user proves both: their own
   # sign-in here, and the provider's.
-  def sso_link(user_id, claims)
+  # ('exists': the user has another account of that provider: disconnect it first)
+  def sso_link(user_id, claims, key = nil)
     user = VueScaffold::User.find_by(id: user_id, enabled: true)
     account = VueScaffold::SSO.account(claims)
     return 'failed' unless user && account && session[:user_id].to_s == user.id.to_s
-    other = VueScaffold::User.find_by(sso_issuer: account[0], sso_subject: account[1])
-    return 'taken' if other && other.id != user.id
-    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.update_columns(sso_issuer: account[0], sso_subject: account[1]) } }
+    found = VueScaffold::Identity.find_by(issuer: account[0], subject: account[1])
+    return (found.user_id == user.id ? 'linked' : 'taken') if found
+    return 'exists' if user.identities.exists?(issuer: account[0])
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+    VueScaffold::SSO.link!(user, account[0], account[1], VueScaffold::SSO.key_for(key), VueScaffold::SSO.email_from(claims, key))
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
     'linked'
   end
@@ -226,7 +231,12 @@ class VueScaffold::Authenticator
   # A single sign-on that checked out (and its code, when one was asked):
   # the session, and what the user record keeps of it
   def sso_signed_in(user)
+    identity = @sso_identity
     start_session!(user, 'sso')
+    if identity # (its sessions end when it is removed; when it was last used, from where)
+      session[:vs_identity_id] = identity.id
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { identity.update_columns(last_used_at: Time.now, last_used_ip: ip) } }
+    end
     user.ips['sso'] = ip
     user.ips['sso_history'] ||= []
     user.ips['sso_history'] << ip unless user.ips['sso_history'].include?(ip)
@@ -252,7 +262,8 @@ class VueScaffold::Authenticator
   def after_sign_in_path
     login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
     back = self.class.local_path(session.delete(:vs_return_to))
-    return back if back && !back.start_with?(login_page)
+    connecting = back&.start_with?("#{login_page}/sso?") && back.include?('link=') # (connecting an account, after signing in again)
+    return back if back && (!back.start_with?(login_page) || connecting)
     configured = VueScaffold.config.after_login_path
     configured = configured.call(@controller) if configured.respond_to?(:call)
     self.class.local_path(configured) || '/'
@@ -296,8 +307,14 @@ class VueScaffold::Authenticator
     session[:login] = user.login
     session[:name] = user.name
     session[:timestamp] = Time.now.to_i
+    session[:signed_in_at] = Time.now.to_i # (a sign-in, not activity: connecting an account asks a recent one)
     VueScaffold::Cable.disconnect_sessions(old, reconnect: true) if old
   end
+
+  # Whether the session signed in moments ago (connecting a single sign-on
+  # account needs it: someone at an unlocked screen can't add their own)
+  RECENT_SIGN_IN = 10.minutes
+  def recently_signed_in? = Time.now.to_i - session[:signed_in_at].to_i <= RECENT_SIGN_IN.to_i
 
   private
 

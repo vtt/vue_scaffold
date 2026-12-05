@@ -5,6 +5,9 @@ en:
       group:
         one: Group
         other: Groups
+      identity:
+        one: "Sign-in method"
+        other: "Sign-in methods"
       membership:
         one: Membership
         other: Memberships
@@ -55,6 +58,11 @@ en:
       notice_password_reset_subject: Password reset token for login '%{login}'
       notice_password_update: New Password Updated
       notice_password_update_subject: Notification of new password updated for login '%{login}'
+      notice_sign_in_method: "Sign-in method"
+      notice_sign_in_method_added: "Sign-in Method Connected"
+      notice_sign_in_method_added_subject: "A sign-in method was connected to login '%{login}'"
+      notice_sign_in_method_removed: "Sign-in Method Removed"
+      notice_sign_in_method_removed_subject: "A sign-in method was removed from login '%{login}'"
       notice_referer: Referer
       notice_time: Time
     pages:
@@ -83,6 +91,8 @@ en:
     texts:
       sso_linked: "Single sign-on connected: you can now sign in with it"
       sso_taken: "That single sign-on account is already connected to another user"
+      sso_exists: "You already have an account of that provider connected: disconnect it first"
+      sso_reauthenticate: "To connect a sign-in method, sign in again first"
       sso_unlinked: "Single sign-on disconnected"
       exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Check that this is intended."
       exceeds_parent_title: "Beyond the parent group"
@@ -124,6 +134,9 @@ vi:
       group:
         one: Nhóm
         other: Nhóm
+      identity:
+        one: "Phương thức đăng nhập"
+        other: "Phương thức đăng nhập"
       membership:
         one: Thành viên nhóm
         other: Thành viên nhóm
@@ -174,6 +187,11 @@ vi:
       notice_password_reset_subject: Mã đặt lại mật khẩu cho tài khoản '%{login}'
       notice_password_update: Đã cập nhật mật khẩu mới
       notice_password_update_subject: Thông báo đã cập nhật mật khẩu mới cho tài khoản '%{login}'
+      notice_sign_in_method: "Phương thức đăng nhập"
+      notice_sign_in_method_added: "Đã kết nối phương thức đăng nhập"
+      notice_sign_in_method_added_subject: "Một phương thức đăng nhập đã được kết nối với tài khoản '%{login}'"
+      notice_sign_in_method_removed: "Đã gỡ phương thức đăng nhập"
+      notice_sign_in_method_removed_subject: "Một phương thức đăng nhập đã bị gỡ khỏi tài khoản '%{login}'"
       notice_referer: Trang nguồn
       notice_time: Thời gian
     pages:
@@ -202,6 +220,8 @@ vi:
     texts:
       sso_linked: "Đã kết nối đăng nhập một lần: giờ bạn có thể đăng nhập bằng nó"
       sso_taken: "Tài khoản đăng nhập một lần này đã được kết nối với người dùng khác"
+      sso_exists: "Bạn đã kết nối một tài khoản của nhà cung cấp này: hãy ngắt kết nối nó trước"
+      sso_reauthenticate: "Để kết nối một phương thức đăng nhập, hãy đăng nhập lại trước"
       sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
       exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
       exceeds_parent_title: "Vượt quá nhóm cha"

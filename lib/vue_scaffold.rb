@@ -19,7 +19,7 @@ module VueScaffold
   AUTHORIZATION_CACHE_BUMP = 'authorization_cache_key = COALESCE(authorization_cache_key, 0) + 1'.freeze
 
   # Models with their own authorized_query rules instead of Permission records.
-  NON_PERMISSIBLES = %w[User Group Membership Permission Session Audit Comment].map { |name| "VueScaffold::#{name}" }.freeze
+  NON_PERMISSIBLES = %w[User Identity Group Membership Permission Session Audit Comment].map { |name| "VueScaffold::#{name}" }.freeze
 
   # Core classes load on first use (after the host app has booted).
   autoload :Model, 'vue_scaffold/model'

@@ -64,12 +64,11 @@
           }
         },
         {
-          "column": "sso_issuer",
-          "label": "Single sign-on",
-          "value": null,
+          "column": "identities",
+          "label": "Sign-in methods",
+          "value": 0,
           "ui": "string",
           "options": {
-            "placeholder": "",
             "readonly": true
           }
         },

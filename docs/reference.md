@@ -114,6 +114,7 @@ module.
 | --- | --- |
 | `VueScaffold::User` | login, name, email, password, `admin`, `enabled`, `immutable` (a service account only site admins see and change; see [Authentication](authentication.md#authentication)), `force_password_change`, tokens |
 | `VueScaffold::Group` | a tree of groups (`parent_id`) |
+| `VueScaffold::Identity` | a single sign-on account linked to a user (`issuer`, `subject`): one per provider per user, one user per account |
 | `VueScaffold::Membership` | user ↔ group, `role` (0 member, 1 manager, 2 admin) |
 | `VueScaffold::Permission` | group grants (see Authorization) |
 | `VueScaffold::Session` | logins: IP address, user agent, last activity |

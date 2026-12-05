@@ -1,6 +1,27 @@
-# Security notices to users (login, password reset, password change), from
-# site_email named after the site (site_title).
+# Security notices to users (login, password reset, password change, a
+# single sign-on account connected or removed), from site_email named after
+# the site (site_title).
 class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
+  # A user's single sign-on account connected (added) or removed: queued, to
+  # their primary email, from what is known of the request now
+  def self.sign_in_method_notice(user, method_label, added:)
+    ip = VueScaffold::Audit.data[:ip_address].to_s
+    sign_in_method_changed(Time.now.utc.to_s, user.email, user.login, method_label.to_s, added, ip, I18n.locale.to_s)
+  end
+
+  def sign_in_method_changed(time, email, login, method_label, added, ip, locale)
+    @locale = locale
+    @login = login
+    @time = time
+    @method = method_label
+    @added = added
+    @ip = ip.presence || '-'
+    geoip = VueScaffold.ip_location(ip) if ip.present?
+    @ip += " - #{geoip}" if geoip
+    key = added ? 'notice_sign_in_method_added' : 'notice_sign_in_method_removed'
+    mail(from: sender, to: email, subject: titled(I18n.t("security.mailers.#{key}_subject", login: login, locale: locale)))
+  end
+
   def login_notice(time, email, login, referer, ip, agent, locale)
     @locale = locale
     @login = login

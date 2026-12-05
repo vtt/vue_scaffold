@@ -64,7 +64,6 @@
       "_actions_": {
         "api_token": true,
         "simulate": false,
-        "sso_unlink": false,
         "update": true,
         "delete": false,
         "show": true,
