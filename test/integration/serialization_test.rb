@@ -359,11 +359,13 @@ class SerializationTest < ScaffoldTestCase
   end
 
   test 'one chunk limit for export and import: a record past it is refused at export, by name; a line past it at import' do
-    previous = VueScaffold.config.serialization_chunk_limit
+    setting = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_chunk_limit')
     big = Gadget.create!(name: 'Huge', photo: Base64.strict_encode64(SecureRandom.random_bytes(1_500_000))) # ~2 MB of file that won't compress
     sign_in(data.admin)
     file = Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: big.id)) # under the default (128 MB): exported
-    VueScaffold.config.serialization_chunk_limit = 1024 * 1024                  # 1 MB
+    setting.update!(value: '1')                                                 # 1 MB (a setting: changed at run time)
+    VueScaffold.config.cache.clear
+    Rails.cache.delete('configurations/serialization_chunk_limit')
     error = assert_raises(VueScaffold::Serialization::Error) { Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: big.id)) }
     assert_match(/'Huge' is too large to export \(\d+ MB; the limit is 1 MB/, error.message)
     stream = VueScaffold::ScaffoldChannel.broadcasting_for(data.admin)
@@ -372,8 +374,6 @@ class SerializationTest < ScaffoldTestCase
     assert_includes CGI.unescapeHTML(notice.dig('message', 'text')), "Gadget 'Huge' is too large to export"
     result = Gadget.serialization_import(file, user: data.admin, overwrite: true)  # read back under 1 MB: refused the same
     assert_match(/Not an export file/, result.errors.first)
-  ensure
-    VueScaffold.config.serialization_chunk_limit = previous
   end
 
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do

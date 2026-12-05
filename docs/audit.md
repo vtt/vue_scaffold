@@ -530,8 +530,9 @@ import with another key stops there and says so, and once it matches, any
 chunk that doesn't open means the file was changed or damaged ("part N
 doesn't match"); a missing end, that it's incomplete. Chunks hold up to
 1,000 records or about 8 MB (a bigger record, a chunk of its own), already
-compressed: the file isn't gzipped. One limit holds for both sides,
-`config.serialization_chunk_limit` (128 MB by default): an export with a
+compressed: the file isn't gzipped. One limit holds for both sides, the
+`serialization_chunk_limit` setting (MB; 128 by default, changed at any time
+on the Configurations screen): an export with a
 record bigger than that on its own stops, naming it (the download is cut
 short and the reason shows on the page), so no file is made that an import
 couldn't read; an import refuses a longer line. While it opens a chunk an

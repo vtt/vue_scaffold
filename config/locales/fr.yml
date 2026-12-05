@@ -175,6 +175,7 @@ fr:
   configuration:
     descriptions:
       panel_popout: Les listes et formulaires imbriqués s'ouvrent dans des fenêtres séparées (true ; en plein écran sur téléphones et tablettes), ou dans leur ligne (false). Les pages ouvertes appliquent le changement immédiatement.
+      serialization_chunk_limit: "Plus grande partie d'un fichier d'export, en Mo (un enregistrement avec ses fichiers doit y tenir ; 128 par défaut). La même limite vaut pour les exports et les imports ; un import utilise 4 à 5 fois cette mémoire en lisant une partie."
       serialization_encryption_key: "Clé qui chiffre les exports (tout export est chiffré ; une clé est créée si elle est vide). Un import nécessite la clé avec laquelle le fichier a été exporté."
       session_expiry: Durée maximale d'une session, en minutes (60-1440).
       session_lockout_attempts: Nombre d'échecs de connexion, de mots de passe à usage unique ou de codes de réinitialisation avant le blocage d'un identifiant (3-10).

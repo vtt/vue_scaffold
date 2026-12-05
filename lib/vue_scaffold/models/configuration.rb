@@ -16,6 +16,7 @@ module VueScaffold::Models::Configuration
   # (descriptions: translation keys, configuration.descriptions.<name>)
   SETTINGS = {
     'panel_popout' => { category: 'boolean', default: true, description: :'configuration.descriptions.panel_popout' },
+    'serialization_chunk_limit' => { category: 'integer', default: 128, description: :'configuration.descriptions.serialization_chunk_limit' },
     'serialization_encryption_key' => { category: 'string', default: '', description: :'configuration.descriptions.serialization_encryption_key' },
     'session_expiry' => { category: 'integer', default: 720, description: :'configuration.descriptions.session_expiry' },
     'session_lockout_attempts' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_lockout_attempts' },
@@ -141,6 +142,8 @@ module VueScaffold::Models::Configuration
     validates :name, presence: true, uniqueness: true
     validates :category, inclusion: { in: CATEGORIES }
     validate :value_fits_category
+    # the chunk limit (MB): one at least
+    validate { errors.add(:value, :greater_than_or_equal_to, count: 1) if name == 'serialization_chunk_limit' && value.to_s.strip.to_i < 1 }
     # the export key: at least 32 characters once set (an empty one is made at startup)
     validate(on: :update) do
       if name == VueScaffold::Serialization::KEY_SETTING && value.to_s.strip.length < VueScaffold::Serialization::MINIMUM_KEY_LENGTH

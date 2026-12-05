@@ -21,6 +21,11 @@ class ConfigurationBuiltInTest < ScaffoldTestCase
     assert_not setting.reload.authorized_column_for?(data.admin, 'update', 'name')
     assert setting.update(value: 'a new key for this site, 32 characters or more')    # its value: yes
     assert VueScaffold::Configuration.unscoped.exists?(name: 'serialization_encryption_key')
+    limit = VueScaffold::Configuration.unscoped.find_by!(name: 'serialization_chunk_limit') # (every one of them: the chunk limit too)
+    assert_not limit.destroy
+    assert_not limit.update(name: 'chunk_limit')
+    assert_not limit.reload.update(value: '0')                                        # at least 1 MB
+    assert limit.update(value: '256')
     own = VueScaffold::Configuration.create!(name: 'app_greeting', category: 'string', value: 'Hello') # an app's own setting
     assert own.destroy
   end

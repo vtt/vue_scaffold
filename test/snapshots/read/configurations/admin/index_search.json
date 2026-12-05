@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying configurations 1-13 of 13",
+  "status_text": "Displaying configurations 1-14 of 14",
   "body": {
     "_scaffold_": {
       "config": {
@@ -933,6 +933,62 @@
           "id": "<uuid:13>",
           "name": {
             "style": null,
+            "value": "serialization_chunk_limit"
+          },
+          "category": {
+            "style": null,
+            "value": "integer"
+          },
+          "description": {
+            "style": null,
+            "value": "Largest part of an export file, in MB (one record with its files must fit; 128 by default). The same limit holds for exports and imports; an import uses 4-5 times this much memory while it reads a part."
+          },
+          "value": {
+            "style": null,
+            "value": "128"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": false,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "serialization_chunk_limit",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:14>",
+          "name": {
+            "style": null,
             "value": "panel_popout"
           },
           "category": {
@@ -990,7 +1046,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 13,
+        "total": 14,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

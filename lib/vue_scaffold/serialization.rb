@@ -166,10 +166,11 @@ module VueScaffold::Serialization
     Base64.strict_encode64(iv + body + cipher.auth_tag)
   end
 
-  # A record chunk's line, at most (config.serialization_chunk_limit): the
-  # same for export (a bigger record is refused, named) and import (a longer
-  # line isn't an export's), so whatever the gem writes, it can read.
-  def chunk_limit = VueScaffold.config.serialization_chunk_limit.to_i
+  # A record chunk's line, at most: the serialization_chunk_limit setting
+  # (MB; 128 by default), the same for export (a bigger record is refused,
+  # named) and import (a longer line isn't an export's), so whatever the gem
+  # writes, it can read. An import holds 4-5 times this while it opens a chunk.
+  def chunk_limit = [ VueScaffold::Configuration.int('serialization_chunk_limit', 128), 1 ].max * 1024 * 1024
 
   # records' JSON per chunk, about: 8 MB, or half the chunk limit when it's set lower
   def chunk_bytes = [ CHUNK_BYTES, chunk_limit / 2 ].min

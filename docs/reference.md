@@ -93,6 +93,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
+| `serialization_chunk_limit` | the largest part of an export file, in MB (128): one record with its files must fit. Exports refuse a bigger record, naming it; imports refuse a longer part. An import uses 4-5 times this in memory while it reads a part |
 | `serialization_encryption_key` | the key every export is encrypted with, at least 32 characters (a random one is made at startup when empty; exports and imports are refused while it's shorter); an import needs the key the file was exported with (see Export and import) |
 
 ---
