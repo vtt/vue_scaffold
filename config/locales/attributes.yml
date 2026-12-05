@@ -41,6 +41,7 @@ en:
         admin: Admin
         comments: Comments
         force_password_change: Force password change
+        sso_issuer: "Single sign-on"
         immutable: Immutable
         memberships: Memberships
         password: Password
@@ -111,6 +112,7 @@ vi:
         admin: Quản trị viên
         comments: Bình luận
         force_password_change: Buộc đổi mật khẩu
+        sso_issuer: "Đăng nhập một lần"
         immutable: Cố định
         memberships: Nhóm tham gia
         password: Mật khẩu

@@ -109,6 +109,11 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
   def sso
     return head(:not_found) unless vs_sso_enabled?
     remember_return_to
+    if params[:link].present? # connecting the signed-in user's account (from the profile): never while simulating
+      user = current_user
+      return redirect_to(login_page, status: :see_other) unless user && !session[:simulated_user_id]
+      session[:vs_sso_link] = user.id
+    end
     attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt])
     session[:vs_sso_page] = true # back at /sessions/authorize: to the page, not the dialog's popup
     redirect_to VueScaffold::SSO.provider.authorize_url(request, attempt), allow_other_host: true

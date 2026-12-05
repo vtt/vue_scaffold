@@ -55,8 +55,8 @@ class RecycleBinTest < ScaffoldTestCase
     temp = user('temp')
     audit = delete_record('/en/users', temp)
     user('temp2', email: 'temp@example.org')
-    assert_match(/already been taken/, notice(recover('/en/users', audit)))
-    assert_equal 1, VueScaffold::User.where(email: 'temp@example.org').count
+    recover('/en/users', audit)                                                  # (emails aren't unique: a contact address)
+    assert_equal 2, VueScaffold::User.where(email: 'temp@example.org').count
 
     top = data[:top]
     grant = VueScaffold::Permission.create!(group: top, name: 'comment', item_type: 'Project', permissible_self: true) # item_id NULL: the index does not catch it

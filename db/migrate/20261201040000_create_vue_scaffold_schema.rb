@@ -30,7 +30,9 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.boolean :immutable, null: false, default: false
       t.string :login, null: false
       t.string :name, null: false
-      t.string :email, null: false
+      t.string :email, null: false # a contact address (resets, notices): several accounts may share one
+      t.string :sso_issuer         # single sign-on: the provider (its issuer URL) and the account's
+      t.string :sso_subject        # subject there ("sub"), linked by the user; the pair is unique
       t.string :password_digest
       t.binary :picture # an avatar or a photo (a file column: VueScaffold::Attachments)
       t.jsonb :data, null: false, default: {}
@@ -44,7 +46,9 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.timestamps null: false
     end
     indexes :users, :admin, :created_at, :enabled, :force_password_change, :immutable, :name, :updated_at
-    indexes :users, :email, :login, unique: true
+    indexes :users, :login, unique: true
+    indexes :users, :email
+    add_index table(:users), %i[sso_issuer sso_subject], unique: true, where: 'sso_subject IS NOT NULL', name: 'index_users_on_sso_issuer_and_sso_subject'
 
     create(:groups) do |t|
       t.uuid :parent_id

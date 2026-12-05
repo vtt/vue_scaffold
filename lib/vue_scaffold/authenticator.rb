@@ -189,6 +189,8 @@ class VueScaffold::Authenticator
       nil
     end
     return 'failed' unless claims.is_a?(Hash)
+    link = session.delete(:vs_sso_link)
+    return sso_link(link, claims) if link # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request)
     return 'unknown' unless user.is_a?(VueScaffold::User)
@@ -203,6 +205,22 @@ class VueScaffold::Authenticator
     end
     sso_signed_in(user)
     'ok'
+  end
+
+  # Connecting the provider's account to the user signed in (the one who
+  # started it, still signed in here): 'linked'; 'taken' when the account is
+  # another user's; 'failed' otherwise. The user proves both: their own
+  # sign-in here, and the provider's.
+  def sso_link(user_id, claims)
+    user = VueScaffold::User.find_by(id: user_id, enabled: true)
+    account = VueScaffold::SSO.account(claims)
+    return 'failed' unless user && account && session[:user_id].to_s == user.id.to_s
+    other = VueScaffold::User.find_by(sso_issuer: account[0], sso_subject: account[1])
+    return 'taken' if other && other.id != user.id
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.update_columns(sso_issuer: account[0], sso_subject: account[1]) } }
+    VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
+    'linked'
   end
 
   # A single sign-on that checked out (and its code, when one was asked):

@@ -39,6 +39,7 @@ zh-CN:
         admin: 管理员
         comments: 评论
         force_password_change: 强制修改密码
+        sso_issuer: "单点登录"
         immutable: 固定用户
         memberships: 所属群组
         password: 密码
@@ -136,6 +137,8 @@ zh-CN:
       security: 安全
       updated: 已更新
     messages:
+      sso_linked: "已连接单点登录"
+      sso_unlinked: "已断开单点登录"
       failed_api: API 令牌错误
       failed_one_time_password: 一次性密码错误
       failed_password: 密码错误
@@ -434,6 +437,8 @@ zh-CN:
       pagination: 第 %{page} 页（%{start}-%{stop}/%{total}）
   security:
     actions:
+      sso_link: "连接单点登录"
+      sso_unlink: "断开单点登录"
       add_user: 添加用户
       login: 登录
       logout: 退出登录
@@ -490,6 +495,9 @@ zh-CN:
       added_user: 已将用户“%{user_label}”添加到群组“%{group_label}”
       api_token: 已为用户“%{login}”重置新的 API 令牌
     texts:
+      sso_linked: "已连接单点登录：现在可以用它登录"
+      sso_taken: "该单点登录账号已连接到其他用户"
+      sso_unlinked: "已断开单点登录"
       role_scope: 经理和管理员可以编辑其群组及子群组中的用户，包括重置他们的密码，这意味着他们可以以这些用户的身份登录，并使用这些用户从其他群组获得的所有权限。管理员还可以创建子群组并为其授予权限。请仅将这些角色授予值得信任的人。
       api_token_title: 新的 API 令牌（之后无法再次显示）
       login_disabled: 账户已被停用！

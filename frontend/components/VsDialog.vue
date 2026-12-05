@@ -109,7 +109,8 @@ import VsInput from './VsInput.vue'
         });
       },
       click: function(button, e) {
-        if (button.promise) button.promise([e, (result) => {
+        if (button.href) window.location.assign(button.href); // a page of the site (e.g. connecting single sign-on: the provider and back)
+        else if (button.promise) button.promise([e, (result) => {
           if (result && (result.data._dialog_ || result.data._message_)) return;
           this.$emit('close');
         }]);

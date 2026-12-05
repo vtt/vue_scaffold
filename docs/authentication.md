@@ -269,10 +269,36 @@ uses single sign-on and cached for an hour.
 
 ### Which user signs in
 
-By default the user whose email matches the token's **`email`** claim (case
-doesn't matter), **when the provider says it is verified**
-(`email_verified: true`). One marked unverified is never used; one without
-`email_verified` is refused unless you accept it:
+A provider account is identified by its **issuer and subject** (the ID
+token's `iss` and `sub`), never by its email: users are linked to one in
+`sso_issuer` and `sso_subject`, and single sign-on signs in the user linked
+to the account. Emails change and can be put on an account by its
+organization's admins; the subject can't. (The user's email is a contact
+address, for resets and notices: several accounts may share one. The login
+identifies the user.)
+
+**Linking.** Nothing links an account by itself:
+
+- **The user connects it.** Signed in with their password, they choose
+  **Connect single sign-on** in their profile, sign in at the provider, and
+  come back linked. They prove both identities; an account already linked to
+  another user is refused. A site admin disconnects it (**Disconnect single
+  sign-on** on the Users screen).
+- **New users** (`config.sso_signup = true`, below) are created linked to the
+  account they signed up with.
+- **Existing users, by a column you name** (an app whose users exist before
+  single sign-on): an account linked to nobody is linked to the one enabled,
+  unlinked user whose column holds its email (with the email rules below);
+  several users with that email: none.
+
+```ruby
+config.sso_link_email = :email            # or your users' own column: :office365_email
+```
+
+The email of an account is the token's **`email`** claim (case doesn't
+matter), **when the provider says it is verified** (`email_verified:
+true`). One marked unverified is never used; one without `email_verified`
+is refused unless you accept it:
 
 ```ruby
 config.sso_accept_unverified_email = true
@@ -281,18 +307,9 @@ config.sso_accept_unverified_email = true
 Accept it only when the issuer is your organization alone (one tenant):
 Microsoft Entra ID sends no `email_verified`, and an admin of any tenant can
 put any email on an account, so with a multi-tenant issuer (`/common`)
-another organization could sign in as your users. Claims other than `email`
-(`preferred_username`, ...) carry no verification: name them only with a
-single-tenant issuer too.
-
-**One-time passwords.** A user who has one gives it after single sign-on
-too (the login dialog asks for it, as do the sign-in pages), unless the
-provider says it asked for a second factor itself: its `amr` claim names
-one (`mfa`, `otp`, `hwk`, `swk`, `fpt`, `sc`, Entra ID's `ngcmfa`, ...).
-So users who turned on MFA at the provider aren't asked twice, and those
-who didn't give their local code. The `amr` a sign-in carried goes to
-`config.logger` at debug level (to check what your provider sends: some,
-like older Entra ID v2.0 tokens, send none, and then the code is asked).
+another organization could be linked to your users. Claims other than
+`email` (`preferred_username`, ...) carry no verification: name them only
+with a single-tenant issuer too.
 
 **Another claim.** Some providers put the address you want in another claim,
 or return several (a personal address in `email`, a work address in
@@ -303,14 +320,25 @@ config.sso_email_claim = 'office365_email'
 config.sso_email_claim = %w[office365_email email]   # the first one present
 ```
 
-**New users.** An email no user has is refused, unless you allow sign-up:
+**One-time passwords.** A user who has one gives it after single sign-on
+too (the login dialog asks for it, as do the sign-in pages), unless the
+provider says it asked for a second factor itself: its `amr` claim names
+one (`mfa`, `otp`, `hwk`, `swk`, `fpt`, `sc`, Entra ID's `ngcmfa`, ...).
+So users who turned on MFA at the provider aren't asked twice, and those
+who didn't give their local code. The `amr` a sign-in carried goes to
+`config.logger` at debug level (to check what your provider sends: some,
+like older Entra ID v2.0 tokens, send none, and then the code is asked).
+
+**New users.** An account linked to nobody is refused, unless you allow
+sign-up:
 
 ```ruby
 config.sso_signup = true
 ```
 
-A user created this way gets the email, a login from the part before `@`,
-and the name from the `name` (or `full_name`) claim. They have no
+A user created this way is linked to the account, and gets its email, a
+login from the part before `@` (with a number added when taken), and the
+name from the `name` (or `full_name`) claim. They have no
 permissions until an admin adds them to groups. Only turn this on when the
 provider admits only people you trust (one company's tenant, for example).
 With a provider anyone can register with, like Google, keep it off or
@@ -320,21 +348,16 @@ decide yourself with `sso_user`.
 sign in, or `nil` to refuse. It receives the verified claims and the request:
 
 ```ruby
-# only your domain
+# linked users, only from your domain
 config.sso_user = ->(claims, request) {
-  email = claims['email'].to_s.downcase
-  VueScaffold::User.find_by(email: email) if email.end_with?('@example.org')
-}
-
-# by the provider's stable account id ("sub"), which never changes even when
-# the email does; the id is kept in the user's tokens after the first match
-config.sso_user = ->(claims, request) {
-  VueScaffold::User.where("tokens->>'sso_sub' = ?", claims['sub']).first ||
-    VueScaffold::User.find_by(email: claims['email'].to_s.downcase)&.tap { |u| u.tokens['sso_sub'] = claims['sub']; u.save!(validate: false) }
+  next nil unless claims['email'].to_s.downcase.end_with?('@example.org')
+  VueScaffold::User.find_by(sso_issuer: claims['iss'], sso_subject: claims['sub'])
 }
 ```
 
-With `sso_user` set, `sso_email_claim` and `sso_signup` aren't used.
+Match by the account (`iss` and `sub`), never by an email alone. With
+`sso_user` set, `sso_email_claim`, `sso_link_email` and `sso_signup` aren't
+used.
 
 ### Provider options
 

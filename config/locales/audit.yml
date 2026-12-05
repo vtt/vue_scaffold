@@ -34,6 +34,8 @@ en:
       security: security
       updated: updated
     messages:
+      sso_linked: "Single sign-on connected"
+      sso_unlinked: "Single sign-on disconnected"
       failed_api: Wrong API token
       failed_one_time_password: Failed one-time password
       failed_password: Failed password
@@ -107,6 +109,8 @@ vi:
       security: bảo mật
       updated: đã cập nhật
     messages:
+      sso_linked: "Đã kết nối đăng nhập một lần"
+      sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
       failed_api: Sai mã API
       failed_one_time_password: Sai mã OTP
       failed_password: Sai mật khẩu

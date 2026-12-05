@@ -10,7 +10,8 @@ class SsoTest < ScaffoldTestCase
   JWK = JWT::JWK.new(KEY, kid: 'key-1')
 
   setup do
-    @saved = [ VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email ]
+    @saved = [ VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email, VueScaffold.config.sso_link_email ]
+    VueScaffold.config.sso_link_email = :email # (these tests' users exist before single sign-on: linked by their email)
     VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret')
     VueScaffold.config.sso_user = nil
     VueScaffold.config.sso_signup = false
@@ -30,7 +31,7 @@ class SsoTest < ScaffoldTestCase
   end
 
   teardown do
-    VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email = @saved
+    VueScaffold.config.sso, VueScaffold.config.sso_user, VueScaffold.config.sso_signup, VueScaffold.config.sso_accept_unverified_email, VueScaffold.config.sso_link_email = @saved
   end
 
   def user = data.member
@@ -123,7 +124,7 @@ class SsoTest < ScaffoldTestCase
     assert_equal [ 'authorization_code', 'the-code', 'http://www.example.com/sessions/authorize' ], form.values_at('grant_type', 'code', 'redirect_uri')
     assert_equal @authorize['code_challenge'], Base64.urlsafe_encode64(Digest::SHA256.digest(form['code_verifier']), padding: false)
     assert_equal "Basic #{Base64.strict_encode64("#{CLIENT_ID}:s3cret")}", request.headers['Authorization']
-    assert_equal 'login_sso', VueScaffold::Audit.where(item_type: 'VueScaffold::User', item_id: user.id, event: 'security').order(:created_at).last.message
+    assert_equal %w[sso_linked login_sso], VueScaffold::Audit.where(item_type: 'VueScaffold::User', item_id: user.id, event: 'security').pluck(:message).sort.reverse # (linked by its email: config.sso_link_email)
   end
 
   test 'a callback the session did not start is refused (no login CSRF), and so is a replay' do
@@ -229,6 +230,7 @@ class SsoTest < ScaffoldTestCase
     start
     assert_equal 'ok', callback
     delete '/en/sessions/0', headers: { 'Accept' => 'application/json' }
+    unlink!
     @claims = { office365_email: nil, email: user.email, email_verified: false } # email_verified speaks for "email" only
     start
     assert_equal 'unknown', callback
@@ -259,7 +261,7 @@ class SsoTest < ScaffoldTestCase
   end
 
   test 'a disabled user is refused' do
-    user.update_columns(enabled: false)
+    user.update_columns(enabled: false, sso_issuer: ISSUER, sso_subject: 'subject-1') # (linked; a disabled user is never linked by email)
     start
     assert_equal 'disabled', callback
     assert_not signed_in?
@@ -282,9 +284,11 @@ class SsoTest < ScaffoldTestCase
 
   # Providers written for the earlier interface: authorize_url(request) and
   # token(code, request).
+  def unlink! = user.reload.update_columns(sso_issuer: nil, sso_subject: nil) # (reloaded: signing in saved the user, and update_columns checks lock_version)
+
   def with_otp
     secret = ROTP::Base32.random
-    user.update_columns(tokens: user.tokens.merge('otp' => secret))
+    user.reload.update_columns(tokens: user.tokens.merge('otp' => secret))
     secret
   end
 
@@ -337,9 +341,95 @@ class SsoTest < ScaffoldTestCase
     start
     assert_equal 'ok', callback
     reset!
+    unlink!
     @claims = { email_verified: false }                                        # marked unverified: never
     start
     assert_equal 'unknown', callback
+  end
+
+  test 'nothing links an existing user automatically unless the site names a column; once linked, the email never matters again' do
+    VueScaffold.config.sso_link_email = nil
+    start
+    assert_equal 'unknown', callback                                           # the email matches, nothing linked: refused
+    assert_nil user.reload.sso_subject
+    VueScaffold.config.sso_link_email = :email
+    start
+    assert_equal 'ok', callback                                                # linked by its email, this once
+    assert_equal [ ISSUER, 'subject-1' ], [ user.reload.sso_issuer, user.sso_subject ]
+    reset!
+    VueScaffold.config.sso_link_email = nil
+    @claims = { email: 'changed@elsewhere.example' }                           # the provider's email changed: still them
+    start
+    assert_equal 'ok', callback
+    reset!
+    VueScaffold.config.sso_link_email = :email
+    @claims = { sub: 'someone-else' }                                          # another account with their email: never theirs
+    start
+    assert_equal 'unknown', callback
+  end
+
+  test 'several users sharing the email: none is linked automatically' do
+    twin = VueScaffold::User.create!(login: 'twin', name: 'Twin', email: user.email, password: GemData::PASSWORD, enabled: true) # (emails aren't unique)
+    start
+    assert_equal 'unknown', callback
+    assert_nil user.reload.sso_subject
+    assert_nil twin.reload.sso_subject
+  end
+
+  test 'a signed-in user connects their own account from the profile; an account already connected to another user is refused' do
+    VueScaffold.config.sso_link_email = nil
+    sign_in(user)
+    buttons = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons')
+    assert_equal '/en/login/sso?link=1', buttons.find { |b| b['href'] }&.dig('href')
+    get '/en/login/sso', params: { link: 1 }
+    uri = URI(response.location)
+    @authorize = Rack::Utils.parse_query(uri.query)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_response :see_other
+    assert_equal 'subject-1', user.reload.sso_subject
+    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'sso_linked')
+    assert_nil scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['href'] } # (connected: no button)
+    reset!
+    start
+    assert_equal 'ok', callback                                                # signs in by it now
+    reset!
+    sign_in(data.admin)                                                        # another user tries to take the same account
+    get '/en/login/sso', params: { link: 1 }
+    @authorize = Rack::Utils.parse_query(URI(response.location).query)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_equal 'That single sign-on account is already connected to another user', flash[:alert]
+    assert_nil data.admin.reload.sso_subject
+    assert_equal 'subject-1', user.reload.sso_subject
+  end
+
+  test 'connecting needs a signed-in user' do
+    get '/en/login/sso', params: { link: 1 }
+    assert_redirected_to '/en/login'
+  end
+
+  test 'site admins disconnect a user\'s account; nobody else' do
+    user.reload.update_columns(sso_issuer: ISSUER, sso_subject: 'subject-1')
+    sign_in(data.member)
+    assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink").status
+    as(data.admin)
+    assert_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink").status
+    assert_nil user.reload.sso_subject
+    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'sso_unlinked')
+  end
+
+  test 'a user made at sign-up is linked to the account that made it' do
+    VueScaffold.config.sso_signup = true
+    VueScaffold.config.sso_link_email = nil
+    @claims = { sub: 'brand-new', email: 'fresh.person@example.org' }
+    start
+    assert_equal 'ok', callback
+    made = VueScaffold::User.find_by!(sso_subject: 'brand-new')
+    assert_equal [ ISSUER, 'fresh.person@example.org' ], [ made.sso_issuer, made.email ]
+    reset!
+    @claims = { sub: 'brand-new', email: 'renamed@example.org' }
+    start
+    assert_equal 'ok', callback
+    assert_equal 1, VueScaffold::User.where(sso_subject: 'brand-new').count     # the same user, not a second one
   end
 
   class LegacyProvider
@@ -347,7 +437,7 @@ class SsoTest < ScaffoldTestCase
     attr_accessor :email
 
     def authorize_url(_request) = 'https://legacy.example/authorize?client_id=abc&scope=openid'
-    def token(code, _request) = code == 'good' ? Token.new({ 'id_token' => JWT.encode({ email: email, email_verified: true, exp: 5.minutes.from_now.to_i }, nil, 'none') }) : nil
+    def token(code, _request) = code == 'good' ? Token.new({ 'id_token' => JWT.encode({ iss: 'https://legacy.example', sub: 'legacy-1', email: email, email_verified: true, exp: 5.minutes.from_now.to_i }, nil, 'none') }) : nil
   end
 
   test 'a provider with the earlier interface still works, with the state checked here' do

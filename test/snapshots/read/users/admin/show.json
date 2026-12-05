@@ -64,6 +64,16 @@
           }
         },
         {
+          "column": "sso_issuer",
+          "label": "Single sign-on",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
           "column": "admin",
           "label": "Admin",
           "value": true,

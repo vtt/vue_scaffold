@@ -23,6 +23,8 @@ en:
         permissible_self: Self
   security:
     actions:
+      sso_link: "Connect single sign-on"
+      sso_unlink: "Disconnect single sign-on"
       add_user: Add user
       login: Sign in
       logout: Logout
@@ -79,6 +81,9 @@ en:
       added_user: Added user '%{user_label}' to group '%{group_label}'
       api_token: Reset new API token for user '%{login}'
     texts:
+      sso_linked: "Single sign-on connected: you can now sign in with it"
+      sso_taken: "That single sign-on account is already connected to another user"
+      sso_unlinked: "Single sign-on disconnected"
       exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Check that this is intended."
       exceeds_parent_title: "Beyond the parent group"
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
@@ -137,6 +142,8 @@ vi:
         permissible_self: Bản thân
   security:
     actions:
+      sso_link: "Kết nối đăng nhập một lần"
+      sso_unlink: "Ngắt kết nối đăng nhập một lần"
       add_user: Thêm người dùng
       login: Đăng nhập
       logout: Đăng xuất
@@ -193,6 +200,9 @@ vi:
       added_user: Đã thêm người dùng '%{user_label}' vào nhóm '%{group_label}'
       api_token: Đã tạo mã API mới cho người dùng '%{login}'
     texts:
+      sso_linked: "Đã kết nối đăng nhập một lần: giờ bạn có thể đăng nhập bằng nó"
+      sso_taken: "Tài khoản đăng nhập một lần này đã được kết nối với người dùng khác"
+      sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
       exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
       exceeds_parent_title: "Vượt quá nhóm cha"
       role_scope: Quản lý và quản trị viên có thể sửa người dùng trong nhóm và nhóm con của họ, kể cả đặt lại mật khẩu, nghĩa là họ có thể đăng nhập như những người dùng đó và dùng mọi quyền mà những người dùng đó có từ các nhóm khác. Quản trị viên còn tạo nhóm con và cấp quyền cho chúng. Chỉ giao các vai trò này cho người đáng tin cậy.

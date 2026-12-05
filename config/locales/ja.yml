@@ -39,6 +39,7 @@ ja:
         admin: 管理者
         comments: コメント
         force_password_change: パスワード変更を強制
+        sso_issuer: "シングルサインオン"
         immutable: 固定ユーザー
         memberships: 所属グループ
         password: パスワード
@@ -136,6 +137,8 @@ ja:
       security: セキュリティ
       updated: 更新済み
     messages:
+      sso_linked: "シングルサインオンを接続"
+      sso_unlinked: "シングルサインオンを切断"
       failed_api: API トークンが正しくありません
       failed_one_time_password: ワンタイムパスワードの認証失敗
       failed_password: パスワードの認証失敗
@@ -434,6 +437,8 @@ ja:
       pagination: "%{page} ページ（%{start}-%{stop}/%{total}）"
   security:
     actions:
+      sso_link: "シングルサインオンを接続"
+      sso_unlink: "シングルサインオンを切断"
       add_user: ユーザーを追加
       login: ログイン
       logout: ログアウト
@@ -490,6 +495,9 @@ ja:
       added_user: ユーザー「%{user_label}」をグループ「%{group_label}」に追加しました
       api_token: ユーザー「%{login}」の API トークンを再発行しました
     texts:
+      sso_linked: "シングルサインオンを接続しました。今後はこれでサインインできます"
+      sso_taken: "このシングルサインオンのアカウントは、すでに別のユーザーに接続されています"
+      sso_unlinked: "シングルサインオンを切断しました"
       role_scope: マネージャーと管理者は、自分のグループとそのサブグループのユーザーを編集でき、パスワードのリセットも可能です。つまり、そのユーザーとしてログインし、そのユーザーがほかのグループから得ているすべての権限を使えることになります。管理者はさらにサブグループを作成し、その権限を付与できます。これらのロールは、それを任せられる信頼できる人にのみ与えてください。
       api_token_title: 新しい API トークン（再表示はできません）
       login_disabled: アカウントは無効になっています。

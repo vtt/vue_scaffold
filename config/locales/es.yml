@@ -39,6 +39,7 @@ es:
         admin: Administrador
         comments: Comentarios
         force_password_change: Forzar cambio de contraseña
+        sso_issuer: "Inicio de sesión único"
         immutable: Inmutable
         memberships: Grupos
         password: Contraseña
@@ -136,6 +137,8 @@ es:
       security: seguridad
       updated: modificado
     messages:
+      sso_linked: "Inicio de sesión único conectado"
+      sso_unlinked: "Inicio de sesión único desconectado"
       failed_api: Token de API incorrecto
       failed_one_time_password: Contraseña de un solo uso incorrecta
       failed_password: Contraseña incorrecta
@@ -434,6 +437,8 @@ es:
       pagination: Página %{page} (%{start}-%{stop}/%{total})
   security:
     actions:
+      sso_link: "Conectar inicio de sesión único"
+      sso_unlink: "Desconectar inicio de sesión único"
       add_user: Añadir usuario
       login: Iniciar sesión
       logout: Cerrar sesión
@@ -490,6 +495,9 @@ es:
       added_user: Usuario '%{user_label}' añadido al grupo '%{group_label}'
       api_token: Nuevo token de API creado para el usuario '%{login}'
     texts:
+      sso_linked: "Inicio de sesión único conectado: ya puede iniciar sesión con él"
+      sso_taken: "Esa cuenta de inicio de sesión único ya está conectada a otro usuario"
+      sso_unlinked: "Inicio de sesión único desconectado"
       role_scope: Los gestores y administradores pueden editar los usuarios de sus grupos y subgrupos, incluido restablecer sus contraseñas, lo que les permite iniciar sesión como esos usuarios y usar todos los permisos que estos tengan por otros grupos. Los administradores además crean subgrupos y les conceden permisos. Asigne estos roles solo a personas de confianza para ello.
       api_token_title: Nuevo token de API (no se podrá volver a mostrar)
       login_disabled: "¡Cuenta desactivada!"

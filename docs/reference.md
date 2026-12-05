@@ -14,8 +14,10 @@ VueScaffold.configure do |config|
   config.logger = Rails.logger
   config.ip2location = ->(ip) { 'City, Region (CC)' }      # nil when unknown (see IP locations)
   config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: '...', client_id: '...', client_secret: '...') # see Single sign-on
-  config.sso_email_claim = 'email'              # the claim that matches users (or a list, first present)
-  config.sso_signup = false                     # create users for unknown emails at single sign-on
+  config.sso_email_claim = 'email'              # the claim holding the account's email (or a list, first present)
+  config.sso_link_email = nil                   # a users column to link accounts by email (:email): none by default
+  config.sso_accept_unverified_email = false    # take an email without email_verified (single-tenant issuers only)
+  config.sso_signup = false                     # create users, linked, for accounts linked to nobody
   config.sso_user = ->(claims, request) { }     # your own rule: the user to sign in, or nil
   config.mount_path = '/admin'                  # where the gem's screens live (see Mount path; set outside to_prepare)
   config.cable_path = '/admin/ws'               # where the client's WebSocket connects (default: <mount path>/ws)
@@ -319,7 +321,7 @@ the app.
 | POST/PUT/DELETE over HTTP answer 403 | the Origin check: the request didn't come from your site; add trusted origins to `config.allowed_origins` |
 | Client changes don't show up | add the gem's `frontend/**/*` to `watchAdditionalPaths` in `config/vite.json` |
 | Single sign-on says it failed | the server can't reach the issuer URL, the redirect URI registered with the provider differs from the one used, or the scope asks for something the provider doesn't offer; details in `config.logger` (debug) |
-| Single sign-on says no account uses this login | no user has the email in the claim used: check `sso_email_claim`, or allow `sso_signup` |
+| Single sign-on says no account uses this login | no user is linked to that provider account: the user connects it from their profile (signed in with their password), or name a column in `sso_link_email` for existing users, or allow `sso_signup` |
 | The app's tests fail with `relation "admin.users" does not exist` | the test database was built from `db/schema.rb`, which leaves out the `admin` schema: set `config.active_record.schema_format = :sql`, run `bin/rails db:schema:dump` and delete `db/schema.rb` |
 | curl gets 404 at a scaffold URL, or 401 instead of the sign-in page | send `-H 'Accept: text/html'` as a browser does (the page shell and the redirect are for HTML requests); a POST also needs `-H 'Origin: https://your.site'` (else 403) |
 | Labels show as `:activerecord.attributes...` | the key is missing in every locale: add it to a locale file or translate it on the Translations screen |

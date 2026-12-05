@@ -39,6 +39,7 @@ de:
         admin: Administrator
         comments: Kommentare
         force_password_change: Passwortänderung erzwingen
+        sso_issuer: "Single Sign-On"
         immutable: Unveränderlich
         memberships: Mitgliedschaften
         password: Passwort
@@ -136,6 +137,8 @@ de:
       security: Sicherheit
       updated: geändert
     messages:
+      sso_linked: "Single Sign-On verbunden"
+      sso_unlinked: "Single Sign-On getrennt"
       failed_api: Falsches API-Token
       failed_one_time_password: Falsches Einmalpasswort
       failed_password: Falsches Passwort
@@ -434,6 +437,8 @@ de:
       pagination: Seite %{page} (%{start}-%{stop}/%{total})
   security:
     actions:
+      sso_link: "Single Sign-On verbinden"
+      sso_unlink: "Single Sign-On trennen"
       add_user: Benutzer hinzufügen
       login: Anmelden
       logout: Abmelden
@@ -490,6 +495,9 @@ de:
       added_user: Benutzer '%{user_label}' zur Gruppe '%{group_label}' hinzugefügt
       api_token: Neues API-Token für Benutzer '%{login}' erstellt
     texts:
+      sso_linked: "Single Sign-On verbunden: Sie können sich jetzt damit anmelden"
+      sso_taken: "Dieses Single-Sign-On-Konto ist bereits mit einem anderen Benutzer verbunden"
+      sso_unlinked: "Single Sign-On getrennt"
       role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
       api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)
       login_disabled: Konto deaktiviert!

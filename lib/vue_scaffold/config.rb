@@ -44,6 +44,14 @@ module VueScaffold
     # issuer is your organization alone (a single tenant: Entra ID sends no
     # email_verified, and any tenant's admin can set any email on an account).
     attr_accessor :sso_accept_unverified_email
+    # Linking provider accounts to existing users automatically, for an app
+    # whose users exist before single sign-on: the users' column holding the
+    # email to match (e.g. :email, or an app's own :office365_email). An
+    # account linked to nobody, signing in with a (verified) email that
+    # exactly one enabled, unlinked user has there, is linked to that user.
+    # nil (default): no automatic linking; users connect their account
+    # themselves, from their profile.
+    attr_accessor :sso_link_email
     # The dashboard at the root path (VueScaffold::Dashboard):
     #   config.dashboard do |d| d.values(...) { |user| ... } ... end
     attr_writer :dashboard
@@ -141,6 +149,7 @@ module VueScaffold
       @sso_user = nil
       @sso_signup = false
       @sso_accept_unverified_email = false
+      @sso_link_email = nil
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil

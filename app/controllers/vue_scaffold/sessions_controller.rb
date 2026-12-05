@@ -38,6 +38,9 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         return render(layout: false) unless page
         if @result == 'ok'
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
+        elsif @result == 'linked' || @result == 'taken' # connecting the signed-in user's account: back to the site
+          flash[@result == 'linked' ? :notice : :alert] = I18n.t("security.texts.sso_#{@result}")
+          redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
         elsif @result == 'otp_required' # the user's one-time password: the sign-in pages' code step
           redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_code_path(locale: I18n.locale), status: :see_other
         else
