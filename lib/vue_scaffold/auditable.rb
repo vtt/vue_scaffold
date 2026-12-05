@@ -196,7 +196,7 @@ module VueScaffold::Auditable
     # one query per model (constraints: the ids of its records here)
     ids = @audit_destroy_records.group_by(&:class).transform_values { |list| list.map(&:id) }
     @audit_destroy_records.find do |record|
-      next false if VueScaffold.public_model?(record.class) || !record.respond_to?(:authorized_for?)
+      next false unless record.respond_to?(:authorized_for?)
       !record.authorized_for?(user, 'delete', constraints: ids[record.class])
     end
   end

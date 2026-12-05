@@ -91,4 +91,34 @@ class AnonymousGroupTest < ScaffoldTestCase
     assert anonymous.permissions.exists?(name: 'read', item_type: 'Project')
     assert_equal 1, VueScaffold::Group.unscoped.where(name: 'Anonymous').count       # the same group, not a second one
   end
+
+  test "notes: a visitor is nobody's author; anonymous notes are edited with comment + update on the record, named ones by their author only" do
+    project = data[:project]
+    grant('read', project)
+    grant('comment', project)
+    named = VueScaffold::Comment.create!(commentable: project, text: 'by the admin', user: data.admin)
+    anon = VueScaffold::RequestContext.with_request_data(ip: '127.0.0.1', session: {}, user: nil) { VueScaffold::Comment.create!(commentable: project, text: 'by a visitor') }
+    assert_nil anon.user_id
+    assert anon.authorized_for?(nil, 'read')
+    assert_not anon.authorized_for?(nil, 'update')                                   # no update on the record: no edit
+    assert_not anon.authorized_for?(nil, 'delete')                                   # nor delete
+    grant('update', project)
+    assert anon.reload.authorized_for?(nil, 'update')                                # an anonymous note: comment + update
+    assert_not named.authorized_for?(nil, 'update')                                  # a named note: its author only
+    member = data.member
+    VueScaffold::Permission.create!(group: data[:group], name: 'comment', item: project, permissible_self: true, enabled: true)
+    VueScaffold::Permission.where(group: data[:group], name: 'update', item: project).destroy_all
+    VueScaffold::Permission.create!(group: data[:group], name: 'update', item: project, permissible_self: true, permissible_descendants: true, enabled: true) # (update on the project itself)
+    assert anon.authorized_for?(member.reload, 'update')                             # members too, the same rule
+    assert_not named.authorized_for?(member, 'update')
+    assert_not VueScaffold::Comment.authorized_query(nil, 'update').where(user_id: data.admin.id).exists? # (no user_id nil = nil match)
+    grant('delete', project)
+    assert named.authorized_for?(nil, 'delete')                                      # delete: comment + delete on the record
+  end
+
+  test "dropdowns of the gem's models list visitors nothing past their rules" do
+    %w[Language Permission Configuration Translation].each do |model|
+      assert_empty "VueScaffold::#{model}".constantize.to_label(nil), model
+    end
+  end
 end

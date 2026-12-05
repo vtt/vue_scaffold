@@ -98,7 +98,7 @@ module VueScaffold
         # (else any association of any record could be listed or exported here)
         listed = (@nesting_parent_association.klass rescue nil)
         return halt(:bad_request) unless listed && (listed <= @model || @model <= listed)
-        return unauthorized if @nesting_parent_record.respond_to?(:authorized_for?) && !VueScaffold.public_model?(@nesting_parent_model) && !@nesting_parent_record.authorized_for?(@user, 'read')
+        return unauthorized if @nesting_parent_record.respond_to?(:authorized_for?) && !@nesting_parent_record.authorized_for?(@user, 'read')
         @nesting_parent_inverse_association = @nesting_parent_association.inverse_of
         @nesting_parent_inverse_association_column = @nesting_parent_inverse_association.name.to_s if @nesting_parent_inverse_association
       end
@@ -377,7 +377,6 @@ module VueScaffold
         return respond({ 'lock_version' => @record.lock_version, 'errors' => { col => [ I18n.t('scaffold.errors.files.changed') ] } }, :conflict)
       end
       VueScaffold::Attachments.assign(@record, col, upload)
-      return unauthorized if unreadable_parent?(@record)
       if safe_save(@record)
         respond({ 'column' => col, 'file' => VueScaffold::Attachments.info(@record, col), 'lock_version' => @record.try(:lock_version) }.compact, :ok)
       else
@@ -437,7 +436,6 @@ module VueScaffold
       uploads.each { |col, upload| VueScaffold::Attachments.assign(record, col, upload) }
       documents.each { |col, document| record[col] = document }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
-      return unauthorized if unreadable_parent?(record)
       saved = safe_save(record)
       return unauthorized if @write_refused
       if saved
@@ -492,8 +490,7 @@ module VueScaffold
           documents.each { |col, document| @record[col] = document }
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
-          return unauthorized if unreadable_parent?(@record)
-          saved = safe_save(@record)
+              saved = safe_save(@record)
           return unauthorized if @write_refused
           if saved
             @status = I18n.t('scaffold.status.updated', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
@@ -526,11 +523,11 @@ module VueScaffold
           record = @model.find_by(id: hash['id'])
           if record.nil? || !batch_readable?(record)
             errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.not_found'))
-          elsif (record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)
+          elsif record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
           elsif record.try(:lock_version) != hash['lock_version']
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
-          elsif (record.assign_attributes(batch_update_data) || true) && ((record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)) # (and as it will be)
+          elsif (record.assign_attributes(batch_update_data) || true) && record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update') # (and as it will be)
             errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.unauthorized'))
           elsif safe_save(record)
             count = count + 1
@@ -598,7 +595,7 @@ module VueScaffold
 
     # a batch row the user may read (else it is answered as not found)
     def batch_readable?(record)
-      return true if VueScaffold.admin_user?(@user) || VueScaffold.public_model?(record.class)
+      return true if VueScaffold.admin_user?(@user)
       return false if VueScaffold.unruled_model?(record.class)
       !record.respond_to?(:authorized_for?) || record.authorized_for?(@user, 'read')
     end
@@ -739,7 +736,7 @@ module VueScaffold
             relation = @record.send(col)
             klass = relation.try(:klass)
             # only the records the user may read
-            if klass && !@user.try(:admin?) && !VueScaffold.public_model?(klass)
+            if klass && !@user.try(:admin?)
               relation = relation.none if VueScaffold.unruled_model?(klass) # admins only
               relation = relation.where(klass.primary_key => klass.authorized_query(@user, 'read').unscope(:order).select(klass.primary_key)) if klass.respond_to?(:authorized_query)
             end
@@ -811,11 +808,11 @@ module VueScaffold
               select: assoc_names.sort.map { |m| [m, m] }
             }
             # only a type the form offers; its records only where the user
-            # may list them (admins: all; public models: everyone; others:
-            # a signed-in user, by the model's rules, none for a model with no rules)
+            # may list them (admins: all; others, visitors included: by the
+            # model's rules, none for a model with no rules)
             select_model = poly_type.safe_constantize if poly_type && assoc_names.include?(poly_type)
-            if select_model && !VueScaffold.admin_user?(@user) && !VueScaffold.public_model?(select_model)
-              select_model = nil if !@user.is_a?(VueScaffold::User) || VueScaffold.unruled_model?(select_model) || !select_model.respond_to?(:authorized_query)
+            if select_model && !VueScaffold.admin_user?(@user)
+              select_model = nil if VueScaffold.unruled_model?(select_model) || !select_model.respond_to?(:authorized_query)
             end
             components << { 'batched' => opt[:batch] ? '' : nil, 'column' => poly_column, 'label' => @model.human_attribute_name(poly_column) || poly_column.humanize, 'value' => poly_type, 'ui' => 'select', 'options' => poly_options, 'validated' => true }
             if select_model
@@ -841,7 +838,7 @@ module VueScaffold
           else # normal association
             select_model = assoc.klass
             # a model with no rules: site admins only (as association_readable?)
-            select_model = nil if select_model && VueScaffold.unruled_model?(select_model) && !VueScaffold.admin_user?(@user) && !VueScaffold.public_model?(select_model)
+            select_model = nil if select_model && VueScaffold.unruled_model?(select_model) && !VueScaffold.admin_user?(@user)
             if select_model
               select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
               select_query = select_model.vs_select_scope(select_query) if select_model.respond_to?(:vs_select_scope) # (records the model never offers)
@@ -1180,7 +1177,7 @@ module VueScaffold
       assoc = @config['columns'][col]['association'] && @model.reflections[col]
       return sql if assoc.nil? || assoc.polymorphic?
       klass = assoc.klass
-      return sql if @user.try(:admin?) || VueScaffold.public_model?(klass)
+      return sql if @user.try(:admin?)
       return 'NULL' if VueScaffold.unruled_model?(klass) # admins only
       return sql unless klass.respond_to?(:authorized_query)
       key = "#{klass.quoted_table_name}.#{klass.connection.quote_column_name(klass.primary_key)}"
@@ -1188,11 +1185,11 @@ module VueScaffold
     end
 
     # Whether the user may see an associated record (its name, a link to it):
-    # public models and models without rules, yes; others by their own rules.
+    # models without rules, admins only; others by their own rules.
     # constraints: ids of the records asked about together (one query for them)
     def association_readable?(record, constraints = nil)
       return false if record.nil?
-      return true if @user.try(:admin?) || VueScaffold.public_model?(record.class)
+      return true if @user.try(:admin?)
       return false if VueScaffold.unruled_model?(record.class) # admins only
       return true unless record.respond_to?(:authorized_for?)
       constraints ? record.authorized_for?(@user, 'read', constraints: constraints) : record.authorized_for?(@user, 'read')
@@ -1202,20 +1199,6 @@ module VueScaffold
     def association_page_ids(col)
       return unless @records && (assoc = @model.reflections[col]) && assoc.macro == :belongs_to
       (@association_page_ids ||= {})[col] ||= @records.map { |r| r[assoc.foreign_key] }.compact.uniq
-    end
-
-    # A public model's record may be put only under associated records the
-    # user may read (no attaching to, or probing, protected records).
-    def unreadable_parent?(record)
-      return false unless VueScaffold.public_model?(record.class)
-      record.class.reflect_on_all_associations(:belongs_to).any? do |assoc|
-        keys = [ assoc.foreign_key.to_s ]
-        keys << assoc.foreign_type.to_s if assoc.polymorphic?
-        changed = record.new_record? ? keys.any? { |k| record[k].present? } : keys.any? { |k| record.will_save_change_to_attribute?(k) }
-        next false unless changed
-        target = (record.send(assoc.name) rescue nil)
-        target.present? && !association_readable?(target)
-      end
     end
 
     def search_joins(query, col)

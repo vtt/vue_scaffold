@@ -81,12 +81,12 @@ module VueScaffold::Authorizable
             self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
               model = poly_type.safe_constantize rescue nil
               next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(model)
-              if model.respond_to?(:authorized_query)
+              if model.respond_to?(:get_query, true) # (a parent with rules of its own passes nothing down)
                 assoc_q = model.get_query(options, descendants)
                 query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_type} = ? AND #{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(:id).to_sql})", poly_type)) unless VueScaffold.denied_query?(assoc_q)
               end
             end
-          elsif assoc.klass.respond_to?(:authorized_query)
+          elsif assoc.klass.respond_to?(:get_query, true) # (a parent with rules of its own passes nothing down)
             next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(assoc.klass)
             assoc_q = assoc.klass.get_query(options, descendants)
             query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(assoc.join_primary_key).to_sql})")) unless VueScaffold.denied_query?(assoc_q)

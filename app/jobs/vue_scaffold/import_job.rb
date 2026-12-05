@@ -77,7 +77,7 @@ class VueScaffold::ImportJob < ActiveJob::Base
     return false if nesting.is_a?(Hash) && nesting['parent'].present? && !(parent && association) # (the parent row is gone)
     options = parent ? { nesting: nesting, nesting_parent: parent } : {}
     return false unless model.deserialize_authorized_for?(user, nil, options)
-    return true unless parent && !VueScaffold.public_model?(parent.class) && parent.respond_to?(:authorized_for?)
+    return true unless parent && parent.respond_to?(:authorized_for?)
     parent.authorized_for?(user, 'read')
   end
 

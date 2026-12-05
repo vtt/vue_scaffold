@@ -88,6 +88,18 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
     body.merge('_message_' => done&.dig('message'), '_done_' => done)
   end
 
+  # Opens models to visitors: the built-in Anonymous group holds every
+  # permission on them, model-wide (not their children's: descendants off),
+  # as a site admin would grant it (what scaffold :public used to give).
+  def open_to_visitors(*models, names: VueScaffold::Models::Permission::NAMES - VueScaffold::Models::Permission::SITE_WIDE)
+    VueScaffold::Group.ensure_anonymous!
+    models.each do |model|
+      names.each do |name|
+        VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: name, item_type: model.name, permissible_self: true, permissible_descendants: false, enabled: true)
+      end
+    end
+  end
+
   def unseal(file)
     return file if file.is_a?(Hash)
     lines = file.to_s.lines

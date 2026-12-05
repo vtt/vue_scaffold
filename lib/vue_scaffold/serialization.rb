@@ -293,7 +293,7 @@ module VueScaffold::Serialization
     # "serialize" permission allows (given, or inherited from a parent with
     # descendants)
     def authorized(model, scope)
-      return scope if VueScaffold::Serialization.admin?(@user) || VueScaffold.public_model?(model)
+      return scope if VueScaffold::Serialization.admin?(@user)
       return scope.none if VueScaffold::NON_PERMISSIBLES.include?(model.name) || VueScaffold.unruled_model?(model)
       # rules of its own without a query: record by record
       return scope.to_a.select { |record| !record.respond_to?(:authorized_for?) || record.authorized_for?(@user, 'serialize') } unless model.respond_to?(:authorized_query)

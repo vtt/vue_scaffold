@@ -21,6 +21,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
     end
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
+    open_to_visitors(OpenParent, OpenTag)
     @parent = OpenParent.create!(name: 'open parent')
     @child = SecretChild.create!(open_parent: @parent, secret: 'TOP-SECRET-123')
   end
@@ -35,7 +36,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
     return if Object.const_defined?(:OpenParent)
     Object.const_set(:OpenParent, Class.new(ApplicationRecord) do
       self.table_name = 'public.open_parents'
-      scaffold :public, :auditing
+      scaffold :auditing # (opened to visitors: open_to_visitors, the Anonymous group's grants)
       def to_label = name
       def self.vs_config
         { list: { columns: [ :name, :secret_children ] }, show: { columns: [ :name, :secret_children ] },
@@ -52,7 +53,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
     OpenParent.has_many :secret_children, inverse_of: :open_parent
     Object.const_set(:OpenTag, Class.new(ApplicationRecord) do
       self.table_name = 'public.open_tags'
-      scaffold :public
+      scaffold # (opened to visitors: open_to_visitors)
       belongs_to :project, optional: true
       def to_label = name
       def self.vs_config = { list: { columns: [ :name, :project ] }, create: { columns: [ :name, :project ] }, show: { columns: [ :name, :project ] } }
@@ -70,9 +71,9 @@ class MixedAuthorizationTest < ScaffoldTestCase
   def items(result) = result.body.dig('_scaffold_', 'items')
   def search(by, value) = { _searching_: { text: '', columns: { by => { 'operator' => 'contains', 'value1' => value } } } }
 
-  test 'without :public, a model uses authorization: Authorizable is included for it' do
+  test 'a model uses authorization by default: Authorizable is included for it' do
     assert SecretChild.include?(VueScaffold::Authorizable)
-    assert_not OpenParent.include?(VueScaffold::Authorizable)
+    assert OpenParent.include?(VueScaffold::Authorizable)                    # (opened to visitors by grants: the same rules)
     assert_equal 401, visit(:get, '/en/secret_children').status
     assert_equal 401, visit(:get, "/en/secret_children/#{@child.id}").status
   end
@@ -120,20 +121,9 @@ class MixedAuthorizationTest < ScaffoldTestCase
     end
   end
 
-  test 'scaffold :public and :private exclude each other' do
-    assert_raises(ArgumentError) { Class.new(ApplicationRecord) { self.table_name = 'public.open_tags'; def self.name = 'Both'; scaffold :public, :private } }
-  end
-
-  test 'a public model that also includes Authorizable is refused' do
-    error = assert_raises(ArgumentError) do
-      Class.new(ApplicationRecord) do
-        self.table_name = 'public.open_tags'
-        def self.name = 'Confused'
-        include VueScaffold::Authorizable
-        scaffold :public
-      end
-    end
-    assert_match(/must not include VueScaffold::Authorizable/, error.message)
+  test "scaffold :public is gone: what visitors may do is granted to the Anonymous group" do
+    error = assert_raises(ArgumentError) { Class.new(ApplicationRecord) { self.table_name = 'public.open_tags'; def self.name = 'Old'; scaffold :public } }
+    assert_match(/grant the Anonymous group/, error.message)
   end
 
   test "deleting a public parent does not take protected children with it" do
@@ -184,15 +174,15 @@ class MixedAuthorizationTest < ScaffoldTestCase
     assert_equal 'Apollo', items(scaffold(:get, '/en/open_tags')).find { |item| item['id'] == tag.id }.dig('project', 'value')
   end
 
-  test 'a public child cannot be attached to a protected parent the user may not read' do
-    assert_equal 401, visit(:post, '/en/open_tags', { name: 'planted', project_id: data[:project].id }).status
+  test "a child opened to visitors goes where the Anonymous group's create allows, as for any group" do
+    # model-wide create (a grant on the model itself): anywhere, a parent the visitor can't read included
+    assert_equal 201, visit(:post, '/en/open_tags', { name: 'anywhere', project_id: data[:project].id }).status
+    # create granted below some parents only: under those only
+    VueScaffold::Permission.where(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, item_type: 'OpenTag', name: 'create').destroy_all
+    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'create', item: data[:other_project], permissible_self: false, permissible_descendants: true, enabled: true)
+    assert_includes [ 401, 403 ], visit(:post, '/en/open_tags', { name: 'planted', project_id: data[:project].id }).status
     assert_not OpenTag.exists?(name: 'planted')
-    assert_equal 201, visit(:post, '/en/open_tags', { name: 'loose' }).status # no parent: fine
-    loose = OpenTag.find_by!(name: 'loose')
-    assert_equal 401, visit(:put, "/en/open_tags/#{loose.id}", { project_id: data[:project].id }).status
-    assert_nil loose.reload.project_id
-    sign_in(data.admin)
-    assert_equal 201, scaffold(:post, '/en/open_tags', { name: 'by admin', project_id: data[:project].id }).status
+    assert_equal 201, visit(:post, '/en/open_tags', { name: 'allowed', project_id: data[:other_project].id }).status
   end
 end
 
@@ -213,6 +203,7 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
     end
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
+    open_to_visitors(PublicParent)
     @owner = VueScaffold::User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
     @stranger = VueScaffold::User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
     @parent = PublicParent.create!(name: 'public parent')
@@ -229,7 +220,7 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
     return if Object.const_defined?(:PublicParent)
     Object.const_set(:PublicParent, Class.new(ApplicationRecord) do
       self.table_name = 'public.public_parents'
-      scaffold :public, :auditing
+      scaffold :auditing # (opened to visitors: open_to_visitors, the Anonymous group's grants)
       def to_label = name
       def self.vs_config
         { list: { columns: [ :name, :private_children ] }, show: { columns: [ :name, :private_children ] },
@@ -345,6 +336,7 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     end
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
+    open_to_visitors(PublicChild)
     @owner = VueScaffold::User.create!(login: 'owner', name: 'Owner', email: 'owner@example.org', password: GemData::PASSWORD, enabled: true)
     @stranger = VueScaffold::User.create!(login: 'stranger', name: 'Stranger', email: 'stranger@example.org', password: GemData::PASSWORD, enabled: true)
     @parent = PrivateParent.create!(owner: @owner, name: 'OWNERS-PROJECT')
@@ -383,7 +375,7 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     end)
     Object.const_set(:PublicChild, Class.new(ApplicationRecord) do
       self.table_name = 'public.public_children'
-      scaffold :public, :auditing
+      scaffold :auditing # (opened to visitors: open_to_visitors, the Anonymous group's grants)
       belongs_to :private_parent, optional: true, inverse_of: :public_children
       def to_label = text
       def self.vs_config
@@ -426,16 +418,11 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
     assert_equal [ @parent.id ], parent_choices(scaffold(:get, '/en/public_children/new'))
   end
 
-  test 'public children go only under private parents the user may read' do
-    assert_equal 401, visit(:post, '/en/public_children', { text: 'planted', private_parent_id: @parent.id }).status
-    loose = PublicChild.create!(text: 'loose')
-    assert_equal 401, visit(:put, "/en/public_children/#{loose.id}", { private_parent_id: @parent.id }).status
-    as(@stranger)
-    assert_equal 403, scaffold(:post, '/en/public_children', { text: 'planted', private_parent_id: @parent.id }).status
+  test "children opened to visitors go where the Anonymous group's create allows, as for any group (model-wide: under any parent)" do
+    assert_equal 201, visit(:post, '/en/public_children', { text: 'anywhere', private_parent_id: @parent.id }).status
+    VueScaffold::Permission.where(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, item_type: 'PublicChild', name: 'create').destroy_all # (through the model: everyone's cached rights rebuilt)
+    assert_includes [ 401, 403 ], visit(:post, '/en/public_children', { text: 'planted', private_parent_id: @parent.id }).status # no create: none
     assert_not PublicChild.exists?(text: 'planted')
-    assert_nil loose.reload.private_parent_id
-    as(@owner)
-    assert_equal 201, scaffold(:post, '/en/public_children', { text: 'mine', private_parent_id: @parent.id }).status
   end
 
   test "the public child's searches match the private parent only for whoever may read it" do

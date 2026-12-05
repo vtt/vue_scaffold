@@ -2,7 +2,7 @@
 # permissions to set up; audited and serializable: files in the trail, the
 # recycle bin and exports).
 class Gadget < ApplicationRecord
-  scaffold :public, :auditing
+  scaffold :auditing
   include VueScaffold::Serializable
 
   enum :status, { draft: 0, active: 1, retired: 2 }

@@ -167,16 +167,17 @@ module VueScaffold
     class_methods do
       def vs_scaffold(*features)
         features = features.map(&:to_sym)
-        raise ArgumentError, "#{name}: scaffold :public and :private exclude each other" if (features & %i[public private]).size == 2
-        raise ArgumentError, "#{name}: a public model (scaffold :public) must not include VueScaffold::Authorizable" if features.include?(:public) && include?(VueScaffold::Authorizable)
+        # what visitors (nobody signed in) may do is granted to the built-in
+        # Anonymous group, like any group's permissions, not declared here
+        raise ArgumentError, "#{name}: scaffold :public is gone: grant the Anonymous group what visitors may do (read, comment, ...)" if features.include?(:public)
         @vs_scaffolded = true
         @vs_features = features
-        # authorization: the gem's permissions by default (VueScaffold::Authorizable);
-        # `scaffold :public` gives every session, signed in or not, full access;
-        # `scaffold :private` leaves it to the model (its own authorized_query /
-        # authorized_for?, or Authorizable included by hand). A model that is not
-        # public and has no rules at all is for site admins only (vs_unruled?).
-        if !@vs_features.include?(:public) && !@vs_features.include?(:private) && !include?(VueScaffold::Authorizable) && !respond_to?(:authorized_query)
+        # authorization: the gem's permissions by default (VueScaffold::Authorizable),
+        # visitors included (the Anonymous group's); `scaffold :private` leaves
+        # it to the model (its own authorized_query / authorized_for?, or
+        # Authorizable included by hand). A model with no rules at all is for
+        # site admins only (vs_unruled?).
+        if !@vs_features.include?(:private) && !include?(VueScaffold::Authorizable) && !respond_to?(:authorized_query)
           include VueScaffold::Authorizable
         end
         # the audit trail (who created/updated each record: the gem's
@@ -197,11 +198,9 @@ module VueScaffold
 
       def vs_scaffolded? = !!@vs_scaffolded
       def vs_features = @vs_features || []
-      # scaffold :public: every session has full access (VueScaffold.public_model?)
-      def vs_public? = vs_features.include?(:public)
-      # not public and no rules at all (no authorized_for?, no authorized_query,
-      # e.g. scaffold :private with nothing defined): site admins only
-      def vs_unruled? = !vs_public? && !respond_to?(:authorized_for?) && !respond_to?(:authorized_query)
+      # no rules at all (no authorized_for?, no authorized_query, e.g.
+      # scaffold :private with nothing defined): site admins only
+      def vs_unruled? = !respond_to?(:authorized_for?) && !respond_to?(:authorized_query)
 
       def vs_config = {}
 
@@ -237,7 +236,6 @@ module VueScaffold
       # with their own rules (VueScaffold::NON_PERMISSIBLES) override this
       # where the class-level rule is not enough.
       def recycle_scope(user, audits, permission = 'recycle')
-        return audits if VueScaffold.public_model?(self) # public: everyone's recycle bin
         user = VueScaffold.principal(user)
         user = user.simulated_user if user.respond_to?(:simulated_user) && user.simulated_user
         return audits.none unless VueScaffold.principal?(user) && user.enabled
@@ -311,42 +309,36 @@ module VueScaffold
         # export and import of the models outside the permission framework
         # (NON_PERMISSIBLES: users, groups, notes, ...): site admins only
         return VueScaffold.admin_user?(user) if %w[serialize deserialize].include?(permission) && VueScaffold::NON_PERMISSIBLES.include?(name)
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless target.respond_to?(:authorized_for?)
         target.authorized_for?(user, permission, options || {})
       end
 
       def create_authorized_for?(user, nesting_parent_record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (nesting_parent_record || self).respond_to?(:authorized_for?)
         (nesting_parent_record || self).authorized_for?(user, 'create', options)
       end
 
       def list_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'read', options)
       end
 
       def delete_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'delete', options)
       end
 
       def show_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'read', options)
       end
 
       def update_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'update', options)
@@ -811,14 +803,12 @@ module VueScaffold
       end
 
       def recycle_list_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'recycle', options)
       end
 
       def recycle_expunge_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'expunge', options)
@@ -829,7 +819,6 @@ module VueScaffold
       end
 
       def recycle_recover_authorized_for?(user, record = nil, options = {})
-        return true if vs_public?
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless (record || self).respond_to?(:authorized_for?)
         (record || self).authorized_for?(user, 'recover', options)

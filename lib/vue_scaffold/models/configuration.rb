@@ -197,7 +197,7 @@ module VueScaffold::Models::Configuration
     end
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
-      query = (user.is_a?(VueScaffold::User) && self.respond_to?(:authorized_query)) ? self.authorized_query(user) : self.unscoped
+      query = self.respond_to?(:authorized_query) ? self.authorized_query(user) : self.unscoped # (visitors too: their rules, never every record)
       query = query.reorder(:name)
       query = query.where('name ILIKE ?', "%#{filter}%") if filter
       query = query.offset(offset) if offset

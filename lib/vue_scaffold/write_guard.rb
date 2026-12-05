@@ -176,10 +176,9 @@ module VueScaffold::WriteGuard
 
     def allowed?(record, user, permission)
       klass = record.class
-      return true if VueScaffold.public_model?(klass)
       return true if VueScaffold.admin_user?(user)
       return false if VueScaffold.unruled_model?(klass) # no rules: site admins only
-      # (a visitor, too, as the model's rules decide: notes on a public record)
+      # (a visitor, too: the model's rules, by the Anonymous group's grants)
       (record_allowed?(record, user, permission) || action_allowed?(record, user, permission)) && columns_allowed?(record, user, permission)
     end
 
@@ -220,7 +219,7 @@ module VueScaffold::WriteGuard
       changed = (permission == 'delete' ? [] : record.changed) - MAINTAINED - [ record.class.primary_key, VueScaffold::Auditable::COLUMN ]
       changed.all? do |col|
         (!record.class.respond_to?(:authorized_column_for?) || record.class.authorized_column_for?(user, permission, col)) &&
-          (!user || !record.respond_to?(:authorized_column_for?) || record.authorized_column_for?(user, permission, col)) # (visitors: the model's rules)
+          (!record.respond_to?(:authorized_column_for?) || record.authorized_column_for?(user, permission, col)) # (visitors too: the anonymous identity)
       end
     end
   end

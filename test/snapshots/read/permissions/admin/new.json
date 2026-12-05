@@ -105,6 +105,14 @@
             ],
             "select": [
               [
+                "Badge",
+                "Badge"
+              ],
+              [
+                "Gadget",
+                "Gadget"
+              ],
+              [
                 "Project",
                 "Project"
               ],

@@ -1,8 +1,10 @@
 require 'test_helper'
 
-# A public model (`scaffold :public`): every session, signed in or not, has
-# full access to it, its audit trail, its recycle bin and its comments. Every
-# other model uses authorization: a visitor gets 401 (the login dialog).
+# A model opened to visitors: the Anonymous group holds every permission on
+# it, so every session, signed in or not (signed-in users hold Anonymous's
+# grants too), has full access to it, its audit trail, its recycle bin and
+# its comments. A model Anonymous holds nothing on: a visitor gets 401 (the
+# login dialog).
 class OpenModelTest < ScaffoldTestCase
   setup do
     ActiveRecord::Base.connection.execute(<<~SQL)
@@ -12,7 +14,7 @@ class OpenModelTest < ScaffoldTestCase
     unless Object.const_defined?(:OpenNote)
       Object.const_set(:OpenNote, Class.new(ApplicationRecord) do
         self.table_name = 'public.open_notes'
-        scaffold :public, :auditing, :commenting
+        scaffold :auditing, :commenting # (opened to visitors: open_to_visitors)
         def to_label = title
       end)
     end
@@ -21,6 +23,7 @@ class OpenModelTest < ScaffoldTestCase
     VueScaffold::Auditable.ensure_column(OpenNote)
     VueScaffold::Paths.reset!
     VueScaffold::Model.clear_configs
+    open_to_visitors(OpenNote)
     @note = OpenNote.create!(title: 'first')
   end
 
@@ -97,17 +100,15 @@ class OpenModelTest < ScaffoldTestCase
       assert_equal 2, items(notes).size
       assert_includes [ 401, 403, 404 ], call.(:put, "/en/comments/#{other.id}", { text: 'edited', lock_version: other.lock_version }).status # someone else's: only its author edits it
       assert_equal 'by someone else', other.reload.text
-      if who != :visit # a signed-in author edits theirs (a visitor's note has no author: nobody but admins edits it)
+      if who == :visit # a visitor's note has no author: whoever may comment on and update the record edits it (the Anonymous group may)
+        assert_equal 200, call.(:put, "/en/comments/#{mine.id}", { text: 'mine, edited', lock_version: mine.reload.lock_version }).status
+      else # a signed-in author edits theirs
         assert_equal 200, call.(:put, "/en/comments/#{mine.id}", { text: 'mine, edited', lock_version: mine.reload.lock_version }).status
       end
-      if who == :visit # a visitor's note has no author: only site admins remove it
-        assert_includes [ 401, 403, 404 ], call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
-        assert VueScaffold::Comment.exists?(mine.id)
-      else # an author deletes theirs, not someone else's
-        assert_includes [ 401, 403, 404 ], call.(:delete, "/en/comments/#{other.id}", { lock_version: other.reload.lock_version }).status
-        assert_equal 200, call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
-        assert_not VueScaffold::Comment.exists?(mine.id)
-      end
+      # delete: "comment" + delete on the record (the Anonymous group holds both here), any note, as for any group
+      assert_equal 200, call.(:delete, "/en/comments/#{other.id}", { lock_version: other.reload.lock_version }).status
+      assert_equal 200, call.(:delete, "/en/comments/#{mine.id}", { lock_version: mine.reload.lock_version }).status
+      assert_not VueScaffold::Comment.exists?(mine.id)
     end
   end
 

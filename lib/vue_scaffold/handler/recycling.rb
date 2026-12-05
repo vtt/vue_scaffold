@@ -328,11 +328,11 @@ module VueScaffold
           end
           # the records deleted along with it come back too: each must be the
           # user's to recover, now that they are back under their parents
-          # (their model's own rules; public models: anyone)
+          # (their model's own rules, visitors' by the Anonymous group)
           back = entries.drop(1).group_by(&:item_type).flat_map { |type, list| type.constantize.where(id: list.map(&:item_id)).to_a }
           ids = back.group_by(&:class).transform_values { |list| list.map(&:id) } # one query per model
           refused = back.find do |record|
-            next false if VueScaffold.public_model?(record.class) || !record.class.respond_to?(:recycle_recover_authorized_for?)
+            next false unless record.class.respond_to?(:recycle_recover_authorized_for?)
             !record.class.recycle_recover_authorized_for?(@user, record, { constraints: ids[record.class] })
           end
           if refused

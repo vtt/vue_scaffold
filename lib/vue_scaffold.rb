@@ -117,11 +117,6 @@ module VueScaffold
 
     def cache_fetch(*keys, &block) = config.cache.fetch(*keys, &block)
 
-    # A public model (scaffold :public): every session, signed in or not, has
-    # full access to it, its audit trail, recycle bin and comments. Every
-    # other scaffolded model uses authorization (VueScaffold::Authorizable).
-    def public_model?(model) = model.is_a?(Class) && model.respond_to?(:vs_public?) && model.vs_public?
-
     # A scaffolded model that is not public and has no rules at all: site
     # admins only (Model.vs_unruled?).
     def unruled_model?(model) = model.is_a?(Class) && model.respond_to?(:vs_unruled?) && model.vs_scaffolded? && model.vs_unruled?

@@ -49,13 +49,13 @@ module VueScaffold::Models::Audit
     #   lived (the recycle bin's placement rule, on the deleted record's last
     #   attributes); models with their own rules and no such placement keep
     #   deleted records' history to admins
-    #   public models (VueScaffold.public_model?): to everyone,
-    #   signed in or not
+    # Visitors the same, by the Anonymous group's grants.
     def authorized_query(user, permission = 'read', options = {})
       return self.none if permission.to_s != 'read'
-      return open_audits unless user.is_a?(VueScaffold::User)
+      user = VueScaffold.principal(user)
+      return self.none unless VueScaffold.principal?(user)
       user = user.simulated_user if user.simulated_user
-      return open_audits unless user.enabled
+      return self.none unless user.enabled
       return self.unscoped if user.admin?
       VueScaffold.cache_fetch('authorized_query', self.name, user.authorization_cache_key, permission) do
         audited_models.reduce(self.none) do |query, model|
@@ -70,20 +70,7 @@ module VueScaffold::Models::Audit
           end
           query
         end
-      end.unscope(:order).or(open_audits) # (also called through associations, which order)
-    end
-
-    # Model level: a visitor may read when public models are audited; the
-    # query narrows to their entries.
-    def authorized_for?(user, permission = 'read', options = {})
-      return !VueScaffold.denied_query?(authorized_query(user, permission)) if permission.to_s == 'read' && !(user.is_a?(VueScaffold::User) && user.enabled)
-      super
-    end
-
-    # the audit trail of the audited public models
-    def open_audits
-      names = VueScaffold::Paths.registry.values.select { |m| m.include?(VueScaffold::Auditable) && VueScaffold.public_model?(m) }.map(&:name)
-      names.empty? ? self.unscoped.none : self.unscoped.where(item_type: names)
+      end.unscope(:order) # (also called through associations, which order)
     end
 
     # models whose changes are audited (and that have read rules)
@@ -277,12 +264,6 @@ module VueScaffold::Models::Audit
     end
   end
 
-  # an entry about a public model: everyone may read it
-  def authorized_for?(user, permission = 'read', options = {})
-    return true if permission.to_s == 'read' && VueScaffold.public_model?(item_type.to_s.safe_constantize)
-    super
-  end
-
   def next
     audit = VueScaffold::Audit.where(item_type: self.item_type, item_id: self.item_id).where('created_at > ?', self.created_at).reorder(:created_at).first
     audit == self ? nil : audit
@@ -421,7 +402,6 @@ module VueScaffold::Models::Audit
       item.assign_attributes(values)
       VueScaffold::Audit.restore_file_meta(audit, item, values.keys)
       return unauthorized if item.respond_to?(:authorized_for?) && !item.authorized_for?(@user, 'update') # where it would go
-      return unauthorized if unreadable_parent?(item)
       rows = values.keys.map { |column| [ vs_restore_label(model, column), before[column], vs_restore_value(model, column, item[column], item) ] }
       if preview
         problems = item.valid? ? [] : item.errors.full_messages
