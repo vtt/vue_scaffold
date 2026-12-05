@@ -77,6 +77,14 @@ module VueScaffold::Live
   end
 
   # Tells every open page that client settings changed.
+  # Tells every open page (visitors' too) that permissions changed: the
+  # Anonymous group's, which everyone holds.
+  def everyone_permissions_changed
+    ActionCable.server.broadcast(SETTINGS_STREAM, { type: 'permissions' })
+  rescue StandardError => e
+    VueScaffold.debug("live permissions signal failed: #{e.message}")
+  end
+
   def settings_changed(settings)
     ActionCable.server.broadcast(SETTINGS_STREAM, { type: 'settings', settings: settings })
   rescue StandardError => e

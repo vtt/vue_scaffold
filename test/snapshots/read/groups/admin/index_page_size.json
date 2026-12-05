@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying groups 1-2 of 4",
+  "status_text": "Displaying groups 1-2 of 5",
   "body": {
     "_scaffold_": {
       "config": {
@@ -254,6 +254,64 @@
           "id": "<uuid:1>",
           "name": {
             "style": "color: teal",
+            "value": "Anonymous"
+          },
+          "description": {
+            "style": null,
+            "value": "Visitors (nobody signed in): what this group is granted, they may do; signed-in users too"
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "memberships": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "add_user": false,
+            "update": true,
+            "delete": false,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Anonymous",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "name": {
+            "style": "color: teal",
             "value": "Projects: Administrators"
           },
           "description": {
@@ -307,71 +365,13 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
-        },
-        {
-          "id": "<uuid:2>",
-          "name": {
-            "style": "color: teal",
-            "value": "Projects: Apollo"
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissions": {
-            "style": null,
-            "value": 7,
-            "link": true
-          },
-          "memberships": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "add_user": true,
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 4,
+        "total": 5,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

@@ -245,6 +245,7 @@ module VueScaffold::Models::Permission
   # cached permissions.
   def update_authorization_cache_key
     group_ids = [ group_id, *previous_changes['group_id'] ].compact.uniq
+    VueScaffold::Group.anonymous_changed! if group_ids.include?(VueScaffold::Models::Group::ANONYMOUS_ID) # (everyone holds those)
     user_ids = VueScaffold::Membership.unscoped.where(group_id: group_ids).distinct.pluck(:user_id)
     VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
     VueScaffold::Live.permissions_changed(user_ids)

@@ -31,6 +31,7 @@ en:
       switch: Switch to
     errors:
       exceeds_parent_group: Exceeds what the parent group '%{group}' holds
+      anonymous_group: "belongs to the built-in Anonymous group: it can't be deleted or renamed, have a parent, children or members"
       immutable_admin: An immutable user cannot be a site admin
     labels:
       email: Email address
@@ -92,6 +93,7 @@ en:
       password_old: Cannot use old password
       password_too_short: Password too short (minimum %{minimum} characters)
       required: Required
+      anonymous: "Anonymous"
       reset_api_token_warning: This will create and return a new API token. The old one will no longer work.
       reset_password: Reset your password
       reset_password_disabled: Password reset is turned off. Please ask an administrator.
@@ -143,6 +145,7 @@ vi:
       switch: Chuyển sang
     errors:
       exceeds_parent_group: Vượt quá quyền mà nhóm cha '%{group}' có
+      anonymous_group: "thuộc nhóm Ẩn danh có sẵn: không thể xóa, đổi tên, có nhóm cha, nhóm con hay thành viên"
       immutable_admin: Người dùng cố định không thể là quản trị viên trang
     labels:
       email: Địa chỉ email
@@ -204,6 +207,7 @@ vi:
       password_old: Không thể dùng lại mật khẩu cũ
       password_too_short: Mật khẩu quá ngắn (ít nhất %{minimum} ký tự)
       required: Bắt buộc
+      anonymous: "Ẩn danh"
       reset_api_token_warning: Thao tác này sẽ tạo và trả về mã API mới. Mã cũ sẽ không còn dùng được.
       reset_password: Đặt lại mật khẩu
       reset_password_disabled: Chức năng đặt lại mật khẩu đã tắt. Vui lòng liên hệ quản trị viên.

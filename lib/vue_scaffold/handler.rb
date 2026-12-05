@@ -844,6 +844,7 @@ module VueScaffold
             select_model = nil if select_model && VueScaffold.unruled_model?(select_model) && !VueScaffold.admin_user?(@user) && !VueScaffold.public_model?(select_model)
             if select_model
               select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
+              select_query = select_model.vs_select_scope(select_query) if select_model.respond_to?(:vs_select_scope) # (records the model never offers)
               # includes all non-polymorphic belongs_to associations for eager laoding
               select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
               # without an order of its own, rows would come back in storage order

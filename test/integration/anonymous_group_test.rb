@@ -1,0 +1,94 @@
+require 'test_helper'
+
+# The built-in Anonymous group: visitors (nobody signed in) hold its grants,
+# signed-in users too. Site admins manage it like any group; nobody deletes
+# or renames it, nests it, or joins it, and only site admins grant to it.
+class AnonymousGroupTest < ScaffoldTestCase
+  def anonymous = VueScaffold::Group.unscoped.find(VueScaffold::Models::Group::ANONYMOUS_ID)
+  def grant(name, item, **flags) = anonymous.permissions.create!({ name: name, enabled: true, permissible_self: true, permissible_descendants: false }.merge(item.is_a?(Class) ? { item_type: item.name } : { item: item }).merge(flags))
+
+  test 'it is there, with its fixed id (outside the UUIDv7 space the database draws from)' do
+    VueScaffold::Group.ensure_anonymous!
+    assert_equal 'Anonymous', anonymous.name
+    assert anonymous.enabled
+    assert_equal '0', VueScaffold::Models::Group::ANONYMOUS_ID[14]                     # (version digit 0: a generated id has 7)
+    assert_equal '7', VueScaffold::Group.create!(name: 'Fresh', enabled: true).id[14]
+  end
+
+  test "nobody deletes, renames or nests it, nor joins it, site admins included" do
+    group = anonymous
+    assert_not group.destroy
+    assert_not group.authorized_for?(data.admin, 'delete')                           # (no Delete offered)
+    assert_not group.update(name: 'Visitors')
+    assert_not group.reload.update(parent: data[:top])
+    assert_not VueScaffold::Group.new(name: 'Below', parent_id: group.id, enabled: true).save
+    assert_not group.reload.authorized_column_for?(data.admin, 'update', 'name')
+    assert_not VueScaffold::Membership.new(user: data.member, group: group, enabled: true).save
+    VueScaffold::Membership.new(user: data.member, group: group, enabled: true).save(validate: false) # (a save that skips validation, an import)
+    assert_not VueScaffold::Membership.exists?(group_id: group.id)
+    assert_not VueScaffold::Group.add_user_authorized_for?(data.admin, group)
+    assert group.reload.update(description: 'Our visitors', enabled: true)          # the rest: as any group (site admins)
+  end
+
+  test "only site admins grant to it: a group manager can't reach it" do
+    data[:membership].update!(role: VueScaffold::Membership::ADMIN)                  # the member administers Apollo's team
+    grant = VueScaffold::Permission.new(group: anonymous, name: 'read', item_type: 'Project', permissible_self: true, enabled: true)
+    assert_not grant.authorized_for?(data.member.reload, 'create')
+    assert grant.authorized_for?(data.admin, 'create')
+  end
+
+  test 'visitors hold what it is granted: nothing, a whole table, or single records' do
+    assert_empty Project.authorized_query(nil).to_a                                  # nothing granted: nothing
+    assert_not data[:project].authorized_for?(nil)
+    grant('read', data[:project])                                                    # one record
+    assert_equal [ data[:project].id ], Project.authorized_query(nil).pluck(:id)
+    assert_not data[:project].authorized_for?(nil, 'update')                         # read only
+    grant('read', Project)                                                           # the whole table
+    assert_equal Project.count, Project.authorized_query(nil).count
+    assert_not data[:other_task].authorized_for?(nil)                                # (Task: not granted)
+  end
+
+  test 'signed-in users hold its grants too, at once when they change' do
+    outsider = user('outsider')                                                      # in no group
+    assert_not data[:other_project].authorized_for?(outsider)
+    permission = grant('read', data[:other_project])
+    assert data[:other_project].authorized_for?(outsider.reload)                     # (cached rights rebuilt)
+    assert data[:other_project].authorized_for?(nil)
+    permission.update!(enabled: false)
+    assert_not data[:other_project].authorized_for?(outsider.reload)
+    assert_not data[:other_project].authorized_for?(nil)
+    permission.update!(enabled: true)
+    assert data[:other_project].authorized_for?(nil)
+    anonymous.update!(enabled: false)                                                # the group off: nobody holds it
+    assert_not data[:other_project].authorized_for?(nil)
+  end
+
+  test "the platform's models refuse visitors, whatever it holds" do
+    %w[VueScaffold::User VueScaffold::Group VueScaffold::Membership VueScaffold::Permission VueScaffold::Session].each do |model|
+      grant('read', model.constantize)
+      assert_empty model.constantize.authorized_query(nil).to_a, model
+    end
+    assert_not data.member.authorized_for?(nil)
+  end
+
+  test 'visitors are nobody: no id, never a site admin, a member of no group' do
+    visitor = VueScaffold.anonymous
+    assert_nil visitor.id
+    assert_not VueScaffold.admin_user?(visitor)
+    assert_empty visitor.group_ids
+    assert_equal [ VueScaffold::Models::Group::ANONYMOUS_ID ], visitor.grant_group_ids
+  end
+
+  test "a site admin's export of groups lands its grants on the site's Anonymous" do
+    grant('read', Project)
+    sign_in(data.admin)
+    get '/en/groups/serialize_all'
+    file = response.body
+    VueScaffold::Permission.where(group_id: anonymous.id).delete_all # (the grants gone from this site)
+    upload = Tempfile.new([ 'groups', '.vsdump' ]); upload.write(file); upload.close
+    post '/en/groups/deserialize', params: { files: [ Rack::Test::UploadedFile.new(upload.path, 'application/octet-stream') ] }
+    assert_equal 'is-success', import_answer.dig('_message_', 'css_class')
+    assert anonymous.permissions.exists?(name: 'read', item_type: 'Project')
+    assert_equal 1, VueScaffold::Group.unscoped.where(name: 'Anonymous').count       # the same group, not a second one
+  end
+end

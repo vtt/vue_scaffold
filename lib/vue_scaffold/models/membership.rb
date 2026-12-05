@@ -24,6 +24,9 @@ module VueScaffold::Models::Membership
     validates :user, :group, presence: true
 
     validates :user, uniqueness: { scope: :group, message: 'already has that group' }
+    # nobody is a member of the built-in Anonymous group (everyone holds its grants)
+    validate { errors.add(:group, I18n.t('security.errors.anonymous_group')) if group_id == VueScaffold::Models::Group::ANONYMOUS_ID }
+    before_save { throw :abort if group_id == VueScaffold::Models::Group::ANONYMOUS_ID } # (a save that skips validation, an import)
 
     after_commit :update_user_and_authorization_cache_key
 
@@ -223,7 +226,7 @@ module VueScaffold::Models::Membership
   module ScaffoldColumns
     def membership_group_form_column(record, config)
       options = config[:options] || {}
-      query = VueScaffold::Group.unscoped
+      query = VueScaffold::Group.unscoped.where.not(id: VueScaffold::Models::Group::ANONYMOUS_ID) # (nobody joins Anonymous)
       query = query.where(id: @user.managing_group_ids(true)) unless @user.try(:admin)
       # the roles offered depend on the group
       { 'ui' => 'select', 'options' => options.merge({ 'column' => 'group_id', 'dependencies' => [ 'role' ], 'select' => query.reorder(:created_at, :id).pluck(:id, :name).to_h }), 'value' => record.try(:group_id) }

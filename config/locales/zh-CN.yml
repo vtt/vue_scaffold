@@ -431,6 +431,7 @@ zh-CN:
       switch: 切换到
     errors:
       exceeds_parent_group: 超出了上级群组“%{group}”所拥有的权限
+      anonymous_group: "涉及内置的 Anonymous 组：它不能被删除或重命名，也不能有上级组、下级组或成员"
       immutable_admin: 固定用户不能是站点管理员
     labels:
       email: 电子邮件地址
@@ -490,6 +491,7 @@ zh-CN:
       password_old: 不能使用旧密码
       password_too_short: 密码过短（至少 %{minimum} 个字符）
       required: 必填
+      anonymous: "匿名"
       reset_api_token_warning: 此操作将生成并返回新的 API 令牌，旧令牌将失效。
       reset_password: 重置密码
       reset_password_disabled: 密码重置功能已关闭。请联系管理员。

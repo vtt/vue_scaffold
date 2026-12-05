@@ -39,14 +39,18 @@
               ],
               [
                 "<uuid:2>",
-                "Projects: Administrators"
+                "Anonymous"
               ],
               [
                 "<uuid:3>",
-                "Projects: Apollo"
+                "Projects: Administrators"
               ],
               [
                 "<uuid:4>",
+                "Projects: Apollo"
+              ],
+              [
+                "<uuid:5>",
                 "Projects: Gemini"
               ]
             ]

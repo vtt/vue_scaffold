@@ -431,6 +431,7 @@ ja:
       switch: 切り替え
     errors:
       exceeds_parent_group: 親グループ「%{group}」が持つ権限を超えています
+      anonymous_group: "組み込みの Anonymous グループに関するものです。削除や名前の変更はできず、親グループ、子グループ、メンバーも持てません"
       immutable_admin: 固定ユーザーはサイト管理者にできません
     labels:
       email: メールアドレス
@@ -490,6 +491,7 @@ ja:
       password_old: 以前のパスワードは使用できません
       password_too_short: パスワードが短すぎます（%{minimum} 文字以上）
       required: 必須
+      anonymous: "匿名"
       reset_api_token_warning: 新しい API トークンを発行して返します。古いトークンは使えなくなります。
       reset_password: パスワードのリセット
       reset_password_disabled: パスワードのリセットは無効になっています。管理者にお問い合わせください。

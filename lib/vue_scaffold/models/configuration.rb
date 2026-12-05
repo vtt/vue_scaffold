@@ -74,6 +74,7 @@ module VueScaffold::Models::Configuration
       end
     end }
     VueScaffold::Serialization.ensure_encryption_key! # exports are always encrypted: a key from the start
+    VueScaffold::Group.ensure_anonymous! # the built-in group visitors are judged by
   rescue ActiveRecord::ActiveRecordError => e
     VueScaffold.debug("configuration seed failed: #{e.message}")
   end

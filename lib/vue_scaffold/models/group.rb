@@ -2,6 +2,16 @@
 # (app/models/vue_scaffold/group.rb includes it).
 module VueScaffold::Models::Group
   extend ActiveSupport::Concern
+
+  # The built-in Anonymous group: visitors (nobody signed in) hold its
+  # grants, and signed-in users hold them too (VueScaffold::Anonymous,
+  # User#group_ids). Site admins manage it like any group, but it can't be
+  # deleted or renamed, has no parent or children, and nobody can be its
+  # member. Its id is fixed, the same on every site (an admin's export of
+  # groups lands on it), and outside the UUIDv7 space the database draws ids
+  # from (version digit 0): never one it generates.
+  ANONYMOUS_ID = '00000000-0000-0000-0000-000000000001'.freeze
+  ANONYMOUS_NAME = 'Anonymous'.freeze
   include VueScaffold::AdminTable
   include VueScaffold::Model
   include VueScaffold::Authorizable
@@ -24,6 +34,15 @@ module VueScaffold::Models::Group
     validates :name, uniqueness: true
 
     validate :parent_outside_own_subtree
+    # Anonymous: no parent, no children, its name kept
+    validate do
+      errors.add(:parent, I18n.t('security.errors.anonymous_group')) if anonymous? && parent_id.present?
+      errors.add(:parent, I18n.t('security.errors.anonymous_group')) if parent_id == ANONYMOUS_ID
+      errors.add(:name, I18n.t('security.errors.anonymous_group')) if persisted? && anonymous? && will_save_change_to_name?
+    end
+    # (a save that skips validation, an import: refused the same)
+    before_save { throw :abort if (anonymous? && (parent_id.present? || (persisted? && will_save_change_to_name?))) || parent_id == ANONYMOUS_ID }
+    before_destroy :keep_anonymous, prepend: true
 
     # Deleting a group deletes its subtree, memberships and permissions with
     # it (Auditable, without callbacks): note whose access changes first.
@@ -39,6 +58,43 @@ module VueScaffold::Models::Group
   end
 
   class_methods do
+    # Makes the Anonymous group when it isn't there (the first request, a
+    # fresh database); a group already named Anonymous stops it, loudly.
+    def ensure_anonymous!
+      return if VueScaffold::Group.unscoped.exists?(id: ANONYMOUS_ID)
+      if VueScaffold::Group.unscoped.exists?(name: ANONYMOUS_NAME)
+        raise VueScaffold::ConfigError, "a group is named #{ANONYMOUS_NAME}, the name of the built-in group for visitors: rename it"
+      end
+      VueScaffold.trusted_write do
+        VueScaffold::Group.create!(id: ANONYMOUS_ID, name: ANONYMOUS_NAME, enabled: true, description: 'Visitors (nobody signed in): what this group is granted, they may do; signed-in users too')
+      end
+    rescue ActiveRecord::RecordNotUnique
+      nil # made meanwhile by another process
+    end
+
+    # [Anonymous's id] while the group is enabled, else none (read once per request)
+    def anonymous_group_ids = anonymous_state[:enabled] ? [ ANONYMOUS_ID ] : []
+
+    # A version of Anonymous and its grants: part of everyone's cache key,
+    # so their cached rights are rebuilt when Anonymous changes (its row is
+    # touched when one of its permissions does).
+    def anonymous_version = anonymous_state[:version]
+
+    def anonymous_state
+      VueScaffold.request_cache('anonymous_group') do
+        enabled, updated_at = VueScaffold::Group.unscoped.where(id: ANONYMOUS_ID).pick(:enabled, :updated_at)
+        { enabled: !!enabled, version: updated_at.to_f }
+      end
+    end
+
+    # its grants changed (a permission of it): everyone's cached rights are
+    # rebuilt, and every open page told
+    def anonymous_changed!
+      VueScaffold::Group.unscoped.where(id: ANONYMOUS_ID).update_all(updated_at: Time.current)
+      Thread.current[:request_cache]&.delete([ 'anonymous_group' ])
+      VueScaffold::Live.everyone_permissions_changed
+    end
+
     def authorized_query(user, permission = 'read', options = {})
       return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled
@@ -89,7 +145,12 @@ module VueScaffold::Models::Group
     end
 
     # group managers and admins add users to their groups (and subgroups)
+    # what a dropdown of groups offers (a group's parent): never Anonymous
+    # (no children); the Permissions form offers it (its own list)
+    def vs_select_scope(query) = query.where.not(id: ANONYMOUS_ID)
+
     def add_user_authorized_for?(user, record = nil, options ={})
+      return false if record.respond_to?(:anonymous?) && record.anonymous? # (nobody joins Anonymous)
       return false unless user.is_a?(VueScaffold::User)
       return true if user.admin?
       record ? user.managing_group_ids(true).include?(record.id) : user.managing_group_ids.count > 0
@@ -122,7 +183,11 @@ module VueScaffold::Models::Group
     end
   end
 
+  # The built-in group visitors are judged by (ANONYMOUS_ID).
+  def anonymous? = (id_in_database || id) == ANONYMOUS_ID
+
   def authorized_for?(user, permission = 'read', options = {})
+    return false if anonymous? && %w[delete recycle expunge].include?(permission.to_s) # (site admins either)
     return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
@@ -184,7 +249,19 @@ module VueScaffold::Models::Group
     self.name
   end
 
+  # its name and place stay (site admins either)
+  def authorized_column_for?(user, permission = 'read', col)
+    return false if anonymous? && permission.to_s == 'update' && %w[name parent parent_id].include?(col.to_s)
+    super
+  end
+
   private
+
+  def keep_anonymous
+    return unless anonymous?
+    errors.add(:base, I18n.t('security.errors.anonymous_group'))
+    throw :abort
+  end
 
   def collect_affected_user_ids
     @affected_user_ids = VueScaffold::Membership.unscoped.where(group_id: nested_groups.select(:id)).distinct.pluck(:user_id)
@@ -200,6 +277,7 @@ module VueScaffold::Models::Group
   def update_authorization_cache_keys
     ids = ancestor_and_self_ids(id) | ancestor_and_self_ids(parent_id)
     ids |= ancestor_and_self_ids(parent_id_before_last_save) if saved_change_to_parent_id?
+    return self.class.anonymous_changed! if anonymous? # (everyone holds its grants)
     user_ids = VueScaffold::Membership.unscoped.where(group_id: ids).distinct.pluck(:user_id) | (@affected_user_ids || [])
     return if user_ids.empty?
     VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)

@@ -40,6 +40,10 @@
               ],
               [
                 "<uuid:4>",
+                "Anonymous"
+              ],
+              [
+                "<uuid:5>",
                 "Projects: Administrators"
               ],
               [
@@ -47,7 +51,7 @@
                 "Projects: Apollo"
               ],
               [
-                "<uuid:5>",
+                "<uuid:6>",
                 "Projects: Gemini"
               ]
             ]
@@ -137,7 +141,7 @@
           "batched": null,
           "column": "item",
           "label": "Item",
-          "value": "<uuid:6>",
+          "value": "<uuid:7>",
           "ui": "select",
           "options": {
             "dependencies": [
@@ -150,11 +154,11 @@
             "column": "item_id",
             "select": [
               [
-                "<uuid:6>",
+                "<uuid:7>",
                 "Apollo"
               ],
               [
-                "<uuid:7>",
+                "<uuid:8>",
                 "Gemini"
               ]
             ],

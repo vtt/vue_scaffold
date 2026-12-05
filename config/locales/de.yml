@@ -431,6 +431,7 @@ de:
       switch: Wechseln zu
     errors:
       exceeds_parent_group: Übersteigt die Berechtigungen der übergeordneten Gruppe '%{group}'
+      anonymous_group: "betrifft die eingebaute Gruppe Anonymous: sie kann nicht gelöscht oder umbenannt werden und hat keine übergeordnete Gruppe, Untergruppen oder Mitglieder"
       immutable_admin: Ein unveränderlicher Benutzer kann kein Website-Administrator sein
     labels:
       email: E-Mail-Adresse
@@ -490,6 +491,7 @@ de:
       password_old: Ein altes Passwort kann nicht verwendet werden
       password_too_short: Passwort zu kurz (mindestens %{minimum} Zeichen)
       required: Erforderlich
+      anonymous: "Anonym"
       reset_api_token_warning: Dadurch wird ein neues API-Token erstellt und zurückgegeben. Das alte funktioniert dann nicht mehr.
       reset_password: Passwort zurücksetzen
       reset_password_disabled: Das Zurücksetzen von Passwörtern ist deaktiviert. Bitte wenden Sie sich an einen Administrator.

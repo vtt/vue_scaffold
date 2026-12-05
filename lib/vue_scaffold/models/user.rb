@@ -281,9 +281,14 @@ module VueScaffold::Models::User
     true
   end
 
+  # (the version of Anonymous's grants too: every user holds them)
   def authorization_cache_key
-    self.admin ? 'admin' : "#{self.id}/#{self['authorization_cache_key']}"
+    self.admin ? 'admin' : "#{self.id}/#{self['authorization_cache_key']}/#{VueScaffold::Group.anonymous_version}"
   end
+
+  # The groups whose grants the user holds: their own (group_ids) and the
+  # built-in Anonymous group (what visitors may do, signed-in users may too).
+  def grant_group_ids = group_ids | VueScaffold::Group.anonymous_group_ids
 
   # returns active group ids
   # - when nested = true, it returns all active groups for the user and their nested groups' ids
@@ -302,7 +307,7 @@ module VueScaffold::Models::User
     return false unless user.enabled
     return true if user.admin?
     VueScaffold.cache_fetch('site_permission', name.to_s, user.authorization_cache_key) do
-      VueScaffold::Permission.unscoped.where(enabled: true, permissible_self: true, name: name.to_s, item_type: nil, group_id: user.group_ids).exists?
+      VueScaffold::Permission.unscoped.where(enabled: true, permissible_self: true, name: name.to_s, item_type: nil, group_id: user.grant_group_ids).exists?
     end
   end
 

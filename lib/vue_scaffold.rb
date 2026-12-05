@@ -32,6 +32,7 @@ module VueScaffold
   autoload :Authorizable, 'vue_scaffold/authorizable'
   autoload :WriteGuard, 'vue_scaffold/write_guard'
   autoload :SafeHtml, 'vue_scaffold/safe_html'
+  autoload :Anonymous, 'vue_scaffold/anonymous'
   autoload :Auditable, 'vue_scaffold/auditable'
   autoload :Commentable, 'vue_scaffold/commentable'
   autoload :Serializable, 'vue_scaffold/serializable'
@@ -139,6 +140,15 @@ module VueScaffold
     def admin_user?(user)
       user.is_a?(VueScaffold::User) && user.enabled && (user.simulated_user || user).admin?
     end
+
+    # Visitors' identity to the rules (nobody signed in): VueScaffold::Anonymous.
+    def anonymous = (@anonymous ||= VueScaffold::Anonymous.new)
+
+    # Who the rules judge: the user, or for a visitor (nil) the anonymous identity.
+    def principal(user) = user.nil? ? anonymous : user
+
+    # Whether the rules can judge it: a user, or the anonymous identity.
+    def principal?(user) = user.is_a?(VueScaffold::User) || user.is_a?(VueScaffold::Anonymous)
 
     # Freezes nested Hashes, Arrays and Strings (other objects as they are).
     def deep_freeze(value)

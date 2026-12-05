@@ -431,6 +431,7 @@ fr:
       switch: Basculer vers
     errors:
       exceeds_parent_group: Dépasse ce que détient le groupe parent '%{group}'
+      anonymous_group: "concerne le groupe intégré Anonymous : il ne peut être ni supprimé ni renommé, ni avoir de parent, de sous-groupes ou de membres"
       immutable_admin: Un utilisateur immuable ne peut pas être administrateur du site
     labels:
       email: Adresse e-mail
@@ -490,6 +491,7 @@ fr:
       password_old: Impossible de réutiliser l'ancien mot de passe
       password_too_short: Mot de passe trop court (%{minimum} caractères minimum)
       required: Obligatoire
+      anonymous: "Anonyme"
       reset_api_token_warning: Cette action va créer et renvoyer un nouveau jeton d'API. L'ancien ne fonctionnera plus.
       reset_password: Réinitialiser votre mot de passe
       reset_password_disabled: La réinitialisation du mot de passe est désactivée. Veuillez vous adresser à un administrateur.
