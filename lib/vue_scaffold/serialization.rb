@@ -703,9 +703,15 @@ module VueScaffold::Serialization
 
 
 
-    def delete(token, user: nil)
+    # the owner's answer "don't import it": theirs only (no owner: nothing)
+    def cancel(token, user)
+      return unless token.to_s.match?(TOKEN) && owned?(meta(token), user)
+      delete(token)
+    end
+
+    # the file gone (its job is done)
+    def delete(token)
       return unless token.to_s.match?(TOKEN)
-      return if user && !owned?(meta(token), user)
       [ "#{token}.dump", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
     end
 

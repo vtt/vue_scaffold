@@ -140,4 +140,46 @@ class AnonymousGroupTest < ScaffoldTestCase
     assert_equal 'System', shown.(system)
   end
 
+
+  class PlainVault < ActiveRecord::Base # (a model of the app's, not scaffolded: takes no notes)
+    self.table_name = 'vaults'
+  end
+
+  test "notes go only on records of models that take them, whatever a request names" do
+    grant('read', data[:project]); grant('comment', data[:project])
+    vault = Vault.create!(name: 'secret')
+    nesting = { parent: 'Project', parent_id: data[:project].id, association: 'notes' }.to_json
+    %w[AnonymousGroupTest::PlainVault Vault].each do |type|
+      result = visit(:post, '/en/comments', { _nesting_: nesting, text: 'planted', commentable_id: vault.id, commentable_type: type })
+      assert_not_equal 201, result.status, type
+    end
+    assert_not VueScaffold::Comment.unscoped.exists?(commentable_id: vault.id)
+  end
+
+  test "visitors' menus follow Anonymous's grants at once" do
+    labels = -> { VueScaffold::ClientPayload.build(user: nil, current_user: nil)['_navbar_'].to_s }
+    assert_no_match(/Projects/, labels.())
+    grant('read', Project)
+    assert_match(/Projects/, labels.())
+  end
+
+  test "nobody cancels an upload they don't own; a request without a session owns nothing" do
+    pending = VueScaffold::Serialization::Pending
+    token = SecureRandom.hex(16)
+    File.write(pending.path(token), 'x'); pending.send(:write_meta, token, 'user' => pending.owner_key('visitor one'), 'model' => 'Project')
+    pending.cancel(token, nil)
+    pending.cancel(token, 'visitor two')
+    assert File.exist?(pending.path(token))
+    pending.cancel(token, 'visitor one')
+    assert_not File.exist?(pending.path(token))
+  end
+
+  test "the platform's screens answer visitors 401, never an error" do
+    %w[users groups memberships permissions sessions].each do |path|
+      [ "/en/#{path}", ("/en/#{path}/new" unless path == 'sessions') ].compact.each do |url| # (a new session: signing in)
+        assert_includes [ 401, 403, 404 ], visit(:get, url).status, url
+      end
+    end
+  end
+
 end

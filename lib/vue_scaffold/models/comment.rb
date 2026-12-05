@@ -207,18 +207,19 @@ module VueScaffold::Models::Comment
   private
 
   # a model without rules (scaffold :private, nothing defined): admins only
+  # (and a record whose model takes no notes, or has no rules: nobody's)
   def notes_readable?(user, root)
-    return false if VueScaffold.unruled_model?(root.class)
-    return true unless root.respond_to?(:authorized_for?)
+    return false unless notes_taken?(root)
     readable = root.authorized_for?(user, 'read')
     VueScaffold.comment_permission(root.class) == 'comment' ? readable && root.authorized_for?(user, 'comment') : readable
   end
 
   def notes_addable?(user, root)
-    return false if VueScaffold.unruled_model?(root.class)
-    return true unless root.respond_to?(:authorized_for?)
+    return false unless notes_taken?(root)
     root.authorized_for?(user, VueScaffold.comment_permission(root.class))
   end
+
+  def notes_taken?(root) = root.class.include?(VueScaffold::Commentable) && !VueScaffold.unruled_model?(root.class) && root.respond_to?(:authorized_for?)
 
   def deletable?(user, root) = root.respond_to?(:authorized_for?) && root.authorized_for?(user, 'delete')
 

@@ -109,6 +109,7 @@ module VueScaffold::Models::Membership
     end
 
     def create_authorized_for?(user, nesting_parent_record = nil, options = {})
+      return false unless user.is_a?(VueScaffold::User) # (a visitor: never)
       return true if user.admin?
       return user.managing_group_ids(true).include?(nesting_parent_record.id) if nesting_parent_record.is_a?(VueScaffold::Group)
       super

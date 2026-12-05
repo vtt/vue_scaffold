@@ -33,7 +33,7 @@ module VueScaffold::ClientPayload
   def build(user:, current_user:, session: nil, navbar_cache_key: nil, i18n_cache_key: nil)
     json = {}
     version = VueScaffold.config.cache_version.call
-    navbar_key = "#{I18n.locale}/#{version}/#{user.try(:login)}/#{user == current_user}/#{user.try(:authorization_cache_key)}/#{VueScaffold::Menu.unscoped.pluck(Arel.sql("count(*),max(updated_at)")).first.map(&:to_i).join('/')}"
+    navbar_key = "#{I18n.locale}/#{version}/#{user.try(:login)}/#{user == current_user}/#{VueScaffold.principal(user).authorization_cache_key}/#{VueScaffold::Menu.unscoped.pluck(Arel.sql("count(*),max(updated_at)")).first.map(&:to_i).join('/')}"
     json['_navbar_'] = VueScaffold.cache_fetch("navbar", navbar_key, current_user.try(:login)) do
       profile_menu = if user.nil?
         # a visitor: the profile answers 401, which opens the login dialog

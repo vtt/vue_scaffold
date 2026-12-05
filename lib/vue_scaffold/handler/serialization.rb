@@ -67,7 +67,8 @@ module VueScaffold
           # the answer to "the file's columns differ": cancel, or import the
           # file kept on the server (it isn't uploaded twice)
           return halt(:bad_request) unless token.match?(pending::TOKEN)
-          return (pending.delete(token, user: import_owner); respond(@json, :ok)) if params['_cancel_'].present?
+          return halt(:unauthorized) unless import_owner # (no user, no session: owns nothing)
+          return (pending.cancel(token, import_owner); respond(@json, :ok)) if params['_cancel_'].present?
           return respond(@json.merge('_reupload_' => true), :ok) unless pending.find(token, user: import_owner, model: @model) # gone (expired, another server): the client sends it again
           return serialization_enqueue(token, overwrite)
         end
