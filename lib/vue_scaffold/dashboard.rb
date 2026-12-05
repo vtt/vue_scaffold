@@ -69,13 +69,22 @@ class VueScaffold::Dashboard
 
   def visible?(widget, user)
     return false if widget.visibility[:admin] && !user.try(:admin?)
-    return false if widget.visibility[:if] && !widget.visibility[:if].call(user)
+    return false if widget.visibility[:if] && !condition_met?(widget, user)
     if widget.type == :scaffold
       model = widget.options[:model].safe_constantize
       return false unless model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
       return false if model.respond_to?(:list_authorized_for?) && !model.list_authorized_for?(user)
     end
     true
+  end
+
+  # an if: lambda that raises (written for signed-in users, given a visitor's
+  # nil): the widget is not shown, the others still are
+  def condition_met?(widget, user)
+    widget.visibility[:if].call(user)
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { dashboard_widget: widget.id })
+    false
   end
 
   def content(widget, user)
@@ -89,6 +98,6 @@ class VueScaffold::Dashboard
     end
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { dashboard_widget: widget.id })
-    { error: "#{e.class}: #{e.message}".truncate(300) }
+    { error: user.try(:admin?) ? "#{e.class}: #{e.message}".truncate(300) : e.class.name } # (the message, SQL included: site admins only)
   end
 end

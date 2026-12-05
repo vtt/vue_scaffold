@@ -62,7 +62,7 @@ module VueScaffold::Models::Comment
     # SQL on comments.commentable_id: the records of `klass` whose notes the
     # user reads (nil: none)
     def readable_roots_sql(klass, user, options = {})
-      return nil unless klass.respond_to?(:authorized_query)
+      return nil unless klass.respond_to?(:authorized_query) && klass.include?(VueScaffold::Commentable) && !VueScaffold.unruled_model?(klass) # (the record rule's notes_taken?)
       key = klass.primary_key
       conditions = [ 'read' ]
       conditions << 'comment' if VueScaffold.comment_permission(klass) == 'comment' # a permissible model: notes need "comment"

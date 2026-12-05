@@ -115,6 +115,7 @@ module VueScaffold::Models::Help
         helps = VueScaffold::Help.unscoped.where.not(name: 'home')
         helps = helps.where("content ILIKE ?", "%#{params['query'].to_s}%") if params['query'].to_s.length > 0
         help = VueScaffold::Help.find_by(name: 'home')
+        help = nil unless help&.accessible?(@user) # (its access level and role, like every page)
         @help[:title] = help&.title.to_s
         @help[:content] = help&.content.to_s
         @help[:items] = VueScaffold::Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :access, :role))

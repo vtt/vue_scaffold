@@ -49,7 +49,7 @@ module VueScaffold
               end
               sql_column = (k == 'deleted_at' ? 'created_at' : "(data -> 'attributes' ->> '#{k}')::#{json_type}")
               next if v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])
-              next if k != 'deleted_at' && (!@config['columns'].key?(k) || !@model.columns_hash.key?(k))
+              next if k != 'deleted_at' && (!@config['columns'].key?(k) || !@model.columns_hash.key?(k) || !column_readable?(k))
               if v['operator'] == 'between'
                 @query = @query.where("#{sql_column} >= ?", v['value1'])
                 @query = @query.where("#{sql_column} <= ?", v['value2']) if v['value2'].to_s.length > 0
@@ -89,7 +89,7 @@ module VueScaffold
             # process text search
             search_text_sql = []
             @config['search']['text'].each do |col|
-              next unless @model.columns_hash.key?(col)
+              next unless @model.columns_hash.key?(col) && column_readable?(col)
               search_text_sql << "(data -> 'attributes' ->> '#{col}')"
             end
             @query = @query.where("concat(#{search_text_sql.join(",'#{@config['search']['delimiter'] || ' '}',")}) ILIKE ?", "%#{@searching['text']}%") if search_text_sql.count > 0
@@ -103,7 +103,7 @@ module VueScaffold
           user_sorting = []
           if @sorting['_order_'].is_a?(Array)
             @sorting['_order_'].each do |col|
-              next unless config['columns'].key?(col) && config['columns'][col]['sortable']
+              next unless config['columns'].key?(col) && config['columns'][col]['sortable'] && (col == 'deleted_at' || column_readable?(col))
               direction = @sorting[col] == 'sort-down' ? 'asc' : 'desc'
               if @model.columns_hash.key?(col)  # database column sorting
                 user_sorting << "(data -> 'attributes' ->> '#{col}') #{direction}"
@@ -422,6 +422,7 @@ module VueScaffold
         item = { 'id' => record.id }
         @config['list']['columns'].each do |col|
           next if col == @nesting_parent_inverse_association_column
+          next unless column_readable?(col) # (hidden: not sent, as in the list's config)
           if @count_maps.key?(col.to_s) # deleted along with it (before column hooks: they read live tables)
             item[col] = { 'style' => nil, 'value' => @count_maps[col.to_s][col.to_s == 'audits' ? record.id : audit.id] || 0 }
           elsif respond_to?("#{@model.model_name.singular}_#{col}_column")  # model column helper value
@@ -431,7 +432,8 @@ module VueScaffold
           elsif @config['columns'][col]['form_ui'].to_s == 'file' # its name and size (no download: the record is gone)
             item[col] = { 'style' => nil, 'value' => VueScaffold::Attachments.info(record, col) }
           elsif @config['columns'][col].key?('association') && !@config['columns'][col]['association']['multiple']
-            item[col] = { 'style' => nil, 'value' => record.send(col).try(:to_label) }
+            associated = record.send(col)
+            item[col] = { 'style' => nil, 'value' => (associated.to_label if association_readable?(associated)) } # (a record they can't read: no name)
           else
             item[col] = { 'style' => nil, 'value' => VueScaffold::Model.client_value(@model, col, record.try(col)) }
           end
@@ -464,7 +466,8 @@ module VueScaffold
             if @config['columns'][col]['association']['multiple']
               value = @record.send(col).try(:count)
             else
-              value = @record.send(col).try(:to_label)
+              associated = @record.send(col)
+              value = (associated.to_label if association_readable?(associated)) # (a record they can't read: no name)
             end
           elsif @config['columns'][col]['form_ui'].to_s == 'file'
             ui = 'file'

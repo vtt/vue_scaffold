@@ -69,4 +69,14 @@ class DashboardTest < ScaffoldTestCase
     assert_empty @calls
   end
 
+
+  test "a widget whose if: raises (written for users, given a visitor's nil) is left out; errors name their class only to non-admins" do
+    VueScaffold::Group.ensure_anonymous!
+    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'dashboard', enabled: true)
+    VueScaffold.config.dashboard { |d| d.text('Mine', if: ->(user) { user.login.present? }) { 'x' }; d.text('Broken') { raise 'SELECT secret FROM t' } }
+    list = visit(:get, '/en').body['_dashboard_']['widgets']
+    assert_equal %w[broken], list.map { |w| w['id'] }
+    assert_equal 'RuntimeError', list.first['error']                          # (not the message: it may hold SQL)
+  end
+
 end

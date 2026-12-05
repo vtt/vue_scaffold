@@ -355,6 +355,7 @@ module VueScaffold::Models::Audit
     def action_details
       if @record
         @record = VueScaffold::Audit.find_by(id: @record.data['audit_id']) if @record.data.key?('audit_id')
+        return halt(:not_found) unless @record # (an entry pointing at one gone)
         @audit = @record
         @model = @record.item_type.safe_constantize
         use_model_columns(@model) if @model
@@ -452,7 +453,10 @@ module VueScaffold::Models::Audit
         return VueScaffold::Attachments.describe(model, column, value, record && VueScaffold::Attachments.meta(record, column)) || '—'
       end
       assoc = model.reflect_on_all_associations(:belongs_to).find { |a| a.foreign_key.to_s == column && !a.polymorphic? }
-      value = assoc.klass.unscoped.find_by(assoc.klass.primary_key => value)&.to_label || value if assoc && value.present?
+      if assoc && value.present?
+        associated = assoc.klass.unscoped.find_by(assoc.klass.primary_key => value)
+        value = associated ? (association_readable?(associated) ? associated.to_label : nil) : value # (a record they can't read: no name)
+      end
       return I18n.t(value ? 'audit.texts.restore_yes' : 'audit.texts.restore_no') if value == true || value == false
       return value if value.is_a?(Time) || value.is_a?(ActiveSupport::TimeWithZone) || value.is_a?(DateTime) # shown in the browser's time zone
       value = value.join(', ') if value.is_a?(Array)

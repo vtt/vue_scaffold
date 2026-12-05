@@ -25,7 +25,10 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
       # a visitor: their own stream (an import they make reports there)
       stream_from(VueScaffold::Live.visitor_stream(visitor_key), coder: ActiveSupport::JSON) { |message| user_signal(message) }
     end
-    stream_from VueScaffold::Live::SETTINGS_STREAM # client settings, for everyone
+    # client settings, for everyone; and the Anonymous group's grants changed
+    # (everyone holds them): the model streams are checked again, as for a
+    # user's own grants
+    stream_from(VueScaffold::Live::SETTINGS_STREAM, coder: ActiveSupport::JSON) { |message| user_signal(message) }
     @watched = []
     @origin = SecureRandom.hex(8)
     transmit({ type: 'hello', by: @origin })

@@ -189,6 +189,7 @@ module VueScaffold
             next unless v.is_a?(Hash)
             next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
             next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k) || @config['columns'][k]['search_sql'].blank?
+            next unless column_readable?(k) # (a hidden column: never searched, it would reveal its values)
             searched = search_joins(searched, k)
             enum = @model.defined_enums[k] if @model.respond_to?(:defined_enums)
             v = v.merge('value1' => enum[v['value1']].to_s) if enum&.key?(v['value1'].to_s) # an enum's key: the value stored
@@ -201,7 +202,7 @@ module VueScaffold
           # empty still matches on its other columns)
           search_text_sql = []
           @config['search']['text'].each do |col|
-            next unless @config['columns'].key?(col) && @config['columns'][col]['search_sql'].present?
+            next unless @config['columns'].key?(col) && @config['columns'][col]['search_sql'].present? && column_readable?(col)
             searched = search_joins(searched, col)
             search_text_sql << search_sql_for(col)
           end
@@ -225,7 +226,7 @@ module VueScaffold
         user_sorting = []
         if @sorting['_order_'].is_a?(Array)
           @sorting['_order_'].each do |col|
-            next unless @config['columns'].key?(col) && @config['columns'][col]['sortable']
+            next unless @config['columns'].key?(col) && @config['columns'][col]['sortable'] && column_readable?(col) # (sorting by a hidden column would reveal its order)
             direction = @sorting[col] == 'sort-down' ? 'asc' : 'desc'
             if @config['columns'].key?(col) && @config['columns'][col].key?('sort_sql')
               user_sorting << Arel.sql("#{@config['columns'][col]['sort_sql']} #{direction}")
@@ -1182,6 +1183,12 @@ module VueScaffold
       return sql unless klass.respond_to?(:authorized_query)
       key = "#{klass.quoted_table_name}.#{klass.connection.quote_column_name(klass.primary_key)}"
       "(CASE WHEN #{key} IN (#{klass.authorized_query(@user, 'read').unscope(:order).select(Arel.sql(key)).to_sql}) THEN (#{sql}) END)"
+    end
+
+    # Whether the user may read a column of the model (lists, searches, sorting,
+    # the recycle bin): a hidden one is never sent, searched or sorted by.
+    def column_readable?(col)
+      !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, 'read', col)
     end
 
     # Whether the user may see an associated record (its name, a link to it):

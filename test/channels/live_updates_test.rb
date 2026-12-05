@@ -127,6 +127,21 @@ class LiveWatchTest < ActionCable::Channel::TestCase
     assert_equal 'permissions', transmissions.last['type'] # (passed on: the client reloads)
   end
 
+  test "a revoked Anonymous grant drops a visitor's model streams (signalled on the settings stream)" do
+    VueScaffold::Group.ensure_anonymous!
+    grant = VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'read', item_type: 'Task', permissible_self: true, enabled: true)
+    record = VueScaffold::Cable.session_record(login_session(@data.member))
+    record.update!(data: record.data.except('user_id'))                        # (signed out: a visitor)
+    @connection = VueScaffoldChannelTest::Connection.new(record, nil)
+    subscribe
+    assert_has_stream VueScaffold::Live::SETTINGS_STREAM
+    perform :watch, { 'models' => [ 'Task' ] }
+    assert_has_stream VueScaffold::Live.stream_for_model('Task')
+    assert_broadcast_on(VueScaffold::Live::SETTINGS_STREAM, { type: 'permissions' }) { grant.destroy! }
+    subscription.send(:user_signal, { 'type' => 'permissions' })              # (what the settings stream's callback runs)
+    assert_not_includes subscription.streams, VueScaffold::Live.stream_for_model('Task')
+  end
+
   test 'a site admin simulating someone watches what that user may list' do
     record = connect_as(@data.admin)
     VueScaffold::Cable::SessionStore.new(record).merge!(simulated_user_id: @data.member.id)
