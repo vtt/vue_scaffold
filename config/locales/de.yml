@@ -548,5 +548,6 @@ de:
     reference_missing: "%{model} %{column}: %{target} (%{key}) ist in dieser Datenbank nicht vorhanden"
     success: Import abgeschlossen
     unauthorized: nicht erlaubt (Berechtigung deserialize)
+    association_refused: "%{name} kann nicht mit diesem Datensatz importiert werden (Benutzer, Gruppen, Mitgliedschaften und Berechtigungen der Plattform, Audits und Sitzungen nie)"
     unknown_association: "%{name} ist hier nicht bekannt"
     version_mismatch: Exportformat-Version %{version} wird nicht unterstützt

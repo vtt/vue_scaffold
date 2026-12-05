@@ -29,6 +29,7 @@ en:
     reference_missing: "%{model} %{column}: %{target} (%{key}) is not in this database"
     success: Import finished
     unauthorized: not allowed (permission deserialize)
+    association_refused: "%{name} can't be imported with this record (the platform's users, groups, memberships and grants, audits and sessions never are)"
     unknown_association: "%{name} is not known here"
     version_mismatch: Export format version %{version} is not supported
 vi:
@@ -61,5 +62,6 @@ vi:
     reference_missing: "%{model} %{column}: %{target} (%{key}) không có trong cơ sở dữ liệu này"
     success: Nhập hoàn tất
     unauthorized: không được phép (quyền deserialize)
+    association_refused: "%{name} không thể nhập cùng bản ghi này (người dùng, nhóm, thành viên và quyền của nền tảng, nhật ký và phiên không bao giờ được nhập)"
     unknown_association: "%{name} không xác định ở đây"
     version_mismatch: Định dạng xuất phiên bản %{version} không được hỗ trợ

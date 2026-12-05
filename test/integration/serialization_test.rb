@@ -592,4 +592,25 @@ class SerializationTest < ScaffoldTestCase
     assert_includes VueScaffold::Serialization.child_associations(VueScaffold::Group).map { |a| a.name.to_s }, 'permissions'
   end
 
+
+  test "an app's record never takes the platform's records along; a file holding them is refused, by site admins too" do
+    host = Class.new(Project) do # (an app's model linked to users by an existing column: no migration needed)
+      def self.name = 'Project'
+      has_one :account, class_name: 'VueScaffold::User', primary_key: :name, foreign_key: :login
+      has_many :members, class_name: 'VueScaffold::Membership', foreign_key: :user_id
+    end
+    names = VueScaffold::Serialization.child_associations(host).map { |a| a.name.to_s }
+    assert_empty names & %w[account members]
+    assert_includes names, 'notes'                                             # (notes still go)
+    assert_includes VueScaffold::Serialization.child_associations(VueScaffold::User).map { |a| a.name.to_s }, 'memberships' # the platform's own trees: from their screens
+    sign_in(data.admin)
+    document = export("/en/projects/#{project.id}/serialize")
+    grant = { '_model' => 'VueScaffold::Permission', 'id' => SecureRandom.uuid, 'group_id' => data[:group].id, 'name' => 'delete',
+              'item_type' => 'Project', 'item_id' => project.id, 'permissible_self' => true, 'permissible_descendants' => true, 'enabled' => true }
+    document['records'].first['_children_'] = (document['records'].first['_children_'] || {}).merge('permissions' => [ grant ])
+    answer = import('/en/projects/deserialize_overwrite', document, { _confirmed_: '1' }) # (past the schema question)
+    assert_match(/Permission delete: permissions can&#39;t be imported with this record/, answer.dig('_message_', 'text').to_s)
+    assert_not VueScaffold::Permission.exists?(grant['id'])
+  end
+
 end

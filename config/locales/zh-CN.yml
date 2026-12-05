@@ -548,5 +548,6 @@ zh-CN:
     reference_missing: "%{model} %{column}：%{target}（%{key}）在此数据库中不存在"
     success: 导入完成
     unauthorized: 不允许（需要 deserialize 权限）
+    association_refused: "%{name} 不能随此记录导入（平台的用户、组、成员资格和权限、审计及会话从不导入）"
     unknown_association: 此处无法识别 %{name}
     version_mismatch: 不支持导出格式版本 %{version}

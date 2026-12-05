@@ -416,9 +416,11 @@ restore later or move to another database.
 
 **What a file holds.** Each record with all its columns, ids and timestamps
 included, and everything below it: every `has_many` and `has_one`, all the
-way down, including comments and their replies. Left out: the audit trail,
-sessions, and the permission grants on records (they belong to the
-destination database), plus `lock_version` and anything you list:
+way down, including comments and their replies. Left out, whatever the
+association is called or keyed by: the audit trail, sessions, the
+permission grants on records (they belong to the destination database; a
+group's own grants go with it), and the platform's records below your
+records (see below), plus `lock_version` and anything you list:
 
 ```ruby
 class Project < ApplicationRecord
@@ -481,10 +483,17 @@ again. Code calling
   child under the record it's nested in. `read`, `serialize` and
   `deserialize` on Project are enough to back up and restore projects with
   everything below them, without the right to create or change any of it.
-- The models outside the permission framework (users, groups, memberships,
-  permissions: `VueScaffold::NON_PERMISSIBLES`) and models with no rules are
-  in site admins' exports only, also when they'd go along with a record (a
-  project's owner). A record's comments (notes) go with it for everyone. The
+- **The platform's records never travel below your records**, for anyone,
+  site admins included: an association from one of your models to users,
+  groups, memberships or permissions (even one on existing columns, like
+  `has_one :account, class_name: 'VueScaffold::User', primary_key: :email,
+  foreign_key: :email`) is left out of exports, and an import refuses a file
+  that holds such records ("can't be imported with this record"). Otherwise
+  an old file could put back a user's admin flag or password. Their own trees
+  (a group with its grants, a user with their memberships) are exported and
+  imported from their own screens, by site admins only.
+- Models with no rules are in site admins' exports only, also when they'd go
+  along with a record. A record's comments (notes) go with it for everyone. The
   gem's other models (languages,
   translations, menus, ...) follow `serialize` and `deserialize` like your
   own.

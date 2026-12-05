@@ -34,7 +34,10 @@ require 'zlib'
 #   the way down; left out, by the associated model whatever the
 #   association's name or keys: the audit trail, sessions, and permission
 #   grants (they belong to the destination database; a group's own grants
-#   travel with it), and the model's serialization_skip_associations.
+#   travel with it), the platform's records below an app's record (users,
+#   groups, memberships: exported from their own screens only), and the
+#   model's serialization_skip_associations. An import takes children only
+#   through those same associations: a file holding others is refused.
 # - Grants are checked on the records exported or imported (the screen's
 #   model), not on what is below them: "serialize" on a project exports it
 #   with its whole tree, "deserialize" restores that tree. The file is
@@ -65,6 +68,9 @@ module VueScaffold::Serialization
   HEAD_LIMIT = 5 * 1024 * 1024 # the header and the schema chunk: what the upload request reads, at most
   SKIP_COLUMNS = (%w[lock_version authorization_cache_key] + [ VueScaffold::Auditable::COLUMN ]).freeze
   SKIP_MODELS = %w[VueScaffold::Audit VueScaffold::Session].freeze
+  # the platform's own records: exported and imported from their own screens
+  # only (site admins), never as the tree of an app's record
+  PLATFORM_MODELS = (VueScaffold::NON_PERMISSIBLES - SKIP_MODELS - %w[VueScaffold::Comment]).freeze
   ENTRY_KEYS = %w[_model _parent].freeze
 
   class Error < StandardError; end
@@ -87,6 +93,11 @@ module VueScaffold::Serialization
       next false if assoc.options[:through] || assoc.scope || skipped.include?(assoc.name.to_s)
       klass = assoc.klass rescue nil
       next false unless klass && !SKIP_MODELS.include?(klass.name)
+      # an app's record never takes the platform's records along (users,
+      # groups, memberships, grants), whatever the association: an old file
+      # would restore them (a user's admin flag, password); the platform's
+      # trees go from the platform's own screens
+      next false if PLATFORM_MODELS.include?(klass.name) && !PLATFORM_MODELS.include?(model.name)
       # grants: only a group's own (they are the group); grants on a record,
       # under any association name or key, belong to the destination database
       klass.name != 'VueScaffold::Permission' || model.name == 'VueScaffold::Group'
@@ -514,6 +525,9 @@ module VueScaffold::Serialization
         parent_model = parent['model'].to_s.safe_constantize
         assoc = parent_model.respond_to?(:reflect_on_association) && parent_model.reflect_on_association(parent['association'].to_s.to_sym)
         error(parent_model || @model, entry, I18n.t('serialization.unknown_association', name: parent['association'])) unless assoc
+        # only what an export takes along (never the platform's records below
+        # an app's, nor audits, sessions or a record's grants), whatever the file
+        error(assoc.klass, entry, I18n.t('serialization.association_refused', name: parent['association'])) unless VueScaffold::Serialization.child_associations(parent_model).any? { |a| a.name == assoc.name }
         model = entry_model(entry, assoc.klass)
         link = { assoc.foreign_key.to_s => parent_key(parent_model, parent['id'], assoc.active_record_primary_key) }
         link[assoc.type.to_s] = parent_model.polymorphic_name if assoc.type
