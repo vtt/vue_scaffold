@@ -26,6 +26,8 @@ module VueScaffold
     TEXT_COLUMNS = Concurrent::Map.new
     # model name => its unique columns (VueScaffold::Serialization.unique_indexes)
     UNIQUE_INDEXES = Concurrent::Map.new
+    # table name => its foreign keys (VueScaffold::Auditable.dependent_of: what a delete does)
+    FOREIGN_KEYS = Concurrent::Map.new
 
     # A model's vs_config is code: one that raises, or doesn't give a Hash,
     # stops the app at boot (and on each reload in development), naming the
@@ -47,6 +49,7 @@ module VueScaffold
       SECRETS.clear
       TEXT_COLUMNS.clear
       UNIQUE_INDEXES.clear
+      FOREIGN_KEYS.clear
     end
 
     extend ActiveSupport::Concern

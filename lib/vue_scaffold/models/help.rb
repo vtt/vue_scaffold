@@ -12,7 +12,7 @@ module VueScaffold::Models::Help
 
     belongs_to :parent, class_name: 'VueScaffold::Help', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'VueScaffold::Help', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Help', foreign_key: 'parent_id', inverse_of: :parent, dependent: :destroy
 
     validates :name, presence: true, uniqueness: true
 

@@ -71,7 +71,6 @@
             "admin",
             "enabled",
             "memberships",
-            "permissions",
             "comments",
             "notes",
             "audits",
@@ -241,18 +240,6 @@
               "multiple": true,
               "route_path": "/en/memberships",
               "model": "VueScaffold::Membership"
-            },
-            "css_class": "vs-center",
-            "sortable": false,
-            "options": {}
-          },
-          "permissions": {
-            "label": "Permissions",
-            "ui": "string",
-            "association": {
-              "multiple": true,
-              "route_path": "/en/permissions",
-              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": false,

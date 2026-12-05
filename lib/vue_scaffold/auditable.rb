@@ -146,19 +146,79 @@ module VueScaffold::Auditable
     yield
   end
 
+  # What deleting a record does to an association's children: its dependent:
+  # (Rails runs it), or else what the database's foreign key does (ON DELETE
+  # CASCADE: :database_cascade, the children deleted with it whatever Rails
+  # declares; SET NULL, RESTRICT, none: the database's to do, nil here).
+  def self.dependent_of(assoc)
+    return assoc.options[:dependent] if assoc.options[:dependent]
+    return nil if assoc.options[:as] || assoc.options[:through] || !%i[has_many has_one].include?(assoc.macro) # (polymorphic: no foreign key)
+    child = assoc.klass
+    keys = VueScaffold::Model::FOREIGN_KEYS.compute_if_absent(child.table_name) { child.connection.foreign_keys(child.table_name).freeze }
+    table = ->(name) { name.to_s.split('.').last }
+    key = keys.find do |fk|
+      fk.column.to_s == assoc.foreign_key.to_s && table.(fk.to_table) == table.(assoc.active_record.table_name) && fk.primary_key.to_s == assoc.active_record_primary_key.to_s
+    end
+    key&.on_delete == :cascade ? :database_cascade : nil
+  rescue NameError, ActiveRecord::StatementInvalid
+    nil
+  end
+
+  # The dependents a delete takes along (Rails' :destroy / :delete_all, the
+  # database's cascade), and whether the gem keeps them in the record's
+  # recycle-bin tree: those of an audited model, through no other association.
+  CASCADING = %i[destroy destroy_async delete_all database_cascade].freeze
+
+  def self.cascades?(assoc)
+    %i[has_many has_one].include?(assoc.macro) && !assoc.options[:through] && assoc.name != :audits &&
+      CASCADING.include?(dependent_of(assoc)) && assoc.klass.respond_to?(:audit_config)
+  rescue NameError
+    false
+  end
+
+  # Deleting a record does what its associations declare (dependent:), all
+  # the way down, as Rails would: :destroy and :delete_all children go with
+  # it (audited ones kept with it in the recycle bin), :nullify ones lose
+  # the link, :restrict_with_error / :restrict_with_exception ones refuse the
+  # delete. Without dependent:, the database's foreign key decides: ON
+  # DELETE CASCADE children go with it too (audited, kept, checked: never
+  # lost unrecorded), the others are the database's (SET NULL, RESTRICT).
+  # The audited children are deleted here, in one statement per model,
+  # after checking the user may delete each.
   def audit_destroy
     unless VueScaffold::Audit.data[:disabled]
       @audit_creates = []
       @audit_destroys = {}
       @audit_destroy_records = []
+      @audit_dependents = [] # what goes before the audited rows are deleted: [:destroy, record] / [:delete_all | :nullify, scope, assoc]
+      @audit_restricted = nil
       audit_destroy_helper(self)
+      if @audit_restricted
+        errors.add(:base, @audit_restricted)
+        throw :abort
+      end
       if (refused = audit_destroy_refused)
         errors.add(:base, I18n.t('scaffold.errors.cascade_delete_denied', label: VueScaffold.refusal_label(refused, Thread.current[:current_user]), default: "Deleting it would also delete %{label}, which you may not delete"))
         throw :abort
       end
-      @audit_destroys.each do |k,v|
-        delete_ids = v.delete_if { |id| id == self.id && k == self.class.name }
-        k.constantize.where(id: delete_ids).delete_all if delete_ids.count > 0
+      VueScaffold.trusted_write do # (what the app declared goes with the authorized record, as Rails' own dependents)
+        @audit_dependents.each do |how, target, assoc|
+          case how
+          when :destroy then target.destroy!
+          when :delete_all then target.delete_all
+          when :nullify then target.update_all({ assoc.foreign_key => nil }.merge(assoc.type ? { assoc.type => nil } : {}))
+          end
+        end
+      end
+      @audit_destroys.to_a.reverse_each do |k, v| # (the deepest first: foreign keys that restrict)
+        delete_ids = v.reject { |id| id == self.id && k == self.class.name }
+        k.constantize.unscoped.where(id: delete_ids).delete_all if delete_ids.any?
+      end
+      # the record's own children are gone: Rails' dependent callbacks, next,
+      # find none left
+      self.class.reflect_on_all_associations.each do |assoc|
+        next unless VueScaffold::Auditable.cascades?(assoc)
+        association(assoc.name).target = (assoc.collection? ? [] : nil)
       end
       VueScaffold::Audit.import(@audit_creates, ignore: true, validate: false, timestamps: false)
     end
@@ -171,25 +231,45 @@ module VueScaffold::Auditable
     @audit_destroy_records << record unless record.equal?(self)
     audit = VueScaffold::Audit.generate(event: 'deleted', item_type: record.class.name, item_id: record.id, parent_id: parent_id, object_data: { attributes: record.vs_audit_attributes }, persisted: false)
     @audit_creates << audit
+    return if @audit_delete_all_level # (deleted without callbacks, as Rails' delete_all: its own dependents aren't run)
     record.class.reflect_on_all_associations.each do |assoc|
-      next unless ['ActiveRecord::Reflection::HasOneReflection', 'ActiveRecord::Reflection::HasManyReflection'].include?(assoc.class.name)
-      next unless assoc.klass.respond_to?(:audit_config)
-      # next if assoc.inverse_of.try(:options).try(:[], :optional)
-      relation = record.send(assoc.name)
-      next if relation.nil? || assoc.options.key?(:through) || assoc.scope || assoc.name == :audits
-      if relation.class.name == 'ActiveRecord::Associations::CollectionProxy' # has_many
-        relation.each { |r| audit_destroy_helper(r, audit.id) }
-      else # has_one
-        audit_destroy_helper(relation, audit.id)
+      next unless %i[has_many has_one].include?(assoc.macro)
+      next if assoc.options[:through] || assoc.name == :audits # (a :through's dependents are its join model's)
+      dependent = VueScaffold::Auditable.dependent_of(assoc)
+      next if dependent.nil?
+      own = record.equal?(self) # (Rails runs the record's own non-audited dependents itself, next)
+      case dependent
+      when :restrict_with_error, :restrict_with_exception
+        next unless record.association(assoc.name).scope.exists?
+        message = I18n.t("activerecord.errors.messages.restrict_dependent_destroy.#{assoc.macro}", record: record.class.human_attribute_name(assoc.name).downcase)
+        @audit_restricted ||= own ? message : "#{VueScaffold.refusal_label(record, Thread.current[:current_user])}: #{message}"
+      when :nullify
+        @audit_dependents << [ :nullify, record.association(assoc.name).scope, assoc ] unless own
+      when *CASCADING
+        if VueScaffold::Auditable.cascades?(assoc)
+          children = assoc.collection? ? record.public_send(assoc.name).to_a : [ record.public_send(assoc.name) ].compact
+          nested = dependent == :delete_all
+          children.each do |child|
+            @audit_delete_all_level = nested
+            audit_destroy_helper(child, audit.id)
+          ensure
+            @audit_delete_all_level = false
+          end
+        elsif !own && dependent != :database_cascade # (the database's: it deletes them)
+          if dependent == :delete_all then @audit_dependents << [ :delete_all, record.association(assoc.name).scope, assoc ]
+          else (assoc.collection? ? record.public_send(assoc.name).to_a : [ record.public_send(assoc.name) ].compact).each { |child| @audit_dependents << [ :destroy, child ] }
+          end
+        end
       end
     end
   end
 
   # In a request: the first record deleted along with this one that the user
-  # may not delete (its model's own rules; models without rules: site admins
-  # only, as VueScaffold::WriteGuard), or nil.
-  # Deleting a record deletes the audited records below it, so each of them
-  # must be the user's to delete too. Code outside requests is not restricted.
+  # may not delete (its model's own rules), or nil. Deleting a record deletes
+  # the audited records its associations declare (dependent:), so each of
+  # them must be the user's to delete too. Models without record rules
+  # (:private) answer for themselves: what the app declared goes. Code
+  # outside requests is not restricted.
   def audit_destroy_refused
     return unless VueScaffold::RequestContext.active?
     user = Thread.current[:current_user]
@@ -197,8 +277,7 @@ module VueScaffold::Auditable
     # one query per model (constraints: the ids of its records here)
     ids = @audit_destroy_records.group_by(&:class).transform_values { |list| list.map(&:id) }
     @audit_destroy_records.find do |record|
-      next true if VueScaffold.unruled_model?(record.class)
-      next false unless record.respond_to?(:authorized_for?)
+      next false unless record.respond_to?(:authorized_for?) # (no rules of its own, :private: the app's responsibility)
       !record.authorized_for?(user, 'delete', constraints: ids[record.class])
     end
   end

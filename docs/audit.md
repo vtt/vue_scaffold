@@ -31,6 +31,23 @@ Files). Its name keeps it clear of the app's own columns.
   with the children deleted with them, can be **recovered**, or **expunged**
   for good. Recovery checks unique constraints first, so it never fails
   half-way.
+
+Deleting a record does what its associations declare, at every level, as
+Rails would:
+
+| `has_many` / `has_one` | its children when the record is deleted |
+|---|---|
+| `dependent: :destroy`, `:delete_all` | deleted with it, kept with it in the recycle bin (audited models) |
+| `dependent: :nullify` | stay, without the link (recovering the record doesn't link them again) |
+| `dependent: :restrict_with_error`, `:restrict_with_exception` | the delete is refused while there are any |
+| nothing, foreign key `ON DELETE CASCADE` | deleted with it, kept with it in the recycle bin: the database would delete them anyway, so they're never lost unrecorded |
+| nothing, any other foreign key (or none) | the database decides: `SET NULL` clears the link, `RESTRICT` refuses ("in use by"), none leaves them |
+
+A child with two parents goes with whichever parent declares (or cascades)
+it, even when the other still points at it: declare `dependent:` on the
+side that owns it. The gem's own models declare `dependent: :destroy` where
+their records go together (a group's subgroups, memberships and grants, a
+record's notes and the grants on it).
 - the permissions `recycle` (see the bin), `recover` and `expunge`.
 
 Users see the audits of the records they may read, including the history of
@@ -494,10 +511,9 @@ again. Code calling
   an old file could put back a user's admin flag or password. Their own trees
   (a group with its grants, a user with their memberships) are exported and
   imported from their own screens, by site admins only.
-- Models with no rules are in site admins' exports only, also when they'd go
-  along with a record, and only a site admin imports them: a user's import of
-  a site admin's file that holds them is refused ("can only be imported by
-  site admins"). A record's comments (notes) go with it for everyone. The
+- Models without rules of their own (`scaffold :private`) go along with
+  a record like any child, for everyone: their security is the app's to
+  provide (see [authorization](authorization.md)). A record's comments (notes) go with it for everyone. The
   gem's other models (languages,
   translations, menus, ...) follow `serialize` and `deserialize` like your
   own.

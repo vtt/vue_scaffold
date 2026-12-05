@@ -381,12 +381,17 @@ module VueScaffold
       end
 
       # the children Auditable#audit_destroy_helper deletes and records along
-      # with the record: has_many/has_one of audited models, unscoped; through
-      # an association, the children of those
+      # with the record: has_many/has_one of audited models declaring
+      # dependent: :destroy or :delete_all, or whose foreign key cascades;
+      # through an association, those children's own (a :delete_all's
+      # children keep theirs)
       def recycle_counted?(assoc)
         return false unless assoc && %i[has_many has_one].include?(assoc.macro)
-        return recycle_counted?(assoc.through_reflection) && assoc.source_reflection.klass.respond_to?(:audit_config) if assoc.options[:through]
-        !assoc.scope && assoc.klass.respond_to?(:audit_config)
+        if assoc.options[:through]
+          through = assoc.through_reflection
+          return recycle_counted?(through) && VueScaffold::Auditable.dependent_of(through) != :delete_all && VueScaffold::Auditable.cascades?(assoc.source_reflection)
+        end
+        VueScaffold::Auditable.cascades?(assoc)
       rescue NameError
         false
       end

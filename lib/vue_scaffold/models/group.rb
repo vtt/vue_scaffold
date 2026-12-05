@@ -23,11 +23,11 @@ module VueScaffold::Models::Group
 
     belongs_to :parent, class_name: 'VueScaffold::Group', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'VueScaffold::Group', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Group', foreign_key: 'parent_id', inverse_of: :parent, dependent: :destroy
 
-    has_many :memberships, inverse_of: :group
+    has_many :memberships, inverse_of: :group, dependent: :destroy
 
-    has_many :permissions, inverse_of: :group
+    has_many :permissions, inverse_of: :group, dependent: :destroy
 
     has_many :users, through: :memberships, inverse_of: :groups
 

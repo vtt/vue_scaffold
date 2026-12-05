@@ -549,6 +549,5 @@ hi:
     success: आयात पूरा हुआ
     unauthorized: अनुमति नहीं है (अनुमति deserialize)
     association_refused: "%{name} को इस रिकॉर्ड के साथ आयात नहीं किया जा सकता (प्लेटफ़ॉर्म के उपयोगकर्ता, समूह, सदस्यताएँ और अनुमतियाँ, ऑडिट और सत्र कभी नहीं)"
-    child_model_refused: "%{name} केवल साइट व्यवस्थापक आयात कर सकते हैं"
     unknown_association: "%{name} यहाँ ज्ञात नहीं है"
     version_mismatch: निर्यात प्रारूप संस्करण %{version} समर्थित नहीं है

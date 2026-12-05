@@ -1,7 +1,7 @@
 module VueScaffold::Authorizable
   extend ActiveSupport::Concern
   included do
-    has_many(:permissions, as: :item, class_name: 'VueScaffold::Permission', inverse_of: :item) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
+    has_many(:permissions, as: :item, class_name: 'VueScaffold::Permission', inverse_of: :item, dependent: :destroy) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
   end
 
   ### Class methods ###

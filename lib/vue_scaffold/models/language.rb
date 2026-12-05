@@ -11,7 +11,7 @@ module VueScaffold::Models::Language
   included do
     scaffold :private, :auditing, :commenting
 
-    has_many :translations, primary_key: :code, foreign_key: :code, inverse_of: :language
+    has_many :translations, primary_key: :code, foreign_key: :code, inverse_of: :language, dependent: :destroy
 
     validates :code, presence: true, uniqueness: true
 

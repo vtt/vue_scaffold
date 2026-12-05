@@ -159,9 +159,11 @@ Things to keep in mind:
 Models open to visitors next to closed ones, or models with different
 rules: neither side reaches past the other's rules.
 
-- Deleting a record also deletes the audited records below it, so each of
-  them must be the user's to delete (those of a model with no rules: site
-  admins only). Otherwise the delete is refused ("Deleting it would also
+- Deleting a record also deletes the audited records its associations take
+  with it (`dependent:`, or a foreign key that cascades: see
+  [the recycle bin](audit.md#audit-trail-and-recycle-bin)), so each of them
+  must be the user's to delete (by their model's rules; a model without
+  record rules, `:private`, answers for itself). Otherwise the delete is refused ("Deleting it would also
   delete ..."), naming the record only to whoever may read it (otherwise its
   model: "a Note"). The same goes for recovering from the recycle bin. This
   applies to every model.

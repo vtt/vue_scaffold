@@ -12,7 +12,7 @@ module VueScaffold::Models::Menu
 
     belongs_to :parent, class_name: 'VueScaffold::Menu', required: false, inverse_of: :children
 
-    has_many :children, class_name: 'VueScaffold::Menu', foreign_key: 'parent_id', inverse_of: :parent
+    has_many :children, class_name: 'VueScaffold::Menu', foreign_key: 'parent_id', inverse_of: :parent, dependent: :destroy
 
     validates :name, presence: true, uniqueness: true
     # a link opens the app's pages or a web address, never a script (javascript:, data:)

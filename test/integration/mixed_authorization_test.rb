@@ -50,7 +50,7 @@ class MixedAuthorizationTest < ScaffoldTestCase
       belongs_to :open_parent, optional: true, inverse_of: :secret_children
       def to_label = secret
     end)
-    OpenParent.has_many :secret_children, inverse_of: :open_parent
+    OpenParent.has_many :secret_children, inverse_of: :open_parent, dependent: :destroy
     Object.const_set(:OpenTag, Class.new(ApplicationRecord) do
       self.table_name = 'public.open_tags'
       scaffold # (opened to visitors: open_to_visitors)
@@ -246,7 +246,7 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
       def authorized_for?(user, permission = 'read', options = {}) = self.class.authorized_query(user, permission).exists?(id: id)
       def self.recycle_scope(user, audits, permission = 'recycle') = user.is_a?(VueScaffold::User) && user.admin? ? audits : audits.none
     end)
-    PublicParent.has_many :private_children, inverse_of: :public_parent
+    PublicParent.has_many :private_children, inverse_of: :public_parent, dependent: :destroy
   end
 
   def visit(verb, request_path, params = {})
@@ -389,7 +389,7 @@ class PrivateParentPublicChildTest < ScaffoldTestCase
           search: { columns: [ :text ], optional_columns: [ :private_parent ], text: [ :text, :private_parent ] } }
       end
     end)
-    PrivateParent.has_many :public_children, inverse_of: :private_parent
+    PrivateParent.has_many :public_children, inverse_of: :private_parent, dependent: :destroy
   end
 
   def visit(verb, request_path, params = {})

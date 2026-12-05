@@ -86,16 +86,6 @@ module VueScaffold::Serialization
   # the columns an export writes for a model
   def exported_columns(model) = model.column_names - skip_columns(model)
 
-  # Below an exported record its whole tree goes, without checking grants
-  # on each child, notes included (they are the record's notes, nothing the
-  # platform's security rests on); but the platform's other records (users,
-  # groups, memberships, ...: VueScaffold::NON_PERMISSIBLES) and models with
-  # no rules only in a site admin's export, and a site admin's import.
-  def child_model_allowed?(model, user)
-    return true if admin?(user) || model.name == 'VueScaffold::Comment'
-    !VueScaffold::NON_PERMISSIBLES.include?(model.name) && !VueScaffold.unruled_model?(model)
-  end
-
   # Associations whose records are exported with a record.
   def child_associations(model)
     skipped = Array(model.try(:serialization_skip_associations)).map(&:to_s)
@@ -325,7 +315,15 @@ module VueScaffold::Serialization
       VueScaffold.denied_query?(query) ? scope.none : scope.merge(query)
     end
 
-    def child_model_allowed?(model) = VueScaffold::Serialization.child_model_allowed?(model, @user)
+    # Below an exported record its whole tree goes, without checking grants
+    # on each child: notes, and models without rules of their own (:private:
+    # the app's responsibility). The platform's records never go below an
+    # app's (child_associations); below the platform's own (users, groups:
+    # site admins' exports only), the platform's other records as well.
+    def child_model_allowed?(model)
+      return true if VueScaffold::Serialization.admin?(@user) || model.name == 'VueScaffold::Comment'
+      !VueScaffold::NON_PERMISSIBLES.include?(model.name)
+    end
 
     # a belongs_to value: the target's model, id and unique key (each target
     # read once, for the last 10,000 named: a project's tasks name it once)
@@ -530,9 +528,6 @@ module VueScaffold::Serialization
         # only what an export takes along (never the platform's records below
         # an app's, nor audits, sessions or a record's grants), whatever the file
         error(assoc.klass, entry, I18n.t('serialization.association_refused', name: parent['association'])) unless VueScaffold::Serialization.child_associations(parent_model).any? { |a| a.name == assoc.name }
-        # and what only a site admin's export takes along (models without
-        # rules, the platform's other records): a site admin's to import too
-        error(assoc.klass, entry, I18n.t('serialization.child_model_refused', name: VueScaffold.human_model_name(assoc.klass, count: 2))) unless VueScaffold::Serialization.child_model_allowed?(assoc.klass, @user)
         model = entry_model(entry, assoc.klass)
         link = { assoc.foreign_key.to_s => parent_key(parent_model, parent['id'], assoc.active_record_primary_key) }
         link[assoc.type.to_s] = parent_model.polymorphic_name if assoc.type

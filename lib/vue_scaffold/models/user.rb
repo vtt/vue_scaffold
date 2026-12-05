@@ -20,9 +20,9 @@ module VueScaffold::Models::User
 
     has_many :my_audits, class_name: 'VueScaffold::Audit', inverse_of: :user
 
-    has_many :comments, inverse_of: :user
+    has_many :comments, inverse_of: :user, dependent: :destroy
 
-    has_many :memberships, inverse_of: :user
+    has_many :memberships, inverse_of: :user, dependent: :destroy
 
     has_many :groups, through: :memberships, inverse_of: :users
 

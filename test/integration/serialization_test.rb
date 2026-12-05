@@ -625,4 +625,21 @@ class SerializationTest < ScaffoldTestCase
     assert_equal 'is-success', body.dig('_message_', 'css_class')                 # (a miss would refuse, naming the key)
     assert_equal probe, gadget.reload.settings
   end
+
+  test "children of a model without rules (:private) travel with the record for everyone, both ways: the app's to secure" do
+    original = VueScaffold.method(:unruled_model?)
+    VueScaffold.define_singleton_method(:unruled_model?) { |model| model == Task || original.call(model) } # (tasks, here: no rules)
+    project = data[:project]
+    %w[serialize deserialize].each { |name| data[:group].permissions.create!(name: name, item: project, permissible_self: true, permissible_descendants: true) }
+    bump(data.member)
+    sign_in(data.member)
+    get "/en/projects/#{project.id}/serialize"
+    file = response.body
+    assert unseal(file)['records'].first.dig('_children_', 'tasks').any?
+    VueScaffold::Audit.disable { Task.where(id: data[:task].id).update_all(name: 'changed since') }
+    assert_equal 'is-success', import_file('/en/projects/deserialize_overwrite', file).dig('_message_', 'css_class')
+    assert_equal 'Launch', data[:task].reload.name
+  ensure
+    VueScaffold.define_singleton_method(:unruled_model?, original)
+  end
 end
