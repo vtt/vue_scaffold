@@ -52,6 +52,17 @@ class WriteGuardTest < ScaffoldTestCase
     assert_nil kiosk.reload.tokens['api']
   end
 
+  test "a batch authorizes each row before anything else: a row the user can't see never names itself" do
+    sign_in(data.member)
+    row = { id: data[:other_task].id, lock_version: data[:other_task].lock_version + 7, label: 'a guess' } # another team's task, a wrong version
+    [ scaffold(:put, '/en/tasks/0', { _batch_: [ row ], priority: 3 }), scaffold(:delete, '/en/tasks/0', { _batch_: [ row ] }) ].each do |result|
+      text = result.body.dig('_message_', 'text').to_s
+      assert_includes text, 'a guess'                                     # the label sent back, "not found"
+      assert_not_includes text, 'Orbit'                                    # (before: "Skipping 'Orbit': STALE RECORD")
+    end
+    assert_equal [ 'Orbit', nil ], data[:other_task].reload.values_at(:name, :priority)
+  end
+
   test 'a batch skips each row whose write is refused, and saves the others' do
     dock = Task.create!(project: data[:project], name: 'Dock')
     # saving Launch also changes another team's task (code around the save,

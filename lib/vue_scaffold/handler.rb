@@ -520,14 +520,18 @@ module VueScaffold
         errors = []
         count = 0
         params['_batch_'].each do |hash|
+          # authorization first, on the row as stored, then anything else: a
+          # row the user can't read is "not found" (named by the label sent,
+          # never its own), one they can't change "not allowed"
           record = @model.find_by(id: hash['id'])
-          record.try(:assign_attributes, batch_update_data)
-          if record.nil?
+          if record.nil? || !batch_readable?(record)
             errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.not_found'))
-          elsif record.try(:lock_version) != hash['lock_version']
-            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif (record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
+          elsif record.try(:lock_version) != hash['lock_version']
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
+          elsif (record.assign_attributes(batch_update_data) || true) && ((record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update')) || unreadable_parent?(record)) # (and as it will be)
+            errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.unauthorized'))
           elsif safe_save(record)
             count = count + 1
           elsif @write_refused # a row the user may not write: skipped, the others go on
@@ -565,13 +569,14 @@ module VueScaffold
         errors = []
         count = 0
         params['_batch_'].each do |hash|
+          # authorization first (as for a batch update), then the version
           record = @model.find_by(id: hash['id'])
-          if record.nil?
+          if record.nil? || !batch_readable?(record)
             errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.not_found'))
-          elsif record.try(:lock_version) != hash['lock_version']
-            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'delete')
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.unauthorized'))
+          elsif record.try(:lock_version) != hash['lock_version']
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif safe_destroy(record)
             count = count + 1
           elsif @write_refused
@@ -589,6 +594,13 @@ module VueScaffold
       else
         halt(:not_found)
       end
+    end
+
+    # a batch row the user may read (else it is answered as not found)
+    def batch_readable?(record)
+      return true if VueScaffold.admin_user?(@user) || VueScaffold.public_model?(record.class)
+      return false if VueScaffold.unruled_model?(record.class)
+      !record.respond_to?(:authorized_for?) || record.authorized_for?(@user, 'read')
     end
 
     def filter_list_config

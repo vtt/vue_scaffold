@@ -246,6 +246,20 @@ class SerializationTest < ScaffoldTestCase
     assert_equal 2501, Task.where(project_id: project.id).count
   end
 
+  test "plain import checks an existing root before skipping it: no tree lands under a record the user may not deserialize" do
+    grant('deserialize')                                                    # on Apollo (the member's), not Gemini
+    sign_in(data.admin)
+    document = export("/en/projects/#{data[:other_project].id}/serialize") # Gemini, with its task Orbit
+    VueScaffold::Audit.disable { Task.where(id: data[:other_task].id).delete_all }
+    as(data.member)
+    body = import('/en/projects/deserialize', document)                    # overwrite off: Gemini exists (same id)
+    assert_match(/not allowed/, body.dig('_message_', 'text'))
+    assert_not Task.exists?(data[:other_task].id)                           # (before: skipped unchecked, Orbit created under Gemini)
+    document['records'].first['id'] = SecureRandom.uuid                     # only the name matches (unique): the same
+    assert_match(/not allowed/, import('/en/projects/deserialize', document).dig('_message_', 'text'))
+    assert_not Task.exists?(data[:other_task].id)
+  end
+
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do
     previous = VueScaffold.config.import_queue_adapter
     VueScaffold.config.import_queue_adapter = :async

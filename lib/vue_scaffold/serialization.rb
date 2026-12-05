@@ -510,13 +510,14 @@ module VueScaffold::Serialization
       attributes = VueScaffold::Attachments.restore_attributes(model, entry.except(*ENTRY_KEYS))
       file_id = attributes[model.primary_key]
       record = existing(model, attributes)
+      # authorization first, whatever happens next (skipped, updated or
+      # created): a root that exists must be one the user may deserialize,
+      # since its tree lands under it either way
+      return error(model, attributes, I18n.t('serialization.unauthorized')) if root && record && !allowed?(record)
       if record && !@overwrite
         @counts[model.name][:skipped] += 1
       else
         new_record = record.nil?
-        if root && record && !allowed?(record)
-          return error(model, attributes, I18n.t('serialization.unauthorized'))
-        end
         record ||= model.new
         attributes.each do |column, value|
           next unless model.columns_hash.key?(column)
