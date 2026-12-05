@@ -19,7 +19,8 @@
 # Options for every widget: area (:left, :main or :right; :side means :left;
 # the side panels appear only when they hold a widget), order, refresh (seconds),
 # admin: true (admins only), if: ->(user) { ... } (who sees it). A block
-# receives the user and returns the widget's data; it runs only for users
+# receives the user (nil for a visitor, when the Anonymous group holds the
+# dashboard permission) and returns the widget's data; it runs only for users
 # who see the widget, and a failing block shows an error in its widget only.
 # A scaffold widget is shown to users who may list its model.
 class VueScaffold::Dashboard

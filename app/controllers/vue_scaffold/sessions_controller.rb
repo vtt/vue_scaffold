@@ -45,7 +45,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     respond_to do |format|
       format.html do
         if params.key?('stat')
-          return (head :no_content) unless current_user&.site_permission?('dashboard')
+          return (head :no_content) unless VueScaffold.principal(current_user).try(:site_permission?, 'dashboard')
           render html: VueScaffold.config.status_report&.call(self, :html).to_s.html_safe
         else
           render html: '', layout: VueScaffold.config.layout

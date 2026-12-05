@@ -452,7 +452,12 @@ The boot sync is skipped in rake tasks and tests; seeds should call
 
 The gem's root, its mount path (`/admin` by default), shows widgets you
 declare in the initializer, to users holding the site-wide `dashboard`
-permission (site admins always; see [Your own permissions](authorization.md#your-own-permissions)):
+permission (site admins always; see [Your own permissions](authorization.md#your-own-permissions)).
+Granted to the [Anonymous group](authorization.md#visitors-the-anonymous-group),
+it shows to visitors too: blocks and `if:` lambdas then receive `nil` for the
+user, so write them for that (`user&.login`), or keep a widget from visitors
+with `if: ->(user) { user }` or `admin: true`. The status report follows the
+same permission.
 
 ```ruby
 VueScaffold.configure do |config|

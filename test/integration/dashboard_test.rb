@@ -12,7 +12,7 @@ class DashboardTest < ScaffoldTestCase
       d.text('Broken', area: :main) { raise 'no such file' }
       d.scaffold 'Recent activity', model: 'VueScaffold::Audit', area: :main
       d.scaffold 'Settings', model: 'VueScaffold::Configuration', area: :main
-      d.html('Members only', if: ->(user) { user.login == 'member' }) { '<b>hi</b>' }
+      d.html('Members only', if: ->(user) { user&.login == 'member' }) { '<b>hi</b>' }
     end
   end
 
@@ -57,4 +57,16 @@ class DashboardTest < ScaffoldTestCase
     assert_equal 'version', result['widget']
     assert_equal [ 'version' ], result['widgets'].map { |w| w['id'] }
   end
+
+  test "visitors: nothing without the Anonymous group's dashboard permission; with it, what is meant for them" do
+    VueScaffold::Group.ensure_anonymous!
+    assert_empty visit(:get, '/en').body['_dashboard_']['widgets']
+    assert_equal 403, visit(:get, '/en', { stat: '1' }).status
+    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'dashboard', enabled: true)
+    list = visit(:get, '/en').body['_dashboard_']['widgets']
+    assert_equal %w[broken recent_activity sizes], list.map { |w| w['id'] }   # no admin widget, no settings list, no member-only one (audits: those of what they may read)
+    assert_match(/NoMethodError/, list.last['error'])                       # (a block that assumes a user: its widget shows the error)
+    assert_empty @calls
+  end
+
 end

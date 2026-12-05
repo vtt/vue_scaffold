@@ -156,7 +156,7 @@ module VueScaffold::Models::Session
     # status report with ?stat (config.status_report).
     def action_root
       # the dashboard permission (site-wide): without it, no widgets and no status report
-      allowed = @user.respond_to?(:site_permission?) && @user.site_permission?('dashboard')
+      allowed = !!VueScaffold.principal(@user).try(:site_permission?, 'dashboard') # (visitors: when granted to the Anonymous group)
       return halt(:forbidden) if params.key?('stat') && !allowed
       return respond(@json.merge('stats' => VueScaffold.config.status_report&.call(self, :text))) if params.key?('stat')
       return respond(@json.merge('_dashboard_' => { 'widgets' => [] })) unless allowed
