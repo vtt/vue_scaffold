@@ -3,6 +3,7 @@
 ---
 ko:
   attributes:
+    access: "접근"
     audits: 감사 기록
     children: 하위 항목
     code: 코드
@@ -24,7 +25,6 @@ ko:
     order: 순서
     parent: 상위 항목
     permissions: 권한
-    public: 공개
     role: 역할
     text: 텍스트
     title: 제목
@@ -198,8 +198,14 @@ ko:
       built_in: "은(는) 애플리케이션 자체 설정입니다. 값은 바꿀 수 있지만 삭제하거나 이름을 바꿀 수는 없습니다"
       invalid_value: 올바른 %{category} 값이 아닙니다
   menu:
+    access:
+      everyone: "모두(방문자 포함)"
+      granted: "권한 받은 그룹만"
+      signed_in: "로그인한 사용자"
     clear_cache: 캐시 지우기
     descriptions:
+      access: "볼 수 있는 사람: 권한 받은 그룹만(권한이 없으면 사이트 관리자), 로그인한 사용자, 또는 방문자를 포함한 모두. 모델 항목에서는 무시되며 모델이 허용하는 대로 표시됩니다. 항목에 준 권한은 더해지고 역할은 범위를 좁힙니다"
+      help_access: "페이지를 볼 수 있는 사람: 권한 받은 그룹만(권한이 없으면 사이트 관리자), 로그인한 사용자, 또는 방문자를 포함한 모두(도움말 권한 필요). 페이지에 준 권한은 더해지고 역할은 범위를 좁힙니다"
       link: 모델(Project), 모델 작업(VueScaffold::Configuration#clear_cache), vue_scaffold_root_path(대시보드) 또는 URL
     display:
       external: 외부

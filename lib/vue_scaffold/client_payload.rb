@@ -45,7 +45,7 @@ module VueScaffold::ClientPayload
           items: [ theme_menu, language_menu, { label: (user == current_user ? I18n.t('security.actions.logout') : "#{I18n.t('security.actions.switch')}: #{current_user.try(:name)}"), enabled: true, display: 0, nohistory: true, url: Rails.application.routes.url_helpers.send('session_path', { locale: I18n.locale, id: 0 }), method: 'DELETE', icon: 'fa-sign-out-alt' } ].compact }
       end
       { cache_key: navbar_key, start: VueScaffold::Menu.generate(user, VueScaffold::Menu.unscoped.where(enabled: true).to_a)[0] + [ profile_menu ],
-        help: !!user.try(:site_permission?, 'help') } # the Help button: the help permission
+        help: !!VueScaffold.principal(user).try(:site_permission?, 'help') } # the Help button: the help permission
     end unless navbar_key == navbar_cache_key
     # the theme the page shows (not cached: it follows the user's choice and the site setting)
     json['_navbar_'] = json['_navbar_'].merge(theme: { user: VueScaffold.user_theme(current_user, session), site: VueScaffold.site_theme }) if json['_navbar_']

@@ -355,8 +355,8 @@ a site admin edits a site admin.
 > access of the users in their groups. The Role field in the membership and
 > Add user forms says so (`security.texts.role_scope`, translatable).
 
-Menus and help pages can require a role: they show to users whose highest
-role in an active group is at least that role (site admins see everything).
+Menus and help pages can require a role; see
+[Who sees menus and help pages](#who-sees-menus-and-help-pages).
 
 Two further rules:
 
@@ -439,6 +439,51 @@ with `VueScaffold::ApiAuthentication`, as the token's user. A refused write
 answers 403. An action that makes several writes wraps them in a
 transaction (`ActiveRecord::Base.transaction do ... end`), so a refused one
 undoes the others; the scaffold's own actions do this already.
+
+### Who sees menus and help pages
+
+Menu entries and help pages are a convenience, never a guard: hiding an
+entry protects nothing, and every screen and action checks its own
+authorization (a custom action can require its own
+[permission](#your-own-permissions)). Site admins see everything.
+
+- **An entry that opens a model** (its list, or one of its actions) shows to
+  whoever the model allows (`list_authorized_for?`, or the action's own
+  rule). A parent entry shows, without a link, when one of its children
+  does.
+- **Any other entry** (the dashboard, a path, a web address) and **every help
+  page** show by their `access` level:
+
+  | `access` | Who |
+  | --- | --- |
+  | `0` granted (the default) | the groups granted `read` on the entry; with no grants, site admins only |
+  | `1` signed in | every signed-in user |
+  | `2` everyone | visitors as well |
+
+  An entry that opens a model ignores `access`: the model decides.
+- **Grants on the entry add to that**, for every kind of entry: a group
+  granted `read` on a menu entry or help page (or on a parent entry, with
+  `permissible_descendants`) sees it, even an entry for a model they can't
+  list (the screen still refuses them). The Anonymous group's grants show
+  entries to visitors and everyone.
+- **`role` narrows it**: the user's membership role must be at least that
+  role in a group that gives them the read: the model's grants for an entry
+  that opens a model, the grants on the entry otherwise. Being a manager of
+  some other group doesn't count, and the Anonymous group's grants carry no
+  role. At `access` 1 or 2, the user's highest role in any active group
+  counts. Visitors have no role, so an entry with a role never shows to
+  them. (The gem's users, groups, memberships, permissions and sessions have
+  rules of their own; for their entries, the highest role anywhere counts.)
+- Help pages also need the site-wide `help` permission (the Help button); for
+  visitors, granted to the Anonymous group.
+
+```ruby
+VueScaffold::Menu.create!(name: 'news', label: 'News', link: '/news', access: VueScaffold::Visibility::EVERYONE)
+VueScaffold::Menu.create!(name: 'reports', label: 'Reports', link: '/reports',
+                          access: VueScaffold::Visibility::SIGNED_IN, role: VueScaffold::Membership::MANAGER)
+# Download YAML file: managers of a group whose grants allow the download
+VueScaffold::Menu.find_by(name: 'maintenance.i18n.translations.download').update!(role: VueScaffold::Membership::MANAGER)
+```
 
 ### Simulating a user
 

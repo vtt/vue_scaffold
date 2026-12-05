@@ -3,6 +3,7 @@
 ---
 fr:
   attributes:
+    access: "Accès"
     audits: Journal des modifications
     children: Éléments enfants
     code: Code
@@ -24,7 +25,6 @@ fr:
     order: Ordre
     parent: Parent
     permissions: Autorisations
-    public: Public
     role: Rôle
     text: Texte
     title: Titre
@@ -198,8 +198,14 @@ fr:
       built_in: "est un paramètre propre à l'application : il peut être modifié, mais ni supprimé ni renommé"
       invalid_value: n'est pas une valeur %{category} valide
   menu:
+    access:
+      everyone: "Tout le monde (visiteurs compris)"
+      granted: "Groupes autorisés uniquement"
+      signed_in: "Utilisateurs connectés"
     clear_cache: Vider le cache
     descriptions:
+      access: "Qui la voit : les groupes autorisés uniquement (sans autorisation : les administrateurs du site), les utilisateurs connectés, ou tout le monde, visiteurs compris. L'entrée d'un modèle l'ignore : elle s'affiche comme le modèle le permet. Les autorisations sur l'entrée s'y ajoutent ; le rôle la restreint"
+      help_access: "Qui voit la page : les groupes autorisés uniquement (sans autorisation : les administrateurs du site), les utilisateurs connectés, ou tout le monde, visiteurs compris (avec l'autorisation d'aide). Les autorisations sur la page s'y ajoutent ; le rôle la restreint"
       link: Un modèle (Project), une action de modèle (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (le tableau de bord) ou une URL
     display:
       external: Externe

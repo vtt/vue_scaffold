@@ -3,6 +3,7 @@
 ---
 zh-CN:
   attributes:
+    access: "访问"
     audits: 变更日志
     children: 子项
     code: 代码
@@ -24,7 +25,6 @@ zh-CN:
     order: 顺序
     parent: 上级
     permissions: 权限
-    public: 公开
     role: 角色
     text: 文本
     title: 标题
@@ -198,8 +198,14 @@ zh-CN:
       built_in: "是应用程序自身的设置：可以修改，但不能删除或重命名"
       invalid_value: 不是有效的%{category}值
   menu:
+    access:
+      everyone: "所有人（包括访客）"
+      granted: "仅授权的组"
+      signed_in: "已登录用户"
     clear_cache: 清除缓存
     descriptions:
+      access: "谁能看到：仅授权的组（没有授权时为站点管理员）、已登录用户，或包括访客在内的所有人。模型的菜单项忽略此项：按模型的权限显示。对菜单项的授权会叠加；角色会进一步限制"
+      help_access: "谁能看到此页：仅授权的组（没有授权时为站点管理员）、已登录用户，或包括访客在内的所有人（需要帮助权限）。对页面的授权会叠加；角色会进一步限制"
       link: 模型（Project）、模型操作（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（仪表板）或 URL
     display:
       external: 外部

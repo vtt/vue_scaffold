@@ -11,6 +11,7 @@
             "icon",
             "children",
             "order",
+            "access",
             "role",
             "audits",
             "updated_by",
@@ -19,6 +20,25 @@
           "permissions": false
         },
         "columns": {
+          "access": {
+            "css_class": "vs-center",
+            "options": {
+              "select": {
+                "0": "Granted groups only",
+                "1": "Signed-in users",
+                "2": "Everyone (visitors too)"
+              },
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "search_ui": "select",
+            "description": "Who sees the page: granted groups only (site admins when none), signed-in users, or everyone, visitors too (with the help permission). Grants on the page add to it; Role narrows it",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Access",
+            "ui": "select"
+          },
           "role": {
             "css_class": "vs-center",
             "options": {
@@ -138,6 +158,7 @@
             "title",
             "icon",
             "order",
+            "access",
             "role",
             "updated_at"
           ],

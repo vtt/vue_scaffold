@@ -9,7 +9,8 @@
 # menu's name, declared by a model or created by hand), an optional `action`
 # (a collection action: link "Translation#download"; default the model's
 # list) and Menu attributes (label, i18n, icon, order, display, history,
-# role, link_confirm, link_method, enabled; visitors see a menu the Anonymous group may read).
+# role, link_confirm, link_method, enabled). A declared menu opens a model: it
+# shows as the model allows (VueScaffold::Visibility).
 #
 # At boot (sync!), for every declared menu:
 # - missing from the table (never created, or deleted): created as declared

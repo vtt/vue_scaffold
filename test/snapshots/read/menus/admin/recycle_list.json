@@ -13,6 +13,7 @@
             "label",
             "icon",
             "display",
+            "access",
             "role",
             "history",
             "permissions",
@@ -24,6 +25,25 @@
           ]
         },
         "columns": {
+          "access": {
+            "css_class": "vs-center",
+            "options": {
+              "select": {
+                "0": "Granted groups only",
+                "1": "Signed-in users",
+                "2": "Everyone (visitors too)"
+              },
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "search_ui": "select",
+            "description": "Who sees it: granted groups only (site admins when none), signed-in users, or everyone, visitors too. A model's entry ignores it: it shows as the model allows. Grants on the entry add to it; Role narrows it",
+            "array": false,
+            "required": true,
+            "sortable": true,
+            "label": "Access",
+            "ui": "select"
+          },
           "children": {
             "show_nested_column": true,
             "label": "Children",
@@ -215,6 +235,7 @@
             "label",
             "icon",
             "display",
+            "access",
             "role",
             "history",
             "updated_at",

@@ -3,6 +3,7 @@
 ---
 ja:
   attributes:
+    access: "アクセス"
     audits: 変更履歴
     children: 子項目
     code: コード
@@ -24,7 +25,6 @@ ja:
     order: 順序
     parent: 親
     permissions: 権限
-    public: 公開
     role: ロール
     text: テキスト
     title: タイトル
@@ -198,8 +198,14 @@ ja:
       built_in: "はアプリケーション自体の設定です。値は変更できますが、削除や名前の変更はできません"
       invalid_value: は有効な%{category}の値ではありません
   menu:
+    access:
+      everyone: "全員（訪問者を含む）"
+      granted: "許可されたグループのみ"
+      signed_in: "サインイン済みユーザー"
     clear_cache: キャッシュをクリア
     descriptions:
+      access: "表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員。モデルの項目では無視され、モデルの許可どおりに表示されます。項目への許可は追加され、ロールで絞り込まれます"
+      help_access: "ページが表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員（ヘルプの許可が必要）。ページへの許可は追加され、ロールで絞り込まれます"
       link: モデル（Project）、モデルのアクション（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（ダッシュボード）、または URL
     display:
       external: 外部

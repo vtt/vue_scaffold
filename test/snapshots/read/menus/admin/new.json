@@ -264,6 +264,27 @@
         },
         {
           "batched": null,
+          "column": "access",
+          "label": "Access",
+          "value": 0,
+          "ui": "select",
+          "options": {
+            "select": {
+              "0": "Granted groups only",
+              "1": "Signed-in users",
+              "2": "Everyone (visitors too)"
+            },
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Who sees it: granted groups only (site admins when none), signed-in users, or everyone, visitors too. A model's entry ignores it: it shows as the model allows. Grants on the entry add to it; Role narrows it",
+            "required": true,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
           "column": "role",
           "label": "Role",
           "value": null,

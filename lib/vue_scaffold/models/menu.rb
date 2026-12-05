@@ -62,18 +62,19 @@ module VueScaffold::Models::Menu
       {
         menu: { name: 'maintenance.system.menus', parent: 'maintenance.system', i18n: 'activerecord.models.menu,2', label: 'Menus', icon: 'fa-map-signs', order: 300 },
         create: {
-          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history ]
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :access, :role, :enabled, :history ]
         },
         update: {
-          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history ]
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :access, :role, :enabled, :history ]
         },
         list: {
-          columns: [ :name, :order, :enabled, :children, :label, :icon, :display, :role, :history ]
+          columns: [ :name, :order, :enabled, :children, :label, :icon, :display, :access, :role, :history ]
         },
         show: {
-          columns: [ :id, :parent, :name, :order, :enabled, :children, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :history ]
+          columns: [ :id, :parent, :name, :order, :enabled, :children, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :access, :role, :history ]
         },
         columns: {
+          access: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Visibility::LEVELS }, search_ui: :select, description: :'menu.descriptions.access' },
           children: { show_nested_column: true },
           display: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Menu::DISPLAYS }, search_ui: :select },
           icon: { css_class: 'vs-tight' },
@@ -86,6 +87,8 @@ module VueScaffold::Models::Menu
       }
     end
   end
+
+  ACCESS = VueScaffold::Visibility::LEVELS
 
   DISPLAYS = { 0 => :'menu.display.internal', 2 => :'menu.display.external' } # 1 was a popup, never built
 
@@ -115,17 +118,24 @@ module VueScaffold::Models::Menu
     [ model, action.presence ] if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
   end
 
-  # A model's screen or action: as its authorization allows (list, or the
-  # action's own rule); a literal URL: by role and the menu's own read rule
-  # (visitors: when the Anonymous group may read it).
+  # Whether the entry shows (VueScaffold::Visibility; a convenience, never a
+  # guard). A model's screen or action: as the model allows it (list, or the
+  # action's own rule), or by grants on the entry; its access level plays no
+  # part. Another link: by its access level, or by grants on the entry.
+  # A role counts among the groups that give the read.
   def accessible?(user)
+    viewer = VueScaffold::Visibility.viewer(user)
+    return false unless viewer
+    return true if viewer.admin?
+    return true if VueScaffold::Visibility.granted?(viewer, self, role)
     model, action = target
-    if model
-      action = VueScaffold::Model.vs_action(action || 'index')
-      return model.respond_to?("#{action}_authorized_for?", true) && model.send("#{action}_authorized_for?", user)
-    end
-    return false if !user.try(:admin) && user.try(:role).to_i < self.role.to_i
-    self.authorized_for?(user)
+    return VueScaffold::Visibility.open_to?(viewer, access, role) unless model
+    method = "#{VueScaffold::Model.vs_action(action || 'index')}_authorized_for?"
+    return false unless model.respond_to?(method, true)
+    # the platform's models judge users only, by their own rules: the role, anywhere
+    return model.send(method, viewer) && VueScaffold::Visibility.role?(viewer, role) if VueScaffold::NON_PERMISSIBLES.include?(model.name)
+    scoped = VueScaffold::Visibility.narrowed(viewer, role)
+    !scoped.nil? && model.send(method, scoped)
   end
 
   ROOT_LINK = 'vue_scaffold_root_path'.freeze

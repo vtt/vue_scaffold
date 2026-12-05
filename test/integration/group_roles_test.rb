@@ -181,8 +181,8 @@ class GroupUserEditingTest < ScaffoldTestCase
   end
 end
 
-# A user's role for menus and helps: the highest role of their active
-# memberships in active groups.
+# A user's role: the highest role of their active memberships in active
+# groups (for menus and helps open to signed-in users; see menu_access_test.rb).
 class UserRoleTest < ScaffoldTestCase
   test 'the highest active role' do
     user = data.member
@@ -196,10 +196,9 @@ class UserRoleTest < ScaffoldTestCase
   end
 
   test 'menus and helps that need a role show to users with it' do
-    menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: VueScaffold::Membership::MANAGER, enabled: true)
-    VueScaffold::Group.ensure_anonymous!                                    # readable by everyone (the Anonymous group): only the role decides
-    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'read', item: menu, permissible_self: true, enabled: true)
-    help = VueScaffold::Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', role: VueScaffold::Membership::MANAGER)
+    signed_in = VueScaffold::Visibility::SIGNED_IN                          # any signed-in user: only the role decides (anywhere)
+    menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', access: signed_in, role: VueScaffold::Membership::MANAGER, enabled: true)
+    help = VueScaffold::Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', access: signed_in, role: VueScaffold::Membership::MANAGER)
     user = data.member
     grant_site('help')
     assert_not menu.accessible?(user)

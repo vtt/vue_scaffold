@@ -5,6 +5,7 @@
 ---
 en:
   attributes:
+    access: "Access"
     audits: Audits
     children: Children
     code: Code
@@ -26,7 +27,6 @@ en:
     order: Order
     parent: Parent
     permissions: Permissions
-    public: Public
     role: Role
     text: Text
     title: Title
@@ -75,6 +75,7 @@ en:
         item_type: Item type
 vi:
   attributes:
+    access: "Truy cập"
     audits: Nhật ký thay đổi
     children: Mục con
     code: Mã
@@ -96,7 +97,6 @@ vi:
     order: Thứ tự
     parent: Mục cha
     permissions: Quyền
-    public: Công khai
     role: Vai trò
     text: Nội dung
     title: Tiêu đề

@@ -3,6 +3,7 @@
 ---
 es:
   attributes:
+    access: "Acceso"
     audits: Registro de cambios
     children: Elementos hijos
     code: Código
@@ -24,7 +25,6 @@ es:
     order: Orden
     parent: Elemento padre
     permissions: Permisos
-    public: Público
     role: Rol
     text: Texto
     title: Título
@@ -198,8 +198,14 @@ es:
       built_in: "es un ajuste propio de la aplicación: puede cambiarse, pero no eliminarse ni renombrarse"
       invalid_value: no es un valor %{category} válido
   menu:
+    access:
+      everyone: "Todos (también visitantes)"
+      granted: "Solo grupos autorizados"
+      signed_in: "Usuarios con sesión iniciada"
     clear_cache: Vaciar caché
     descriptions:
+      access: "Quién lo ve: solo los grupos autorizados (sin permisos: los administradores del sitio), los usuarios con sesión iniciada o todos, también los visitantes. La entrada de un modelo lo ignora: se muestra según lo permita el modelo. Los permisos sobre la entrada se suman; el rol lo restringe"
+      help_access: "Quién ve la página: solo los grupos autorizados (sin permisos: los administradores del sitio), los usuarios con sesión iniciada o todos, también los visitantes (con el permiso de ayuda). Los permisos sobre la página se suman; el rol lo restringe"
       link: Un modelo (Project), una acción de modelo (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (el panel principal) o una URL
     display:
       external: Externo

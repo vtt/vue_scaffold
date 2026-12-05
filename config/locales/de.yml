@@ -3,6 +3,7 @@
 ---
 de:
   attributes:
+    access: "Zugriff"
     audits: Änderungsprotokoll
     children: Untergeordnete Einträge
     code: Code
@@ -24,7 +25,6 @@ de:
     order: Reihenfolge
     parent: Übergeordnet
     permissions: Berechtigungen
-    public: Öffentlich
     role: Rolle
     text: Text
     title: Titel
@@ -198,8 +198,14 @@ de:
       built_in: "ist eine Einstellung der Anwendung selbst: sie kann geändert, aber nicht gelöscht oder umbenannt werden"
       invalid_value: ist kein gültiger %{category}-Wert
   menu:
+    access:
+      everyone: "Alle (auch Besucher)"
+      granted: "Nur berechtigte Gruppen"
+      signed_in: "Angemeldete Benutzer"
     clear_cache: Cache leeren
     descriptions:
+      access: "Wer den Eintrag sieht: nur berechtigte Gruppen (ohne Berechtigungen: Site-Administratoren), angemeldete Benutzer oder alle, auch Besucher. Ein Eintrag für ein Modell ignoriert dies: Er erscheint, wie das Modell es erlaubt. Berechtigungen am Eintrag kommen hinzu; die Rolle schränkt ein"
+      help_access: "Wer die Seite sieht: nur berechtigte Gruppen (ohne Berechtigungen: Site-Administratoren), angemeldete Benutzer oder alle, auch Besucher (mit der Hilfe-Berechtigung). Berechtigungen an der Seite kommen hinzu; die Rolle schränkt ein"
       link: Ein Modell (Project), eine Modellaktion (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (das Dashboard) oder eine URL
     display:
       external: Extern

@@ -140,6 +140,22 @@
           }
         },
         {
+          "column": "access",
+          "label": "Access",
+          "value": "Granted groups only",
+          "ui": "string",
+          "options": {
+            "select": {
+              "0": "Granted groups only",
+              "1": "Signed-in users",
+              "2": "Everyone (visitors too)"
+            },
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "readonly": true
+          }
+        },
+        {
           "column": "role",
           "label": "Role",
           "value": null,

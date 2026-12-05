@@ -437,10 +437,11 @@ for the dashboard (under the mount path, so a Home entry follows
 `config.mount_path`), or a literal URL such as `'/'` (the app's own pages).
 
 Other attributes: `i18n` (translated label), `display` (0, the default:
-open the screen; 2: open the link in a new browser tab), `history`, `role`,
-`link_confirm`, `link_method`, `enabled`. An entry for a model shows to whoever
-may list it; one with another link, to whoever may read the entry (visitors:
-when the Anonymous group may).
+open the screen; 2: open the link in a new browser tab), `history`, `access`
+(0 granted groups only, 1 signed-in users, 2 everyone; not for a model's
+entry), `role`, `link_confirm`, `link_method`, `enabled`. An entry for a model
+shows to whoever may list it; see
+[Who sees menus and help pages](authorization.md#who-sees-menus-and-help-pages).
 
 The boot sync is skipped in rake tasks and tests; seeds should call
 `VueScaffold::Menus.sync!`. Turn it off with `config.sync_menus = false`.

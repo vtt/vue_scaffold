@@ -23,6 +23,8 @@ module VueScaffold
 
   # Core classes load on first use (after the host app has booted).
   autoload :Model, 'vue_scaffold/model'
+  autoload :RoleScope, 'vue_scaffold/role_scope'
+  autoload :Visibility, 'vue_scaffold/visibility'
   autoload :AuditPartitions, 'vue_scaffold/audit_partitions'
   autoload :Handler, 'vue_scaffold/handler'
   autoload :Columns, 'vue_scaffold/columns'
@@ -143,7 +145,7 @@ module VueScaffold
     def principal(user) = user.nil? ? anonymous : user
 
     # Whether the rules can judge it: a user, or the anonymous identity.
-    def principal?(user) = user.is_a?(VueScaffold::User) || user.is_a?(VueScaffold::Anonymous)
+    def principal?(user) = user.is_a?(VueScaffold::User) || user.is_a?(VueScaffold::Anonymous) || user.is_a?(VueScaffold::RoleScope) # (RoleScope: what a menu shows, never an action)
 
     # Freezes nested Hashes, Arrays and Strings (other objects as they are).
     def deep_freeze(value)

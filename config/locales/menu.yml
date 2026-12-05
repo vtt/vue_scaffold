@@ -16,8 +16,14 @@ en:
         one: Translation
         other: Translations
   menu:
+    access:
+      everyone: "Everyone (visitors too)"
+      granted: "Granted groups only"
+      signed_in: "Signed-in users"
     clear_cache: Clear Cache
     descriptions:
+      access: "Who sees it: granted groups only (site admins when none), signed-in users, or everyone, visitors too. A model's entry ignores it: it shows as the model allows. Grants on the entry add to it; Role narrows it"
+      help_access: "Who sees the page: granted groups only (site admins when none), signed-in users, or everyone, visitors too (with the help permission). Grants on the page add to it; Role narrows it"
       link: A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL
     display:
       external: External
@@ -42,8 +48,14 @@ vi:
         one: Bản dịch
         other: Bản dịch
   menu:
+    access:
+      everyone: "Mọi người (kể cả khách)"
+      granted: "Chỉ nhóm được cấp quyền"
+      signed_in: "Người dùng đã đăng nhập"
     clear_cache: Xóa bộ nhớ đệm
     descriptions:
+      access: "Ai thấy mục này: chỉ nhóm được cấp quyền (quản trị viên trang khi không có), người dùng đã đăng nhập, hoặc mọi người, kể cả khách. Mục mở một mô hình bỏ qua giá trị này: hiển thị theo quyền của mô hình. Quyền cấp trên mục được cộng thêm; Vai trò thu hẹp lại"
+      help_access: "Ai thấy trang: chỉ nhóm được cấp quyền (quản trị viên trang khi không có), người dùng đã đăng nhập, hoặc mọi người, kể cả khách (có quyền trợ giúp). Quyền cấp trên trang được cộng thêm; Vai trò thu hẹp lại"
       link: Một mô hình (Project), một hành động của mô hình (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (trang tổng quan) hoặc một URL
     display:
       external: Bên ngoài

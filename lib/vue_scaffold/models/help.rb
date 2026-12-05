@@ -43,16 +43,17 @@ module VueScaffold::Models::Help
       {
         menu: { name: 'maintenance.system.helps', parent: 'maintenance.system', i18n: 'activerecord.models.help,2', label: 'Helps', icon: 'fa-question-circle', order: 200 },
         create: {
-          columns: [ :parent, :role, :order, :name, :icon, :title, :content ]
+          columns: [ :parent, :access, :role, :order, :name, :icon, :title, :content ]
         },
         list: {
-          columns: [ :name, :title, :icon, :children, :order, :role ],
+          columns: [ :name, :title, :icon, :children, :order, :access, :role ],
           permissions: false
         },
         show: {
-          columns: [ :id, :parent, :name, :title, :icon, :children, :order, :role ]
+          columns: [ :id, :parent, :name, :title, :icon, :children, :order, :access, :role ]
         },
         columns: {
+          access: { css_class: 'vs-center', form_ui: :select, options: { select: VueScaffold::Visibility::LEVELS }, search_ui: :select, description: :'menu.descriptions.help_access' },
           role: {
             css_class: 'vs-center',
             form_ui: :select,
@@ -72,7 +73,7 @@ module VueScaffold::Models::Help
 
     # the help permission (site-wide)
     def fetch_authorized_for?(user, record = nil, options = {})
-      !!user.try(:site_permission?, 'help')
+      !!VueScaffold.principal(user).try(:site_permission?, 'help') # (visitors: when granted to the Anonymous group)
     end
   end
 
@@ -81,9 +82,14 @@ module VueScaffold::Models::Help
   # how a help page is named in lists, selects and messages
   def to_label = title.presence || name
 
+  # Whether the page shows (VueScaffold::Visibility): by its access level,
+  # or by grants on it; a role counts among the groups that give the read.
+  # (Help itself needs the site-wide help permission.)
   def accessible?(user)
-    return true if user.try(:admin?)
-    user.try(:role).to_i >= self.role.to_i
+    viewer = VueScaffold::Visibility.viewer(user)
+    return false unless viewer
+    return true if viewer.admin?
+    VueScaffold::Visibility.open_to?(viewer, access, role) || VueScaffold::Visibility.granted?(viewer, self, role)
   end
 
   def ancestor_ids
@@ -111,7 +117,7 @@ module VueScaffold::Models::Help
         help = VueScaffold::Help.find_by(name: 'home')
         @help[:title] = help&.title.to_s
         @help[:content] = help&.content.to_s
-        @help[:items] = VueScaffold::Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :role))
+        @help[:items] = VueScaffold::Help.generate(@user, helps.select(:id, :parent_id, :icon, :order, :title, :access, :role))
         respond(@help, :ok)
       else
         help = VueScaffold::Help.find_by(id: params['id'])
