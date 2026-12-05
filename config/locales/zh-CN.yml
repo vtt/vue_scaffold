@@ -174,7 +174,7 @@ zh-CN:
       system: 系统
   configuration:
     descriptions:
-      audits_retention_months: "审计记录保留的月数（0：全部保留，默认）。某月最后一天过去这么多个月后，整月记录被删除，其删除记录也从回收站中消失。不能低于应用设定的最小值。"
+      audits_retention_months: "审计记录保留的月数。0 = 无限制：保留全部记录（默认）。否则，某月最后一天过去这么多个月后，整月记录被删除，其删除记录也从回收站中消失。不能低于应用设定的最小值。"
       panel_popout: 嵌套的列表和表单在弹出窗口中打开（true；在手机和平板上全屏显示），或在所在行内展开（false）。已打开的页面会立即应用更改。
       serialization_chunk_limit: "导出文件中单个部分的最大大小，单位 MB（一条记录及其文件必须能放下；默认 128）。导出和导入使用同一上限；导入读取一个部分时会占用其 4-5 倍的内存。"
       serialization_encryption_key: "用于加密导出文件的密钥（所有导出都会加密；为空时自动生成）。导入时需要使用导出该文件时的密钥。"
@@ -196,7 +196,7 @@ zh-CN:
       json: JSON
       string: 字符串
     errors:
-      retention_minimum: "必须为 0（全部保留）或至少 %{minimum} 个月，即应用设定的最小值"
+      retention_minimum: "必须为 0（无限制）或至少 %{minimum} 个月，即应用设定的最小值"
       built_in: "是应用程序自身的设置：可以修改，但不能删除或重命名"
       invalid_value: 不是有效的%{category}值
   menu:

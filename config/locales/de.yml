@@ -174,7 +174,7 @@ de:
       system: System
   configuration:
     descriptions:
-      audits_retention_months: "Monate, die das Audit-Protokoll aufbewahrt wird (0: alles, Standard). Liegt der letzte Tag eines Monats so viele Monate zurück, wird der ganze Monat entfernt, seine Löschungen verschwinden aus dem Papierkorb. Nie niedriger als das Minimum der Anwendung."
+      audits_retention_months: "Monate, die das Audit-Protokoll aufbewahrt wird. 0 = unbegrenzt: das gesamte Protokoll bleibt erhalten (Standard). Sonst wird ein Monat ganz entfernt, sobald sein letzter Tag so viele Monate zurückliegt; seine Löschungen verschwinden aus dem Papierkorb. Nie niedriger als das Minimum der Anwendung."
       panel_popout: Verschachtelte Listen und Formulare öffnen sich in eigenen Fenstern (true; auf Smartphones und Tablets bildschirmfüllend) oder innerhalb ihrer Zeile (false). Geöffnete Seiten übernehmen eine Änderung sofort.
       serialization_chunk_limit: "Größter Teil einer Exportdatei in MB (ein Datensatz mit seinen Dateien muss hineinpassen; standardmäßig 128). Dieselbe Grenze gilt für Exporte und Importe; ein Import braucht beim Lesen eines Teils das 4- bis 5-Fache an Speicher."
       serialization_encryption_key: "Schlüssel, mit dem Exporte verschlüsselt werden (jeder Export wird verschlüsselt; ist er leer, wird einer erzeugt). Ein Import benötigt den Schlüssel, mit dem die Datei exportiert wurde."
@@ -196,7 +196,7 @@ de:
       json: JSON
       string: Zeichenkette
     errors:
-      retention_minimum: "muss 0 (alles aufbewahren) oder mindestens %{minimum} Monate sein, das Minimum der Anwendung"
+      retention_minimum: "muss 0 (unbegrenzt) oder mindestens %{minimum} Monate sein, das Minimum der Anwendung"
       built_in: "ist eine Einstellung der Anwendung selbst: sie kann geändert, aber nicht gelöscht oder umbenannt werden"
       invalid_value: ist kein gültiger %{category}-Wert
   menu:

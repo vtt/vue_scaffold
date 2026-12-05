@@ -10,7 +10,7 @@ en:
         category: Category
   configuration:
     descriptions:
-      audits_retention_months: "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
+      audits_retention_months: "Months of audit trail kept. 0 = unlimited: the whole trail is kept (the default). Otherwise, once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
       panel_popout: Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.
       serialization_chunk_limit: "Largest part of an export file, in MB (one record with its files must fit; 128 by default). The same limit holds for exports and imports; an import uses 4-5 times this much memory while it reads a part."
       serialization_encryption_key: "Key that encrypts exports, at least 32 characters (every export is encrypted; one is made when empty). An import needs the key the file was exported with."
@@ -32,7 +32,7 @@ en:
       json: JSON
       string: String
     errors:
-      retention_minimum: "must be 0 (keep everything) or at least %{minimum} months, the application's minimum"
+      retention_minimum: "must be 0 (unlimited) or at least %{minimum} months, the application's minimum"
       built_in: "is one of the application's own settings: it can be changed, not deleted or renamed"
       invalid_value: is not a valid %{category} value
 vi:
@@ -46,7 +46,7 @@ vi:
         category: Loại
   configuration:
     descriptions:
-      audits_retention_months: "Số tháng giữ nhật ký kiểm tra (0: giữ toàn bộ, mặc định). Khi ngày cuối của một tháng đã qua chừng ấy tháng, cả tháng đó bị xóa, các bản ghi đã xóa của tháng ấy cũng mất khỏi thùng rác. Không bao giờ thấp hơn mức tối thiểu của ứng dụng."
+      audits_retention_months: "Số tháng giữ nhật ký kiểm tra. 0 = không giới hạn: giữ toàn bộ nhật ký (mặc định). Nếu không, khi ngày cuối của một tháng đã qua chừng ấy tháng, cả tháng đó bị xóa, các bản ghi đã xóa của tháng ấy cũng mất khỏi thùng rác. Không bao giờ thấp hơn mức tối thiểu của ứng dụng."
       panel_popout: Danh sách và biểu mẫu lồng nhau mở trong cửa sổ riêng (true; đầy màn hình trên điện thoại và máy tính bảng), hoặc ngay trong dòng của chúng (false). Các trang đang mở áp dụng thay đổi ngay.
       serialization_chunk_limit: "Phần lớn nhất của tệp xuất, tính bằng MB (một bản ghi cùng các tệp của nó phải vừa; mặc định 128). Giới hạn này áp dụng cho cả xuất và nhập; khi đọc một phần, việc nhập dùng bộ nhớ gấp 4-5 lần."
       serialization_encryption_key: "Khóa mã hóa các tệp xuất (mọi tệp xuất đều được mã hóa; tự tạo khi để trống). Khi nhập cần đúng khóa đã dùng lúc xuất tệp."
@@ -68,6 +68,6 @@ vi:
       json: JSON
       string: Chuỗi
     errors:
-      retention_minimum: "phải là 0 (giữ toàn bộ) hoặc ít nhất %{minimum} tháng, mức tối thiểu của ứng dụng"
+      retention_minimum: "phải là 0 (không giới hạn) hoặc ít nhất %{minimum} tháng, mức tối thiểu của ứng dụng"
       built_in: "là thiết lập riêng của ứng dụng: có thể thay đổi giá trị, nhưng không thể xóa hay đổi tên"
       invalid_value: không phải là giá trị %{category} hợp lệ

@@ -174,7 +174,7 @@ fr:
       system: Système
   configuration:
     descriptions:
-      audits_retention_months: "Mois de journal d'audit conservés (0 : tout, par défaut). Quand le dernier jour d'un mois est passé depuis ce nombre de mois, le mois entier est supprimé et ses suppressions disparaissent de la corbeille. Jamais moins que le minimum de l'application."
+      audits_retention_months: "Mois de journal d'audit conservés. 0 = illimité : tout le journal est conservé (par défaut). Sinon, quand le dernier jour d'un mois est passé depuis ce nombre de mois, le mois entier est supprimé et ses suppressions disparaissent de la corbeille. Jamais moins que le minimum de l'application."
       panel_popout: Les listes et formulaires imbriqués s'ouvrent dans des fenêtres séparées (true ; en plein écran sur téléphones et tablettes), ou dans leur ligne (false). Les pages ouvertes appliquent le changement immédiatement.
       serialization_chunk_limit: "Plus grande partie d'un fichier d'export, en Mo (un enregistrement avec ses fichiers doit y tenir ; 128 par défaut). La même limite vaut pour les exports et les imports ; un import utilise 4 à 5 fois cette mémoire en lisant une partie."
       serialization_encryption_key: "Clé qui chiffre les exports (tout export est chiffré ; une clé est créée si elle est vide). Un import nécessite la clé avec laquelle le fichier a été exporté."
@@ -196,7 +196,7 @@ fr:
       json: JSON
       string: Chaîne
     errors:
-      retention_minimum: "doit valoir 0 (tout conserver) ou au moins %{minimum} mois, le minimum de l'application"
+      retention_minimum: "doit valoir 0 (illimité) ou au moins %{minimum} mois, le minimum de l'application"
       built_in: "est un paramètre propre à l'application : il peut être modifié, mais ni supprimé ni renommé"
       invalid_value: n'est pas une valeur %{category} valide
   menu:

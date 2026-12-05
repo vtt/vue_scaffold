@@ -1053,7 +1053,7 @@
           },
           "description": {
             "style": null,
-            "value": "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
+            "value": "Months of audit trail kept. 0 = unlimited: the whole trail is kept (the default). Otherwise, once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
           },
           "value": {
             "style": null,

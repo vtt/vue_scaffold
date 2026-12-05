@@ -83,7 +83,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
 
   def retention(value) = VueScaffold::Configuration.unscoped.find_or_initialize_by(name: 'audits_retention_months').tap { |c| c.category = 'integer'; c.value = value.to_s }
 
-  test "the retention setting: 0 keeps everything, otherwise never below the app's minimum" do
+  test "the retention setting: 0 = unlimited, otherwise never below the app's minimum" do
     assert_equal 6, VueScaffold.config.audits_minimum_retention_months
     assert retention(0).valid?
     assert retention(6).valid?
@@ -91,7 +91,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
     [ 3, -1 ].each do |months|
       setting = retention(months)
       assert_not setting.valid?, months
-      assert_match(/at least 6 months/, setting.errors[:value].join)
+      assert_match(/0 \(unlimited\) or at least 6 months/, setting.errors[:value].join)
     end
   end
 
@@ -102,7 +102,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
     stamp = Time.utc(old.year, old.month, 15)
     gone = VueScaffold::Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, timestamp: stamp).tap { |a| a.update_columns(id: Random.uuid_v7.sub(/\A.{8}-.{4}/) { format('%012x', stamp.to_i * 1000).insert(8, '-') }) }
     assert_equal "admin.audits_#{old.strftime('%Y_%m')}", partition_of(gone.id)
-    assert_empty Partitions.prune!                                                 # (0: keeps everything)
+    assert_empty Partitions.prune!                                                 # (0: unlimited)
     retention(12).save!
     removed = Partitions.prune!
     cutoff = Date.current << 12
