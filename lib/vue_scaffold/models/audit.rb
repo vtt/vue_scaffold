@@ -140,6 +140,14 @@ module VueScaffold::Models::Audit
       ids = ids + nested_children_ids(ids, item_type, event)
     end
 
+    # Who an entry names: its operator; with none, a visitor (the Anonymous
+    # group: a request's address, nobody's login) or the system (no request:
+    # a job, a task)
+    def operator_name(operator, ip_address)
+      return operator if operator.present?
+      ip_address.present? ? I18n.t('security.texts.anonymous', default: 'Anonymous') : I18n.t('audit.texts.system')
+    end
+
     def set(options)
       return unless options.is_a?(Hash)
       if block_given?
@@ -316,7 +324,8 @@ module VueScaffold::Models::Audit
     end
 
     def audit_operator_column(record, config)
-      { style: nil, value: audit_actor(record).first || I18n.t('audit.texts.system') }
+      operator, _, ip = audit_actor(record)
+      { style: nil, value: VueScaffold::Audit.operator_name(operator, ip) }
     end
 
     def audit_children_column(record, config)
@@ -363,7 +372,7 @@ module VueScaffold::Models::Audit
         end
         if ['expunged', 'recovered'].include?(@audit.event)
           components << { label: I18n.t('audit.texts.deleted_at'), value: @audit.created_at, ui: :datetime } # (labels are text)
-          components << { label: I18n.t('audit.texts.deleted_by'), value: @audit.operator, ui: :string }
+          components << { label: I18n.t('audit.texts.deleted_by'), value: VueScaffold::Audit.operator_name(*audit_actor(@audit).values_at(0, 2)), ui: :string }
         end
         respond({ components: components }, :ok)
       else
@@ -461,7 +470,7 @@ module VueScaffold::Models::Audit
 
     def vs_restore_preview_html(audit, rows, problems)
       h = ->(text) { ERB::Util.h(text.to_s) }
-      version = "#{h.(I18n.t("audit.events.#{audit.event}", default: audit.event))} #{vs_restore_html(audit.created_at)}#{" (#{h.(audit.operator)})" if audit.operator.present?}"
+      version = "#{h.(I18n.t("audit.events.#{audit.event}", default: audit.event))} #{vs_restore_html(audit.created_at)} (#{h.(VueScaffold::Audit.operator_name(audit.operator, audit.ip_address))})"
       html = +"<p>#{I18n.t('audit.texts.restore_preview', version: version, default: 'Back to the version %{version}:')}</p>"
       html << '<table class="table is-narrow is-fullwidth vs-restore-preview"><thead><tr>'
       html << "<th>#{h.(I18n.t('audit.texts.restore_field', default: 'Field'))}</th><th>#{h.(I18n.t('audit.texts.restore_now', default: 'Now'))}</th><th>#{h.(I18n.t('audit.texts.restore_then', default: 'Restored'))}</th></tr></thead><tbody>"

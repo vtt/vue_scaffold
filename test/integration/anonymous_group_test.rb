@@ -121,4 +121,23 @@ class AnonymousGroupTest < ScaffoldTestCase
       assert_empty "VueScaffold::#{model}".constantize.to_label(nil), model
     end
   end
+
+  test "a visitor's write is audited with the address and nobody's name: shown as Anonymous (the system: no address)" do
+    grant('read', Project); grant('update', Project)
+    project = data[:project]
+    assert_equal 200, visit(:put, "/en/projects/#{project.id}", { name: 'Apollo by a visitor', lock_version: project.lock_version }).status
+    assert_equal 'Apollo by a visitor', project.reload.name
+    audit = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id, event: 'updated').order(:created_at).last
+    assert_nil audit.operator
+    assert audit.ip_address.present?
+    VueScaffold::Audit.set(ip_address: nil, user_id: nil, user_login: nil) { project.update!(name: 'Apollo by a job') } # (a job: no request)
+    system = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id, event: 'updated').order(:created_at).last
+    assert_nil system.ip_address
+    sign_in(data.admin)
+    rows = items(scaffold(:get, '/en/audits', { _pagination_: { size: 100 } }))
+    shown = ->(entry) { rows.find { |row| row['id'] == entry.id }&.dig('operator', 'value') }
+    assert_equal 'Anonymous', shown.(audit)
+    assert_equal 'System', shown.(system)
+  end
+
 end
