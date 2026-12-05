@@ -433,7 +433,9 @@ end
 A `belongs_to` is stored as a reference: the target's model, id and unique
 columns (for example a user's `email`). A restore finds the target in the
 destination database by id, or else by those columns, so a file moves
-between databases even when ids differ.
+between databases even when ids differ. Only foreign keys hold references,
+of the association's model, looked up by a unique key of that model: a JSON
+value shaped like one is restored as it is.
 
 **Restoring is all or nothing.** It runs in one transaction. Records are
 matched by id, then by their unique columns. Children always land under the
@@ -493,7 +495,9 @@ again. Code calling
   (a group with its grants, a user with their memberships) are exported and
   imported from their own screens, by site admins only.
 - Models with no rules are in site admins' exports only, also when they'd go
-  along with a record. A record's comments (notes) go with it for everyone. The
+  along with a record, and only a site admin imports them: a user's import of
+  a site admin's file that holds them is refused ("can only be imported by
+  site admins"). A record's comments (notes) go with it for everyone. The
   gem's other models (languages,
   translations, menus, ...) follow `serialize` and `deserialize` like your
   own.

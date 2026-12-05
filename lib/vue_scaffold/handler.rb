@@ -229,12 +229,12 @@ module VueScaffold
             next unless @config['columns'].key?(col) && @config['columns'][col]['sortable'] && column_readable?(col) # (sorting by a hidden column would reveal its order)
             direction = @sorting[col] == 'sort-down' ? 'asc' : 'desc'
             if @config['columns'].key?(col) && @config['columns'][col].key?('sort_sql')
-              user_sorting << Arel.sql("#{@config['columns'][col]['sort_sql']} #{direction}")
+              user_sorting << Arel.sql("#{association_guarded_sql(col, @config['columns'][col]['sort_sql'])} #{direction}")
+              @query = @query.references(sort_sql_tables(@config['columns'][col]['sort_sql'])) # (the eager-loaded tables it names: joined, as Rails does for a plain order)
             elsif @model.columns_hash.key?(col)  # database column sorting
               user_sorting << { col => direction }
             elsif @config['columns'][col].key?('association') && @config['columns'][col]['association']['multiple'] # has_many association sorting
-              @query = @query.left_joins(col.to_sym).group(:id)
-              user_sorting << Arel.sql("COUNT(#{@model.reflections[col].table_name}.id) #{direction}")
+              (count = readable_count_sql(col)) && user_sorting << Arel.sql("#{count} #{direction}")
             end
           end
           @query = @query.reorder(user_sorting + sort_tie_breakers) if user_sorting.count > 0
@@ -246,12 +246,12 @@ module VueScaffold
           @config['sorting'].each do |k,v|
             next if !@config['columns'].key?(k) || !@config['columns'][k]['sortable']
             if @config['columns'].key?(k) && @config['columns'][k].key?('sort_sql')
-              config_sorting << Arel.sql("(#{@config['columns'][k]['sort_sql']}) #{v}")
+              config_sorting << Arel.sql("(#{association_guarded_sql(k, @config['columns'][k]['sort_sql'])}) #{v}")
+              @query = @query.references(sort_sql_tables(@config['columns'][k]['sort_sql'])) # (the eager-loaded tables it names: joined, as Rails does for a plain order)
             elsif @model.columns_hash.key?(k)  # database column sorting
               config_sorting << { k => v }
             elsif @config['columns'][k].key?('association') && @config['columns'][k]['association']['multiple'] # has_many association sorting
-              @query = @query.left_joins(k.to_sym).group(:id)
-              config_sorting << Arel.sql("COUNT(#{@model.reflections[k].table_name}.id) #{v}")
+              (count = readable_count_sql(k)) && config_sorting << Arel.sql("#{count} #{v}")
             end
             if v.to_s.downcase == 'asc'
               @sorting[k] = 'sort-down'
@@ -1173,8 +1173,12 @@ module VueScaffold
     # A column's search expression. Through an association to a model with
     # authorization, the rows of it the user may not read never match, so a
     # search cannot reveal what they hold.
-    def search_sql_for(col)
-      sql = @config['columns'][col]['search_sql']
+    def search_sql_for(col) = association_guarded_sql(col, @config['columns'][col]['search_sql'])
+
+    # A column's SQL (searching, sorting) through an association: NULL for the
+    # associated rows the user may not read (models without rules: for
+    # admins only), so neither a match nor an order reveals what they hold.
+    def association_guarded_sql(col, sql)
       assoc = @config['columns'][col]['association'] && @model.reflections[col]
       return sql if assoc.nil? || assoc.polymorphic?
       klass = assoc.klass
@@ -1185,9 +1189,34 @@ module VueScaffold
       "(CASE WHEN #{key} IN (#{klass.authorized_query(@user, 'read').unscope(:order).select(Arel.sql(key)).to_sql}) THEN (#{sql}) END)"
     end
 
+    # the tables a sort expression names ("projects.name"): the guard quotes
+    # them, so Rails no longer sees them to join the eager-loaded association
+    def sort_sql_tables(sql) = sql.to_s.scan(/(?<![\w."])([a-z_]\w*)\.[a-z_"]/i).flatten.uniq
+
+    # Sorting by a to-many column: the count of the children the user may
+    # read (the number the list shows), joined in per page row; nil when the
+    # user may read none of the model's (models without rules: admins only)
+    def readable_count_sql(col)
+      assoc = @model.reflections[col]
+      return nil unless assoc
+      klass = assoc.klass
+      children = @model.unscoped.joins(assoc.name)
+      unless @user.try(:admin?)
+        return nil unless klass.respond_to?(:authorized_query)
+        children = children.merge(klass.authorized_query(@user, 'read').unscope(:order))
+      end
+      key = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(@model.primary_key)}"
+      name = @model.connection.quote_table_name("vs_count_#{col}")
+      counts = children.unscope(:order, :select).group(Arel.sql(key)).select(Arel.sql("#{key} AS vs_id, COUNT(*) AS vs_count"))
+      @query = @query.joins("LEFT JOIN (#{counts.to_sql}) #{name} ON #{name}.vs_id = #{key}")
+      "COALESCE(#{name}.vs_count, 0)"
+    end
+
     # Whether the user may read a column of the model (lists, searches, sorting,
     # the recycle bin): a hidden one is never sent, searched or sorted by.
+    # Notes need the comment permission (their count too).
     def column_readable?(col)
+      return false if col.to_s == 'notes' && notes_hidden?
       !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, 'read', col)
     end
 

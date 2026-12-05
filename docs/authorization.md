@@ -160,11 +160,15 @@ Models open to visitors next to closed ones, or models with different
 rules: neither side reaches past the other's rules.
 
 - Deleting a record also deletes the audited records below it, so each of
-  them must be the user's to delete. Otherwise the delete is refused ("Deleting
-  it would also delete ..."). The same goes for recovering from the recycle
-  bin. This applies to every model.
+  them must be the user's to delete (those of a model with no rules: site
+  admins only). Otherwise the delete is refused ("Deleting it would also
+  delete ..."), naming the record only to whoever may read it (otherwise its
+  model: "a Note"). The same goes for recovering from the recycle bin. This
+  applies to every model.
 - A search through an association never matches associated records the user
-  may not read. Otherwise a search could reveal what they hold.
+  may not read, and a sort by one orders them as blanks; a count (and a sort
+  by it) counts only the children they may read. Otherwise a search or a sort
+  could reveal what they hold.
 - An associated record's name, link and count show only to whoever may read
   it. A comment's author shows to whoever may read the comment.
 - A record can be put under (or moved to) only associated records the user
@@ -239,7 +243,9 @@ end
 
 To hide or protect single columns, override
 `authorized_column_for?(user, permission, column)` (class and instance
-methods).
+methods). The instance method asks the class one by default, so a class rule
+alone hides a column everywhere (lists, searches, sorting, Properties, the
+recycle bin); an instance rule can only narrow it further, with `super`.
 
 A model without `Authorizable` answers these questions itself (`scaffold
 :private`); one that defines no rules at all is for site admins only.
@@ -360,8 +366,9 @@ Menus and help pages can require a role; see
 
 Two further rules:
 
-- When a group loses a permission, permissions it no longer covers are
-  disabled all the way down its child groups.
+- When a group loses a permission (deleted, disabled or narrowed, or a deny
+  added), permissions it no longer covers are disabled all the way down its
+  child groups.
 - Group admins can't change the permissions of the groups they administer
   themselves, only of child groups below them.
 
@@ -371,7 +378,9 @@ warned (it is saved), and the Permissions list marks every such grant (its
 name in amber, saying which parent it exceeds); `bin/rails
 vue_scaffold:delegation:check` lists them too. "Beyond" is about reach: a
 child group may hold `read` on one record while its parent holds `read` on
-every record of the model, not the other way round.
+every record of the model, not the other way round. A parent that holds
+`read` on every project but denies one of them doesn't cover `read` on every
+project below it: the child would read the denied one.
 
 ### Every write is checked
 

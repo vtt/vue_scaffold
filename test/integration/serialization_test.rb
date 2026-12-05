@@ -613,4 +613,16 @@ class SerializationTest < ScaffoldTestCase
     assert_not VueScaffold::Permission.exists?(grant['id'])
   end
 
+  test "a JSON value shaped like a reference stays a value: nothing is looked up by it" do
+    %w[read update serialize deserialize].each { |n| data[:group].permissions.create!(name: n, item_type: 'Gadget', permissible_self: true, permissible_descendants: true) }
+    bump(data.member)
+    gadget = Gadget.create!(name: 'probe')
+    probe = { '_ref_' => 'VueScaffold::User', 'id' => SecureRandom.uuid, 'key' => { 'admin' => true, 'login' => 'nobody' } }
+    VueScaffold::Audit.disable { Gadget.where(id: gadget.id).update_all(settings: probe) }
+    sign_in(data.member)
+    get "/en/gadgets/#{gadget.id}/serialize"
+    body = import_file('/en/gadgets/deserialize_overwrite', response.body)
+    assert_equal 'is-success', body.dig('_message_', 'css_class')                 # (a miss would refuse, naming the key)
+    assert_equal probe, gadget.reload.settings
+  end
 end

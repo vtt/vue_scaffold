@@ -549,5 +549,6 @@ ja:
     success: インポートが完了しました
     unauthorized: 許可されていません（deserialize 権限）
     association_refused: "%{name} はこのレコードと一緒にインポートできません（プラットフォームのユーザー、グループ、メンバーシップ、権限、監査、セッションは対象外です）"
+    child_model_refused: "%{name} はサイト管理者のみインポートできます"
     unknown_association: "%{name} はここでは認識されません"
     version_mismatch: エクスポート形式のバージョン %{version} はサポートされていません

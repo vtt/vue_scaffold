@@ -549,5 +549,6 @@ fr:
     success: Import terminé
     unauthorized: non autorisé (autorisation deserialize)
     association_refused: "%{name} ne peut pas être importé avec cet enregistrement (jamais les utilisateurs, groupes, adhésions et autorisations de la plateforme, ni les audits et sessions)"
+    child_model_refused: "Seuls les administrateurs du site peuvent importer %{name}"
     unknown_association: "%{name} est inconnu ici"
     version_mismatch: La version %{version} du format d'export n'est pas prise en charge

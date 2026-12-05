@@ -153,7 +153,7 @@ module VueScaffold::Auditable
       @audit_destroy_records = []
       audit_destroy_helper(self)
       if (refused = audit_destroy_refused)
-        errors.add(:base, I18n.t('scaffold.errors.cascade_delete_denied', label: refused.to_label.to_s, default: "Deleting it would also delete %{label}, which you may not delete"))
+        errors.add(:base, I18n.t('scaffold.errors.cascade_delete_denied', label: VueScaffold.refusal_label(refused, Thread.current[:current_user]), default: "Deleting it would also delete %{label}, which you may not delete"))
         throw :abort
       end
       @audit_destroys.each do |k,v|
@@ -186,7 +186,8 @@ module VueScaffold::Auditable
   end
 
   # In a request: the first record deleted along with this one that the user
-  # may not delete (its model's own rules; public models: anyone), or nil.
+  # may not delete (its model's own rules; models without rules: site admins
+  # only, as VueScaffold::WriteGuard), or nil.
   # Deleting a record deletes the audited records below it, so each of them
   # must be the user's to delete too. Code outside requests is not restricted.
   def audit_destroy_refused
@@ -196,6 +197,7 @@ module VueScaffold::Auditable
     # one query per model (constraints: the ids of its records here)
     ids = @audit_destroy_records.group_by(&:class).transform_values { |list| list.map(&:id) }
     @audit_destroy_records.find do |record|
+      next true if VueScaffold.unruled_model?(record.class)
       next false unless record.respond_to?(:authorized_for?)
       !record.authorized_for?(user, 'delete', constraints: ids[record.class])
     end

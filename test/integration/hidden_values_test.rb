@@ -73,4 +73,69 @@ class HiddenValuesTest < ScaffoldTestCase
     home.update!(access: VueScaffold::Visibility::EVERYONE)
     assert_match(/internal/, visit(:get, '/en/helps/0/fetch').body['content'].to_s)
   end
+
+  test "Properties hides a column the model's own rule hides (a class rule, no record rule)" do
+    member_id = data.member.id
+    Project.define_singleton_method(:authorized_column_for?) do |user, permission = 'read', col|
+      return false if col.to_s == 'budget' && VueScaffold.principal(user).try(:id) == member_id
+      super(user, permission, col)
+    end
+    data[:project].update!(budget: 4242)
+    VueScaffold::Model.clear_configs
+    sign_in(data.member)
+    assert_not items(scaffold(:get, '/en/projects')).first.key?('budget')
+    components = scaffold(:get, "/en/projects/#{data[:project].id}").body.dig('_panel_', 'components')
+    assert components.any?
+    assert_nil components.find { |c| c['column'] == 'budget' }
+    assert_not data[:project].authorized_column_for?(data.member, 'read', 'budget') # (a record asks its model)
+  ensure
+    Project.singleton_class.send(:remove_method, :authorized_column_for?) if Project.singleton_methods(false).include?(:authorized_column_for?)
+    VueScaffold::Model.clear_configs
+  end
+
+  test "the recycle bin sends no Notes count without the comment permission" do
+    3.times { |i| VueScaffold::Comment.create!(user: data.admin, commentable: data[:other_project], text: "secret #{i}") }
+    VueScaffold::Permission.where(item_type: 'Project', item_id: data[:other_project].id).delete_all
+    sign_in(data.admin)
+    assert_equal 200, scaffold(:delete, "/en/projects/#{data[:other_project].id}", { lock_version: data[:other_project].reload.lock_version }).status
+    audit = VueScaffold::Audit.unscoped.find_by!(item_type: 'Project', item_id: data[:other_project].id, event: 'deleted')
+    reset!
+    group = VueScaffold::Group.create!(name: 'Recyclers', enabled: true)
+    VueScaffold::Membership.create!(user: data.member, group: group, enabled: true)
+    %w[read recycle].each { |name| VueScaffold::Permission.create!(group: group, name: name, item_type: 'Project', permissible_self: true, permissible_descendants: true, enabled: true) }
+    bump(data.member)
+    sign_in(data.member)
+    row = items(scaffold(:get, '/en/projects/recycle_list')).find { |i| i['id'] == audit.id }
+    assert row
+    assert_not row.key?('notes')
+    components = scaffold(:get, "/en/projects/#{audit.id}/recycle_show").body.dig('_panel_', 'components')
+    assert_nil components.find { |c| c['column'] == 'notes' }
+  end
+
+  test "sorting by a to-many column counts only the children the user may read" do
+    data[:group].permissions.create!(name: 'read', item: data[:other_project], permissible_self: true, permissible_descendants: false, enabled: true)
+    2.times { |i| Task.create!(project: data[:other_project], name: "Hidden #{i}") }
+    bump(data.member)
+    sign_in(data.member)
+    %w[sort-up sort-down].each do |direction|
+      rows = items(scaffold(:get, '/en/projects', { _sorting_: { '_order_' => [ 'tasks' ], 'tasks' => direction } }))
+      counts = rows.map { |r| r.dig('tasks', 'value') }
+      assert_equal (direction == 'sort-up' ? counts.sort.reverse : counts.sort), counts, direction # (ordered by what it shows)
+      assert_equal 0, rows.find { |r| r.dig('name', 'value') == 'Gemini' }.dig('tasks', 'value')
+    end
+  end
+
+  test "sorting by a parent's name doesn't order by the names of parents the user can't read" do
+    zeta = Project.create!(name: 'Zeta')
+    aardvark = Project.create!(name: 'Aardvark')
+    first = Task.create!(project: zeta, name: 'z-task')    # (created first: first among equals)
+    second = Task.create!(project: aardvark, name: 'a-task')
+    [ first, second ].each { |t| data[:group].permissions.create!(name: 'read', item: t, permissible_self: true, permissible_descendants: false, enabled: true) }
+    bump(data.member)
+    sign_in(data.member)
+    %w[sort-up sort-down].each do |direction|
+      names = items(scaffold(:get, '/en/tasks', { _sorting_: { '_order_' => [ 'project' ], 'project' => direction } })).map { |r| r.dig('name', 'value') }
+      assert names.index('z-task') < names.index('a-task'), direction # (Zeta, Aardvark unread: equals)
+    end
+  end
 end

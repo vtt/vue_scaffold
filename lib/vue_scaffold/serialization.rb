@@ -86,6 +86,16 @@ module VueScaffold::Serialization
   # the columns an export writes for a model
   def exported_columns(model) = model.column_names - skip_columns(model)
 
+  # Below an exported record its whole tree goes, without checking grants
+  # on each child, notes included (they are the record's notes, nothing the
+  # platform's security rests on); but the platform's other records (users,
+  # groups, memberships, ...: VueScaffold::NON_PERMISSIBLES) and models with
+  # no rules only in a site admin's export, and a site admin's import.
+  def child_model_allowed?(model, user)
+    return true if admin?(user) || model.name == 'VueScaffold::Comment'
+    !VueScaffold::NON_PERMISSIBLES.include?(model.name) && !VueScaffold.unruled_model?(model)
+  end
+
   # Associations whose records are exported with a record.
   def child_associations(model)
     skipped = Array(model.try(:serialization_skip_associations)).map(&:to_s)
@@ -315,15 +325,7 @@ module VueScaffold::Serialization
       VueScaffold.denied_query?(query) ? scope.none : scope.merge(query)
     end
 
-    # Below an exported record its whole tree goes, without checking grants
-    # on each child, notes included (they are the record's notes, nothing the
-    # platform's security rests on); but the platform's other records (users,
-    # groups, memberships, ...: VueScaffold::NON_PERMISSIBLES) and models with
-    # no rules only in a site admin's export.
-    def child_model_allowed?(model)
-      return true if VueScaffold::Serialization.admin?(@user) || model.name == 'VueScaffold::Comment'
-      !VueScaffold::NON_PERMISSIBLES.include?(model.name) && !VueScaffold.unruled_model?(model)
-    end
+    def child_model_allowed?(model) = VueScaffold::Serialization.child_model_allowed?(model, @user)
 
     # a belongs_to value: the target's model, id and unique key (each target
     # read once, for the last 10,000 named: a project's tasks name it once)
@@ -528,6 +530,9 @@ module VueScaffold::Serialization
         # only what an export takes along (never the platform's records below
         # an app's, nor audits, sessions or a record's grants), whatever the file
         error(assoc.klass, entry, I18n.t('serialization.association_refused', name: parent['association'])) unless VueScaffold::Serialization.child_associations(parent_model).any? { |a| a.name == assoc.name }
+        # and what only a site admin's export takes along (models without
+        # rules, the platform's other records): a site admin's to import too
+        error(assoc.klass, entry, I18n.t('serialization.child_model_refused', name: VueScaffold.human_model_name(assoc.klass, count: 2))) unless VueScaffold::Serialization.child_model_allowed?(assoc.klass, @user)
         model = entry_model(entry, assoc.klass)
         link = { assoc.foreign_key.to_s => parent_key(parent_model, parent['id'], assoc.active_record_primary_key) }
         link[assoc.type.to_s] = parent_model.polymorphic_name if assoc.type
@@ -573,7 +578,7 @@ module VueScaffold::Serialization
           next unless model.columns_hash.key?(column)
           next if column == model.primary_key && !new_record
           next if column == VueScaffold::Auditable::COLUMN # only its files' entries, below (created_by/updated_by: this import's)
-          record[column] = value.is_a?(Hash) && value.key?('_ref_') ? resolve(model, column, value) : value
+          record[column] = value.is_a?(Hash) && value.key?('_ref_') && (assoc = reference_association(model, column)) ? resolve(model, column, value, assoc) : value # (a JSON value shaped like one: a value)
         end
         imported_files = VueScaffold::Attachments.columns(model).keys & attributes.keys
         then_meta = VueScaffold::Attachments.meta_of(attributes[VueScaffold::Auditable::COLUMN])
@@ -608,16 +613,27 @@ module VueScaffold::Serialization
       nil
     end
 
-    # The id here of the record a reference names.
-    def resolve(model, column, reference)
+    # The belongs_to whose foreign key the column is, or nil: only those
+    # hold references (an export writes them for foreign keys only)
+    def reference_association(model, column)
+      (@reference_associations ||= {})[model.name] ||= model.reflect_on_all_associations(:belongs_to).to_h { |assoc| [ assoc.foreign_key.to_s, assoc ] }
+      @reference_associations[model.name][column.to_s]
+    end
+
+    # The id here of the record a reference names: a record of the
+    # association's model (a polymorphic one: of a model), found by its id,
+    # or by a unique key of its own (as an export writes it), nothing else.
+    def resolve(model, column, reference, assoc)
       target = reference['_ref_'].to_s.safe_constantize
+      target = nil unless target.is_a?(Class) && target < ActiveRecord::Base && (assoc.polymorphic? || target <= assoc.klass || assoc.klass <= target)
       id = reference['id']
       if target
         mapped = @remapped[[ target.name, id.to_s ]]
         return mapped if mapped
         return id if target.unscoped.exists?(target.primary_key => id)
-        if reference['key'].is_a?(Hash) && reference['key'].any?
-          found = target.unscoped.find_by(reference['key'])
+        key = reference['key']
+        if key.is_a?(Hash) && key.any? && VueScaffold::Serialization.unique_indexes(target).any? { |columns| columns.sort == key.keys.map(&:to_s).sort }
+          found = target.unscoped.find_by(key)
           return found[target.primary_key] if found
         end
       end

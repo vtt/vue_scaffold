@@ -128,7 +128,8 @@ class MixedAuthorizationTest < ScaffoldTestCase
 
   test "deleting a public parent does not take protected children with it" do
     reply = visit(:delete, "/en/open_parents/#{@parent.id}")
-    assert_match(/TOP-SECRET-123, which you may not delete/, reply.body.dig('_message_', 'text').to_s)
+    assert_match(/Secret child, which you may not delete/, reply.body.dig('_message_', 'text').to_s) # (named by its model: the visitor can't read it)
+    assert_no_match(/TOP-SECRET/, reply.body.to_json)
     assert OpenParent.exists?(@parent.id)
     assert SecretChild.exists?(@child.id)
     sign_in(data.admin)                                                     # an admin may: both go
@@ -141,7 +142,8 @@ class MixedAuthorizationTest < ScaffoldTestCase
     scaffold(:delete, "/en/open_parents/#{@parent.id}")
     audit = VueScaffold::Audit.find_by!(item_type: 'OpenParent', item_id: @parent.id, event: 'deleted')
     reply = visit(:post, "/en/open_parents/#{audit.id}/recycle_recover")
-    assert_match(/TOP-SECRET-123, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
+    assert_match(/Secret child, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
+    assert_no_match(/TOP-SECRET/, reply.body.to_json)
     assert_not OpenParent.exists?(@parent.id)
     assert_not SecretChild.exists?(@child.id)
     scaffold(:post, "/en/open_parents/#{audit.id}/recycle_recover")         # an admin may: both come back
@@ -272,9 +274,11 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
 
   test "deleting the public parent does not take the private child with it, unless the child's rules allow" do
     reply = visit(:delete, "/en/public_parents/#{@parent.id}")
+    assert_match(/Private child, which you may not delete/, reply.body.dig('_message_', 'text').to_s)
+    assert_no_match(/OWNERS-EYES-ONLY/, reply.body.to_json)
+    as(@owner) # reads it, may not delete it: named
+    reply = scaffold(:delete, "/en/public_parents/#{@parent.id}")
     assert_match(/OWNERS-EYES-ONLY, which you may not delete/, reply.body.dig('_message_', 'text').to_s)
-    as(@owner) # reads it, may not delete it
-    scaffold(:delete, "/en/public_parents/#{@parent.id}")
     assert PublicParent.exists?(@parent.id)
     assert PrivateChild.exists?(@child.id)
     as(data.admin)
@@ -287,7 +291,8 @@ class PublicParentPrivateChildTest < ScaffoldTestCase
     scaffold(:delete, "/en/public_parents/#{@parent.id}")
     audit = VueScaffold::Audit.find_by!(item_type: 'PublicParent', item_id: @parent.id, event: 'deleted')
     reply = visit(:post, "/en/public_parents/#{audit.id}/recycle_recover")
-    assert_match(/OWNERS-EYES-ONLY, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
+    assert_match(/Private child, which you may not recover/, reply.body.dig('_message_', 'text').to_s)
+    assert_no_match(/OWNERS-EYES-ONLY/, reply.body.to_json)
     as(@owner)
     scaffold(:post, "/en/public_parents/#{audit.id}/recycle_recover")
     assert_not PublicParent.exists?(@parent.id)

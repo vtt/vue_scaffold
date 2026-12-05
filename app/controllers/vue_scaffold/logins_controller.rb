@@ -60,6 +60,7 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     unless @change['token'] # a reset: the emailed token first
       outcome = authenticator.reset_password(@user, token: params[:reset_password_token].to_s.strip, password: '')
       return refuse(outcome.status, :password) unless outcome.status == :needs_password
+      authenticator.renew! # the checked token goes in it: never in a session someone else may hold the id of
       session[:vs_password_change] = @change.merge('token' => params[:reset_password_token].to_s.strip)
       return redirect_to(vs_path(:vue_scaffold_login_password_path), status: :see_other)
     end

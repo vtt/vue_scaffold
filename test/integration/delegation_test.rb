@@ -97,6 +97,18 @@ class DelegationTest < ScaffoldTestCase
     assert_not VueScaffold::Delegation.covered?(every, @team.id)                               # every project, under some
   end
 
+  test "a grant on every record doesn't fit under a parent that denies one of them, and a deny added later disables it" do
+    VueScaffold::Permission.create!(group: @top, name: 'read', item_type: 'Project', permissible_self: true) # every project...
+    deny = VueScaffold::Permission.create!(group: @top, name: 'read', item: data[:other_project], permissible_self: false, permissible_descendants: false) # ...but Gemini
+    every = VueScaffold::Permission.new(group: @team, name: 'read', item_type: 'Project', permissible_self: true)
+    assert_not VueScaffold::Delegation.covered?(every, @top.id)
+    deny.destroy!
+    every.save!
+    assert VueScaffold::Delegation.covered?(every, @top.id)
+    VueScaffold::Permission.create!(group: @top, name: 'read', item: data[:other_project], permissible_self: false, permissible_descendants: false) # denied again
+    assert_not every.reload.enabled
+  end
+
   test 'a site admin granting more than the parent group holds: saved, with a warning; the list marks it' do
     support = child('Team: support')
     sign_in(data.admin)

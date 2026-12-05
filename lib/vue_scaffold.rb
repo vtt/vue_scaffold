@@ -219,6 +219,14 @@ module VueScaffold
     # locale's inflections (none defined: unchanged).
     # Both lookups pass their fallback text, so a missing name is recorded
     # (VueScaffold::Translations) with one/other values to correct, not blank.
+    # How a refusal names a record: its label to whoever may read it, its
+    # model's name otherwise (a hidden note's text never shows in "deleting
+    # it would also delete ...")
+    def refusal_label(record, user)
+      readable = admin_user?(user) || (!unruled_model?(record.class) && (!record.respond_to?(:authorized_for?) || record.authorized_for?(user, 'read')))
+      readable ? record.to_label.to_s : human_model_name(record.class)
+    end
+
     def human_model_name(model, count: 1)
       name = model.model_name
       singular = name.human(default: name.element.humanize) # Rails' own fallback, given explicitly

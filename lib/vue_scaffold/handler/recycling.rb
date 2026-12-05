@@ -261,9 +261,8 @@ module VueScaffold
         return halt(:not_found) unless @audit
         @record = recycle_record(@model, @audit) # (columns that no longer exist are ignored)
         if @model.recycle_show_authorized_for?(@user, @record)
+          @config['show']['columns'] = @config['show']['columns'].select { |col| column_readable?(col) } # hidden columns, notes without the comment permission (deleting while iterating skipped columns)
           if @model.respond_to?(:authorized_query)
-            # remove unauthorized columns
-            @config['show']['columns'] = @config['show']['columns'].select { |col| @model.authorized_column_for?(@user, 'read', col) } # (deleting while iterating skipped columns)
             @config['show']['columns'].delete('permissions') unless @user.try(:admin?) || %w[VueScaffold::Group VueScaffold::User].include?(@model.name) # was `@model == Role`, an undefined constant
           end
           @config['show']['columns'] = recycle_columns(@config['show']['columns'])
@@ -336,7 +335,7 @@ module VueScaffold
             !record.class.recycle_recover_authorized_for?(@user, record, { constraints: ids[record.class] })
           end
           if refused
-            @recover_refused = refused.to_label.to_s
+            @recover_refused = VueScaffold.refusal_label(refused, @user)
             raise ActiveRecord::Rollback
           end
         end

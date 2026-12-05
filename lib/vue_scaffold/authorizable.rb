@@ -173,11 +173,9 @@ module VueScaffold::Authorizable
     end
   end
 
-  # returns boolean
+  # returns boolean: the model's rule for the column (a record's own rule
+  # narrows it, never widens it)
   def authorized_column_for?(user, permission = 'read', col)
-    user = VueScaffold.principal(user)
-    return false unless VueScaffold.principal?(user)
-    return false unless user.enabled
-    true
+    self.class.authorized_column_for?(user, permission, col)
   end
 end

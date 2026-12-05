@@ -26,7 +26,7 @@ module VueScaffold::Models::Permission
     validate :covered_by_parent_group, if: -> { enabled && (new_record? || grant_changing?) && VueScaffold::Delegation.capped_operator? }
 
     # what this group grants may shrink: disable what its child groups lose cover for
-    before_save :note_covered_below, if: -> { persisted? && grant_changing? }
+    before_save :note_covered_below, if: -> { new_record? || grant_changing? } # (a new entry may deny what a child's grant covered)
     before_destroy :note_covered_below
     after_save :disable_lost_below, if: -> { @covered_below }
     after_destroy :disable_lost_below
@@ -55,6 +55,17 @@ module VueScaffold::Models::Permission
       else
         self.none
       end
+    end
+
+    # Recovered grants (inserted without callbacks): their groups' users
+    # rebuild their cached rights (Anonymous's: everyone), as on any change
+    def recycle_recover_callback(ids = [])
+      group_ids = unscoped.where(id: ids).distinct.pluck(:group_id)
+      VueScaffold::Group.anonymous_changed! if group_ids.include?(VueScaffold::Models::Group::ANONYMOUS_ID)
+      user_ids = VueScaffold::Membership.unscoped.where(group_id: group_ids).distinct.pluck(:user_id)
+      return if user_ids.empty?
+      VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+      VueScaffold::Live.permissions_changed(user_ids)
     end
 
     # Group admins see, recover and expunge the deleted permissions of the

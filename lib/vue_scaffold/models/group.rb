@@ -125,6 +125,17 @@ module VueScaffold::Models::Group
       VueScaffold::Group.unscoped.from("(with recursive chain(id, parent_id) as (select id, parent_id from admin.groups where id = #{VueScaffold::Group.connection.quote(id)} UNION select groups.id, groups.parent_id from chain, admin.groups groups where groups.id = chain.parent_id) select id from chain) as groups").pluck(Arel.sql('groups.id'))
     end
 
+    # Recovered groups (inserted without callbacks): the users of the groups
+    # above them cache nested group ids that now include them again. (Their
+    # memberships and grants, recovered along: those models' own callbacks.)
+    def recycle_recover_callback(ids = [])
+      group_ids = ids.flat_map { |id| ancestor_and_self_ids(id) }.uniq
+      user_ids = VueScaffold::Membership.unscoped.where(group_id: group_ids).distinct.pluck(:user_id)
+      return if user_ids.empty?
+      VueScaffold::User.unscoped.where(id: user_ids).update_all(VueScaffold::AUTHORIZATION_CACHE_BUMP)
+      VueScaffold::Live.permissions_changed(user_ids)
+    end
+
     # Group admins see, recover and expunge the deleted groups that were
     # below the groups they administer (as they deleted them).
     def recycle_scope(user, audits, permission = 'recycle')

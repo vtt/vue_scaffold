@@ -549,5 +549,6 @@ de:
     success: Import abgeschlossen
     unauthorized: nicht erlaubt (Berechtigung deserialize)
     association_refused: "%{name} kann nicht mit diesem Datensatz importiert werden (Benutzer, Gruppen, Mitgliedschaften und Berechtigungen der Plattform, Audits und Sitzungen nie)"
+    child_model_refused: "%{name} können nur Website-Administratoren importieren"
     unknown_association: "%{name} ist hier nicht bekannt"
     version_mismatch: Exportformat-Version %{version} wird nicht unterstützt

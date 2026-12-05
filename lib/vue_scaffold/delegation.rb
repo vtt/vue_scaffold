@@ -6,7 +6,7 @@
 #   permissions of the same name (Permission validation). Admins, and code
 #   running without a user (console, seeds, jobs), are not restricted.
 # - When a group's permissions shrink (a permission deleted, disabled or
-#   narrowed) or the group moves, permissions of descendant groups that it
+#   narrowed, a deny added) or the group moves, permissions of descendant groups that it
 #   covered before and no longer covers are disabled, all the way down
 #   (covered_permission_ids before the change, disable_lost! after). Grants
 #   an admin made beyond the parent were never covered and stay untouched.
@@ -19,7 +19,8 @@
 #   self on a record          parent's scope of that model includes it
 #   descendants on a record   parent's scope for children of that model
 #                             includes it (descendants flags, up the chain)
-#   model-wide (no record)    parent holds the model-wide grant with that flag
+#   model-wide (no record)    parent holds the model-wide grant with that
+#                             flag, and denies it on none of the records
 module VueScaffold::Delegation
   module_function
 
@@ -37,7 +38,8 @@ module VueScaffold::Delegation
     flags.all? do |flag|
       model_wide_grant = model_wide.any? { |p| flag_of(p, flag) } && model_wide.none? { |p| !flag_of(p, flag) }
       if permission.item_id.nil?
-        model_wide_grant
+        # every record of the model: not if the parent denies some of them
+        model_wide_grant && source.none? { |p| p.item_type == klass.name && p.item_id && !flag_of(p, flag) }
       elsif model_wide_grant
         # every record of the model, unless the parent denies this one
         source.none? { |p| p.item_type == klass.name && p.item_id == permission.item_id && !flag_of(p, flag) }
