@@ -17,9 +17,8 @@ module VueScaffold::ViewHelper
       tag.meta(name: 'vs-mount', content: VueScaffold.config.mount_path), # paths the client builds (help) start with it
       tag.meta(name: 'vs-session-url', content: urls.sessions_path(locale: I18n.locale)),
       tag.meta(name: 'vs-session-reset-password', content: urls.reset_password_sessions_path(locale: I18n.locale)),
-      tag.meta(name: 'vs-session-sso', content: VueScaffold::Security.sso_url(request).to_s),
-      # the login form shows before the client has translations
-      tag.meta(name: 'vs-session-sso-label', content: I18n.t('security.texts.sso_connect')),
+      # the providers: [{ key, url, label }] (labels translated: the login form shows before the client has translations)
+      tag.meta(name: 'vs-session-sso', content: VueScaffold::Security.sso_providers(request).to_json),
       # settings the client uses (panel_popout, ...); changes are pushed (VueScaffold::Live)
       tag.meta(name: 'vs-settings', content: VueScaffold::Models::Configuration.client_settings.to_json)
     ], "\n")

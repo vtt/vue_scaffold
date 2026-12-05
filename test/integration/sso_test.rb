@@ -62,7 +62,7 @@ class SsoTest < ScaffoldTestCase
 
   test 'the login dialog starts at /sessions/sso, which sends the browser to the provider with state, nonce and PKCE' do
     get '/en/projects'
-    assert_select 'meta[name=?][content=?]', 'vs-session-sso', '/en/sessions/sso'
+    assert_select 'meta[name=?][content=?]', 'vs-session-sso', [ { key: 'sso', url: '/en/sessions/sso', label: 'Connect with single sign-on' } ].to_json
     start
     assert_equal "#{ISSUER}/authorize", @authorize['_url_']
     assert_equal [ 'code', CLIENT_ID, 'http://www.example.com/sessions/authorize', 'openid email profile', 'S256' ],
@@ -109,7 +109,7 @@ class SsoTest < ScaffoldTestCase
   test 'without config.sso there is no single sign-on' do
     VueScaffold.config.sso = nil
     get '/en/projects'
-    assert_select 'meta[name=?][content=?]', 'vs-session-sso', ''
+    assert_select 'meta[name=?][content=?]', 'vs-session-sso', '[]'
     get '/en/sessions/sso'
     assert_response :not_found
   end
@@ -430,6 +430,54 @@ class SsoTest < ScaffoldTestCase
     start
     assert_equal 'ok', callback
     assert_equal 1, VueScaffold::User.where(sso_subject: 'brand-new').count     # the same user, not a second one
+  end
+
+  OTHER = 'https://other-idp.example.test'
+
+  def second_provider!(**options)
+    other = { issuer: OTHER, authorization_endpoint: "#{OTHER}/authorize", token_endpoint: "#{OTHER}/token", jwks_uri: "#{OTHER}/jwks",
+              id_token_signing_alg_values_supported: [ 'RS256' ], token_endpoint_auth_methods_supported: %w[client_secret_basic] }
+    stub_request(:get, "#{OTHER}/.well-known/openid-configuration").to_return(status: 200, body: other.to_json)
+    stub_request(:get, "#{OTHER}/jwks").to_return(status: 200, body: JWT::JWK::Set.new([ JWK ]).export.to_json)
+    stub_request(:post, "#{OTHER}/token").to_return do
+      { status: 200, body: { access_token: 'at', token_type: 'Bearer', id_token: id_token }.to_json, headers: { 'Content-Type' => 'application/json' } }
+    end
+    VueScaffold.config.sso = { 'corp' => VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret', label: :'security.texts.sso_connect'),
+                               'other' => VueScaffold::SSO::OpenIDConnect.new(issuer: OTHER, client_id: CLIENT_ID, client_secret: 's3cret', label: 'Other provider', **options) }
+  end
+
+  test 'several providers: the login screens list each with its label, and each sign-in checks the provider it started with' do
+    second_provider!
+    get '/en/projects'
+    providers = JSON.parse(css_select('meta[name=vs-session-sso]').first['content'])
+    assert_equal [ [ 'corp', '/en/sessions/sso?provider=corp', 'Connect with single sign-on' ], [ 'other', '/en/sessions/sso?provider=other', 'Other provider' ] ],
+                 providers.map { |p| p.values_at('key', 'url', 'label') }
+    get '/en/login'
+    assert_select 'a[href=?]', '/en/login/sso?provider=other', text: 'Other provider'
+    start(provider: 'other')
+    assert_equal "#{OTHER}/authorize", @authorize['_url_']
+    @claims = { iss: ISSUER }                                                  # a token from the other issuer: refused
+    assert_equal 'failed', callback
+    @claims = { iss: OTHER }
+    start(provider: 'other')
+    assert_equal 'ok', callback                                                # (linked by its email: config.sso_link_email)
+    assert_equal OTHER, user.reload.sso_issuer
+    get '/en/sessions/sso', params: { provider: 'nowhere' }
+    assert_response :not_found
+  end
+
+  test "a provider's own settings take over config's: sign-up for one, not the other" do
+    VueScaffold.config.sso_signup = false
+    VueScaffold.config.sso_link_email = nil
+    second_provider!(signup: true)
+    @claims = { iss: OTHER, sub: 'fresh-1', email: 'fresh@example.org' }
+    start(provider: 'other')
+    assert_equal 'ok', callback                                                # this provider signs up
+    assert_equal OTHER, VueScaffold::User.find_by!(sso_subject: 'fresh-1').sso_issuer
+    reset!
+    @claims = { sub: 'fresh-2', email: 'fresh2@example.org' }
+    start(provider: 'corp')
+    assert_equal 'unknown', callback                                           # the other doesn't
   end
 
   class LegacyProvider

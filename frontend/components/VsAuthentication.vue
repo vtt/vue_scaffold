@@ -51,7 +51,9 @@
         <button v-if="timeout.visible" @click="extend_session" class="button is-link">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
         <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="safe_html(message)"></span>
         <a v-if="reset_enabled && (message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password'))" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
-        <span v-else-if="reset_password == 0 && !timeout.visible && sso.url"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect">{{ $i18n.translate('security', 'texts.sso_connect', sso.label || 'Connect with single sign-on') }}</a></span>
+        <span v-else-if="reset_password == 0 && !timeout.visible && sso.providers.length" class="vs-sso-providers">
+          <span v-for="provider in sso.providers" :key="provider.key || provider.url" style="display:block"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect(provider)">{{ provider.label || $i18n.translate('security', 'texts.sso_connect', 'Connect with single sign-on') }}</a></span>
+        </span>
       </footer>
     </div>
   </div>
@@ -108,8 +110,7 @@
         const meta = (name) => { const el = document.querySelector('meta[name="' + name + '"]'); return el ? el.getAttribute('content') : null; };
         this.urls.session = meta('vs-session-url');
         this.urls.reset_password = meta('vs-session-reset-password');
-        this.sso.url = meta('vs-session-sso');
-        this.sso.label = meta('vs-session-sso-label');
+        this.sso.providers = this.sso_providers(meta('vs-session-sso'));
         this.sso.prompt = false;
         this.sso.win = null;
         this.retry = null;
@@ -129,7 +130,7 @@
           this.$http.indicator = null;
           this.message = this.$i18n.translate('security', 'texts.session_ended', 'Session has ended. Please login again');
           this.urls.session = response.data.url;
-          this.sso.url = response.data.sso;
+          this.sso.providers = this.sso_providers(response.data.sso);
           this.sso.prompt = false;
           this.sso.win = null;
           this.visible = true;
@@ -153,7 +154,7 @@
           this.sso.prompt = false;
           this.sso.win = null;
           if (error.response.headers['vs-session-url']) this.urls.session = error.response.headers['vs-session-url'];
-          if (error.response.headers['vs-session-sso']) this.sso.url = error.response.headers['vs-session-sso'];
+          if (error.response.headers['vs-session-sso']) this.sso.providers = this.sso_providers(error.response.headers['vs-session-sso']);
           if (error.response.headers['vs-session-reset-password']) this.urls.reset_password = error.response.headers['vs-session-reset-password'];
           this.visible = true;
           this.retry = this.$http.indicator;
@@ -178,8 +179,7 @@
       return {
         sso: {
           prompt: false,
-          url: null,
-          label: null,
+          providers: [],  // [{ key, url, label }]: a link each
           win: null
         },
         urls: {
@@ -452,9 +452,16 @@
           }
         });
       },
-      sso_connect: function(e) {
+      // the providers the server lists (JSON, or already parsed): [{ key, url, label }]
+      sso_providers: function(value) {
+        if (!value) return [];
+        if (Array.isArray(value)) return value.filter((p) => p && p.url);
+        try { return this.sso_providers(JSON.parse(value)); } catch (e) { return [ { url: String(value) } ]; } // (a server before several providers: one URL)
+      },
+      sso_connect: function(provider) {
         // the server starts the sign-in (state, nonce, PKCE) and redirects to the provider
-        let url = this.sso.url;
+        let url = (provider && provider.url) || (this.sso.providers[0] && this.sso.providers[0].url);
+        if (!url) return;
         if (this.sso.prompt) url = url + (url.includes('?') ? '&' : '?') + 'prompt=login';
         const h = 600;
         const w = 500;

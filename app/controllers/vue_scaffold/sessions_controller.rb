@@ -16,9 +16,10 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   # Single sign-on, step 1 (in the login dialog's popup): start an attempt
   # and go to the provider (VueScaffold::SSO).
   def sso
-    return head(:not_found) unless VueScaffold::SSO.enabled?
-    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt])
-    redirect_to VueScaffold::SSO.provider.authorize_url(request, attempt), allow_other_host: true
+    key = VueScaffold::SSO.key_for(params[:provider]) # (one of config.sso's: the first without provider=)
+    return head(:not_found) unless VueScaffold::SSO.key?(key)
+    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key)
+    redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
     VueScaffold.debug("single sign-on could not start: #{e.class}: #{e.message}")
     @result = 'failed'
@@ -124,7 +125,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
           VueScaffold::Authenticator.new(self).sign_out! # a new session; this one's sockets dropped
           @current_user = nil
           @status = I18n.t('scaffold.actions.logout')
-          render json: @json.merge({ '_logout_': true, url: Rails.application.routes.url_helpers.sessions_path(locale: I18n.locale), sso: VueScaffold::Security.sso_url(request) }), status: :ok
+          render json: @json.merge({ '_logout_': true, url: Rails.application.routes.url_helpers.sessions_path(locale: I18n.locale), sso: VueScaffold::Security.sso_providers(request) }), status: :ok
         end
       end
       format.all { head :no_content }

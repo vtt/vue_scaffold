@@ -63,3 +63,15 @@ describe('VsAuthentication single sign-on code', () => {
   })
 })
 
+describe('VsAuthentication single sign-on providers', () => {
+  const parse = (value) => VsAuthentication.methods.sso_providers.call({ sso_providers: VsAuthentication.methods.sso_providers }, value)
+
+  it('reads the providers the server lists, each with its link text', () => {
+    const json = JSON.stringify([ { key: 'corp', url: '/en/sessions/sso?provider=corp', label: 'Microsoft' }, { key: 'g', url: '/en/sessions/sso?provider=g', label: 'Google' } ])
+    expect(parse(json).map((p) => p.label)).toEqual([ 'Microsoft', 'Google' ])
+    expect(parse('[]')).toEqual([])
+    expect(parse(null)).toEqual([])
+    expect(parse('/en/sessions/sso')).toEqual([ { url: '/en/sessions/sso' } ])  // (one URL, as servers sent before)
+  })
+})
+

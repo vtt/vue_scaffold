@@ -54,7 +54,7 @@ module VueScaffold::Authentication
       VueScaffold::Audit.set(operator: nil, user_id: current_user.id, user_login: current_user.login)
     else
       response.headers['vs-session-url'] = Rails.application.routes.url_helpers.sessions_path(locale: I18n.locale)
-      response.headers['vs-session-sso'] = VueScaffold::Security.sso_url(request)
+      response.headers['vs-session-sso'] = VueScaffold::Security.sso_header(request) # [{ key, url, label }], ASCII
       response.headers['vs-session-reset-password'] = Rails.application.routes.url_helpers.reset_password_sessions_path(locale: I18n.locale)
       session[:user_id] = nil
       @current_user = nil

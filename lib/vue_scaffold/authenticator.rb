@@ -183,7 +183,7 @@ class VueScaffold::Authenticator
     return 'noconsent' if attempt && params[:error].present? # refused at the provider
     return 'failed' unless attempt && params[:code].present? # no attempt of ours, or another state
     claims = begin
-      VueScaffold::SSO.provider.claims(params[:code].to_s, @request, attempt)
+      VueScaffold::SSO.provider(attempt.provider).claims(params[:code].to_s, @request, attempt) # (the provider it started with)
     rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
       VueScaffold.debug("single sign-on refused: #{e.class}: #{e.message}")
       nil
@@ -192,7 +192,7 @@ class VueScaffold::Authenticator
     link = session.delete(:vs_sso_link)
     return sso_link(link, claims) if link # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
-    user = VueScaffold::SSO.user_for(claims, @request)
+    user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
     return 'unknown' unless user.is_a?(VueScaffold::User)
     return 'disabled' unless user.enabled
     VueScaffold.debug("single sign-on: amr #{Array(claims['amr']).inspect}")

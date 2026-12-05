@@ -13,7 +13,9 @@
 <% end %>
 <% if vs_sso_enabled? %>
   <div class="vs-or"><%= t('security.pages.or') %></div>
-  <a class="vs-button vs-secondary" href="<%= vue_scaffold_login_sso_path(locale: I18n.locale) %>"><%= t('security.texts.sso_connect') %></a>
+  <% VueScaffold::SSO.providers.each_key do |key| %>
+  <a class="vs-button vs-secondary" href="<%= vue_scaffold_login_sso_path(locale: I18n.locale, **(key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key })) %>"><%= VueScaffold::SSO.label(key) %></a>
+  <% end %>
 <% end %>
 <% if vs_reset_enabled? %>
   <div class="vs-links"><a href="<%= vue_scaffold_login_reset_path(locale: I18n.locale) %>"><%= t('security.pages.forgot_password') %></a></div>

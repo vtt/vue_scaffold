@@ -536,7 +536,12 @@ module VueScaffold::Models::User
         # single sign-on: connecting it is the user's own step (signed in with
         # their password, through the provider: the sign-in pages' flow)
         if VueScaffold::SSO.enabled? && @record.sso_subject.blank? && !@current_user&.simulated_user
-          buttons.insert(1, { label: I18n.t('security.actions.sso_link'), href: Rails.application.routes.url_helpers.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1) })
+          several = VueScaffold::SSO.providers.size > 1
+          VueScaffold::SSO.providers.keys.reverse_each do |key| # (one per provider, in their order)
+            query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
+            label = several ? "#{I18n.t('security.actions.sso_link')}: #{VueScaffold::SSO.label(key)}" : I18n.t('security.actions.sso_link')
+            buttons.insert(1, { label: label, href: Rails.application.routes.url_helpers.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, **query) })
+          end
         end
         @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: get_form_components(@record, 'update') }
         @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')

@@ -2,6 +2,18 @@ require 'net/http'
 
 # Single sign-on (config.sso): the OpenID Connect authorization code flow.
 #
+# config.sso is one provider, or several by key, in the order the login
+# screens list them:
+#
+#   config.sso = {
+#     microsoft: VueScaffold::SSO::OpenIDConnect.new(issuer: ..., label: :'sso.microsoft', signup: true),
+#     google: VueScaffold::SSO::OpenIDConnect.new(issuer: 'https://accounts.google.com', label: 'Google')
+#   }
+#
+# Each attempt remembers its provider (the callback is checked against that
+# one only). A provider may set its own signup, accept_unverified_email,
+# link_email and email_claim; without them, config's sso_* apply.
+#
 # The login dialog opens GET /sessions/sso in a popup. That starts an attempt
 # (state, nonce and a PKCE code verifier kept in the session) and redirects to
 # the provider; the provider sends the browser back to <mount>/sessions/authorize,
@@ -26,13 +38,46 @@ module VueScaffold::SSO
   PROMPTS = %w[login select_account consent].freeze
 
   # One sign-in: what the callback must match, and the PKCE verifier.
-  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, keyword_init: true) do
+  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, keyword_init: true) do
     def code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
   end
 
   module_function
 
-  def enabled? = !VueScaffold.config.sso.nil?
+  DEFAULT_KEY = 'sso' # (config.sso a single provider)
+
+  # { key => provider }, in the order given
+  def providers
+    sso = VueScaffold.config.sso
+    return {} if sso.nil?
+    (sso.is_a?(Hash) ? sso : { DEFAULT_KEY => sso }).to_h { |key, provider| [ key.to_s, provider ] }
+  end
+
+  def enabled? = providers.any?
+  def key?(key) = providers.key?(key.to_s)
+
+  # the key a request names (provider=...), or the first provider's
+  def key_for(key) = key.to_s.presence || providers.keys.first
+
+  # A provider's own setting (signup, accept_unverified_email, link_email,
+  # email_claim), or config's sso_<name>
+  def setting(key, name)
+    provider = providers[key.to_s]
+    own = provider.respond_to?(name) ? provider.public_send(name) : nil
+    own.nil? ? VueScaffold.config.public_send("sso_#{name}") : own
+  end
+
+  # The text of a provider's sign-in link: its label (a Symbol: translated),
+  # else "Connect with single sign-on"
+  def label(key)
+    provider = providers[key.to_s]
+    own = provider.respond_to?(:label) ? provider.label : nil
+    case own
+    when Symbol then I18n.t(own, default: own.to_s.split('.').last.humanize)
+    when String then own.presence || I18n.t('security.texts.sso_connect')
+    else I18n.t('security.texts.sso_connect')
+    end
+  end
 
   # The sign-in methods (OpenID Connect "amr", RFC 8176) that are a second
   # factor at the provider: multi-factor, one-time code, hardware or software
@@ -45,25 +90,27 @@ module VueScaffold::SSO
     (Array(claims['amr']).map(&:to_s) & SECOND_FACTORS).any?
   end
 
-  def provider
-    sso = VueScaffold.config.sso
+  def provider(key = nil)
+    sso = providers[key_for(key)]
     sso && !sso.respond_to?(:claims) && sso.respond_to?(:token) ? LegacyProvider.new(sso) : sso
   end
 
   # Where the provider sends the browser back: the provider's redirect_uri
-  # when it has one, else <mount path>/sessions/authorize on this host.
-  def redirect_uri(request)
-    sso = VueScaffold.config.sso
+  # when it has one, else <mount path>/sessions/authorize on this host (the
+  # same for every provider: the attempt knows which one it is)
+  def redirect_uri(request, key = nil)
+    sso = providers[key_for(key)]
     sso.respond_to?(:redirect_uri) ? sso.redirect_uri(request) : default_redirect_uri(request)
   end
 
   # sessions/authorize under the mount path: https://<host>/admin/sessions/authorize
   def default_redirect_uri(request) = "#{request.base_url}#{VueScaffold.config.mount_path}/sessions/authorize"
 
-  def begin!(session, request, prompt: nil)
+  def begin!(session, request, prompt: nil, provider: nil)
+    key = key_for(provider)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
-                          code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request),
-                          prompt: prompt.presence_in(PROMPTS))
+                          code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request, key),
+                          prompt: prompt.presence_in(PROMPTS), provider: key)
     session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s).merge('at' => Time.now.to_i)
     attempt
   end
@@ -79,24 +126,26 @@ module VueScaffold::SSO
     Attempt.new(**data.slice(*Attempt.members.map(&:to_s)).transform_keys(&:to_sym))
   end
 
-  # The user these claims sign in, or nil (no account).
-  def user_for(claims, request)
+  # The user these claims sign in, or nil (no account). (config.sso_user
+  # taking three arguments gets the provider's key too.)
+  def user_for(claims, request, key = nil)
     hook = VueScaffold.config.sso_user
-    hook ? hook.call(claims, request) : default_user(claims)
+    return default_user(claims, key_for(key)) unless hook
+    hook.arity == 3 || hook.arity < -3 ? hook.call(claims, request, key_for(key)) : hook.call(claims, request)
   end
 
   # The email that identifies the user: the first config.sso_email_claim
   # present in the claims. email_verified describes the "email" claim, so an
   # "email" the provider doesn't say is verified is not used, unless
   # config.sso_accept_unverified_email (one marked unverified: never).
-  def email_from(claims)
-    Array(VueScaffold.config.sso_email_claim.presence || 'email').each do |claim|
+  def email_from(claims, key = nil)
+    Array(setting(key_for(key), :email_claim).presence || 'email').each do |claim|
       value = claims[claim.to_s].to_s.strip.downcase
       next if value.empty?
       if claim.to_s == 'email'
         verified = claims['email_verified']
         next if [ false, 'false' ].include?(verified)
-        next unless [ true, 'true' ].include?(verified) || VueScaffold.config.sso_accept_unverified_email
+        next unless [ true, 'true' ].include?(verified) || setting(key_for(key), :accept_unverified_email)
       end
       return value
     end
@@ -117,15 +166,16 @@ module VueScaffold::SSO
   # an account linked to nobody gets a new user, linked to it, with no
   # permissions until a group admin adds them to groups (its email, from
   # config.sso_email_claim, only a contact address).
-  def default_user(claims)
+  def default_user(claims, key = nil)
+    key = key_for(key)
     issuer, subject = account(claims)
     return nil unless subject
     user = VueScaffold::User.find_by(sso_issuer: issuer, sso_subject: subject)
     return user if user
-    email = email_from(claims)
-    linked = email && link_by_email(email, issuer, subject)
+    email = email_from(claims, key)
+    linked = email && link_by_email(email, issuer, subject, key)
     return linked unless linked.nil?
-    return nil unless VueScaffold.config.sso_signup && email
+    return nil unless setting(key, :signup) && email
     VueScaffold::Audit.set(operator: nil, message: 'new_user_sso')
     login = email.split('@').first
     10.times do |retry_count|
@@ -139,8 +189,8 @@ module VueScaffold::SSO
   # config.sso_link_email: the one enabled, unlinked user whose column holds
   # the email, linked to the account (false: several match, refused; nil:
   # none, or not configured)
-  def link_by_email(email, issuer, subject)
-    column = VueScaffold.config.sso_link_email.presence&.to_s
+  def link_by_email(email, issuer, subject, key = nil)
+    column = setting(key_for(key), :link_email).presence&.to_s
     return nil unless column
     unless VueScaffold::User.columns_hash.key?(column)
       VueScaffold.config.logger&.error("vue_scaffold: config.sso_link_email names #{column}, which #{VueScaffold::User.table_name} hasn't: nobody linked by email")
@@ -188,8 +238,18 @@ module VueScaffold::SSO
     # token_auth: :basic or :post (client secret in the Authorization header
     # or the form); default from the discovery document. params: extra
     # authorization parameters (e.g. { hd: 'example.org' } for Google).
+    # label: the login screens' link text (a Symbol: translated). signup,
+    # accept_unverified_email, link_email, email_claim: this provider's own
+    # (nil: config.sso_<name>).
+    attr_reader :label, :signup, :accept_unverified_email, :link_email, :email_claim
+
     def initialize(issuer:, client_id:, client_secret: nil, scope: 'openid email profile', redirect_uri: nil,
-                   token_auth: nil, params: {}, leeway: 60)
+                   token_auth: nil, params: {}, leeway: 60, label: nil, signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil)
+      @label = label
+      @signup = signup
+      @accept_unverified_email = accept_unverified_email
+      @link_email = link_email
+      @email_claim = email_claim
       @issuer = issuer.to_s.chomp('/')
       @client_id = client_id
       @client_secret = client_secret

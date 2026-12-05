@@ -236,6 +236,32 @@ If you're unsure, the provider's documentation lists a "discovery document"
 or "OpenID configuration" URL: the issuer is that URL without
 `/.well-known/openid-configuration`.
 
+**Several providers.** Give them by key, in the order the login dialog and
+the sign-in pages list them, each with its link text (`label:`, a Symbol
+translated on the Translations screen, or a String):
+
+```ruby
+config.sso = {
+  microsoft: VueScaffold::SSO::OpenIDConnect.new(issuer: 'https://login.microsoftonline.com/<tenant id>/v2.0',
+                                                 client_id: ..., client_secret: ...,
+                                                 label: :'sso.microsoft',         # "Sign in with Microsoft"
+                                                 signup: true, accept_unverified_email: true),
+  google: VueScaffold::SSO::OpenIDConnect.new(issuer: 'https://accounts.google.com',
+                                              client_id: ..., client_secret: ...,
+                                              label: :'sso.google')
+}
+```
+
+Each sign-in is checked against the provider it started with (a token from
+another issuer is refused). Register the same redirect URI with each
+(`<mount path>/sessions/authorize`). A provider's `signup`,
+`accept_unverified_email`, `link_email` and `email_claim` take over the
+`sso_*` settings of the same names (which apply to providers that don't set
+them): trust one company's tenant for sign-up, not a public provider. A
+user links one provider account (`sso_issuer`, `sso_subject`); different
+users may use different providers. Without `label:`, the link reads
+**Connect with single sign-on**.
+
 ### What happens when someone signs in
 
 1. The login dialog opens `/admin/sessions/sso` (under the mount path) in a
@@ -368,7 +394,9 @@ VueScaffold::SSO::OpenIDConnect.new(
   redirect_uri: ->(request) { "https://#{request.host}/admin/sessions/authorize" }, # default: this host, under the mount path
   token_auth: :basic,              # :basic or :post: how the secret is sent (default: what the provider lists)
   params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
-  leeway: 60                       # seconds of clock difference tolerated
+  leeway: 60,                      # seconds of clock difference tolerated
+  label: :'sso.microsoft',         # the login screens' link text (a Symbol: translated)
+  signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil # this provider's own (nil: config.sso_*)
 )
 ```
 

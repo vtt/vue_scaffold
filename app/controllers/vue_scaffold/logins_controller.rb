@@ -107,16 +107,17 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
   end
 
   def sso
-    return head(:not_found) unless vs_sso_enabled?
+    key = VueScaffold::SSO.key_for(params[:provider])
+    return head(:not_found) unless VueScaffold::SSO.key?(key)
     remember_return_to
     if params[:link].present? # connecting the signed-in user's account (from the profile): never while simulating
       user = current_user
       return redirect_to(login_page, status: :see_other) unless user && !session[:simulated_user_id]
       session[:vs_sso_link] = user.id
     end
-    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt])
+    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key)
     session[:vs_sso_page] = true # back at /sessions/authorize: to the page, not the dialog's popup
-    redirect_to VueScaffold::SSO.provider.authorize_url(request, attempt), allow_other_host: true
+    redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
     VueScaffold.debug("single sign-on could not start: #{e.class}: #{e.message}")
     flash[:alert] = I18n.t('security.texts.sso_failed')

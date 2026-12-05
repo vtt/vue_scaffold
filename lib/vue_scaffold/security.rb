@@ -11,10 +11,17 @@ module VueScaffold::Security
   def expiry = VueScaffold::Configuration.int('session_expiry', 720).minutes
   def timeout = VueScaffold::Configuration.int('session_timeout', 120).minutes
 
-  # Where the login dialog starts a single sign-on (a popup), when config.sso
-  # is set: GET /sessions/sso, which redirects to the provider.
-  def sso_url(_request = nil)
-    return nil unless VueScaffold::SSO.enabled?
-    Rails.application.routes.url_helpers.sso_sessions_path(locale: I18n.locale)
+  # Where the login dialog starts a single sign-on (a popup) with each
+  # provider: [{ 'url' => GET /sessions/sso?provider=..., 'label' => ... }],
+  # empty without config.sso
+  def sso_providers(_request = nil)
+    urls = Rails.application.routes.url_helpers
+    VueScaffold::SSO.providers.keys.map do |key|
+      query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
+      { 'key' => key, 'url' => urls.sso_sessions_path(locale: I18n.locale, **query), 'label' => VueScaffold::SSO.label(key) }
+    end
   end
+
+  # the same as JSON for a header (ASCII: labels in any language escaped)
+  def sso_header(request = nil) = JSON.generate(sso_providers(request), ascii_only: true)
 end
