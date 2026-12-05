@@ -87,7 +87,12 @@ module VueScaffold::WriteGuard
     private
 
     def _create_record(...) = vs_guarded_write('create') { super }
-    def _update_record(...) = vs_guarded_write('update') { super }
+    # (nothing changed: Rails writes nothing, so nothing is checked; its
+    # after_ callbacks then run as the user, nothing having been authorized)
+    def _update_record(...)
+      return super unless changed?
+      vs_guarded_write('update') { super }
+    end
 
     def destroy_row
       result = super

@@ -115,6 +115,24 @@ class WriteGuardTest < ScaffoldTestCase
     Task.send(:remove_method, :guard_test_commit) if Task.method_defined?(:guard_test_commit)
   end
 
+  test "a save that changes nothing isn't checked (nothing is written); its after_ callbacks run as the user" do
+    vault = Vault.create!(name: 'Locked')                                  # site admins only, not audited (an audited model's empty save stops in its audit callback)
+    Thread.current[:guard_test_target] = data[:other_task].id
+    Vault.define_method(:guard_test_side) { Task.unscoped.find(Thread.current[:guard_test_target]).update!(name: 'Hijacked') if Thread.current[:guard_test_side] }
+    Vault.after_save :guard_test_side
+    as_member do
+      assert Vault.find(vault.id).save                                     # unchanged: no refusal, no write (before: refused)
+      assert_raises(VueScaffold::WriteRefused) { Vault.find(vault.id).update!(name: 'Mine') } # a change: checked as before
+      Thread.current[:guard_test_side] = true
+      assert_raises(VueScaffold::WriteRefused) { Vault.find(vault.id).save } # unchanged: its after_save isn't the system's
+    end
+    assert_equal [ 'Locked', 'Orbit' ], [ vault.reload.name, data[:other_task].reload.name ]
+  ensure
+    Vault.skip_callback(:save, :after, :guard_test_side, raise: false)
+    Vault.send(:remove_method, :guard_test_side) if Vault.method_defined?(:guard_test_side)
+    Thread.current[:guard_test_target] = Thread.current[:guard_test_side] = nil
+  end
+
   test 'update_columns and delete are checked like an update and a destroy' do
     as_member do
       assert_raises(VueScaffold::WriteRefused) { data[:other_task].update_columns(name: 'Mine') }
