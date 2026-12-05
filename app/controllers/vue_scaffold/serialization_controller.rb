@@ -17,8 +17,7 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
     target = VueScaffold::Paths.resolve(request.path, request.request_method)
     model = target&.model
     return head(:not_found) unless model.respond_to?(:vs_serializable?) && model.vs_serializable? && VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action)
-    user = current_user.try(:simulated_user) || current_user
-    return head(:unauthorized) unless user
+    user = current_user.try(:simulated_user) || current_user # (a visitor: nil, the Anonymous group's grants decide)
     params[:id] = target.id if target.id
     handler = VueScaffold::Handler.new(model: model, action: target.action, params: params, session: session, path: request.path,
                                        verb: request.request_method, user: user, current_user: current_user)

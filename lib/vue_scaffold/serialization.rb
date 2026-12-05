@@ -660,22 +660,36 @@ module VueScaffold::Serialization
 
     def path(token) = dir.join("#{token}.dump")
 
+    # Who an upload, its import and its status belong to: a user, or a
+    # visitor's session (its key, VueScaffold::Live.visitor_key: an import
+    # the Anonymous group may make). Never blank: a blank owner matches nothing.
+    def owner_key(owner)
+      case owner
+      when String then owner.present? ? "visitor:#{owner}" : nil
+      when nil then nil
+      else owner.id.present? ? owner.id.to_s : nil
+      end
+    end
+
+    def owned?(record, owner) = record.is_a?(Hash) && (key = owner_key(owner)).present? && record['user'] == key
+
     # keeps an upload (copied from its temporary file: never read whole);
     # returns its token
     def keep(file, user:, model:)
+      raise ArgumentError, 'an upload needs an owner (a user, or a visitor session)' unless owner_key(user)
       sweep
       token = SecureRandom.hex(16)
       source = file.respond_to?(:path) && file.path
       source ? FileUtils.cp(source, path(token)) : File.binwrite(path(token), file.read)
-      File.write(dir.join("#{token}.meta"), { 'user' => user.try(:id).to_s, 'model' => model.name }.to_json)
+      File.write(dir.join("#{token}.meta"), { 'user' => owner_key(user), 'model' => model.name }.to_json)
       token
     end
 
-    # its path, for that user and model only (nil: someone else's, gone or expired)
+    # its path, for that owner and model only (nil: someone else's, gone or expired)
     def find(token, user:, model:)
       return nil unless token.to_s.match?(TOKEN)
       meta = meta(token)
-      return nil unless meta && meta['user'] == user.try(:id).to_s && meta['model'] == model.name
+      return nil unless owned?(meta, user) && meta['model'] == model.name
       return nil unless File.exist?(path(token)) && File.mtime(path(token)) >= Time.now - (meta['queued_at'] ? QUEUED_TTL : TTL)
       path(token)
     end
@@ -691,10 +705,7 @@ module VueScaffold::Serialization
 
     def delete(token, user: nil)
       return unless token.to_s.match?(TOKEN)
-      if user
-        meta = JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil
-        return unless meta && meta['user'] == user.try(:id).to_s
-      end
+      return if user && !owned?(meta(token), user)
       [ "#{token}.dump", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
     end
 
@@ -707,28 +718,28 @@ module VueScaffold::Serialization
     def status_path(token) = dir.join("#{token}.status")
 
     def write_status(token, user, values)
-      return unless token.to_s.match?(TOKEN) && user
+      return unless token.to_s.match?(TOKEN) && owner_key(user)
       file = status_path(token)
-      File.write("#{file}.tmp", values.stringify_keys.merge('id' => token, 'user' => user.id.to_s).to_json)
+      File.write("#{file}.tmp", values.stringify_keys.merge('id' => token, 'user' => owner_key(user)).to_json)
       File.rename("#{file}.tmp", file) # (whole: a browser connecting meanwhile never reads half of it)
     rescue SystemCallError
       nil
     end
 
     def statuses(user)
-      return [] unless user
+      return [] unless owner_key(user)
       Dir.glob(dir.join('*.status')).sort.filter_map do |file|
         next if File.mtime(file) < Time.now - STATUS_TTL
         status = JSON.parse(File.read(file)) rescue nil
-        status if status.is_a?(Hash) && status['user'] == user.id.to_s
+        status if owned?(status, user)
       end
     end
 
     # its result seen (in one of the owner's browsers): gone
     def seen!(token, user)
-      return false unless token.to_s.match?(TOKEN) && user
+      return false unless token.to_s.match?(TOKEN)
       status = JSON.parse(File.read(status_path(token))) rescue nil
-      return false unless status.is_a?(Hash) && status['user'] == user.id.to_s
+      return false unless owned?(status, user)
       File.delete(status_path(token))
       true
     rescue SystemCallError

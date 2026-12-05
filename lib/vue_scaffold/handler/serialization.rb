@@ -56,6 +56,10 @@ module VueScaffold
         respond(@json, :unprocessable_entity)
       end
 
+      # who an upload belongs to: the user, or a visitor's session (an import
+      # the Anonymous group may make)
+      def import_owner = @user || VueScaffold::Live.visitor_key(VueScaffold::Live.session_id_of(@session))
+
       def serialization_import(overwrite:)
         pending = VueScaffold::Serialization::Pending
         token = params['_upload_'].to_s
@@ -63,13 +67,14 @@ module VueScaffold
           # the answer to "the file's columns differ": cancel, or import the
           # file kept on the server (it isn't uploaded twice)
           return halt(:bad_request) unless token.match?(pending::TOKEN)
-          return (pending.delete(token, user: @user); respond(@json, :ok)) if params['_cancel_'].present?
-          return respond(@json.merge('_reupload_' => true), :ok) unless pending.find(token, user: @user, model: @model) # gone (expired, another server): the client sends it again
+          return (pending.delete(token, user: import_owner); respond(@json, :ok)) if params['_cancel_'].present?
+          return respond(@json.merge('_reupload_' => true), :ok) unless pending.find(token, user: import_owner, model: @model) # gone (expired, another server): the client sends it again
           return serialization_enqueue(token, overwrite)
         end
         file = Array(params['files']).first
         return halt(:bad_request) unless file.respond_to?(:read)
-        token = pending.keep(file, user: @user, model: @model)
+        return halt(:unauthorized) unless import_owner # (no user, no session: nobody to report to)
+        token = pending.keep(file, user: import_owner, model: @model)
         unless params['_confirmed_'].present?
           # a schema changed since the export: say what that does, and import
           # only once the user confirms (reads the file's header and schema only)
@@ -87,8 +92,9 @@ module VueScaffold
       def serialization_enqueue(token, overwrite)
         nesting = { 'parent' => @nesting_parent_model&.name, 'parent_id' => @nesting_parent_record&.id, 'association' => @nesting_parent_association&.name&.to_s } if @nesting_parent_record
         VueScaffold::Serialization::Pending.queued!(token)
-        VueScaffold::Serialization::Pending.write_status(token, @current_user || @user, 'state' => 'queued', 'percent' => 0, 'records' => 0)
-        VueScaffold::ImportJob.perform_later(token, { 'user_id' => @user.id.to_s, 'current_user_id' => (@current_user || @user).id.to_s, 'model' => @model.name,
+        recipient = @current_user || @user || import_owner # (a visitor: their session)
+        VueScaffold::Serialization::Pending.write_status(token, recipient, 'state' => 'queued', 'percent' => 0, 'records' => 0)
+        VueScaffold::ImportJob.perform_later(token, { 'user_id' => @user&.id&.to_s, 'current_user_id' => (@current_user || @user)&.id&.to_s, 'visitor' => (import_owner unless @user), 'model' => @model.name,
                                                        'overwrite' => overwrite, 'locale' => I18n.locale.to_s, 'ip' => VueScaffold::Audit.data[:ip_address].to_s, 'nesting' => nesting })
         @status = I18n.t('serialization.import_started')
         respond(@json.merge('_import_' => { 'id' => token }), :ok)

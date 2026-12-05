@@ -23,6 +23,18 @@ module VueScaffold::Live
 
   def stream_for_model(name) = "vue_scaffold:changes:#{name}"
 
+  # A visitor's own key and stream, from their session's id (the database's:
+  # the same for the HTTP request and the socket): an import a visitor makes
+  # reports to their browser only. The id itself never travels.
+  def visitor_key(session_id) = (Digest::SHA256.hexdigest("vue_scaffold:visitor:#{session_id}") if session_id.present?)
+  def visitor_stream(key) = "vue_scaffold:visitor:#{key}"
+
+  # the database id of a request's session (Rails' session, or the socket's store)
+  def session_id_of(session)
+    id = session.try(:id)
+    id.respond_to?(:private_id) ? id.private_id : id.to_s
+  end
+
   def session_token(session_id)
     return if session_id.blank?
     Digest::SHA256.hexdigest("vue_scaffold:#{session_id}")[0, 16]

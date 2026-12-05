@@ -21,6 +21,9 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     # the user may list no more (the client reloads, and watches again)
     if connection.current_user
       stream_for(connection.current_user, coder: ActiveSupport::JSON) { |message| user_signal(message) }
+    elsif visitor_key
+      # a visitor: their own stream (an import they make reports there)
+      stream_from(VueScaffold::Live.visitor_stream(visitor_key), coder: ActiveSupport::JSON) { |message| user_signal(message) }
     end
     stream_from VueScaffold::Live::SETTINGS_STREAM # client settings, for everyone
     @watched = []
@@ -28,7 +31,7 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     transmit({ type: 'hello', by: @origin })
     # the user's imports (connected again, another browser): running ones,
     # and results not seen yet
-    VueScaffold::Serialization::Pending.statuses(connection.current_user).each do |status|
+    VueScaffold::Serialization::Pending.statuses(import_owner).each do |status|
       transmit(status.except('user').merge('type' => 'import'))
     end
   end
@@ -36,9 +39,10 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
   # An import's result seen in one of the user's browsers: gone, and the
   # others drop it too.
   def import_seen(data)
-    user = connection.current_user
-    return unless VueScaffold::Serialization::Pending.seen!(data['id'].to_s, user)
-    VueScaffold::ScaffoldChannel.broadcast_to(user, { type: 'import', id: data['id'].to_s, state: 'seen' })
+    owner = import_owner
+    return unless VueScaffold::Serialization::Pending.seen!(data['id'].to_s, owner)
+    message = { type: 'import', id: data['id'].to_s, state: 'seen' }
+    owner.is_a?(String) ? ActionCable.server.broadcast(VueScaffold::Live.visitor_stream(owner), message) : VueScaffold::ScaffoldChannel.broadcast_to(owner, message)
   end
 
   # Streams change signals for the given models, limited to models the user
@@ -112,6 +116,12 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     stream_for(simulated, coder: ActiveSupport::JSON) { |message| user_signal(message) } if simulated
     @simulated = simulated
   end
+
+  # a visitor's key (their session's), for the imports they make
+  def visitor_key = (@visitor_key ||= VueScaffold::Live.visitor_key(connection.session_record&.session_id))
+
+  # whose imports this connection shows: the person signed in, or the visitor's session
+  def import_owner = connection.current_user || visitor_key
 
   def user_signal(message)
     watch('models' => @watched) if message['type'] == 'permissions'

@@ -241,6 +241,30 @@ class VueScaffoldChannelTest < ActionCable::Channel::TestCase
   ensure
     travel_back
   end
+
+  test "a visitor's socket streams their session's imports, and only theirs" do
+    record = VueScaffold::Cable.session_record(login_session(@data.member))
+    key = VueScaffold::Live.visitor_key(record.session_id)
+    token = SecureRandom.hex(16)
+    other = SecureRandom.hex(16)
+    pending = VueScaffold::Serialization::Pending
+    pending.write_status(token, key, 'state' => 'running', 'percent' => 40)
+    pending.write_status(other, VueScaffold::Live.visitor_key('another session'), 'state' => 'running', 'percent' => 10)
+    @connection = Connection.new(record, nil)                                       # (signed out: a visitor)
+    subscribe
+    assert_has_stream VueScaffold::Live.visitor_stream(key)
+    imports = transmissions.select { |t| t['type'] == 'import' }
+    assert_equal [ token ], imports.map { |t| t['id'] }                             # theirs, not another visitor's
+    assert_nil imports.first['user']
+    assert_broadcast_on(VueScaffold::Live.visitor_stream(key), { 'type' => 'import', 'id' => token, 'state' => 'seen' }) do
+      perform :import_seen, { 'id' => token }
+    end
+    assert_empty pending.statuses(key)
+    perform :import_seen, { 'id' => other }                                        # another's: untouched
+    assert_equal 1, pending.statuses(VueScaffold::Live.visitor_key('another session')).size
+  ensure
+    [ token, other ].each { |t| File.delete(pending.status_path(t)) rescue nil } if pending
+  end
 end
 
 class VueScaffoldForcedLogoutTest < ActiveSupport::TestCase

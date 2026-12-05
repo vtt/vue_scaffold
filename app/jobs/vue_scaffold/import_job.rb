@@ -30,35 +30,44 @@ class VueScaffold::ImportJob < ActiveJob::Base
   def perform(token, options)
     options = options.stringify_keys
     model = options['model'].to_s.safe_constantize
-    current_user = VueScaffold::User.unscoped.find_by(id: options['current_user_id'])
-    user = options['user_id'] == options['current_user_id'] ? current_user : VueScaffold::User.unscoped.find_by(id: options['user_id'])
-    return unless model && user && current_user
-    current_user.simulated_user = user unless user == current_user
+    return unless model
+    visitor = options['visitor'].presence # a visitor's import (the Anonymous group's grants): their session's key
+    if visitor
+      user = current_user = nil
+      owner = recipient = visitor
+    else
+      current_user = VueScaffold::User.unscoped.find_by(id: options['current_user_id'])
+      user = options['user_id'] == options['current_user_id'] ? current_user : VueScaffold::User.unscoped.find_by(id: options['user_id'])
+      return unless user && current_user
+      current_user.simulated_user = user unless user == current_user
+      owner = user
+      recipient = current_user
+    end
     pending = VueScaffold::Serialization::Pending
-    path = pending.find(token, user: user, model: model)
-    return notify(current_user, token, 'done', message: failure([ I18n.t('serialization.upload_gone') ])) unless path
+    path = pending.find(token, user: owner, model: model)
+    return notify(recipient, token, 'done', message: failure([ I18n.t('serialization.upload_gone') ])) unless path
     I18n.with_locale(options['locale'].presence || I18n.default_locale) do
       parent, association = nesting(options['nesting'])
       unless allowed?(current_user, user, model, parent, association, options['nesting'])
         pending.delete(token)
-        return notify(current_user, token, 'done', ok: false, message: failure([ I18n.t('serialization.import_refused') ]))
+        return notify(recipient, token, 'done', ok: false, message: failure([ I18n.t('serialization.import_refused') ]))
       end
       last = 0
       progress = lambda do |fraction, records|
         next if Time.now.to_f - last < PROGRESS_INTERVAL
         last = Time.now.to_f
-        notify(current_user, token, 'running', percent: (fraction * 100).floor, records: records)
+        notify(recipient, token, 'running', percent: (fraction * 100).floor, records: records)
       end
       result = VueScaffold::RequestContext.with_request_data(ip: options['ip'].to_s, session: {}, user: current_user) do
-        VueScaffold::Audit.set(operator: nil, user_id: current_user.id, user_login: current_user.login)
+        VueScaffold::Audit.set(operator: nil, user_id: current_user&.id, user_login: current_user&.login) # (a visitor: none, the IP only)
         VueScaffold::Serialization::Importer.new(user, overwrite: options['overwrite'], progress: progress).import(model, path, parent: parent, association: association)
       end
       pending.delete(token) # done (imported, or refused with its reasons): the file goes
-      notify(current_user, token, 'done', ok: result.ok?, model: model.name, message: result.ok? ? success(result) : failure(result.errors))
+      notify(recipient, token, 'done', ok: result.ok?, model: model.name, message: result.ok? ? success(result) : failure(result.errors))
     end
   rescue StandardError => e
     # failed: the file stays for a rerun (its queue may run the job again)
-    notify(current_user, token, 'done', ok: false, message: failure([ e.message ])) if current_user
+    notify(recipient, token, 'done', ok: false, message: failure([ e.message ])) if recipient
     raise
   end
 
@@ -68,8 +77,11 @@ class VueScaffold::ImportJob < ActiveJob::Base
   # (enabled; a simulation still allowed), the import's permission on the
   # model, and the parent row of a nested import.
   def allowed?(current_user, user, model, parent, association, nesting)
-    return false unless current_user.enabled
-    if user != current_user
+    if current_user.nil? # a visitor: the Anonymous group's grants (below)
+      nil
+    elsif !current_user.enabled
+      return false
+    elsif user != current_user
       return false unless VueScaffold::User.simulation_target(current_user, user.id) == user
     else
       return false unless user.enabled
@@ -91,9 +103,14 @@ class VueScaffold::ImportJob < ActiveJob::Base
 
   # to every browser of the person signed in, and kept for the ones that
   # connect later (Serialization::Pending.statuses: until its result is seen)
-  def notify(user, token, state, **data)
-    VueScaffold::Serialization::Pending.write_status(token, user, { state: state }.merge(data))
-    VueScaffold::ScaffoldChannel.broadcast_to(user, { type: 'import', id: token, state: state }.merge(data))
+  def notify(recipient, token, state, **data)
+    VueScaffold::Serialization::Pending.write_status(token, recipient, { state: state }.merge(data))
+    message = { type: 'import', id: token, state: state }.merge(data)
+    if recipient.is_a?(String) # a visitor's session
+      ActionCable.server.broadcast(VueScaffold::Live.visitor_stream(recipient), message)
+    else
+      VueScaffold::ScaffoldChannel.broadcast_to(recipient, message)
+    end
   rescue StandardError => e
     VueScaffold.debug("import signal failed: #{e.message}")
   end
