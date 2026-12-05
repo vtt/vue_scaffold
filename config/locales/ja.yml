@@ -282,6 +282,7 @@ ja:
         check: 許可されていません（%{name}）
         exclusion: 別のレコードと重複しています
         in_use: "%{what} でまだ使用されています"
+        other_records: "他のレコード"
         missing: 存在しません（削除された可能性があります）
         refused: データベースに拒否されました：%{reason}
         refused_generic: データベースに拒否されました

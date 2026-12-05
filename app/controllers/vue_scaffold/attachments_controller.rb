@@ -32,6 +32,7 @@
 # ETag: a browser that has the file gets 304.
 class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  include VueScaffold::OriginCheck # (whether or not the app's base controller has it; a token request skips it, below)
   allow_unauthenticated_access # permissions checked per model and record (public models are open)
   include VueScaffold::ApiAuthentication::Token
 
@@ -39,7 +40,7 @@ class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.
   # check); inside the request's context (RequestContext starts it afresh),
   # so the audit trail names the token's user
   around_action :vs_authenticate_api_token, if: :vs_token_request?
-  skip_origin_check(if: :vs_token_request?) if respond_to?(:skip_origin_check)
+  skip_origin_check(if: :vs_token_request?)
   skip_forgery_protection(if: :vs_token_request?) if respond_to?(:skip_forgery_protection)
   # an upload larger than the column takes is refused before it is read
   prepend_before_action :refuse_oversized_upload, only: :change

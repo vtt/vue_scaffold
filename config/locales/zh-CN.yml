@@ -282,6 +282,7 @@ zh-CN:
         check: 不允许（%{name}）
         exclusion: 与另一条记录重叠
         in_use: 仍被%{what}使用
+        other_records: "其他记录"
         missing: 不存在（可能已被删除）
         refused: 数据库拒绝了该操作：%{reason}
         refused_generic: 数据库拒绝了该操作

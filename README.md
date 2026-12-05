@@ -267,6 +267,10 @@ class Api::V1::BaseController < ApplicationController
 end
 ```
 
+The gem's own controllers (sign-in, logout, export and import, files)
+include the check themselves, whatever your base controller does; requests
+signed in with an API token skip it there.
+
 ```ruby
 # app/channels/application_cable/connection.rb
 module ApplicationCable

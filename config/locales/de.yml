@@ -282,6 +282,7 @@ de:
         check: Nicht erlaubt (%{name})
         exclusion: Überschneidet sich mit einem anderen Datensatz
         in_use: Wird noch von %{what} verwendet
+        other_records: "anderen Datensätzen"
         missing: Existiert nicht (wurde möglicherweise gelöscht)
         refused: 'Von der Datenbank abgelehnt: %{reason}'
         refused_generic: Von der Datenbank abgelehnt

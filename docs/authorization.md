@@ -180,7 +180,8 @@ rules: neither side reaches past the other's rules.
   by it) counts only the children they may read. Otherwise a search or a sort
   could reveal what they hold.
 - An associated record's name, link and count show only to whoever may read
-  it. A comment's author shows to whoever signed in may
+  it (a polymorphic one's screen too). A refused delete says "still used by
+  other records" unless the user may list them. A comment's author shows to whoever signed in may
   read the comment (visitors: no author).
 - A record can be put under (or moved to) only associated records the user
   may read.
@@ -257,6 +258,9 @@ To hide or protect single columns, override
 methods). The instance method asks the class one by default, so a class rule
 alone hides a column everywhere (lists, searches, sorting, Properties, the
 recycle bin); an instance rule can only narrow it further, with `super`.
+An association and its foreign key are one column to these rules: hiding
+`project` hides `project_id` (and refuses writing it), and the other way
+round.
 
 A model without `Authorizable` answers these questions itself (`scaffold
 :private`); one that defines no rules at all is for site admins only.

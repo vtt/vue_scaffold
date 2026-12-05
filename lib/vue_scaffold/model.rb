@@ -28,6 +28,8 @@ module VueScaffold
     UNIQUE_INDEXES = Concurrent::Map.new
     # table name => its foreign keys (VueScaffold::Auditable.dependent_of: what a delete does)
     FOREIGN_KEYS = Concurrent::Map.new
+    # model name => { column => the names that are the same column (column_aliases) }
+    COLUMN_ALIASES = Concurrent::Map.new
 
     # A model's vs_config is code: one that raises, or doesn't give a Hash,
     # stops the app at boot (and on each reload in development), naming the
@@ -44,12 +46,27 @@ module VueScaffold
       end
     end
 
+    # A column and the names that are the same column to column rules: an
+    # association's foreign key (and type), a foreign key's association.
+    # ['project'] -> ['project', 'project_id']; ['project_id'] -> ['project_id', 'project']
+    def self.column_aliases(model, col)
+      col = col.to_s
+      return [ col ] unless model.respond_to?(:reflect_on_all_associations)
+      COLUMN_ALIASES.compute_if_absent(model.name) do
+        model.reflect_on_all_associations(:belongs_to).each_with_object({}) do |assoc, map|
+          names = [ assoc.name.to_s, assoc.foreign_key.to_s, (assoc.foreign_type.to_s if assoc.polymorphic?) ].compact
+          names.each { |name| map[name] = names }
+        end.freeze
+      end[col] || [ col ]
+    end
+
     def self.clear_configs
       CONFIGS.clear
       SECRETS.clear
       TEXT_COLUMNS.clear
       UNIQUE_INDEXES.clear
       FOREIGN_KEYS.clear
+      COLUMN_ALIASES.clear
     end
 
     extend ActiveSupport::Concern

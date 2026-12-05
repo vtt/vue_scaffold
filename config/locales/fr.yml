@@ -282,6 +282,7 @@ fr:
         check: Non autorisé (%{name})
         exclusion: Chevauche un autre enregistrement
         in_use: Encore utilisé par %{what}
+        other_records: "d'autres enregistrements"
         missing: N'existe pas (il a peut-être été supprimé)
         refused: 'La base de données l''a refusé : %{reason}'
         refused_generic: La base de données l'a refusé

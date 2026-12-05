@@ -217,7 +217,8 @@ module VueScaffold::WriteGuard
 
     def columns_allowed?(record, user, permission)
       changed = (permission == 'delete' ? [] : record.changed) - MAINTAINED - [ record.class.primary_key, VueScaffold::Auditable::COLUMN ]
-      changed.all? do |col|
+      # (an association and its foreign key: one column, VueScaffold::Model.column_aliases)
+      changed.flat_map { |col| VueScaffold::Model.column_aliases(record.class, col) }.uniq.all? do |col|
         (!record.class.respond_to?(:authorized_column_for?) || record.class.authorized_column_for?(user, permission, col)) &&
           (!record.respond_to?(:authorized_column_for?) || record.authorized_column_for?(user, permission, col)) # (visitors too: the anonymous identity)
       end

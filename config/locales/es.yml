@@ -282,6 +282,7 @@ es:
         check: No permitido (%{name})
         exclusion: Se solapa con otro registro
         in_use: Todavía lo usa %{what}
+        other_records: "otros registros"
         missing: No existe (puede que se haya eliminado)
         refused: 'La base de datos lo rechazó: %{reason}'
         refused_generic: La base de datos lo rechazó

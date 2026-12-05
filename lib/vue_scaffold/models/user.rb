@@ -296,7 +296,7 @@ module VueScaffold::Models::User
     end
     # per request: who a manager may edit depends on other users' memberships,
     # which do not change the operator's cache key
-    ids = VueScaffold.request_cache('ids', self.class.name, user.id, permission.to_s) do
+    ids = VueScaffold.request_cache('ids', self.class.name, user.authorization_cache_key, permission.to_s) do
       self.class.authorized_query(user, permission, options).ids
     end
     ids.include?(self.id)
@@ -314,7 +314,7 @@ module VueScaffold::Models::User
 
   # (the version of Anonymous's grants too: every user holds them)
   def authorization_cache_key
-    self.admin ? 'admin' : "#{self.id}/#{self['authorization_cache_key']}/#{VueScaffold::Group.anonymous_version}"
+    self.admin ? "admin/#{self.id}/#{self['authorization_cache_key']}" : "#{self.id}/#{self['authorization_cache_key']}/#{VueScaffold::Group.anonymous_version}" # (each admin their own: their groups, their role)
   end
 
   # The groups whose grants the user holds: their own (group_ids) and the

@@ -157,6 +157,7 @@ module VueScaffold::Models::Membership
 
   def authorized_for?(user, permission = 'read', options = {})
     return false unless user.is_a?(VueScaffold::User)
+    user = user.simulated_user if user.simulated_user # (simulating: what that user may)
     return false unless user.enabled
     return true if user.admin?
     return false if user.immutable

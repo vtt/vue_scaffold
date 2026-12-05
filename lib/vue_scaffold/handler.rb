@@ -703,14 +703,12 @@ module VueScaffold
             item[col] = { 'style' => nil, 'value' => value, 'link' => link }
           else
             assoc_record = record.send(col)
-            if assoc_record
-              if @config['columns'][col]['association']['polymorphic']
-                item['_routes_'] ||= {}
-                item['_routes_'][col] = assoc_record.class.vs_collection_path
-              end
-            end
             # its name only to whoever may read it (asked once for the page's records)
             readable = association_readable?(assoc_record, association_page_ids(col))
+            if readable && @config['columns'][col]['association']['polymorphic'] # (its screen too: what kind of record it is)
+              item['_routes_'] ||= {}
+              item['_routes_'][col] = assoc_record.class.vs_collection_path
+            end
             item[col] = { 'style' => nil, 'value' => (assoc_record.to_label if readable), id: (assoc_record.id if readable), link: (true if readable && assoc_record.respond_to?(:authorized_for?)) }
           end
         else
@@ -725,7 +723,7 @@ module VueScaffold
       @config['show']['columns'].each do |col|
         ui = @config['columns'][col]['ui']
         next if ui.nil? || col == @nesting_parent_inverse_association_column
-        next if @record.respond_to?(:authorized_column_for?) && !@record.authorized_column_for?(@user, 'read', col)
+        next if @record.respond_to?(:authorized_column_for?) && VueScaffold::Model.column_aliases(@model, col).any? { |name| !@record.authorized_column_for?(@user, 'read', name) }
         next unless column_readable?(col)
         next if col == 'permissions' && !@user.try(:admin?) && !%w[VueScaffold::Group VueScaffold::User].include?(@model.name)
         next if col == 'notes' && notes_hidden?
@@ -780,7 +778,8 @@ module VueScaffold
       columns = @config[action]['columns'] rescue []
       columns = (@config['batch']['columns'] rescue []) if opt[:batch]
       columns.each do |col|
-        next if @model.columns_hash.key?(col) && @model.respond_to?(:authorized_column_for?) && (!@model.authorized_column_for?(@user, action, col) || (record && !record.authorized_column_for?(@user, action, col)))
+        next if @model.respond_to?(:authorized_column_for?) && (@model.columns_hash.key?(col) || VueScaffold::Model.column_aliases(@model, col).size > 1) &&
+                VueScaffold::Model.column_aliases(@model, col).any? { |name| !@model.authorized_column_for?(@user, action, name) || (record && !record.authorized_column_for?(@user, action, name)) } # (an association: its foreign key's rule too)
         ui = @config['columns'][col]['form_ui']
         next if ui.nil? || col == @nesting_parent_inverse_association_column
         options = @config['columns'][col]['options'] || {}
@@ -1078,9 +1077,13 @@ module VueScaffold
     end
 
     # what a table holds, in words: its model's name when one is scaffolded
+    # The records a refusal says still use this one: their model's name to
+    # whoever may list it (site admins: any table), "other records" otherwise
     def table_label(table)
       model = VueScaffold::Paths.registry.values.find { |m| m.table_name.split('.').last == table.split('.').last }
-      model ? VueScaffold.human_model_name(model, count: 2).downcase : table.humanize(capitalize: false)
+      admin = VueScaffold.admin_user?(@user)
+      return VueScaffold.human_model_name(model, count: 2).downcase if model && (admin || (!VueScaffold.unruled_model?(model) && model.respond_to?(:authorized_for?) && model.authorized_for?(@user, 'read')))
+      admin && !model ? table.humanize(capitalize: false) : I18n.t('scaffold.errors.constraints.other_records')
     end
 
     # The JSON columns (form_ui :json) among these parameters, parsed: the
@@ -1152,7 +1155,7 @@ module VueScaffold
       fields.uniq.select do |k|
         next false if collections.include?(k) || maintained.include?(k) || VueScaffold::Attachments.column?(@model, k) && action == 'batch'
         next false unless @model.columns_hash.key?(k) || @model.method_defined?("#{k}=")
-        !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, permission, k)
+        !@model.respond_to?(:authorized_column_for?) || VueScaffold::Model.column_aliases(@model, k).all? { |name| @model.authorized_column_for?(@user, permission, name) } # (a foreign key: its association's rule too)
       end
     end
 
@@ -1240,10 +1243,16 @@ module VueScaffold
     # Whether the user may read a column of the model (lists, searches, sorting,
     # the recycle bin): a hidden one is never sent, searched or sorted by.
     # Notes need the comment permission (their count too).
+    # An association and its foreign key are one column to these rules
+    # (VueScaffold::Model.column_aliases): hiding either hides both.
     def column_readable?(col)
       return false if col.to_s == 'notes' && notes_hidden?
-      return false if VueScaffold.visitor?(@user) && @model.respond_to?(:vs_visitor_hidden_columns) && @model.vs_visitor_hidden_columns.include?(col.to_s) # (who made a change: never to visitors)
-      !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, 'read', col)
+      VueScaffold::Model.column_aliases(@model, col).all? { |name| column_name_readable?(name) }
+    end
+
+    def column_name_readable?(name)
+      return false if VueScaffold.visitor?(@user) && @model.respond_to?(:vs_visitor_hidden_columns) && @model.vs_visitor_hidden_columns.include?(name) # (who made a change: never to visitors)
+      !@model.respond_to?(:authorized_column_for?) || @model.authorized_column_for?(@user, 'read', name)
     end
 
     # Whether the user may see an associated record (its name, a link to it):

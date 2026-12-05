@@ -3,6 +3,7 @@
 # apply, and adds session checks and the scaffold adapter.
 class VueScaffold::ApplicationController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  include VueScaffold::OriginCheck # (whether or not the app's base controller has it: sign-in, logout)
   include VueScaffold::Controller
   # no sign-in required: the Vue client signs in with its dialog, in front of
   # the screen (and the app's own pages, with VueScaffold::Authentication, must

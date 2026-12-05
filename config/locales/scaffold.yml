@@ -64,6 +64,7 @@ en:
         check: 'Not allowed (%{name})'
         exclusion: Overlaps another record
         in_use: 'It is still used by %{what}'
+        other_records: "other records"
         missing: Does not exist (it may have been deleted)
         refused: 'The database refused it: %{reason}'
         refused_generic: The database refused it
@@ -278,6 +279,7 @@ vi:
         check: Không được phép (%{name})
         exclusion: Chồng lấn với một bản ghi khác
         in_use: Vẫn đang được %{what} sử dụng
+        other_records: "các bản ghi khác"
         missing: Không tồn tại (có thể đã bị xóa)
         refused: 'Cơ sở dữ liệu từ chối: %{reason}'
         refused_generic: Cơ sở dữ liệu từ chối

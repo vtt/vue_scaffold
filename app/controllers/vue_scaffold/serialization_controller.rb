@@ -11,6 +11,7 @@
 # session's user, nesting, and the action's permission are checked there.
 class VueScaffold::SerializationController < VueScaffold.config.parent_controller.constantize
   include VueScaffold::Authentication
+  include VueScaffold::OriginCheck # (whether or not the app's base controller has it: an import changes data)
   allow_unauthenticated_access # permissions checked per model and record (public models are open)
 
   def perform

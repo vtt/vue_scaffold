@@ -27,6 +27,7 @@ module VueScaffold::Authorizable
     def authorized_for?(user, permission = 'read', options = {})
       user = VueScaffold.principal(user)
       return false unless VueScaffold.principal?(user)
+      user = user.simulated_user if user.simulated_user # (simulating: what that user may)
       return false unless user.enabled
       return true if user.admin?
       !VueScaffold.denied_query?(self.authorized_query(user, permission))
@@ -36,6 +37,7 @@ module VueScaffold::Authorizable
     def authorized_column_for?(user, permission = 'read', col)
       user = VueScaffold.principal(user)
       return false unless VueScaffold.principal?(user)
+      user = user.simulated_user if user.simulated_user # (simulating: what that user may)
       return false unless user.enabled
       return true if user.admin?
       return false if ['permissions'].include?(col.to_s) && self != VueScaffold::Group
@@ -117,13 +119,15 @@ module VueScaffold::Authorizable
     # Moving a record to another parent is creating it under that parent.
     return false if permission.to_s == 'update' && parent_change_pending? && !placement_authorized_for?(user, 'create')
     # special case for 'create' permission
+    # (creating below this record, granted on it: unless a grant on it denies that)
     if permission.to_s == 'create'
-      return true if VueScaffold::Permission.unscoped.where(enabled: true, permissible_descendants: true, name: 'create', item_type: self.class.name, item_id: self.id, group_id: user.grant_group_ids).count > 0
+      below = VueScaffold::Permission.unscoped.where(enabled: true, name: 'create', item_type: self.class.name, item_id: self.id, group_id: user.grant_group_ids).pluck(:permissible_descendants)
+      return true if below.any? && below.all?
     end
     q = self.class.authorized_query(user, permission)
     # provide id contrainsts to avoid N+1 queries overhead
     if options[:constraints]
-      ids = VueScaffold.request_cache('ids', self.class.name, user.id, permission, 'constraints', options[:constraints]) do
+      ids = VueScaffold.request_cache('ids', self.class.name, user.authorization_cache_key, permission, 'constraints', options[:constraints]) do
         q.where(id: options[:constraints]).ids
       end
       ids.include?(self.id)
