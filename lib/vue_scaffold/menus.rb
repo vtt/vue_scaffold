@@ -9,7 +9,7 @@
 # menu's name, declared by a model or created by hand), an optional `action`
 # (a collection action: link "Translation#download"; default the model's
 # list) and Menu attributes (label, i18n, icon, order, display, history,
-# public, role, link_confirm, link_method, enabled).
+# role, link_confirm, link_method, enabled; visitors see a menu the Anonymous group may read).
 #
 # At boot (sync!), for every declared menu:
 # - missing from the table (never created, or deleted): created as declared
@@ -20,7 +20,7 @@
 #   boot once it exists
 # Menus created by hand are left alone.
 module VueScaffold::Menus
-  ATTRIBUTES = %i[label i18n icon order display history public role link_confirm link_method enabled].freeze
+  ATTRIBUTES = %i[label i18n icon order display history role link_confirm link_method enabled].freeze
 
   Definition = Struct.new(:model, :name, :parent, :link, :attributes, keyword_init: true)
 

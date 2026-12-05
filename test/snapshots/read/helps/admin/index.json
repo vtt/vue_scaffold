@@ -12,7 +12,6 @@
             "children",
             "order",
             "role",
-            "public",
             "audits",
             "updated_by",
             "updated_at"
@@ -98,16 +97,6 @@
             },
             "ui": "string"
           },
-          "public": {
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "search_ui": "checkbox",
-            "label": "Public",
-            "options": {},
-            "ui": "checkbox",
-            "css_class": "vs-center"
-          },
           "updated_at": {
             "array": false,
             "required": true,
@@ -150,7 +139,6 @@
             "icon",
             "order",
             "role",
-            "public",
             "updated_at"
           ],
           "text": [
@@ -294,10 +282,6 @@
           "role": {
             "style": null,
             "value": 0
-          },
-          "public": {
-            "style": null,
-            "value": true
           },
           "audits": {
             "style": null,

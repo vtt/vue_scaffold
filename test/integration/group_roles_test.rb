@@ -196,7 +196,9 @@ class UserRoleTest < ScaffoldTestCase
   end
 
   test 'menus and helps that need a role show to users with it' do
-    menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: VueScaffold::Membership::MANAGER, enabled: true, public: true)
+    menu = VueScaffold::Menu.create!(name: 'tools.report', label: 'Report', link: '/report', role: VueScaffold::Membership::MANAGER, enabled: true)
+    VueScaffold::Group.ensure_anonymous!                                    # readable by everyone (the Anonymous group): only the role decides
+    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'read', item: menu, permissible_self: true, enabled: true)
     help = VueScaffold::Help.create!(name: 'managers', title: 'For managers', content: '<p>x</p>', role: VueScaffold::Membership::MANAGER)
     user = data.member
     grant_site('help')

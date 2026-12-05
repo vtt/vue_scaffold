@@ -15,7 +15,6 @@
             "display",
             "role",
             "history",
-            "public",
             "permissions",
             "notes",
             "audits",
@@ -130,16 +129,6 @@
             "ui": "checkbox",
             "css_class": "vs-center"
           },
-          "public": {
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "search_ui": "checkbox",
-            "label": "Public",
-            "options": {},
-            "ui": "checkbox",
-            "css_class": "vs-center"
-          },
           "label": {
             "array": false,
             "required": false,
@@ -228,7 +217,6 @@
             "display",
             "role",
             "history",
-            "public",
             "updated_at",
             "deleted_at"
           ],

@@ -165,15 +165,6 @@
           }
         },
         {
-          "column": "public",
-          "label": "Public",
-          "value": false,
-          "ui": "checkbox",
-          "options": {
-            "readonly": true
-          }
-        },
-        {
           "column": "audits",
           "label": "Audits",
           "value": 1,

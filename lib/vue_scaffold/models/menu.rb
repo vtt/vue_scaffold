@@ -62,16 +62,16 @@ module VueScaffold::Models::Menu
       {
         menu: { name: 'maintenance.system.menus', parent: 'maintenance.system', i18n: 'activerecord.models.menu,2', label: 'Menus', icon: 'fa-map-signs', order: 300 },
         create: {
-          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history, :public ]
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history ]
         },
         update: {
-          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history, :public ]
+          columns: [ :parent, :name, :order, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :enabled, :history ]
         },
         list: {
-          columns: [ :name, :order, :enabled, :children, :label, :icon, :display, :role, :history, :public ]
+          columns: [ :name, :order, :enabled, :children, :label, :icon, :display, :role, :history ]
         },
         show: {
-          columns: [ :id, :parent, :name, :order, :enabled, :children, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :history, :public ]
+          columns: [ :id, :parent, :name, :order, :enabled, :children, :i18n, :label, :link, :link_confirm, :link_method, :icon, :display, :role, :history ]
         },
         columns: {
           children: { show_nested_column: true },
@@ -116,7 +116,8 @@ module VueScaffold::Models::Menu
   end
 
   # A model's screen or action: as its authorization allows (list, or the
-  # action's own rule); a literal URL: by role and public flag.
+  # action's own rule); a literal URL: by role and the menu's own read rule
+  # (visitors: when the Anonymous group may read it).
   def accessible?(user)
     model, action = target
     if model
@@ -124,7 +125,7 @@ module VueScaffold::Models::Menu
       return model.respond_to?("#{action}_authorized_for?", true) && model.send("#{action}_authorized_for?", user)
     end
     return false if !user.try(:admin) && user.try(:role).to_i < self.role.to_i
-    self.public || self.authorized_for?(user)
+    self.authorized_for?(user)
   end
 
   ROOT_LINK = 'vue_scaffold_root_path'.freeze

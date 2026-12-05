@@ -50,14 +50,13 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.uuid :parent_id
       t.string :name, null: false
       t.boolean :enabled, null: false, default: true
-      t.boolean :public, null: false, default: true
       t.string :description
       t.jsonb :data, null: false, default: {}
       t.integer :lock_version, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
-    indexes :groups, :created_at, :description, :enabled, :parent_id, :public, :updated_at
+    indexes :groups, :created_at, :description, :enabled, :parent_id, :updated_at
     indexes :groups, :name, unique: true
     references :groups, :parent_id, :groups
 
@@ -166,7 +165,6 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.uuid :parent_id
       t.boolean :enabled, null: false, default: true
       t.boolean :history, null: false, default: true
-      t.boolean :public, null: false, default: false
       t.string :icon
       t.string :i18n
       t.string :label
@@ -183,7 +181,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.timestamps null: false
     end
     indexes :menus, :created_at, :display, :enabled, :history, :i18n, :icon, :label, :link, :link_confirm, :link_method,
-            :order, :parent_id, :public, :role, :updated_at
+            :order, :parent_id, :role, :updated_at
     indexes :menus, :name, unique: true
     references :menus, :parent_id, :menus
 
@@ -194,7 +192,6 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.string :title
       t.string :target
       t.text :content
-      t.boolean :public, null: false, default: true
       t.integer :role, null: false, default: 0
       t.integer :order, null: false, default: 0
       t.jsonb :data, null: false, default: {}
@@ -203,7 +200,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
-    indexes :helps, :created_at, :icon, :order, :parent_id, :public, :role, :target, :title, :updated_at
+    indexes :helps, :created_at, :icon, :order, :parent_id, :role, :target, :title, :updated_at
     indexes :helps, :name, unique: true
     references :helps, :parent_id, :helps
   end

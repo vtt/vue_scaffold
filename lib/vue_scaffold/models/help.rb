@@ -43,14 +43,14 @@ module VueScaffold::Models::Help
       {
         menu: { name: 'maintenance.system.helps', parent: 'maintenance.system', i18n: 'activerecord.models.help,2', label: 'Helps', icon: 'fa-question-circle', order: 200 },
         create: {
-          columns: [ :parent, :role, :order, :name, :icon, :title, :content, :public ]
+          columns: [ :parent, :role, :order, :name, :icon, :title, :content ]
         },
         list: {
-          columns: [ :name, :title, :icon, :children, :order, :role, :public ],
+          columns: [ :name, :title, :icon, :children, :order, :role ],
           permissions: false
         },
         show: {
-          columns: [ :id, :parent, :name, :title, :icon, :children, :order, :role, :public ]
+          columns: [ :id, :parent, :name, :title, :icon, :children, :order, :role ]
         },
         columns: {
           role: {

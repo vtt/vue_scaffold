@@ -311,20 +311,6 @@
             "input": false
           },
           "validated": true
-        },
-        {
-          "batched": null,
-          "column": "public",
-          "label": "Public",
-          "value": false,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
         }
       ],
       "groups": [],

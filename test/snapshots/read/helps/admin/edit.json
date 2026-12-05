@@ -138,20 +138,6 @@
             "input": false
           },
           "validated": true
-        },
-        {
-          "batched": null,
-          "column": "public",
-          "label": "Public",
-          "value": true,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
         }
       ],
       "groups": [],

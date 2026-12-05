@@ -15,7 +15,6 @@
             "display",
             "role",
             "history",
-            "public",
             "permissions",
             "notes",
             "audits",
@@ -129,16 +128,6 @@
             "ui": "checkbox",
             "css_class": "vs-center"
           },
-          "public": {
-            "array": false,
-            "required": true,
-            "sortable": true,
-            "search_ui": "checkbox",
-            "label": "Public",
-            "options": {},
-            "ui": "checkbox",
-            "css_class": "vs-center"
-          },
           "label": {
             "array": false,
             "required": false,
@@ -219,7 +208,6 @@
             "display",
             "role",
             "history",
-            "public",
             "updated_at"
           ],
           "text": [
@@ -376,10 +364,6 @@
             "style": null,
             "value": true
           },
-          "public": {
-            "style": null,
-            "value": false
-          },
           "permissions": {
             "style": null,
             "value": 0,
@@ -457,10 +441,6 @@
             "style": null,
             "value": true
           },
-          "public": {
-            "style": null,
-            "value": false
-          },
           "permissions": {
             "style": null,
             "value": 0,
@@ -537,10 +517,6 @@
           "history": {
             "style": null,
             "value": true
-          },
-          "public": {
-            "style": null,
-            "value": false
           },
           "permissions": {
             "style": null,
