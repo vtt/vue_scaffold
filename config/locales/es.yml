@@ -526,6 +526,7 @@ es:
     import_started: "Importación iniciada: su progreso aparece al pie de la página"
     truncated: "El archivo está incompleto: termina antes de su última parte (cortado al copiarlo o descargarlo), así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia completa"
     tampered: "Este archivo se modificó o dañó después de exportarse (la parte %{part} no coincide): ya no es la exportación original, así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia intacta"
+    too_large: "%{record} es demasiado grande para exportarse (%{size} MB; el límite es %{limit} MB, el ajuste serialization_chunk_limit), así que la exportación se detuvo"
     upload_gone: "El archivo subido ya no está en el servidor (caducó): elíjalo de nuevo"
     import_refused: "Ya no puede importar aquí (sus permisos cambiaron después de poner la importación en cola), así que no se importó nada"
     association: "asociación"

@@ -530,10 +530,13 @@ import with another key stops there and says so, and once it matches, any
 chunk that doesn't open means the file was changed or damaged ("part N
 doesn't match"); a missing end, that it's incomplete. Chunks hold up to
 1,000 records or about 8 MB (a bigger record, a chunk of its own), already
-compressed: the file isn't gzipped. An import reads only what a real export
-can hold: the header and the schema chunk up to 5 MB each (what the upload
-request reads), a record chunk up to 64 MB plus room for a few files of
-`attachment_max_size`; a longer line isn't an export.
+compressed: the file isn't gzipped. One limit holds for both sides,
+`config.serialization_chunk_limit` (128 MB by default): an export with a
+record bigger than that on its own stops, naming it (the download is cut
+short and the reason shows on the page), so no file is made that an import
+couldn't read; an import refuses a longer line. While it opens a chunk an
+import holds 4-5 times that in memory. The header and the schema chunk
+(what the upload request reads) are read up to 5 MB each.
 
 ```
 {"format":"vue_scaffold","version":1,"model":"Project","file":"9f2c…","salt":"…","check":"…","exported_at":"…","exported_by":"admin","compression":"deflate"}

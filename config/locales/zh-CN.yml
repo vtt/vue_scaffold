@@ -526,6 +526,7 @@ zh-CN:
     import_started: "导入已开始：进度显示在页面底部"
     truncated: "文件不完整：它在最后一部分之前就结束了（复制或下载时被截断），因此未导入任何内容。请从源重新导出，或使用完整的副本"
     tampered: "此文件在导出后已被更改或损坏（第 %{part} 部分不匹配）：它不是原始导出的文件，因此未导入任何内容。请从源重新导出，或使用未被改动的副本"
+    too_large: "%{record} 太大，无法导出（%{size} MB；上限为 %{limit} MB，即 serialization_chunk_limit 设置），因此导出已停止"
     upload_gone: "上传的文件已不在服务器上（已过期）：请重新选择"
     import_refused: "您已无权在此导入（导入排队后您的权限已更改），因此未导入任何内容"
     association: "关联"

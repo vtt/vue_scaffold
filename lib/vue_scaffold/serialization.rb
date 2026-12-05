@@ -166,10 +166,13 @@ module VueScaffold::Serialization
     Base64.strict_encode64(iv + body + cipher.auth_tag)
   end
 
-  # A record chunk's line, at most: a chunk of CHUNK_BYTES, or one record
-  # holding a few files of the largest size allowed (config.attachment_max_size),
-  # compressed, encrypted and base64'd. A longer line isn't an export's.
-  def chunk_limit = 64 * 1024 * 1024 + 4 * VueScaffold.config.attachment_max_size.to_i
+  # A record chunk's line, at most (config.serialization_chunk_limit): the
+  # same for export (a bigger record is refused, named) and import (a longer
+  # line isn't an export's), so whatever the gem writes, it can read.
+  def chunk_limit = VueScaffold.config.serialization_chunk_limit.to_i
+
+  # records' JSON per chunk, about: 8 MB, or half the chunk limit when it's set lower
+  def chunk_bytes = [ CHUNK_BYTES, chunk_limit / 2 ].min
 
   def open_chunk(key, file_id, index, line)
     raw = Base64.strict_decode64(line.to_s.strip)
@@ -198,6 +201,7 @@ module VueScaffold::Serialization
       @key = VueScaffold::Serialization.chunk_key(salt)
       @out = ->(line) { yield "#{line}\n" }
       @buffer = []
+      @buffer_labels = []
       @buffer_bytes = 0
       @index = 0
       @records = 0
@@ -220,14 +224,22 @@ module VueScaffold::Serialization
     private
 
     def chunk(payload)
-      @out.(VueScaffold::Serialization.seal_chunk(@key, @file_id, @index, payload))
+      line = VueScaffold::Serialization.seal_chunk(@key, @file_id, @index, payload)
+      yield line if block_given? # (a check on the line before it's written)
+      @out.(line)
       @index += 1
     end
 
     def flush
       return if @buffer.empty?
-      chunk(%({"records":[#{@buffer.join(',')}]})) # (each record's JSON, made once)
+      chunk(%({"records":[#{@buffer.join(',')}]})) do |line| # (each record's JSON, made once)
+        limit = VueScaffold::Serialization.chunk_limit
+        if line.bytesize > limit # (only a record that is too big alone gets here: a chunk of its own)
+          raise Error, I18n.t('serialization.too_large', record: @buffer_labels.first, size: (line.bytesize / 1_048_576.0).ceil, limit: limit / 1_048_576)
+        end
+      end
       @buffer = []
+      @buffer_labels = []
       @buffer_bytes = 0
     end
 
@@ -256,11 +268,13 @@ module VueScaffold::Serialization
       entry['_model'] = record.class.name
       entry['_parent'] = parent if parent
       json = entry.to_json
-      flush if @buffer.any? && @buffer_bytes + json.bytesize > CHUNK_BYTES # (a big record: a chunk of its own)
+      bytes = VueScaffold::Serialization.chunk_bytes
+      flush if @buffer.any? && @buffer_bytes + json.bytesize > bytes # (a big record: a chunk of its own)
       @buffer << json
+      @buffer_labels << "#{record.class.model_name.human} '#{record.try(:to_label) || record.id}'"
       @buffer_bytes += json.bytesize
       @records += 1
-      flush if @buffer.size >= CHUNK_SIZE || @buffer_bytes >= CHUNK_BYTES
+      flush if @buffer.size >= CHUNK_SIZE || @buffer_bytes >= bytes
       model = record.class
       VueScaffold::Serialization.child_associations(model).each do |assoc|
         next unless child_model_allowed?(assoc.klass)

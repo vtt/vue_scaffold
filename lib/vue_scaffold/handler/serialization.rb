@@ -38,7 +38,19 @@ module VueScaffold
         name = [ @model.vs_path.tr('/', '-'), label.to_s.parameterize.presence, Time.now.strftime('%Y%m%d-%H%M%S') ].compact.join('-')
         exporter = VueScaffold::Serialization::Exporter.new(@user)
         model = @model
-        respond({ '_download_' => { 'filename' => "#{name}.vsdump", 'stream' => ->(out) { exporter.each_line(model, scope) { |line| out << line } } } }, :ok)
+        recipient = @current_user || @user
+        stream = lambda do |out|
+          exporter.each_line(model, scope) { |line| out << line }
+        rescue VueScaffold::Serialization::Error => e
+          # the file is under way (streamed): cut short, and the reason sent to
+          # the user's browsers instead
+          if recipient
+            message = { 'css_class' => 'is-danger', 'label' => I18n.t('serialization.export_failure'), 'text' => "<p>#{ERB::Util.h(e.message)}</p>" }
+            VueScaffold::ScaffoldChannel.broadcast_to(recipient, { type: 'notice', message: message })
+          end
+          raise
+        end
+        respond({ '_download_' => { 'filename' => "#{name}.vsdump", 'stream' => stream } }, :ok)
       rescue VueScaffold::Serialization::Error => e
         @json['_message_'] = { 'css_class' => 'is-danger', 'label' => I18n.t('serialization.export_failure'), 'text' => "<p>#{ERB::Util.h(e.message)}</p>" }
         respond(@json, :unprocessable_entity)

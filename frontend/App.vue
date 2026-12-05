@@ -53,6 +53,8 @@
         // a client setting changed (Configurations): applies at once
         if (e.detail.type === 'settings') Object.assign(this.$util.shared.settings, e.detail.settings);
         if (e.detail.type === 'import') this.import_signal(e.detail);
+        // a message for this user (an export cut short: why)
+        if (e.detail.type === 'notice' && e.detail.message) this.$dialog.alert(e.detail.message.label, e.detail.message.text, e.detail.message.css_class);
       });
       // an import's result dialog closed: seen (the server drops it, and the user's other browsers)
       this.$watch(() => this.dialog.visible, (visible, was) => {

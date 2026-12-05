@@ -87,6 +87,12 @@ module VueScaffold
     # (Solid Queue, Sidekiq, ...; its workers must reach the file cache
     # directory, attachment_cache_path, where uploads wait).
     attr_accessor :import_queue_adapter
+    # The largest chunk line an export writes and an import reads (one
+    # record with its files, compressed, encrypted and base64'd). 128 MB by
+    # default: an export with a bigger record refuses it, naming it, so no
+    # file is made that an import couldn't read. An import holds up to 4-5
+    # times this in memory while it opens a chunk.
+    attr_accessor :serialization_chunk_limit
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
     # (docs/authentication.md: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
@@ -142,6 +148,7 @@ module VueScaffold
       @attachment_cache_path = :default
       @attachment_cache_days = 90
       @import_queue_adapter = :async
+      @serialization_chunk_limit = 128 * 1024 * 1024
       @mount_path = '/admin'
       @cable_path = nil
     end

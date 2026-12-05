@@ -526,6 +526,7 @@ de:
     import_started: "Import gestartet: der Fortschritt erscheint unten auf der Seite"
     truncated: "Die Datei ist unvollständig: Sie endet vor ihrem letzten Teil (beim Kopieren oder Herunterladen abgeschnitten), daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine vollständige Kopie"
     tampered: "Diese Datei wurde seit dem Export verändert oder beschädigt (Teil %{part} passt nicht): Sie ist nicht mehr der ursprüngliche Export, daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine unveränderte Kopie"
+    too_large: "%{record} ist zu groß für den Export (%{size} MB; die Grenze ist %{limit} MB, die Einstellung serialization_chunk_limit), daher wurde der Export abgebrochen"
     upload_gone: "Die hochgeladene Datei ist nicht mehr auf dem Server (abgelaufen): wählen Sie sie erneut"
     import_refused: "Sie dürfen hier nicht mehr importieren (Ihre Rechte haben sich geändert, nachdem der Import eingereiht wurde), daher wurde nichts importiert"
     association: "Verknüpfung"

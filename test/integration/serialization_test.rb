@@ -358,6 +358,24 @@ class SerializationTest < ScaffoldTestCase
     assert_equal 61, Task.where(project_id: project.id).count
   end
 
+  test 'one chunk limit for export and import: a record past it is refused at export, by name; a line past it at import' do
+    previous = VueScaffold.config.serialization_chunk_limit
+    big = Gadget.create!(name: 'Huge', photo: Base64.strict_encode64(SecureRandom.random_bytes(1_500_000))) # ~2 MB of file that won't compress
+    sign_in(data.admin)
+    file = Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: big.id)) # under the default (128 MB): exported
+    VueScaffold.config.serialization_chunk_limit = 1024 * 1024                  # 1 MB
+    error = assert_raises(VueScaffold::Serialization::Error) { Gadget.serialization_export(user: data.admin, scope: Gadget.where(id: big.id)) }
+    assert_match(/'Huge' is too large to export \(\d+ MB; the limit is 1 MB/, error.message)
+    stream = VueScaffold::ScaffoldChannel.broadcasting_for(data.admin)
+    assert_raises(VueScaffold::Serialization::Error) { get "/en/gadgets/#{big.id}/serialize" } # streamed: cut short, the reason to the user's browsers
+    notice = broadcasts(stream).map { |m| JSON.parse(m) }.find { |m| m['type'] == 'notice' }
+    assert_includes CGI.unescapeHTML(notice.dig('message', 'text')), "Gadget 'Huge' is too large to export"
+    result = Gadget.serialization_import(file, user: data.admin, overwrite: true)  # read back under 1 MB: refused the same
+    assert_match(/Not an export file/, result.errors.first)
+  ensure
+    VueScaffold.config.serialization_chunk_limit = previous
+  end
+
   test 'imports run on their own adapter (a thread: :async) unless the app wants its own queue' do
     previous = VueScaffold.config.import_queue_adapter
     VueScaffold.config.import_queue_adapter = :async

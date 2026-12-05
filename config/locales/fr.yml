@@ -526,6 +526,7 @@ fr:
     import_started: "Import lancé : sa progression s'affiche en bas de la page"
     truncated: "Le fichier est incomplet : il se termine avant sa dernière partie (tronqué lors d'une copie ou d'un téléchargement), donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie complète"
     tampered: "Ce fichier a été modifié ou endommagé depuis l'export (la partie %{part} ne correspond pas) : ce n'est plus l'export d'origine, donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie intacte"
+    too_large: "%{record} est trop volumineux pour être exporté (%{size} Mo ; la limite est de %{limit} Mo, le paramètre serialization_chunk_limit), donc l'export a été arrêté"
     upload_gone: "Le fichier envoyé n'est plus sur le serveur (expiré) : choisissez-le à nouveau"
     import_refused: "Vous ne pouvez plus importer ici (vos droits ont changé après la mise en file de l'import), donc rien n'a été importé"
     association: "association"

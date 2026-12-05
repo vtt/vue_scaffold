@@ -134,6 +134,15 @@ describe('App', () => {
     expect(wrapper.vm.scaffold).toMatchObject({ url: '/en/projects', prefetch: { scaffold: { config: {} } } })
   })
 
+describe('App: notices over the socket', () => {
+  it('shows a message sent to the user (an export cut short: why)', async () => {
+    const { globals } = setup()
+    window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'notice', message: { label: 'Export failed', text: '<p>too large</p>', css_class: 'is-danger' } } }))
+    await nextTick()
+    expect([ globals.$dialog.data.label, globals.$dialog.data.css_class ]).toEqual([ 'Export failed', 'is-danger' ])
+  })
+})
+
 describe('App: imports in the background', () => {
   it('shows an import from its queuing to its result, sent over the socket', async () => {
     const { wrapper, globals } = setup({ answer: ok({ _import_: { id: 'job1' } }) })
