@@ -174,6 +174,17 @@ module VueScaffold::Models::User
       true
     end
 
+    # The person's own profile: signed-in users but immutable ones (visitors:
+    # the login dialog, from the 401)
+    def profile_authorized_for?(user, record = nil, options = {})
+      user.is_a?(VueScaffold::User) && user.enabled && !user.immutable
+    end
+
+    # Choosing a language: any signed-in user, for themselves.
+    def language_authorized_for?(user, record = nil, options = {})
+      user.is_a?(VueScaffold::User) && user.enabled
+    end
+
     # Choosing a color theme: any signed-in user, for themselves.
     def theme_authorized_for?(user, record = nil, options = {})
       user.is_a?(VueScaffold::User) && user.enabled
@@ -199,7 +210,9 @@ module VueScaffold::Models::User
         menu: { name: 'security.users', parent: 'security', i18n: 'activerecord.models.user,2', label: 'Users', icon: 'fa-users', order: 200 },
         actions: {
           'api_token': { icon: 'fa-key', hidden: true, confirm: true, confirm_text: :'security.texts.reset_api_token_warning', label: :'security.actions.reset_api_token', order: 1000, type: 'member' },
-          'simulate': { icon: 'fa-user-ninja', label: :'security.actions.simulate', order: 9999, member: true, type: 'security' }
+          'simulate': { icon: 'fa-user-ninja', label: :'security.actions.simulate', order: 9999, member: true, type: 'security' },
+          # the navbar's own: the person's profile, language and color theme
+          'profile': { menu: false }, 'language': { menu: false }, 'theme': { menu: false }
         },
         batch: {
           columns: [ 'enabled' ]

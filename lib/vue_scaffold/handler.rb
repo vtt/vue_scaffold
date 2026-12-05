@@ -107,6 +107,8 @@ module VueScaffold
         # @nesting_parent_record), so create is authorized at model level here;
         # the model's authorization checks the parent when the record is saved.
         return unauthorized unless @model.send("#{vs_action}_authorized_for?", @user, vs_action == 'create' ? @nested_parent_record : @record, { nesting: @nesting, nesting_parent: @nesting_parent_record })
+      elsif VueScaffold::Paths.ruleless_action?(@model, @action) && !VueScaffold.admin_user?(@user)
+        return unauthorized # a custom action naming no rule: site admins only (nothing implied)
       end
       nil
     end
@@ -649,6 +651,14 @@ module VueScaffold
       markable = false
       # remove unauthorized actions
       @config['actions'].each do |action, v|
+        if v.is_a?(Hash) && v['menu'] == false # (an action called by the app's own code: no menu entry)
+          @list_config['actions'].delete(action)
+          next
+        end
+        if VueScaffold::Paths.ruleless_action?(@model, action) # (no rule: site admins only)
+          @list_config['actions'].delete(action) unless VueScaffold.admin_user?(@user)
+          next
+        end
         next if action == 'mark' || !@model.respond_to?("#{action}_authorized_for?", true)
         if @model.send("#{action}_authorized_for?", @user, nil, { nesting: @nesting, nesting_parent: @nesting_parent_record })
           markable = true if v['enabled'] && v['batch']

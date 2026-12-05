@@ -256,6 +256,7 @@ module VueScaffold::Models::Audit
         ],
         actions: {
           create: false, update: false, mark: false, delete: false,
+          details: { menu: false }, # (an entry's details: the list's tooltip)
           # preview: the confirm dialog shows what changes; hidden: left out of
           # the menu where it doesn't apply (security events, the current version)
           restore: { icon: 'fa-history', confirm: true, preview: true, hidden: true, label: :'audit.actions.restore', order: 1, type: 'member' },

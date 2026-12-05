@@ -238,6 +238,7 @@ module VueScaffold::Models::Configuration
           { name: 'maintenance.system.configurations', parent: 'maintenance.system', i18n: 'activerecord.models.configuration,2', label: 'Configurations', icon: 'fa-cog', order: 100 },
           { name: 'maintenance.system.configurations.clear_cache', parent: 'maintenance.system.configurations', action: 'clear_cache', i18n: 'menu.clear_cache', label: 'Clear Cache', icon: 'fa-broom', order: 100, history: false }
         ],
+        actions: { clear_cache: { menu: false } }, # (from the System menu)
         create: {
           columns: [ :name, :description, :category, :value ]
         },

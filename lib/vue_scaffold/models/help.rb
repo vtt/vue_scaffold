@@ -42,6 +42,7 @@ module VueScaffold::Models::Help
     def vs_config
       {
         menu: { name: 'maintenance.system.helps', parent: 'maintenance.system', i18n: 'activerecord.models.help,2', label: 'Helps', icon: 'fa-question-circle', order: 200 },
+        actions: { fetch: { menu: false } }, # (the Help pane's pages)
         create: {
           columns: [ :parent, :access, :role, :order, :name, :icon, :title, :content ]
         },

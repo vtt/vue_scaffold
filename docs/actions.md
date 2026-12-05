@@ -13,7 +13,7 @@ class Project < ApplicationRecord
     {
       actions: {
         archive: { type: :member, batch: true, confirm: true, permission: 'archive', label: 'Archive', icon: 'fa-archive' },
-        report:  { type: :collection, label: 'Report', icon: 'fa-chart-bar' },
+        report:  { type: :collection, permission: 'read', label: 'Report', icon: 'fa-chart-bar' },
         copy:    { type: :member, client: 'copy_name', label: 'Copy name', icon: 'fa-copy' }
       }
     }
@@ -54,14 +54,21 @@ end
 | `hidden: true` | left out of the menu when disabled, instead of greyed out |
 | `upload: true` / `upload_multiple: true` | pick file(s) and upload them (see [Actions that must stay on HTTP](#actions-that-must-stay-on-http)) |
 | `client: 'name'` | run a JavaScript function in the browser instead (below) |
+| `menu: false` | no menu entry: an action the app's own code calls (still declared, so it can be called, and still by its rule) |
 | `url` | only to call something other than this model's action |
 
-**Who may run it.** With `permission:`, the permission decides. For any
-other rule, define `def self.<name>_authorized_for?(user, record = nil, options = {})`:
+**Only declared actions can be called.** An `action_<name>` method is an
+action only when `actions:` declares it (or `vs_http_actions` lists it);
+any other method, a helper named that way included, answers 404.
+
+**Who may run it.** With `permission:`, the permission decides: `permission:
+'read'` opens it to whoever may read the row (or the list). For any other
+rule, define `def self.<name>_authorized_for?(user, record = nil, options = {})`:
 called without a record, it decides whether the action is offered at all;
 with a record, whether it's enabled on that row. The handler checks it again
-when the action runs, so a forged request is refused too. An action with
-neither is open to everyone who can see the list.
+when the action runs, so a forged request is refused too. **An action with
+neither is for site admins only**: nothing is implied, and only their menu
+offers it.
 
 There's no `url` or `method` to declare. The url is the model's row path or
 list path plus the action name, and the WebSocket doesn't care about HTTP

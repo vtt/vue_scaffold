@@ -76,6 +76,10 @@ module VueScaffold::Models::Session
       true
     end
 
+    # The dashboard: anyone reaches the root; what it shows follows the
+    # dashboard permission (action_root)
+    def root_authorized_for?(user, record = nil, options = {}) = true
+
     def reset_password_authorized_for?(user, record = nil, options = {})
       true
     end
@@ -86,7 +90,8 @@ module VueScaffold::Models::Session
           { name: 'security', i18n: 'scaffold.texts.security', label: 'Security', icon: 'fa-lock', order: 7000 },
           { name: 'security.sessions', parent: 'security', i18n: 'activerecord.models.session,2', label: 'Sessions', icon: 'fa-desktop', order: 500 }
         ],
-        actions: { create: false, update: false, mark: false, delete: { label: :'security.actions.logout', icon: 'fa-sign-out-alt' } },
+        actions: { create: false, update: false, mark: false, delete: { label: :'security.actions.logout', icon: 'fa-sign-out-alt' },
+                   root: { menu: false } }, # (the dashboard: the site root)
         list: {
           columns: [ :ip_address, :login, :url, :client, :updated_at ]
         },

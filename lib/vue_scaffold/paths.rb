@@ -74,15 +74,35 @@ module VueScaffold::Paths
 
   # Actions the model's scaffold has: CRUD, preferences (the person's hidden
   # columns, see Handler::Preferences), the recycle bin with :auditing,
-  # and the model's own (ScaffoldActions#action_<name>).
+  # and the model's own (ScaffoldActions#action_<name>) that it declares: in
+  # vs_config actions: (menu: false for one without a menu entry) or
+  # vs_http_actions. A method nobody declared is not an action.
   def actions(model)
     VueScaffold.request_cache('scaffold_actions', model.name) do
-      list = %w[index show new create edit update destroy preferences] + model.vs_builtin_http_actions + model.vs_http_actions
-      list += RECYCLING_ACTIONS if model.vs_features.include?(:auditing)
-      list + VueScaffold::Handler.model_modules(model, :ScaffoldActions)
-                                 .flat_map { |m| m.instance_methods(false) + m.private_instance_methods(false) }
-                                 .filter_map { |m| m.to_s.delete_prefix('action_') if m.to_s.start_with?('action_') }
+      declared = (model.vs_normalized_config['actions'] || {}).keys
+      builtin_actions(model) + model.vs_http_actions + (custom_actions(model) & declared) # (an HTTP-only action may be the controller's: no method here)
     end
+  end
+
+  # The scaffold's own actions (not the model's): CRUD, preferences, export
+  # and import, files, the recycle bin.
+  def builtin_actions(model)
+    list = %w[index show new create edit update destroy preferences] + model.vs_builtin_http_actions
+    model.vs_features.include?(:auditing) ? list + RECYCLING_ACTIONS : list
+  end
+
+  # The model's own action methods (ScaffoldActions#action_<name>), declared
+  # or not.
+  def custom_actions(model)
+    VueScaffold::Handler.model_modules(model, :ScaffoldActions)
+                        .flat_map { |m| m.instance_methods(false) + m.private_instance_methods(false) }
+                        .filter_map { |m| m.to_s.delete_prefix('action_') if m.to_s.start_with?('action_') } - builtin_actions(model)
+  end
+
+  # A custom action that names no rule (no permission:, no
+  # <name>_authorized_for?): site admins only.
+  def ruleless_action?(model, action)
+    custom_actions(model).include?(action.to_s) && !model.respond_to?("#{action}_authorized_for?", true)
   end
 
   # Actions declared in the model's config as acting on a record.
