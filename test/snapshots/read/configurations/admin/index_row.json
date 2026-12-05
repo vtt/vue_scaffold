@@ -6,19 +6,19 @@
       "id": "<uuid:1>",
       "name": {
         "style": null,
-        "value": "panel_popout"
+        "value": "audits_retention_months"
       },
       "category": {
         "style": null,
-        "value": "boolean"
+        "value": "integer"
       },
       "description": {
         "style": null,
-        "value": "Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once."
+        "value": "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
       },
       "value": {
         "style": null,
-        "value": "true"
+        "value": "0"
       },
       "permissions": {
         "style": null,
@@ -49,7 +49,7 @@
         "show": true,
         "serialize": true
       },
-      "_label_": "panel_popout",
+      "_label_": "audits_retention_months",
       "_lock_version_": 0,
       "_highlight_": false,
       "_mark_": false,

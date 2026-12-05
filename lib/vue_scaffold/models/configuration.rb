@@ -15,6 +15,7 @@ module VueScaffold::Models::Configuration
   # settings are created when its code first reads them.
   # (descriptions: translation keys, configuration.descriptions.<name>)
   SETTINGS = {
+    'audits_retention_months' => { category: 'integer', default: 0, description: :'configuration.descriptions.audits_retention_months' },
     'panel_popout' => { category: 'boolean', default: true, description: :'configuration.descriptions.panel_popout' },
     'serialization_chunk_limit' => { category: 'integer', default: 128, description: :'configuration.descriptions.serialization_chunk_limit' },
     'serialization_encryption_key' => { category: 'string', default: '', description: :'configuration.descriptions.serialization_encryption_key' },
@@ -145,6 +146,13 @@ module VueScaffold::Models::Configuration
     validate :value_fits_category
     # the chunk limit (MB): one at least
     validate { errors.add(:value, :greater_than_or_equal_to, count: 1) if name == 'serialization_chunk_limit' && value.to_s.strip.to_i < 1 }
+    # 0: the whole trail kept; otherwise never below the app's floor
+    validate do
+      next unless name == 'audits_retention_months' && !@value_invalid
+      months = value.to_s.strip.to_i
+      minimum = VueScaffold.config.audits_minimum_retention_months.to_i
+      errors.add(:value, I18n.t('configuration.errors.retention_minimum', minimum: minimum)) if months.negative? || (months.positive? && months < minimum)
+    end
     # the export key: at least 32 characters once set (an empty one is made at startup)
     validate(on: :update) do
       if name == VueScaffold::Serialization::KEY_SETTING && value.to_s.strip.length < VueScaffold::Serialization::MINIMUM_KEY_LENGTH

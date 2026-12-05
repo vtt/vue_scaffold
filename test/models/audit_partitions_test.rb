@@ -80,4 +80,42 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   ensure
     connection.execute('DROP FUNCTION IF EXISTS admin.vs_uuidv7(timestamptz)') if connection.database_version >= 180000 # before 18 the gem's tables use it
   end
+
+  def retention(value) = VueScaffold::Configuration.unscoped.find_or_initialize_by(name: 'audits_retention_months').tap { |c| c.category = 'integer'; c.value = value.to_s }
+
+  test "the retention setting: 0 keeps everything, otherwise never below the app's minimum" do
+    assert_equal 6, VueScaffold.config.audits_minimum_retention_months
+    assert retention(0).valid?
+    assert retention(6).valid?
+    assert retention(24).valid?
+    [ 3, -1 ].each do |months|
+      setting = retention(months)
+      assert_not setting.valid?, months
+      assert_match(/at least 6 months/, setting.errors[:value].join)
+    end
+  end
+
+  test 'months past the retention are removed whole; the rest, and the default partition, stay' do
+    first = Date.current.beginning_of_month << 14
+    Partitions.ensure!(from: first)
+    old = (first >> 1)
+    stamp = Time.utc(old.year, old.month, 15)
+    gone = VueScaffold::Audit.generate(event: 'deleted', item_type: 'Project', item_id: SecureRandom.uuid, timestamp: stamp).tap { |a| a.update_columns(id: Random.uuid_v7.sub(/\A.{8}-.{4}/) { format('%012x', stamp.to_i * 1000).insert(8, '-') }) }
+    assert_equal "admin.audits_#{old.strftime('%Y_%m')}", partition_of(gone.id)
+    assert_empty Partitions.prune!                                                 # (0: keeps everything)
+    retention(12).save!
+    removed = Partitions.prune!
+    cutoff = Date.current << 12
+    expected = (0..14).map { |n| first >> n }.select { |month| (month >> 1) <= cutoff }.map { |month| "audits_#{month.strftime('%Y_%m')}" }
+    assert_equal expected.sort, removed.sort
+    assert expected.any?
+    assert_empty removed & Partitions.partitions
+    assert_includes Partitions.partitions, "audits_#{Date.current.strftime('%Y_%m')}"
+    assert_includes Partitions.partitions, 'audits_default'
+    assert_not VueScaffold::Audit.unscoped.exists?(gone.id)
+    VueScaffold.config.audits_minimum_retention_months = 13                        # (a floor raised later: the setting reads as at least it)
+    assert_equal 13, Partitions.retention_months
+  ensure
+    VueScaffold.config.audits_minimum_retention_months = 6
+  end
 end

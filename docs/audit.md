@@ -168,6 +168,15 @@ Removing a month also removes those deletions from the recycle bin.
 - Partitions exist for the current month and the three after it. They are
   kept ahead once a day per process, on the first request; for a cron job,
   run `bin/rails vue_scaffold:audits:partitions`, which also lists them.
+- **Retention.** The `audits_retention_months` setting (Configurations
+  screen, site admins) removes old months: `0`, the default, keeps the whole
+  trail; `12` removes a month once its last day is 12 months past, so every
+  entry is kept at least 12 months. The same daily check removes them
+  (`DETACH PARTITION`, then `DROP TABLE`), and logs each one. The app sets a
+  floor in code, `config.audits_minimum_retention_months` (6 by default):
+  the setting can't be saved lower, and reads as at least the floor if it is
+  raised later. A removed month is gone for good, except from your
+  database backups.
 - Lookups that don't name a time (by id, a record's history, the recycle bin)
   read each partition's indexes, which stays fast with years of partitions.
 - An audit trail from before the gem (unpartitioned, UUIDv4 ids) is moved in

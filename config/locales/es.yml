@@ -174,6 +174,7 @@ es:
       system: Sistema
   configuration:
     descriptions:
+      audits_retention_months: "Meses de registro de auditoría que se conservan (0: todo, por defecto). Cuando el último día de un mes queda tantos meses atrás, se elimina el mes entero y sus eliminaciones desaparecen de la papelera. Nunca menos que el mínimo de la aplicación."
       panel_popout: Las listas y formularios anidados se abren en ventanas aparte (true; a pantalla completa en teléfonos y tabletas) o dentro de su fila (false). Las páginas abiertas aplican el cambio de inmediato.
       serialization_chunk_limit: "Parte más grande de un archivo de exportación, en MB (un registro con sus archivos debe caber; 128 por defecto). El mismo límite rige para exportaciones e importaciones; una importación usa de 4 a 5 veces esa memoria al leer una parte."
       serialization_encryption_key: "Clave que cifra las exportaciones (toda exportación se cifra; se crea una si está vacía). Una importación necesita la clave con la que se exportó el archivo."
@@ -195,6 +196,7 @@ es:
       json: JSON
       string: Cadena
     errors:
+      retention_minimum: "debe ser 0 (conservar todo) o al menos %{minimum} meses, el mínimo de la aplicación"
       built_in: "es un ajuste propio de la aplicación: puede cambiarse, pero no eliminarse ni renombrarse"
       invalid_value: no es un valor %{category} válido
   menu:

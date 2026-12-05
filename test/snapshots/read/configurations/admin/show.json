@@ -19,7 +19,7 @@
         {
           "column": "name",
           "label": "Name",
-          "value": "panel_popout",
+          "value": "audits_retention_months",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -29,7 +29,7 @@
         {
           "column": "description",
           "label": "Description",
-          "value": "Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.",
+          "value": "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum.",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -39,7 +39,7 @@
         {
           "column": "category",
           "label": "Category",
-          "value": "Boolean",
+          "value": "Integer",
           "ui": "string",
           "options": {
             "select": {
@@ -59,7 +59,7 @@
         {
           "column": "value",
           "label": "Value",
-          "value": "true",
+          "value": "0",
           "ui": "text",
           "options": {
             "placeholder": "",

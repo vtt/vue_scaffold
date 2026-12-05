@@ -81,6 +81,10 @@ module VueScaffold
     # (VueScaffold::AttachmentCacheCleanupJob, daily); a file downloaded later
     # is written again. 90 by default.
     attr_accessor :attachment_cache_days
+    # The fewest months of audit trail a site keeps: the audits_retention_months
+    # setting (Configurations screen) can't be set lower, and is read as at
+    # least this (VueScaffold::AuditPartitions.prune!). 6 by default.
+    attr_accessor :audits_minimum_retention_months
     # The Active Job adapter imports run on (VueScaffold::ImportJob). :async
     # by default: a thread in the web process, nothing to set up (an import
     # stopped by a restart rolls back whole). nil: the app's own adapter
@@ -141,6 +145,7 @@ module VueScaffold
       @attachment_max_size = 10 * 1024 * 1024
       @attachment_cache_path = :default
       @attachment_cache_days = 90
+      @audits_minimum_retention_months = 6
       @import_queue_adapter = :async
       @mount_path = '/admin'
       @cable_path = nil

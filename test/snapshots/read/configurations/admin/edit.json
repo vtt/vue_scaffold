@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Ready form to edit configuration 'panel_popout'",
+  "status_text": "Ready form to edit configuration 'audits_retention_months'",
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
@@ -25,7 +25,7 @@
           "batched": null,
           "column": "description",
           "label": "Description",
-          "value": "Nested lists and forms open in pop-out windows (true; filling the screen on phones and tablets), or inside their row (false). Open pages follow a change at once.",
+          "value": "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum.",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -40,7 +40,7 @@
           "batched": null,
           "column": "category",
           "label": "Category",
-          "value": "boolean",
+          "value": "integer",
           "ui": "select",
           "options": {
             "select": {
@@ -65,8 +65,8 @@
           "batched": null,
           "column": "value",
           "label": "Value",
-          "value": true,
-          "ui": "checkbox",
+          "value": 0,
+          "ui": "integer",
           "options": {
             "placeholder": "",
             "description": null,

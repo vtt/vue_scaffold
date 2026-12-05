@@ -125,14 +125,43 @@ module VueScaffold::AuditPartitions
     created
   end
 
-  # Once a day per process (from the request path): keeps months ahead. A
-  # failure (another process creating the same partition) is logged only.
+  # Once a day per process (from the request path): keeps months ahead, and
+  # removes the months past the retention. A failure (another process
+  # creating or removing the same partition) is logged only.
   def ensure_daily!
     return if @checked_on == Date.current
     @checked_on = Date.current
     ensure!
+    prune!
   rescue ActiveRecord::ActiveRecordError => e
     VueScaffold.debug("audit partitions: #{e.message}")
+  end
+
+  # Months of trail kept: the audits_retention_months setting, at least
+  # VueScaffold.config.audits_minimum_retention_months; nil: everything (0).
+  def retention_months
+    months = VueScaffold::Configuration.int('audits_retention_months', 0)
+    return nil unless months.positive?
+    [ months, VueScaffold.config.audits_minimum_retention_months.to_i ].max
+  end
+
+  # Removes (DETACH, then DROP) the month partitions whose every entry is
+  # older than the retention: a month goes once its last day is that many
+  # months past, so each entry is kept at least that long. Each removal is
+  # logged. Returns the names removed.
+  def prune!(conn = connection, name: 'audits')
+    months = retention_months
+    return [] unless months && key(name, conn)
+    cutoff = Date.current << months
+    partitions(name, conn).filter_map do |partition|
+      match = partition.match(/\A#{name}_(\d{4})_(\d{2})\z/) or next # (the default partition stays)
+      month = Date.new(match[1].to_i, match[2].to_i, 1)
+      next unless (month >> 1) <= cutoff
+      conn.execute "ALTER TABLE #{schema}.#{name} DETACH PARTITION #{schema}.#{partition}"
+      conn.execute "DROP TABLE IF EXISTS #{schema}.#{partition}"
+      VueScaffold.config.logger&.warn("vue_scaffold: removed audit partition #{schema}.#{partition} (audits_retention_months: #{months})")
+      partition
+    end
   end
 
   def partitions(name = 'audits', conn = connection)

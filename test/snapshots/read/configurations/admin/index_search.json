@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying configurations 1-14 of 14",
+  "status_text": "Displaying configurations 1-15 of 15",
   "body": {
     "_scaffold_": {
       "config": {
@@ -1040,13 +1040,69 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "name": {
+            "style": null,
+            "value": "audits_retention_months"
+          },
+          "category": {
+            "style": null,
+            "value": "integer"
+          },
+          "description": {
+            "style": null,
+            "value": "Months of audit trail kept (0: all of it, the default). Once a month's last day is this many months past, the whole month is removed, its deletions gone from the recycle bin. Never lower than the application's minimum."
+          },
+          "value": {
+            "style": null,
+            "value": "0"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": false,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "audits_retention_months",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 14,
+        "total": 15,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

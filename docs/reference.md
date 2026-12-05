@@ -25,6 +25,7 @@ VueScaffold.configure do |config|
   config.themes = %w[blue gold graphite forest burgundy dark] # color themes users choose from (the default; see Color themes)
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
+  config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
   config.dashboard { |d| ... }                  # see Dashboard
 end
 ```
@@ -93,6 +94,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
+| `audits_retention_months` | months of audit trail kept: `0` (default) keeps everything; otherwise a month is removed whole once its last day is that many months past, its deletions gone from the recycle bin. Never lower than `config.audits_minimum_retention_months` (6): a lower value is refused, and the floor applies if raised later (see Partitioned by month) |
 | `serialization_chunk_limit` | the largest part of an export file, in MB (128): one record with its files must fit. Exports refuse a bigger record, naming it; imports refuse a longer part. An import uses 4-5 times this in memory while it reads a part |
 | `serialization_encryption_key` | the key every export is encrypted with, at least 32 characters (a random one is made at startup when empty; exports and imports are refused while it's shorter); an import needs the key the file was exported with (see Export and import) |
 
@@ -149,7 +151,7 @@ records:
 | `bin/rails vue_scaffold:sessions:cleanup` | deletes expired sessions (what `VueScaffold::SessionsCleanupJob` does daily) |
 | `bin/rails generate vue_scaffold:login_views` | copies the sign-in pages' views into the app to customize them (`--only style frame` for some) |
 | `bin/rails vue_scaffold:files:prune` | removes files from the download cache written more than `attachment_cache_days` ago (`DAYS=` for another age; what `VueScaffold::AttachmentCacheCleanupJob` does daily) |
-| `bin/rails vue_scaffold:audits:partitions` | creates the audit trail's partitions for this month and the next ones, and lists them |
+| `bin/rails vue_scaffold:audits:partitions` | creates the audit trail's partitions for this month and the next ones, removes the months past `audits_retention_months`, and lists them |
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying configurations 1-2 of 14",
+  "status_text": "Displaying configurations 1-2 of 15",
   "body": {
     "_scaffold_": {
       "config": {
@@ -374,7 +374,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 14,
+        "total": 15,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

@@ -44,12 +44,14 @@ end
 
 namespace :vue_scaffold do
   namespace :audits do
-    desc 'Create the audit trail partitions for this month and the months ahead, and list them'
+    desc 'Create the audit trail partitions for this month and the months ahead, remove those past audits_retention_months, and list them'
     task partitions: :environment do
       created = VueScaffold::AuditPartitions.ensure!
+      removed = VueScaffold::AuditPartitions.prune!
       key = VueScaffold::AuditPartitions.key
       puts key ? "admin.audits is partitioned on #{key}." : 'admin.audits is not partitioned.'
       puts "Created: #{created.join(', ')}" if created.any?
+      puts "Removed (audits_retention_months: #{VueScaffold::AuditPartitions.retention_months}): #{removed.join(', ')}" if removed.any?
       VueScaffold::AuditPartitions.partitions.each { |name| puts "  #{name}" } if key
     end
   end
