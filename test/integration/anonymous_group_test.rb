@@ -214,4 +214,21 @@ class AnonymousGroupTest < ScaffoldTestCase
     assert_includes member_columns, 'operator'
     assert_includes member_columns, 'location'
   end
+
+  test "visitors read notes anonymously: no author, not searched or sorted by it" do
+    project = data[:project]
+    grant('read', project); grant('comment', project)
+    author = user('quill-author')
+    VueScaffold::Comment.create!(commentable: project, text: 'a signed note', user: author)
+    nesting = { parent: 'Project', parent_id: project.id, association: 'notes' }.to_json
+    list = visit(:get, '/en/comments', { _nesting_: nesting })
+    assert_includes items(list).map { |row| row.dig('text', 'value') }, 'a signed note'
+    assert_not_includes list.body.dig('_scaffold_', 'config', 'list', 'columns'), 'user'
+    assert_no_match(/quill-author|Quill-author|#{author.id}/, list.body.to_json)
+    note = VueScaffold::Comment.find_by!(text: 'a signed note')
+    show = visit(:get, "/en/comments/#{note.id}", { _nesting_: nesting })
+    assert_no_match(/quill-author|Quill-author|#{author.id}/, show.body.to_json)
+    sign_in(data.admin)
+    assert_includes scaffold(:get, '/en/comments', { _nesting_: nesting }).body.dig('_scaffold_', 'config', 'list', 'columns'), 'user' # (signed in: the author)
+  end
 end

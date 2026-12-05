@@ -134,6 +134,10 @@ module VueScaffold::Models::Comment
       nested_ids += nested_comment_ids(nested_ids)
     end
 
+    # Visitors read notes anonymously: no author (nor, as on every model, who
+    # last changed it; the addresses are in the audit trail, hidden too)
+    def vs_visitor_hidden_columns = super + %w[user]
+
     def vs_config
       {
         menu: { name: 'maintenance.comments', parent: 'maintenance', i18n: 'activerecord.models.comment,2', label: 'Comments', icon: 'fa-comments', order: 200 },
@@ -225,8 +229,9 @@ module VueScaffold::Models::Comment
 
   # List/show column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
-    # The author is part of a note: whoever may read the note sees who wrote
-    # it (a visitor's note: no author); the link follows the user's own rules.
+    # The author is part of a note: whoever signed in may read the note sees
+    # who wrote it (a visitor's note: no author; visitors: never an author,
+    # vs_visitor_hidden_columns); the link follows the user's own rules.
     def comment_user_column(record, config)
       author = record.user
       { 'style' => nil, 'value' => author&.to_label, 'id' => author&.id, 'link' => author&.authorized_for?(@user) }

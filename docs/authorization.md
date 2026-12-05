@@ -70,7 +70,8 @@ anonymous.permissions.create!(name: 'read', item: directory, permissible_self: t
   changed in the records they may read (their audit trail), never who
   changed it nor from where: no operator, IP address or location in Audits
   (its details and restore preview included), no created-by or updated-by
-  on any record, and those columns can't be searched or sorted by. Signed-in
+  on any record, no author on notes, and those columns can't be searched or
+  sorted by. Signed-in
   users see them all. A model hides more from visitors with
   `def self.vs_visitor_hidden_columns = super + [ 'author' ]`.
 - The socket accepts visitors; their menu shows what they may use plus a
@@ -179,7 +180,8 @@ rules: neither side reaches past the other's rules.
   by it) counts only the children they may read. Otherwise a search or a sort
   could reveal what they hold.
 - An associated record's name, link and count show only to whoever may read
-  it. A comment's author shows to whoever may read the comment.
+  it. A comment's author shows to whoever signed in may
+  read the comment (visitors: no author).
 - A record can be put under (or moved to) only associated records the user
   may read.
 
