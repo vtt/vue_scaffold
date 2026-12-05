@@ -81,12 +81,12 @@ module VueScaffold::Authorizable
             self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
               model = poly_type.safe_constantize rescue nil
               next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(model)
-              if model.respond_to?(:get_query, true) # (a parent with rules of its own passes nothing down)
+              if VueScaffold.rules_pass_down?(model) # (a parent with rules of its own, the platform's models: nothing)
                 assoc_q = model.get_query(options, descendants)
                 query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_type} = ? AND #{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(:id).to_sql})", poly_type)) unless VueScaffold.denied_query?(assoc_q)
               end
             end
-          elsif assoc.klass.respond_to?(:get_query, true) # (a parent with rules of its own passes nothing down)
+          elsif VueScaffold.rules_pass_down?(assoc.klass) # (a parent with rules of its own, the platform's models: nothing)
             next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(assoc.klass)
             assoc_q = assoc.klass.get_query(options, descendants)
             query = query.or(self.unscoped.where("#{self.table_name}.#{assoc.foreign_key} IN (#{assoc_q.select(assoc.join_primary_key).to_sql})")) unless VueScaffold.denied_query?(assoc_q)
@@ -158,7 +158,7 @@ module VueScaffold::Authorizable
       parent_key = self[assoc.foreign_key]
       next false if parent_key.nil?
       parent_class = assoc.polymorphic? ? self[assoc.foreign_type].to_s.safe_constantize : assoc.klass
-      next false unless parent_class.respond_to?(:get_query, true)
+      next false unless VueScaffold.rules_pass_down?(parent_class) # (the platform's models: nothing)
       next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
       scope = parent_class.send(:get_query, options.dup, [ klass.name ])
       next false if VueScaffold.denied_query?(scope)

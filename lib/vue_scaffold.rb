@@ -219,6 +219,15 @@ module VueScaffold
     # locale's inflections (none defined: unchanged).
     # Both lookups pass their fallback text, so a missing name is recorded
     # (VueScaffold::Translations) with one/other values to correct, not blank.
+    # Whether a parent model's grants reach its children (a belongs_to to
+    # it): models in the permission framework. The platform's own (users,
+    # groups, memberships, grants, ...: NON_PERMISSIBLES) pass nothing down:
+    # a model pointing at a user or a group gets nothing from it, and
+    # declares its own rule for that if it wants one (docs/authorization.md).
+    def rules_pass_down?(model)
+      model.is_a?(Class) && model.respond_to?(:get_query, true) && !NON_PERMISSIBLES.include?(model.name)
+    end
+
     # How a refusal names a record: its label to whoever may read it, its
     # model's name otherwise (a hidden note's text never shows in "deleting
     # it would also delete ...")

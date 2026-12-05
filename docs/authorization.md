@@ -255,6 +255,67 @@ A model without `Authorizable` answers these questions itself (`scaffold
 To keep a `belongs_to` from carrying permissions down from a parent, list the
 parent model in `SKIP_AUTHORIZATIONS = [ Owner ]` on the child.
 
+### Records pointing at users or groups
+
+Grants are opt-in, and nothing is implied. A parent's grants reach its
+children through a `belongs_to`, but the platform's own models (users,
+groups, memberships, permissions) pass nothing down. A record with
+`belongs_to :assignee, class_name: 'VueScaffold::User'` or `belongs_to
+:group` gets no access from that link: not for the user it names, not for
+the members or managers of the group. Its model's grants decide, as for any
+record. (Otherwise the rules for managing users, such as who may see a
+user's profile or create users, would decide who sees tickets.)
+
+When the link should give access, the model says so, by adding its rule
+to the grants (`super`). Two common ones:
+
+**Assigned to me.** Users read and update the tickets assigned to them:
+
+```ruby
+class Ticket < ApplicationRecord
+  scaffold :auditing
+  belongs_to :assignee, class_name: 'VueScaffold::User', optional: true
+
+  ASSIGNEE_PERMISSIONS = %w[read update].freeze
+
+  # the grants, plus the tickets assigned to the user
+  def self.authorized_query(user, permission = 'read', options = {})
+    query = super
+    return query unless ASSIGNEE_PERMISSIONS.include?(permission.to_s) && user.is_a?(VueScaffold::User) && user.enabled
+    mine = unscoped.where(assignee_id: (user.simulated_user || user).id)
+    VueScaffold.denied_query?(query) ? mine : query.or(mine)
+  end
+end
+```
+
+**Members of its group.** Members of a document's group read it:
+
+```ruby
+class Document < ApplicationRecord
+  scaffold :auditing
+  belongs_to :group, class_name: 'VueScaffold::Group'
+
+  # the grants, plus reading the documents of the user's groups
+  def self.authorized_query(user, permission = 'read', options = {})
+    query = super
+    return query unless permission.to_s == 'read' && user.is_a?(VueScaffold::User) && user.enabled
+    ours = unscoped.where(group_id: (user.simulated_user || user).group_ids)
+    VueScaffold.denied_query?(query) ? ours : query.or(ours)
+  end
+end
+```
+
+- The record, the list and the audit trail all follow `authorized_query`;
+  writes are checked against it too (see Every write is checked).
+- Moving a record to another user or group is creating it there, which
+  needs a `create` grant on the model: an assignee can't hand a ticket to
+  someone else unless granted that.
+- `group_ids` are the user's enabled memberships in enabled groups;
+  `group_ids(true)` adds the groups below them.
+- Visitors aren't users: these rules give them nothing. The recycle bin
+  follows the grants only; a model can widen it with its own
+  `recycle_scope`.
+
 ### Your own permissions
 
 A permission is just a name. You can grant any name and check it the same

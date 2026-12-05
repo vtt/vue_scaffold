@@ -256,7 +256,7 @@ module VueScaffold
         attribute = ->(column) { "(audits.data -> 'attributes' ->> #{connection.quote(column.to_s)})" }
         scope_sql = lambda do |klass|
           next if const_defined?(:SKIP_AUTHORIZATIONS) && const_get(:SKIP_AUTHORIZATIONS).include?(klass)
-          next unless klass.respond_to?(:get_query, true)
+          next unless VueScaffold.rules_pass_down?(klass) # (the platform's models: nothing)
           scope = klass.send(:get_query, options.dup, [ name ])
           scope.select(Arel.sql("CAST(#{klass.quoted_table_name}.#{connection.quote_column_name(klass.primary_key)} AS text)")).to_sql unless VueScaffold.denied_query?(scope)
         end

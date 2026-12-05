@@ -21,7 +21,8 @@ class DeleteDependentsTest < ScaffoldTestCase
       CREATE TABLE public.dd_readers (id uuid PRIMARY KEY DEFAULT #{uuid}, book_id uuid REFERENCES public.dd_books(id) ON DELETE SET NULL, name varchar NOT NULL, created_at timestamp(6) NOT NULL, updated_at timestamp(6) NOT NULL);
     SQL
     define_models
-    [ DdShelf, DdBookcase, DdBook, DdBookmark, DdStamp, DdTag, DdCover, DdReader ].each do |model|
+    models.each do |model|
+      model.instance_variable_set(:@vs_scaffolded, true)
       model.reset_column_information
       VueScaffold::Auditable.ensure_column(model)
     end
@@ -33,8 +34,12 @@ class DeleteDependentsTest < ScaffoldTestCase
   end
 
   teardown do
+    models.each { |model| model.instance_variable_set(:@vs_scaffolded, false) } # (registered for this test only: the tables go with it)
+    VueScaffold::Paths.reset!
     TABLES.each { |table| ActiveRecord::Base.connection.schema_cache.clear_data_source_cache!(table) } # (the tables went with the test)
   end
+
+  def models = [ DdShelf, DdBookcase, DdBook, DdBookmark, DdStamp, DdTag, DdCover, DdReader ]
 
   def define_models
     return if Object.const_defined?(:DdShelf)
