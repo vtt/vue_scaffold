@@ -26,7 +26,9 @@ module VueScaffold::Models::User
 
     has_many :groups, through: :memberships, inverse_of: :users
 
-    has_many :permissions, through: :groups
+    # the grants the user holds: enabled ones, of enabled groups, through
+    # enabled memberships (a membership is unique per group: each grant once)
+    has_many :permissions, -> { where(enabled: true).where('groups.enabled': true, 'memberships.enabled': true) }, through: :groups
 
     validates :login, :email, presence: true, uniqueness: true
 
@@ -129,6 +131,21 @@ module VueScaffold::Models::User
       true
     end
 
+    # The recycle bin's count of a column its deleted entries can't count
+    # (Handler::Recycling#recycle_counts): a deleted user's grants are those
+    # its enabled memberships (deleted with it) reach in groups still there
+    # and enabled, as the user would hold them back; those `viewer` may read.
+    # { deleted entry id => count }, or nil (not a column counted here).
+    def recycle_count(column, audit_ids, viewer)
+      return nil unless column.to_s == 'permissions'
+      memberships = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: 'VueScaffold::Membership', parent_id: audit_ids)
+                                    .where("audits.data -> 'attributes' ->> 'enabled' = 'true'")
+                                    .pluck(:parent_id, Arel.sql("audits.data -> 'attributes' ->> 'group_id'"))
+      groups = VueScaffold::Group.unscoped.where(id: memberships.map(&:last).uniq, enabled: true).pluck(:id).map(&:to_s)
+      grants = VueScaffold::Permission.authorized_query(viewer).unscope(:order).where(group_id: groups, enabled: true).group(:group_id).count
+      memberships.each_with_object(Hash.new(0)) { |(audit_id, group_id), counts| counts[audit_id] += grants[group_id] || grants[group_id.to_s] || 0 }
+    end
+
     # Deleted users: group managers and admins see them all but immutable
     # users (site admins' only).
     def recycle_scope(user, audits, permission = 'recycle')
@@ -210,6 +227,7 @@ module VueScaffold::Models::User
             options: { email: true }
           },
           login: { css_class: 'vs-tight '},
+          memberships: { count_conditions: { enabled: true } }, # (counted: the enabled ones; the list below shows them all)
           # an avatar or a photo of the user: shown as the picture in the list
           # sorted by having one or not (IS NOT NULL reads no file)
           picture: { sort_sql: "(#{quoted_table_name}.picture IS NOT NULL)",

@@ -164,4 +164,36 @@ class RecycleBinTest < ScaffoldTestCase
     Project.clear_validators!
     Project.validates :name, presence: true, uniqueness: true
   end
+
+  test "a user's Permissions count: the enabled grants they hold, live and in the bin (groups still there)" do
+    one = VueScaffold::Group.create!(name: 'One', enabled: true)
+    two = VueScaffold::Group.create!(name: 'Two', enabled: true)
+    off = VueScaffold::Group.create!(name: 'Off', enabled: false)
+    [ one, two, off ].each { |g| 2.times { |i| g.permissions.create!(name: 'read', item_type: %w[Project Task][i], permissible_self: true, enabled: true) } }
+    one.permissions.create!(name: 'update', item_type: 'Project', permissible_self: true, enabled: false)    # disabled: not held
+    pat = user('pat')
+    VueScaffold::Membership.create!(user: pat, group: one, enabled: true)
+    VueScaffold::Membership.create!(user: pat, group: two, enabled: false)                                    # disabled membership: not held
+    VueScaffold::Membership.create!(user: pat, group: off, enabled: true)                                     # disabled group: not held
+    sign_in(data.admin)
+    row = items(scaffold(:get, '/en/users', { _pagination_: { size: 100 } })).find { |r| r['id'] == pat.id }
+    assert_equal 2, row.dig('permissions', 'value')
+    assert_equal 2, pat.permissions.count
+    assert_equal 2, row.dig('memberships', 'value')                            # enabled memberships (Off's: enabled, its group not)
+    show = scaffold(:get, "/en/users/#{pat.id}").body.dig('_panel_', 'components')
+    assert_equal [ 2, 2 ], %w[memberships permissions].map { |c| show.find { |x| x['column'] == c }['value'] }
+    groups = items(scaffold(:get, '/en/groups', { _pagination_: { size: 100 } }))
+    two_row = groups.find { |r| r['id'] == two.id }
+    assert_equal [ 0, 2 ], [ two_row.dig('memberships', 'value'), two_row.dig('permissions', 'value') ] # (its only membership: disabled)
+    assert_equal 2, groups.find { |r| r['id'] == one.id }.dig('permissions', 'value') # (its disabled grant: not counted)
+    assert_equal 200, scaffold(:delete, "/en/users/#{pat.id}", { lock_version: pat.reload.lock_version }).status
+    entry = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::User', item_id: pat.id, event: 'deleted')
+    count = -> { items(scaffold(:get, '/en/users/recycle_list')).find { |r| r['id'] == entry.id }.dig('permissions', 'value') }
+    assert_equal 2, count.()                                                    # as recovering them would give back
+    assert_equal 2, items(scaffold(:get, '/en/users/recycle_list')).find { |r| r['id'] == entry.id }.dig('memberships', 'value')
+    details = scaffold(:get, "/en/users/#{entry.id}/recycle_show").body.dig('_panel_', 'components')
+    assert_equal [ 2, 2 ], %w[memberships permissions].map { |c| details.find { |x| x['column'] == c }['value'] }
+    one.destroy!
+    assert_equal 0, count.()                                                    # the group gone: nothing
+  end
 end

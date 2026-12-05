@@ -615,6 +615,7 @@ module VueScaffold
           data.delete('match')
           data.delete('search_sql')
           data.delete('sort_sql')
+          data.delete('count_conditions')
         else
           @list_config['columns'].delete(col)
         end
@@ -668,7 +669,10 @@ module VueScaffold
         map = {}
         @model.reflect_on_all_associations(:has_many).each do |assoc|
           next if !@list_config['list']['columns'].include?(assoc.name.to_s)
-          map[assoc.name.to_s] = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name).merge(assoc.klass.authorized_query(@user)).group(:id).count(:id)
+          counted = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name).merge(assoc.klass.authorized_query(@user))
+          conditions = count_conditions(assoc.name)
+          counted = counted.merge(assoc.klass.unscoped.where(conditions)) if conditions
+          map[assoc.name.to_s] = counted.group(:id).count(:id)
         end
         map
       end
@@ -741,6 +745,8 @@ module VueScaffold
               relation = relation.none if VueScaffold.unruled_model?(klass) # admins only
               relation = relation.where(klass.primary_key => klass.authorized_query(@user, 'read').unscope(:order).select(klass.primary_key)) if klass.respond_to?(:authorized_query)
             end
+            conditions = count_conditions(col)
+            relation = relation.where(conditions) if klass && conditions
             value = relation.try(:count)
           else
             associated = @record.send(col)
@@ -1193,6 +1199,14 @@ module VueScaffold
     # them, so Rails no longer sees them to join the eager-loaded association
     def sort_sql_tables(sql) = sql.to_s.scan(/(?<![\w."])([a-z_]\w*)\.[a-z_"]/i).flatten.uniq
 
+    # What a to-many column counts of its children (count_conditions: in
+    # its column config, { enabled: true }: enabled memberships only): the
+    # list, the sort, Properties and the recycle bin count those alone.
+    def count_conditions(col)
+      conditions = @config.dig('columns', col.to_s, 'count_conditions')
+      conditions.is_a?(Hash) && conditions.any? ? conditions : nil
+    end
+
     # Sorting by a to-many column: the count of the children the user may
     # read (the number the list shows), joined in per page row; nil when the
     # user may read none of the model's (models without rules: admins only)
@@ -1205,6 +1219,8 @@ module VueScaffold
         return nil unless klass.respond_to?(:authorized_query)
         children = children.merge(klass.authorized_query(@user, 'read').unscope(:order))
       end
+      conditions = count_conditions(col)
+      children = children.merge(klass.unscoped.where(conditions)) if conditions
       key = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(@model.primary_key)}"
       name = @model.connection.quote_table_name("vs_count_#{col}")
       counts = children.unscope(:order, :select).group(Arel.sql(key)).select(Arel.sql("#{key} AS vs_id, COUNT(*) AS vs_count"))

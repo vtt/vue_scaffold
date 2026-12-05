@@ -141,6 +141,30 @@
             },
             "ui": "string"
           },
+          "memberships": {
+            "label": "Memberships",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/memberships",
+              "model": "VueScaffold::Membership"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "permissions": {
+            "label": "Permissions",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/permissions",
+              "model": "VueScaffold::Permission"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
           "enabled": {
             "array": false,
             "required": true,
@@ -191,30 +215,6 @@
               "multiple": true,
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
-            },
-            "css_class": "vs-center",
-            "sortable": true,
-            "options": {}
-          },
-          "memberships": {
-            "label": "Memberships",
-            "ui": "string",
-            "association": {
-              "multiple": true,
-              "route_path": "/en/memberships",
-              "model": "VueScaffold::Membership"
-            },
-            "css_class": "vs-center",
-            "sortable": true,
-            "options": {}
-          },
-          "permissions": {
-            "label": "Permissions",
-            "ui": "string",
-            "association": {
-              "multiple": true,
-              "route_path": "/en/permissions",
-              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": true,

@@ -340,6 +340,18 @@ Inside a nested list:
   other users' browsers (see [Live updates](client.md#live-updates)).
 
 **Sorting** by a `has_many` column sorts by the count, with no configuration.
+
+**What the count counts** can be narrowed with `count_conditions:`: only the
+children matching it are counted, in the list, its sorting, Properties and
+the recycle bin, while the nested list still shows them all. The gem's Users
+and Groups count enabled memberships (and Groups enabled grants) this way;
+a user's Permissions count is the enabled grants they hold (enabled grants
+of enabled groups, through enabled memberships):
+
+```ruby
+columns: { tasks: { count_conditions: { done: false } } } # open tasks counted
+```
+
 **Searching** through it needs `search_sql`, and it usually belongs in
 `search.optional_columns`. A project matches when any of its tasks match,
 and is still listed once:

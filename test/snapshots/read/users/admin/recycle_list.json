@@ -71,6 +71,7 @@
             "admin",
             "enabled",
             "memberships",
+            "permissions",
             "comments",
             "notes",
             "audits",
@@ -123,6 +124,18 @@
               "placeholder": ""
             },
             "ui": "string"
+          },
+          "memberships": {
+            "label": "Memberships",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/memberships",
+              "model": "VueScaffold::Membership"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
           },
           "picture": {
             "options": {
@@ -233,13 +246,13 @@
             "sortable": false,
             "options": {}
           },
-          "memberships": {
-            "label": "Memberships",
+          "permissions": {
+            "label": "Permissions",
             "ui": "string",
             "association": {
               "multiple": true,
-              "route_path": "/en/memberships",
-              "model": "VueScaffold::Membership"
+              "route_path": "/en/permissions",
+              "model": "VueScaffold::Permission"
             },
             "css_class": "vs-center",
             "sortable": false,

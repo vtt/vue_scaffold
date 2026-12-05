@@ -376,8 +376,14 @@ module VueScaffold
       def recycle_columns(columns)
         columns.select do |col|
           next true unless @config.dig('columns', col.to_s, 'association', 'multiple')
-          col.to_s == 'audits' || recycle_counted?(@model.reflect_on_association(col))
+          col.to_s == 'audits' || recycle_counted?(@model.reflect_on_association(col)) || model_recycle_count(col, []).is_a?(Hash)
         end
+      end
+
+      # a count the model gives itself (self.recycle_count: live records
+      # reached through those deleted along, a user's grants), or nil
+      def model_recycle_count(col, audit_ids)
+        @model.respond_to?(:recycle_count) ? @model.recycle_count(col, audit_ids, @user) : nil
       end
 
       # the children Auditable#audit_destroy_helper deletes and records along
@@ -407,6 +413,10 @@ module VueScaffold
             map[col] = VueScaffold::Audit.unscoped.where(item_type: @model.name, item_id: record_ids).group(:item_id).count(:id)
             next
           end
+          if (counts = model_recycle_count(col, audit_ids)).is_a?(Hash)
+            map[col] = counts
+            next
+          end
           assoc = @model.reflect_on_association(col)
           next unless recycle_counted?(assoc)
           if assoc.options[:through] # children of the children deleted along with it
@@ -414,7 +424,9 @@ module VueScaffold
             counts = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.source_reflection.klass.name, parent_id: through.keys).group(:parent_id).count(:id)
             map[col] = counts.each_with_object(Hash.new(0)) { |(through_id, n), sum| sum[through[through_id]] += n }
           else
-            map[col] = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.klass.name, parent_id: audit_ids).group(:parent_id).count(:id)
+            deleted = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.klass.name, parent_id: audit_ids)
+            (count_conditions(col) || {}).each { |column, value| deleted = deleted.where("audits.data -> 'attributes' ->> ? = ?", column.to_s, value.to_s) } # (as they were deleted)
+            map[col] = deleted.group(:parent_id).count(:id)
           end
         end
         map
@@ -467,8 +479,8 @@ module VueScaffold
           elsif respond_to?("#{col}_column")  # column helper value
             value = send("#{col}_column", @record, @config['columns'][col])['value'] rescue nil
           elsif @config['columns'][col].key?('association')
-            if @config['columns'][col]['association']['multiple']
-              value = @record.send(col).try(:count)
+            if @config['columns'][col]['association']['multiple'] # (the bin's own count, as its list shows)
+              value = recycle_counts([ col ], [ @audit.id ], [ @record.id ]).dig(col.to_s, col.to_s == 'audits' ? @record.id : @audit.id) || 0
             else
               associated = @record.send(col)
               value = (associated.to_label if association_readable?(associated)) # (a record they can't read: no name)
