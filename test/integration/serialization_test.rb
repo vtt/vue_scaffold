@@ -578,15 +578,15 @@ class SerializationTest < ScaffoldTestCase
     assert_match(/Not an export/, import('/en/projects/deserialize', 'hello')['_message_']['text'])
   end
 
-  class RenamedAssociationsProject < Project # (associations a host could declare on a model of its own)
-    has_many :grants, class_name: 'VueScaffold::Permission', as: :item
-    has_many :rules, class_name: 'VueScaffold::Permission', foreign_key: :item_id
-    has_many :trail, class_name: 'VueScaffold::Audit', foreign_key: :item_id
-    has_many :logins, class_name: 'VueScaffold::Session', foreign_key: :id
-  end
-
   test "audits, sessions and grants never travel, whatever the association's name or keys; a group's own grants do" do
-    names = VueScaffold::Serialization.child_associations(RenamedAssociationsProject).map { |a| a.name.to_s }
+    renamed = Class.new(Project) do # (associations a host could declare; anonymous: never listed among the app's models)
+      def self.name = 'Project'
+      has_many :grants, class_name: 'VueScaffold::Permission', as: :item
+      has_many :rules, class_name: 'VueScaffold::Permission', foreign_key: :item_id
+      has_many :trail, class_name: 'VueScaffold::Audit', foreign_key: :item_id
+      has_many :logins, class_name: 'VueScaffold::Session', foreign_key: :id
+    end
+    names = VueScaffold::Serialization.child_associations(renamed).map { |a| a.name.to_s }
     assert_empty names & %w[grants rules trail logins permissions audits]
     assert_includes names, 'tasks'
     assert_includes VueScaffold::Serialization.child_associations(VueScaffold::Group).map { |a| a.name.to_s }, 'permissions'
