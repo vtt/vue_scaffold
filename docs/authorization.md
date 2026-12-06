@@ -268,6 +268,12 @@ round.
 A model without `Authorizable` answers these questions itself (`scaffold
 :private`); one that defines no rules at all is for site admins only.
 
+A tree, a model whose parent is its own model (`belongs_to :parent,
+class_name: name`), passes grants down the same way: a node granted for its
+descendants reaches its whole subtree at any depth, the nodes and the records
+under them (one recursive query), and a new node may be made under any node
+it reaches. Deny entries on a node cover that node only.
+
 To keep a `belongs_to` from carrying permissions down from a parent, list the
 parent model in `SKIP_AUTHORIZATIONS = [ Owner ]` on the child.
 

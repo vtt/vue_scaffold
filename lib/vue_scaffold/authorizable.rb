@@ -46,6 +46,16 @@ module VueScaffold::Authorizable
 
     protected
 
+    # the rows below `roots` in a tree (parent_id: `assoc`), at any depth
+    def subtree_sql(assoc, roots)
+      table = quoted_table_name
+      pk = connection.quote_column_name(primary_key)
+      fk = connection.quote_column_name(assoc.foreign_key)
+      ids = roots.map { |id| connection.quote(id) }.join(', ')
+      "WITH RECURSIVE subtree(id) AS (SELECT #{table}.#{pk} FROM #{table} WHERE #{table}.#{fk} IN (#{ids}) " \
+        "UNION SELECT node.#{pk} FROM #{table} node JOIN subtree ON node.#{fk} = subtree.id) SELECT id FROM subtree"
+    end
+
     # returns ActiveRecord query
     def get_query(options, descendants = [])
       return self.none if descendants.include?(self.name) # prevent cyclic relationships
@@ -79,7 +89,11 @@ module VueScaffold::Authorizable
         # get parents'authorized query checking on descendants flag
         descendants << self.name
         self.reflect_on_all_associations(:belongs_to).each do |assoc|
-          if assoc.options[:polymorphic]
+          if !assoc.options[:polymorphic] && assoc.klass == self # a tree (parent_id): a node granted for its descendants reaches its whole subtree
+            next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(self)
+            roots = options[:permissions].select { |p| p.item_type == self.name && p.item_id && p.permissible_descendants }.map(&:item_id)
+            query = query.or(self.unscoped.where("#{self.quoted_table_name}.#{connection.quote_column_name(primary_key)} IN (#{subtree_sql(assoc, roots)})")) if roots.any?
+          elsif assoc.options[:polymorphic]
             self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
               model = poly_type.safe_constantize rescue nil
               next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(model)
@@ -164,7 +178,8 @@ module VueScaffold::Authorizable
       parent_class = assoc.polymorphic? ? self[assoc.foreign_type].to_s.safe_constantize : assoc.klass
       next false unless VueScaffold.rules_pass_down?(parent_class) # (the platform's models: nothing)
       next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
-      scope = parent_class.send(:get_query, options.dup, [ klass.name ])
+      # (a tree's parent is its own model: as one reached from below, not a cycle)
+      scope = parent_class.send(:get_query, options.dup, [ parent_class == klass ? "#{klass.name} (child)" : klass.name ])
       next false if VueScaffold.denied_query?(scope)
       scope.where((assoc.polymorphic? ? parent_class.primary_key : assoc.join_primary_key) => parent_key).exists?
     end
