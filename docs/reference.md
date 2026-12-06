@@ -93,7 +93,9 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `session_timeout` | idle minutes before logout (activity is recorded at most every minute, or a tenth of this when shorter, so an idle session may end up to that much early) |
 | `session_expiry` | maximum session age |
 | `session_lockout_attempts`, `session_lockout_expiry` | failed logins before a lockout, and its duration |
-| `session_password_minimum_length` | password policy |
+| `session_password_minimum_length` | the fewest characters a new password has (5-72, default 8) |
+| `session_password_complexity` | what a new password holds besides its length: `0` nothing more, `1` letters and digits (default), `2` upper and lower case letters and digits, `3` those and a symbol (see [Authentication](authentication.md#authentication)) |
+| `session_mfa_required` | who must sign in with a one-time password too, set up at their next sign-in: `0` nobody (default), `1` site admins, `2` also group managers and group admins, `3` every user; immutable users never |
 | `session_reset_password_enabled` | `true` (default): users may reset a forgotten password by email; `false`: the login dialog offers no reset and reset requests are refused (e.g. a site signing in by single sign-on only) |
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_title` | the site's name: the Vue client's browser tab (open pages follow a change at once), the sign-in pages, and the security emails' sender name and subjects ("[Title] ..."); empty (default): the app's name (`VueScaffold.site_title`) |
@@ -139,12 +141,14 @@ records:
   also manage subgroups and their permissions; site admins and immutable
   users are left out (site admins only), and only site admins expunge
   users;
-- immutable users have no access to any of these models (their own user
-  record included);
+- immutable users have no access to users, groups, memberships,
+  permissions or sessions (their own user record included); audits and
+  comments follow what they can read, as for anyone;
 - members see the active users of their own groups;
 - sessions follow the users: everyone sees and logs out their own; others'
   show to whoever reads their users, and are logged out by whoever may edit
-  them; visitors' sessions are site admins';
+  them; visitors' sessions are site admins'; while simulating a user, the
+  simulated user's (the browser's own session is the admin's);
 - audits and comments follow what the user can read.
 
 ---

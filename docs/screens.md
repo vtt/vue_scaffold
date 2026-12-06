@@ -194,12 +194,16 @@ end
   alignment) without scripts, event handlers, `javascript:` links, forms or
   inputs, `<style>`, positioning styles or the app's layout classes
   (`modal`, `is-overlay`, ...). A menu link must be a model, a path of the
-  site or an `http(s)://` address. When your hooks build HTML around a
+  site or an `http(s)://` address (never `//host` or `/\host`, no spaces or
+  backslashes); another site's page always opens in a tab of its own, even
+  when the entry says to open inside, since only the site's own answers are
+  trusted. When your hooks build HTML around a
   value, escape it (`ERB::Util.h`).
 - Every HTML the client shows (`html`, a link's HTML, messages, help pages,
   dashboard widgets, translations) is sanitized in the browser first
-  (DOMPurify): markup and inline styles stay, scripts, event handlers and
-  `javascript:` links are removed, and embedded videos are kept from YouTube
+  (DOMPurify): markup and inline styles stay, scripts, event handlers,
+  `javascript:` links, `<style>`, forms and inputs, named link targets and
+  positioning styles are removed, and embedded videos are kept from YouTube
   only. A value that came from users can't run script in someone else's
   browser, but escape it anyway when you build HTML around it
   (`ERB::Util.h`), so it shows as typed.

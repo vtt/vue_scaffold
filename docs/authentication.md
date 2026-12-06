@@ -20,26 +20,42 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   users are the exception (below): they lock by IP address, so from a
   second address an immutable login answers where an unknown one stays
   locked.
-- **The profile** (the navbar's name) is the user's own record. Nobody
-  changes their own Login, Enabled, Immutable or Force password change
-  (site admins included: those are for someone else to set, on the Users
-  screen; a site admin may still untick their own Admin, unless they are
-  the last site admin: the last one is never unticked, disabled, made
-  immutable or deleted, by anyone). A new password needs the current one
-  (wrong ones count towards the lockout, as at sign-in), so someone at an
-  unlocked screen can't lock the user out; a user without one (single
-  sign-on only) sets one after [Confirm it's you](#confirm-its-you).
-  Forgotten, it's *Reset your password* (or a site admin or group manager
-  sets one: they're never asked for it). A site admin's own password
-  changes on their profile too, not on the Users screen.
+- **The profile** (the navbar's name) is the user's own record, shown and
+  saved by its own command (`GET`/`PUT <mount path>/users/profile`, always
+  the signed-in user's record, never another's). Nobody changes their own
+  Login, Enabled, Immutable or Force password change, by any path: the
+  profile, the Users screen, a batch, an import or an audit restore (site
+  admins included: those are for someone else to set; a site admin may
+  still untick their own Admin, unless they are the last site admin: the
+  last one is never unticked, disabled, made immutable or deleted, not even
+  by an import). Their own password changes on the profile only, and a new
+  one (any text, spaces too) needs the current one (wrong ones count
+  towards the lockout, as at sign-in), so someone at an unlocked screen
+  can't lock the user out; a user without one (single sign-on only) sets
+  one after [Confirm it's you](#confirm-its-you). Forgotten, it's *Reset
+  your password* (or a site admin or group manager sets one: they're never
+  asked for it).
 - <a id="confirm-its-you"></a>**Confirm it's you.** Connecting a single
   sign-on account, and a first password, need a sign-in or a confirmation
   in the last 10 minutes. Otherwise the open dialog asks, in place of the
-  form (which keeps what was typed): the password, or, for a user without
-  one, a sign-in through an account they connected before (any other
-  account changes nothing). Nobody is signed out; the session stays as it
-  is (`POST <mount path>/sessions/confirm`, which counts wrong passwords
-  towards the lockout). Not while simulating, nor for immutable users.
+  form (which keeps what was typed): a user with a password, the password
+  (only that: the stronger check); a user without one, a sign-in through an
+  account they connected before, which asks the provider for a fresh
+  sign-in (`prompt=login`, `max_age=0`; a sign-in at the provider older
+  than the attempt, by its `auth_time`, confirms nothing, and so does any
+  other account). Nobody is signed out; the session stays as it is (`POST
+  <mount path>/sessions/confirm`; a wrong password counts towards the
+  lockout, a right one clears the count). The links that start a connect
+  or a confirmation carry a token of the session's own, so a link from
+  another site can't start or chain them. Not while simulating, nor for
+  immutable users.
+- **Password rules:** a new password has at least
+  `session_password_minimum_length` characters (8) and, by
+  `session_password_complexity`: `0` nothing more, `1` letters and digits
+  (the default), `2` upper and lower case letters and digits, `3` those and
+  a symbol. Only spaces is never a password. The rules hold for whoever
+  sets one, site admins included (not for seeds or the console, which run
+  without a user), and the forms that ask for one say them.
 - **A new password signs the user out elsewhere.** Changing their own
   password ends the user's other sessions (this one stays); a password set
   by someone else (an admin, a group manager) ends all of them.
@@ -69,6 +85,13 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   to tick *Force password change* on the Users screen, which clears the
   one-time password; they set a new password (and can turn one-time
   passwords on again) at their next login.
+  `session_mfa_required` makes them required: `0` nobody (the default), `1`
+  site admins, `2` also group managers and group admins, `3` every user.
+  Immutable users are never asked (shared accounts keep none). A user it
+  covers who has none sets one up at their next sign-in, wherever it
+  happens: the dialog, the sign-in pages, after a single sign-on (unless
+  the provider reports a second factor of its own, `amr`), or while
+  setting a new password, where it can't be skipped.
 - **Single sign-on:** any OpenID Connect provider, configured in a few
   lines. See [Single sign-on](#single-sign-on).
 - **Immutable users:** service accounts (a kiosk, a shared screen) that only
