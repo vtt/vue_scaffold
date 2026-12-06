@@ -79,7 +79,7 @@ module VueScaffold::Models::Comment
     def recycle_scope(user, audits, permission = 'recycle')
       return audits if VueScaffold.admin_user?(user)
       ids = audits.to_a.select { |audit| new((audit.data['attributes'] || {}).slice(*column_names)).authorized_for?(user, permission) }.map(&:id)
-      audits.where(id: ids)
+      ids.empty? ? audits.none : audits.where(id: ids) # (none: no readable note gives no audits access)
     end
 
     # A visitor fills in a note's text and what it is about (never its

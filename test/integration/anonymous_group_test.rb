@@ -182,6 +182,13 @@ class AnonymousGroupTest < ScaffoldTestCase
     end
   end
 
+  test "a visitor who can read nothing audited has no Audits screen, even with deleted notes about" do
+    note = VueScaffold::Comment.create!(commentable: data[:project], text: 'gone', user: data.member)
+    note.destroy!
+    assert_not VueScaffold::Audit.authorized_for?(nil, 'read')
+    assert_includes [ 401, 403 ], visit(:get, '/en/audits').status
+  end
+
   test "visitors see what changed, never who changed it nor from where: no operator, address, location, created or updated by" do
     grant('read', Project); grant('update', Project)
     project = data[:project]

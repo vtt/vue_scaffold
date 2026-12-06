@@ -63,6 +63,8 @@ class DashboardTest < ScaffoldTestCase
     assert_empty visit(:get, '/en').body['_dashboard_']['widgets']
     assert_equal 403, visit(:get, '/en', { stat: '1' }).status
     VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'dashboard', enabled: true)
+    assert_equal %w[broken sizes], visit(:get, '/en').body['_dashboard_']['widgets'].map { |w| w['id'] } # (nothing audited they may read: no recent activity)
+    VueScaffold::Permission.create!(group_id: VueScaffold::Models::Group::ANONYMOUS_ID, name: 'read', item_type: 'Project', enabled: true, permissible_self: true)
     list = visit(:get, '/en').body['_dashboard_']['widgets']
     assert_equal %w[broken recent_activity sizes], list.map { |w| w['id'] }   # no admin widget, no settings list, no member-only one (audits: those of what they may read)
     assert_match(/NoMethodError/, list.last['error'])                       # (a block that assumes a user: its widget shows the error)
