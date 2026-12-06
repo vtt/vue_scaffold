@@ -23,7 +23,9 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
 - **The profile** (the navbar's name) is the user's own record. Nobody
   changes their own Login, Enabled, Immutable or Force password change
   (site admins included: those are for someone else to set, on the Users
-  screen; a site admin may still untick their own Admin). A new password needs the current one, so
+  screen; a site admin may still untick their own Admin, unless they are
+  the last site admin: the last one is never unticked, disabled, made
+  immutable or deleted, by anyone). A new password needs the current one, so
   someone at an unlocked screen can't lock the user out; a user without
   one (single sign-on only) sets one after a sign-in in the last 10
   minutes. Forgotten, it's *Reset your password* (or a site admin or group
@@ -62,7 +64,9 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   lines. See [Single sign-on](#single-sign-on).
 - **Immutable users:** service accounts (a kiosk, a shared screen) that only
   site admins see and change. A site admin ticks **Immutable** on the Users
-  screen (the field shows only to site admins). An immutable user is never a
+  screen (the field shows only to site admins); the list shows their logins
+  in red, and site admins' in blue (no Admin or Immutable columns: both are
+  in the search's further options). An immutable user is never a
   site admin: ticking Immutable unticks and disables Admin, and a save with
   both is refused. Other users don't see them,
   in Users, Memberships or Sessions, and can't edit, delete or add them to

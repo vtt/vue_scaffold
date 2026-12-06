@@ -100,4 +100,35 @@ class ProfileTest < ScaffoldTestCase
     assert_not admin.reload.admin
     assert other_admin.reload.admin
   end
+
+  test 'the last site admin stays one: not unticked, disabled, made immutable or deleted' do
+    admin = data.admin
+    VueScaffold::User.where(admin: true).where.not(id: admin.id).update_all(admin: false)
+    sign_in(admin)
+    result = update(admin, { admin: false })
+    assert_equal 406, result.status
+    assert_equal 'The last site admin stays one: make another user a site admin first', result.body.dig('errors', 'admin', 0)
+    assert admin.reload.admin
+    admin.enabled = false
+    assert_not VueScaffold.trusted_write { admin.save }                      # (not even the platform's own writes)
+    assert admin.errors[:enabled].any?
+    admin.reload.immutable = true
+    admin.admin = true
+    assert_not admin.valid?
+    assert_not VueScaffold.trusted_write { admin.reload.destroy }
+    assert VueScaffold::User.exists?(admin.id)
+    other = user('admin2', admin: true)                                        # another site admin: then it may go
+    assert_equal 200, update(admin, { admin: false }).status
+    assert_not admin.reload.admin
+    assert other.reload.admin
+  end
+
+  test "the users list colors a site admin's login (no Admin column), and Admin is still searched" do
+    sign_in(data.admin)
+    result = scaffold(:get, '/en/users')
+    assert_not_includes result.body.dig('_scaffold_', 'config', 'list', 'columns'), 'admin'
+    row = items(result).find { |item| item['id'] == data.admin.id }
+    assert_includes row.dig('login', 'style'), '#3e8ed0'
+    assert_includes VueScaffold::User.vs_normalized_config.dig('search', 'optional_columns'), 'admin'
+  end
 end

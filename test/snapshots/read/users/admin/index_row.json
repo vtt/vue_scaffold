@@ -5,8 +5,10 @@
     "item": {
       "id": "<uuid:1>",
       "login": {
-        "style": null,
-        "value": "admin"
+        "style": "color: #3e8ed0; font-weight: 600",
+        "value": "admin",
+        "sort_value": "admin",
+        "html": "<span title=\"Admin\">admin</span>"
       },
       "name": {
         "style": null,
@@ -19,10 +21,6 @@
       "email": {
         "style": null,
         "value": "admin@example.org"
-      },
-      "admin": {
-        "style": null,
-        "value": true
       },
       "enabled": {
         "style": null,

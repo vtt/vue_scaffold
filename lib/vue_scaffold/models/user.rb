@@ -47,6 +47,8 @@ module VueScaffold::Models::User
 
     # an immutable user (a service account) is never a site admin
     validate { errors.add(:admin, I18n.t('security.errors.immutable_admin')) if admin && immutable }
+    validate :keep_a_site_admin
+    before_destroy { throw(:abort) if last_site_admin? }
 
     validates_format_of :email, with: /\A[^@\s]+@([^@\s]+\.)+[^@\s]+\z/
 
@@ -245,12 +247,12 @@ module VueScaffold::Models::User
          ]
         },
         list: {
-          # immutable users: their login in red (user_login_column), no column of its own
-          columns: [ :login, :name, :picture, :email, :admin, :enabled, :memberships, :permissions, :comments ]
+          # site admins' logins in blue, immutable users' in red (user_login_column): no columns of their own
+          columns: [ :login, :name, :picture, :email, :enabled, :memberships, :permissions, :comments ]
         },
-        # Immutable: no list column, still searched (Further options; site
-        # admins only, like the field)
-        search: { optional_columns: [ :immutable ] },
+        # Admin and Immutable: no list columns, still searched (Further
+        # options; Immutable for site admins only, like the field)
+        search: { optional_columns: [ :admin, :immutable ] },
         show: {
           columns: [:id, :login, :name, :picture, :email, :identities, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
@@ -433,7 +435,27 @@ module VueScaffold::Models::User
     self.name
   end
 
+  # A site admin: enabled, admin (never immutable)
+  def site_admin? = !!(admin && enabled && !immutable)
+
+  # Whether it is the only site admin left (the site admins' rows locked
+  # till this write commits: two admins demoting each other at once take
+  # turns, the second then refused)
+  def last_site_admin?
+    return false unless persisted? && attribute_in_database('admin') && attribute_in_database('enabled') && !attribute_in_database('immutable')
+    others = VueScaffold::User.unscoped.where(admin: true, enabled: true, immutable: false).where.not(id: id)
+    VueScaffold::User.unscoped.where(admin: true, enabled: true, immutable: false).order(:id).lock.pluck(:id) if VueScaffold::User.connection.transaction_open?
+    !others.exists?
+  end
+
   private
+
+  # Never the last site admin unticked, disabled or made immutable: someone
+  # must be left to administer the site
+  def keep_a_site_admin
+    return if site_admin? || !last_site_admin?
+    errors.add(admin ? (enabled ? :immutable : :enabled) : :admin, I18n.t('security.errors.last_admin'))
+  end
 
   def set_defaults
     # any default settings
@@ -454,12 +476,19 @@ module VueScaffold::Models::User
 
   # Form column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
-    # List: an immutable user's login stands out (red, bold, saying why when
-    # pointed at), in place of an Immutable column.
+    # List: a site admin's login in blue, an immutable user's in red (bold,
+    # saying why when pointed at), in place of Admin and Immutable columns.
     def user_login_column(record, config)
-      return { style: nil, value: record.login } unless record.try(:immutable)
-      title = "#{VueScaffold::User.human_attribute_name(:immutable)}: #{I18n.t('security.texts.immutable')}"
-      { style: 'color: #e0294d; font-weight: 600', value: record.login, sort_value: record.login,
+      if record.try(:immutable)
+        title = "#{VueScaffold::User.human_attribute_name(:immutable)}: #{I18n.t('security.texts.immutable')}"
+        color = '#e0294d'
+      elsif record.try(:admin)
+        title = VueScaffold::User.human_attribute_name(:admin)
+        color = '#3e8ed0'
+      else
+        return { style: nil, value: record.login }
+      end
+      { style: "color: #{color}; font-weight: 600", value: record.login, sort_value: record.login,
         html: %(<span title="#{ERB::Util.h(title)}">#{ERB::Util.h(record.login)}</span>) }
     end
 

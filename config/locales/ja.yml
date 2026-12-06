@@ -461,6 +461,7 @@ ja:
       exceeds_parent_group: 親グループ「%{group}」が持つ権限を超えています
       anonymous_group: "組み込みの Anonymous グループに関するものです。削除や名前の変更はできず、親グループ、子グループ、メンバーも持てません"
       immutable_admin: 固定ユーザーはサイト管理者にできません
+      last_admin: "最後のサイト管理者は外せません。先に別のユーザーをサイト管理者にしてください"
     labels:
       email: メールアドレス
       enable_one_time_password: ワンタイムパスワードを有効にする

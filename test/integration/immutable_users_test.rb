@@ -20,7 +20,7 @@ class ImmutableUsersTest < ScaffoldTestCase
     list = scaffold(:get, '/en/users').body.dig('_scaffold_')
     assert_not_includes list.dig('config', 'list', 'columns'), 'immutable' # no column: the login stands out
     kiosk = list['items'].find { |i| i.dig('login', 'value') == 'kiosk' }['login']
-    plain = list['items'].find { |i| i.dig('login', 'value') == data.admin.login }['login']
+    plain = list['items'].find { |i| i.dig('login', 'value') == data.member.login }['login']
     assert_match(/color: #e0294d/, kiosk['style'])
     assert_match(/<span title="Immutable: Only site admins see/, kiosk['html'])
     assert_equal [ nil, nil ], plain.values_at('style', 'html')

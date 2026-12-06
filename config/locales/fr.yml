@@ -461,6 +461,7 @@ fr:
       exceeds_parent_group: Dépasse ce que détient le groupe parent '%{group}'
       anonymous_group: "concerne le groupe intégré Anonymous : il ne peut être ni supprimé ni renommé, ni avoir de parent, de sous-groupes ou de membres"
       immutable_admin: Un utilisateur immuable ne peut pas être administrateur du site
+      last_admin: "Le dernier administrateur du site le reste : nommez d'abord un autre utilisateur administrateur du site"
     labels:
       email: Adresse e-mail
       enable_one_time_password: Activer le mot de passe à usage unique

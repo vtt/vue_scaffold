@@ -68,7 +68,6 @@
             "name",
             "picture",
             "email",
-            "admin",
             "enabled",
             "memberships",
             "permissions",
@@ -82,6 +81,7 @@
         },
         "search": {
           "optional_columns": [
+            "admin",
             "immutable"
           ],
           "columns": [
@@ -89,7 +89,6 @@
             "name",
             "picture",
             "email",
-            "admin",
             "enabled",
             "updated_at",
             "deleted_at"

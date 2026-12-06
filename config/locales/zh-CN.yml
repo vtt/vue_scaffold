@@ -461,6 +461,7 @@ zh-CN:
       exceeds_parent_group: 超出了上级群组“%{group}”所拥有的权限
       anonymous_group: "涉及内置的 Anonymous 组：它不能被删除或重命名，也不能有上级组、下级组或成员"
       immutable_admin: 固定用户不能是站点管理员
+      last_admin: "最后一位站点管理员必须保留：请先将另一位用户设为站点管理员"
     labels:
       email: 电子邮件地址
       enable_one_time_password: 启用一次性密码

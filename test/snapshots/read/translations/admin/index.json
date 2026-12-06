@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 628",
+  "status_text": "Displaying translations 1-25 of 629",
   "body": {
     "_scaffold_": {
       "config": {
@@ -1540,7 +1540,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 628,
+        "total": 629,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},
