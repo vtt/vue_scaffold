@@ -516,6 +516,14 @@ ko:
       sso_taken: "이 통합 로그인 계정은 이미 다른 사용자에게 연결되어 있습니다"
       sso_exists: "이 제공자의 계정이 이미 연결되어 있습니다. 먼저 연결을 해제하세요"
       sso_reauthenticate: "로그인 방법을 연결하려면 먼저 다시 로그인하세요"
+      new_password: "새 비밀번호"
+      new_password_confirmation: "새 비밀번호 확인"
+      current_password: "현재 비밀번호"
+      current_password_help: "새 비밀번호를 설정하려면 필요합니다. 모르시나요? 로그아웃한 뒤 \"비밀번호 재설정\"을 사용하세요."
+      current_password_help_admin: "새 비밀번호를 설정하려면 필요합니다. 모르시나요? 관리자에게 설정을 요청하세요."
+      current_password_wrong: "현재 비밀번호가 올바르지 않습니다"
+      current_password_profile: "본인 비밀번호는 프로필에서 변경하세요(현재 비밀번호를 확인합니다)"
+      password_reauthenticate: "비밀번호를 설정하려면 먼저 다시 로그인하세요"
       sso_unlinked: "통합 로그인 연결이 해제되었습니다"
       role_scope: 매니저와 관리자는 자신의 그룹과 하위 그룹에 속한 사용자를 편집할 수 있으며, 비밀번호 재설정도 가능합니다. 따라서 해당 사용자로 로그인하여 그 사용자가 다른 그룹에서 받은 모든 권한을 사용할 수 있습니다. 관리자는 하위 그룹을 만들고 권한을 부여할 수도 있습니다. 이러한 역할은 이를 맡길 수 있는 신뢰할 만한 사람에게만 부여하십시오.
       api_token_title: 새 API 토큰(다시 표시되지 않음)

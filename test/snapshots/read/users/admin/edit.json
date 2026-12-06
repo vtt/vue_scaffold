@@ -23,21 +23,6 @@
       "components": [
         {
           "batched": null,
-          "column": "login",
-          "label": "Login",
-          "value": "admin",
-          "ui": "string",
-          "options": {
-            "placeholder": "",
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
-        },
-        {
-          "batched": null,
           "column": "name",
           "label": "Name",
           "value": "Admin",
@@ -144,34 +129,6 @@
               "admin"
             ],
             "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
-        },
-        {
-          "batched": null,
-          "column": "enabled",
-          "label": "Enabled",
-          "value": true,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
-        },
-        {
-          "batched": null,
-          "column": "force_password_change",
-          "label": "Force password change",
-          "value": false,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
             "required": true,
             "error": null,
             "input": false

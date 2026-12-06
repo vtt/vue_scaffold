@@ -20,6 +20,15 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   users are the exception (below): they lock by IP address, so from a
   second address an immutable login answers where an unknown one stays
   locked.
+- **The profile** (the navbar's name) is the user's own record. The login
+  shows but doesn't change, and nobody changes their own Enabled or Force
+  password change (site admins included: those are for someone else to
+  set, on the Users screen). A new password needs the current one, so
+  someone at an unlocked screen can't lock the user out; a user without
+  one (single sign-on only) sets one after a sign-in in the last 10
+  minutes. Forgotten, it's *Reset your password* (or a site admin or group
+  manager sets one: they're never asked for it). A site admin's own
+  password changes on their profile too, not on the Users screen.
 - **A new password signs the user out elsewhere.** Changing their own
   password ends the user's other sessions (this one stays); a password set
   by someone else (an admin, a group manager) ends all of them.

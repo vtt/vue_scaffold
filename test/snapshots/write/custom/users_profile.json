@@ -19,17 +19,12 @@
       "label": "Edit (Admin)",
       "components": [
         {
-          "batched": null,
           "column": "login",
           "label": "Login",
           "value": "admin",
           "ui": "string",
           "options": {
-            "placeholder": "",
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
+            "readonly": true
           },
           "validated": true
         },
@@ -86,9 +81,19 @@
           "validated": true
         },
         {
+          "column": "current_password",
+          "label": "Current password",
+          "value": null,
+          "ui": "password",
+          "options": {
+            "description": "Needed to set a new password. Don't know it? Sign out and use \"Reset your password\"."
+          },
+          "validated": true
+        },
+        {
           "batched": null,
           "column": "password",
-          "label": "Password",
+          "label": "New password",
           "value": null,
           "ui": "password",
           "options": {
@@ -102,7 +107,7 @@
         {
           "batched": null,
           "column": "password_confirmation",
-          "label": "Password confirmation",
+          "label": "New password confirmation",
           "value": null,
           "ui": "password",
           "options": {
@@ -146,36 +151,9 @@
             "input": false
           },
           "validated": true
-        },
-        {
-          "batched": null,
-          "column": "enabled",
-          "label": "Enabled",
-          "value": true,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
-        },
-        {
-          "batched": null,
-          "column": "force_password_change",
-          "label": "Force password change",
-          "value": false,
-          "ui": "checkbox",
-          "options": {
-            "description": null,
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
         }
       ],
+      "aside_label": "Sign-in methods",
       "lock_version": 1
     }
   }

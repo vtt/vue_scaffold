@@ -516,6 +516,14 @@ de:
       sso_taken: "Dieses Single-Sign-On-Konto ist bereits mit einem anderen Benutzer verbunden"
       sso_exists: "Sie haben bereits ein Konto dieses Anbieters verbunden: trennen Sie es zuerst"
       sso_reauthenticate: "Um eine Anmeldemethode zu verbinden, melden Sie sich zuerst erneut an"
+      new_password: "Neues Passwort"
+      new_password_confirmation: "Neues Passwort bestätigen"
+      current_password: "Aktuelles Passwort"
+      current_password_help: "Erforderlich, um ein neues Passwort festzulegen. Vergessen? Melden Sie sich ab und nutzen Sie \"Passwort zurücksetzen\"."
+      current_password_help_admin: "Erforderlich, um ein neues Passwort festzulegen. Vergessen? Bitten Sie einen Administrator, eines festzulegen."
+      current_password_wrong: "Das aktuelle Passwort ist falsch"
+      current_password_profile: "Ändern Sie Ihr eigenes Passwort in Ihrem Profil (dort wird das aktuelle abgefragt)"
+      password_reauthenticate: "Um ein Passwort festzulegen, melden Sie sich zuerst erneut an"
       sso_unlinked: "Single Sign-On getrennt"
       role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
       api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)

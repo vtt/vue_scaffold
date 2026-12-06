@@ -321,10 +321,15 @@ module VueScaffold::Models::User
     ids.include?(self.id)
   end
 
+  # Columns nobody changes on their own record (login, enabled: never
+  # locking themselves out, force_password_change: for someone else to set)
+  OWN_FIXED_COLUMNS = %w[login enabled force_password_change].freeze
+
   def authorized_column_for?(user, permission = 'read', col)
     return false unless user.is_a?(VueScaffold::User)
     return false unless user.enabled
     user = user.simulated_user if user.simulated_user
+    return false if permission.to_s == 'update' && persisted? && id == user.id && OWN_FIXED_COLUMNS.include?(col.to_s) # (site admins too)
     return true if user.admin?
     return false if user.immutable
     return false if ['admin', 'immutable'].include?(col.to_s)
@@ -555,17 +560,69 @@ module VueScaffold::Models::User
     def action_profile
       return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
       return halt(:forbidden) if @user.immutable # no access to its own record
-      @record = @user
+      @record = VueScaffold::User.unscoped.find_by(id: @user.id) # (as stored: a socket's user is the one it connected with)
       if @record
         buttons = [
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        buttons.insert(1, *sso_profile_buttons(@record)) unless @current_user&.simulated_user
-        @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: get_form_components(@record, 'update') }
+        # the single sign-on buttons: a row of their own, above Update and Cancel (never while simulating)
+        buttons += sso_profile_buttons(@record).map { |button| button.merge(aside: true) } unless @current_user&.simulated_user
+        @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: profile_components(@record),
+                              aside_label: VueScaffold::Identity.model_name.human(count: 2) }
         @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
       end
       respond(@json, :ok)
+    end
+
+    # The profile's fields: the update form's, the login shown (not
+    # changed), the password fields named as the new one, and the current
+    # password asked first (a user without one: none, a recent sign-in instead)
+    def profile_components(record)
+      components = get_form_components(record, 'update')
+      login = { 'column' => 'login', 'label' => @config.dig('columns', 'login', 'label') || VueScaffold::User.human_attribute_name(:login),
+                'value' => record.login, 'ui' => 'string', 'options' => { 'readonly' => true }, 'validated' => true }
+      components.unshift(login)
+      components.each do |component|
+        component['label'] = I18n.t('security.texts.new_password') if component['column'] == 'password'
+        component['label'] = I18n.t('security.texts.new_password_confirmation') if component['column'] == 'password_confirmation'
+      end
+      index = components.index { |component| component['column'] == 'password' }
+      if index && record.password_digest.present?
+        help = VueScaffold::Security.reset_password_enabled? ? 'current_password_help' : 'current_password_help_admin'
+        components.insert(index, { 'column' => 'current_password', 'label' => I18n.t('security.texts.current_password'), 'value' => nil, 'ui' => 'password',
+                                   'options' => { 'description' => I18n.t("security.texts.#{help}") }, 'validated' => true })
+      end
+      components
+    end
+
+    # A user's own record: what they never change themselves taken out, and a
+    # new password only with the current one (a user without one: after a
+    # sign-in in the last 10 minutes), so someone at an unlocked screen
+    # can't lock them out. Site admins setting another's password aren't asked.
+    def action_update
+      if @record && !params['_batch_'] && @record.id == VueScaffold.principal(@user).try(:id) && @user.is_a?(VueScaffold::User)
+        VueScaffold::User::OWN_FIXED_COLUMNS.each { |col| params.delete(col) }
+        if params['password'].present?
+          error = own_password_error(params['current_password'].to_s)
+          if error
+            column = @record.password_digest.present? && params.key?('current_password') ? 'current_password' : 'password'
+            @json['errors'] = { column => [ error ] }
+            return respond(@json, :not_acceptable)
+          end
+        end
+      end
+      super
+    end
+
+    def own_password_error(current)
+      if @record.password_digest.present?
+        return I18n.t('security.texts.current_password_profile') unless params.key?('current_password') # (the Users screen asks none)
+        return I18n.t('security.texts.current_password_wrong') unless BCrypt::Password.new(@record.password_digest).is_password?(current)
+      elsif Time.now.to_i - session[:signed_in_at].to_i > VueScaffold::Authenticator::RECENT_SIGN_IN.to_i
+        return I18n.t('security.texts.password_reauthenticate')
+      end
+      nil
     end
 
     def action_simulate

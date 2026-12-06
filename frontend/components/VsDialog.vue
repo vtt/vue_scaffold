@@ -11,9 +11,15 @@
           <template v-for="(component,index) in data.components" :key="'component_' + index">
             <vs-input v-if="component.ui" v-model="component.value" @batching="component.batched = $event" @validation="component.validated = $event" :ui="component.ui" :column="component.column" :options="component.options" :label="component.label" :container="data" :ref="component.column"></vs-input>
           </template>
+          <div v-if="aside_buttons.length" class="vs-dialog-aside">
+            <p v-if="data.aside_label" class="vs-dialog-aside-label">{{ data.aside_label }}</p>
+            <div class="buttons">
+              <button v-for="(button,index) in aside_buttons" :key="'aside_' + index" :class="css_class(button)" class="button is-small" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
+            </div>
+          </div>
         </div>
         <footer class="modal-card-foot">
-          <button v-for="(button,index) in buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
+          <button v-for="(button,index) in main_buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
         </footer>
       </template>
       <template v-else-if="data.promise">
@@ -69,6 +75,10 @@ import VsInput from './VsInput.vue'
       if (this.returning && document.contains(this.returning)) this.returning.focus();
     },
     computed: {
+      // a dialog's own buttons (Update, Cancel) and those of a row of their
+      // own above them (aside: e.g. the profile's single sign-on buttons)
+      main_buttons: function() { return this.buttons.filter((button) => !button.aside); },
+      aside_buttons: function() { return this.buttons.filter((button) => button.aside); },
       buttons: function() {
         if (this.data.buttons) return this.data.buttons;
         let buttons = [];
@@ -199,4 +209,8 @@ import VsInput from './VsInput.vue'
 }
 .vs-dialog .vs-restore-preview { margin: 0.5em 0; background: transparent }
 .vs-dialog .vs-restore-preview td { word-break: break-word }
+.vs-dialog .vs-dialog-aside { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--bulma-border-weak, #ededed) }
+.vs-dialog .vs-dialog-aside-label { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem }
+.vs-dialog .vs-dialog-aside .buttons { flex-wrap: wrap; gap: 0.5rem }
+.vs-dialog .vs-dialog-aside .buttons .button { margin: 0; white-space: normal; height: auto; text-align: left }
 </style>

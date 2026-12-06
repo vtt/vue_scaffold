@@ -516,6 +516,14 @@ es:
       sso_taken: "Esa cuenta de inicio de sesión único ya está conectada a otro usuario"
       sso_exists: "Ya tiene una cuenta de ese proveedor conectada: desconéctela primero"
       sso_reauthenticate: "Para conectar un método de inicio de sesión, vuelva a iniciar sesión primero"
+      new_password: "Nueva contraseña"
+      new_password_confirmation: "Confirmación de la nueva contraseña"
+      current_password: "Contraseña actual"
+      current_password_help: "Necesaria para establecer una nueva contraseña. ¿No la recuerda? Cierre sesión y use \"Restablecer su contraseña\"."
+      current_password_help_admin: "Necesaria para establecer una nueva contraseña. ¿No la recuerda? Pida a un administrador que establezca una."
+      current_password_wrong: "La contraseña actual es incorrecta"
+      current_password_profile: "Para cambiar su propia contraseña, use su perfil (allí se pide la actual)"
+      password_reauthenticate: "Para establecer una contraseña, vuelva a iniciar sesión primero"
       sso_unlinked: "Inicio de sesión único desconectado"
       role_scope: Los gestores y administradores pueden editar los usuarios de sus grupos y subgrupos, incluido restablecer sus contraseñas, lo que les permite iniciar sesión como esos usuarios y usar todos los permisos que estos tengan por otros grupos. Los administradores además crean subgrupos y les conceden permisos. Asigne estos roles solo a personas de confianza para ello.
       api_token_title: Nuevo token de API (no se podrá volver a mostrar)
