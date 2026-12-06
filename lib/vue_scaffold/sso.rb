@@ -42,7 +42,9 @@ module VueScaffold::SSO
   # confirm: of the signed-in user confirming it's them with an account they
   # connected before; both nil for a sign-in (so an abandoned connect or
   # confirmation leaves nothing behind).
-  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, :confirm, keyword_init: true) do
+  # (at: when it started; a confirmation's sign-in at the provider must be
+  # newer, auth_time)
+  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, :confirm, :at, keyword_init: true) do
     def code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
   end
 
@@ -124,8 +126,9 @@ module VueScaffold::SSO
     key = key_for(provider)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
                           code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request, key),
-                          prompt: prompt.presence_in(PROMPTS), provider: key, link: link&.to_s, confirm: confirm&.to_s)
-    session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s).merge('at' => Time.now.to_i)
+                          prompt: (confirm ? 'login' : prompt.presence_in(PROMPTS)), provider: key, link: link&.to_s, confirm: confirm&.to_s,
+                          at: Time.now.to_i) # (confirming: always a fresh sign-in at the provider)
+    session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s)
     attempt
   end
 
@@ -138,6 +141,15 @@ module VueScaffold::SSO
     return nil if Time.now.to_i - data['at'].to_i > EXPIRY.to_i
     return nil unless ActiveSupport::SecurityUtils.secure_compare(data['state'].to_s, state)
     Attempt.new(**data.slice(*Attempt.members.map(&:to_s)).transform_keys(&:to_sym))
+  end
+
+  # Whether the provider's sign-in (auth_time) came after the attempt
+  # started, a minute's leeway: a confirmation must be a fresh sign-in, not
+  # a provider session left open. Without auth_time (a provider that sends
+  # none): the prompt=login asked is relied on.
+  def fresh_sign_in?(claims, attempt)
+    return true if claims['auth_time'].blank?
+    claims['auth_time'].to_i >= attempt.at.to_i - 60
   end
 
   # The user these claims sign in, or nil (no account). (config.sso_user
@@ -334,6 +346,7 @@ module VueScaffold::SSO
                 state: attempt.state, nonce: attempt.nonce, code_challenge: attempt.code_challenge,
                 code_challenge_method: 'S256' }.merge(@params)
       query[:prompt] = attempt.prompt if attempt.prompt
+      query[:max_age] = 0 if attempt.confirm.present? # (and auth_time in the token, checked against the attempt)
       endpoint = discovery.fetch('authorization_endpoint')
       "#{endpoint}#{endpoint.include?('?') ? '&' : '?'}#{query.to_query}"
     end

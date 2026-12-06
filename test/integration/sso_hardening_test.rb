@@ -54,6 +54,7 @@ class SsoHardeningTest < ScaffoldTestCase
 
   # the sign-in pages' flow, from the profile's Connect (link: 1) or not
   def start_page(params = {})
+    params = { step: step_token }.merge(params) if (params[:link] || params[:confirm]) && !params.key?(:step)
     get '/en/login/sso', params: params
     @authorize = Rack::Utils.parse_query(URI(response.location).query) if response.location.to_s.start_with?(ISSUER)
   end

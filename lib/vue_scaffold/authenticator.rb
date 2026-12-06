@@ -217,7 +217,10 @@ class VueScaffold::Authenticator
       nil
     end
     return 'failed' unless claims.is_a?(Hash)
-    return sso_confirm(attempt.confirm, claims, attempt.provider) if attempt.confirm.present? # (confirming it's them, not signing in)
+    if attempt.confirm.present? # (confirming it's them, not signing in)
+      return 'stale' unless VueScaffold::SSO.fresh_sign_in?(claims, attempt)
+      return sso_confirm(attempt.confirm, claims, attempt.provider)
+    end
     return sso_link(attempt.link, claims, attempt.provider) if attempt.link.present? # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
@@ -245,6 +248,7 @@ class VueScaffold::Authenticator
   def sso_confirm(user_id, claims, key)
     identity = VueScaffold::SSO.identity_for(claims, key)
     return 'not_yours' unless identity && identity.user_id.to_s == user_id.to_s && session[:user_id].to_s == user_id.to_s
+    return 'not_yours' if identity.user&.password_digest.present? # (a user with a password confirms with it)
     confirmed!
     'confirmed'
   end
@@ -370,6 +374,10 @@ class VueScaffold::Authenticator
       failed_password(user)
       return locked?(user.reload) ? :locked : :invalid
     end
+    if user.counters['password_attempts'].to_i > 0 # (right: the wrong ones before count no more, as at sign-in)
+      user.counters['password_attempts'] = 0
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
+    end
     confirmed!
     :ok
   end
@@ -378,6 +386,15 @@ class VueScaffold::Authenticator
 
   # A path the sign-in pages go back to that is theirs: connecting an
   # account, or confirming it's them first (/login/sso?...link= / confirm=)
+  # A token of the session's own, which the profile's Connect and the
+  # Confirm it's you links carry: starting a connect or a confirmation takes
+  # it, so a link from another site can't start (or chain) them.
+  def self.step_token(session) = (session[:vs_step_token] ||= SecureRandom.urlsafe_base64(24))
+
+  def self.step_token?(session, token)
+    session[:vs_step_token].present? && ActiveSupport::SecurityUtils.secure_compare(session[:vs_step_token].to_s, token.to_s)
+  end
+
   def self.sso_step_path?(path)
     login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
     !!(path&.start_with?("#{login_page}/sso?") && path.match?(/[?&](link|confirm)=/))

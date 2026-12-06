@@ -124,7 +124,10 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
       # simulating, nor for a shared kiosk user
       user = current_user
       return redirect_to(login_page, status: :see_other) unless user && !user.immutable && !session[:simulated_user_id]
+      # (only from the site's own pages: their links carry the session's token)
+      return redirect_to(after_sign_in_path, status: :see_other) unless VueScaffold::Authenticator.step_token?(session, params[:step])
       if params[:confirm].present?
+        return redirect_to(after_sign_in_path, status: :see_other) if user.password_digest.present? # (with a password: confirmed with it)
         confirm = user.id
       elsif authenticator.recently_verified? # (someone at an unlocked screen can't add their own account)
         link = user.id

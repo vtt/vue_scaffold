@@ -542,6 +542,7 @@ zh-CN:
       confirm_wrong: "密码不正确"
       confirm_locked: "失败次数过多：账户暂时被锁定"
       sso_not_yours: "该账户未连接到您：未做任何更改"
+      sso_stale: "提供方没有要求您重新登录：未做任何更改。请重试。"
       sso_unlinked: "已断开单点登录"
       role_scope: 经理和管理员可以编辑其群组及子群组中的用户，包括重置他们的密码，这意味着他们可以以这些用户的身份登录，并使用这些用户从其他群组获得的所有权限。管理员还可以创建子群组并为其授予权限。请仅将这些角色授予值得信任的人。
       api_token_title: 新的 API 令牌（之后无法再次显示）
@@ -576,7 +577,7 @@ zh-CN:
       sso_unknown: 没有账户使用此登录信息。
       update_password: 设置新密码
       exceeds_parent_title: 超出上级群组
-      exceeds_parent_notice: 已保存，但它授予的权限超出了上级群组“%{group}”所拥有的权限，只有站点管理员可以这样做。请确认这是有意为之。
+      exceeds_parent_notice: "已保存，但它授予的权限超过了上级组“%{group}”所拥有的（只有站点管理员可以这样做）。上级各组的经理和管理员可以加入此组并使用这些权限。请确认这是有意为之。"
   serialization:
     counts: 新增 %{created} 条，更新 %{updated} 条，%{skipped} 条保持不变
     encryption_mismatch: 无法解密。请检查“配置”中的 serialization_encryption_key 设置（必须是导出该文件时使用的密钥）

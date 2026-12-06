@@ -39,8 +39,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         return render(layout: false) unless page
         if @result == 'ok'
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
-        elsif %w[confirmed not_yours].include?(@result) # confirming it's them: on (to the connect, or the page)
-          flash[:alert] = I18n.t('security.texts.sso_not_yours') if @result == 'not_yours'
+        elsif %w[confirmed not_yours stale].include?(@result) # confirming it's them: on (to the connect, or the page)
+          flash[:alert] = I18n.t("security.texts.sso_#{@result}") unless @result == 'confirmed'
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
         elsif %w[linked taken exists].include?(@result) # connecting the signed-in user's account: back to the site
           flash[@result == 'linked' ? :notice : :alert] = I18n.t("security.texts.sso_#{@result}")
@@ -210,12 +210,14 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     target = VueScaffold::Authenticator.local_path(target)
     urls = Rails.application.routes.url_helpers
     keys = user.identities.select(&:usable?).map { |identity| VueScaffold::SSO.key?(identity.provider) ? identity.provider.to_s : VueScaffold::SSO.providers.keys.find { |key| VueScaffold::SSO.declared_issuer(key) == identity.issuer.to_s.chomp('/') } }.compact.uniq
+    password = user.password_digest.present?
+    keys = [] if password # (a user with a password confirms with it: the stronger check)
+    step = VueScaffold::Authenticator.step_token(session)
     providers = keys.map do |key|
-      query = { confirm: 1, return_to: target }.compact
+      query = { confirm: 1, step: step, return_to: target }.compact
       query[:provider] = key unless key == VueScaffold::SSO::DEFAULT_KEY
       { label: I18n.t('security.texts.confirm_with', provider: VueScaffold::SSO.label(key)), icon: VueScaffold::SSO.icon(key), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, **query) }.compact
     end
-    password = user.password_digest.present?
     { label: I18n.t('security.texts.confirm_title'), text: I18n.t(password ? 'security.texts.confirm_password_text' : 'security.texts.confirm_sso_text'),
       password: password, password_label: VueScaffold::User.human_attribute_name(:password),
       confirm_label: I18n.t('security.texts.confirm_button'), cancel_label: I18n.t('scaffold.buttons.cancel'), providers: providers }

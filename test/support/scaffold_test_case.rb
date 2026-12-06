@@ -36,6 +36,15 @@ class ScaffoldTestCase < ActionDispatch::IntegrationTest
     dispatch(record, method, path, params, time_zone: time_zone)
   end
 
+  # The session's token for starting a connect or a confirmation (what the
+  # profile's links carry; Authenticator.step_token)
+  def step_token
+    record = VueScaffold::Cable.session_record(cookies[VueScaffold::Cable.session_key])
+    token = record.data['vs_step_token'] || SecureRandom.urlsafe_base64(24)
+    record.update!(data: record.data.merge('vs_step_token' => token)) unless record.data['vs_step_token']
+    token
+  end
+
   # A visitor who is not signed in: a session without a user.
   def visit(method, path, params = {})
     @visitor ||= ActiveRecord::SessionStore::Session.create!(session_id: SecureRandom.hex(16), data: {})

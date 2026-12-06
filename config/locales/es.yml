@@ -542,6 +542,7 @@ es:
       confirm_wrong: "La contraseña es incorrecta"
       confirm_locked: "Demasiados intentos fallidos: la cuenta está bloqueada temporalmente"
       sso_not_yours: "Esa cuenta no está conectada a usted: no ha cambiado nada"
+      sso_stale: "El proveedor no le pidió iniciar sesión de nuevo: no ha cambiado nada. Inténtelo otra vez."
       sso_unlinked: "Inicio de sesión único desconectado"
       role_scope: Los gestores y administradores pueden editar los usuarios de sus grupos y subgrupos, incluido restablecer sus contraseñas, lo que les permite iniciar sesión como esos usuarios y usar todos los permisos que estos tengan por otros grupos. Los administradores además crean subgrupos y les conceden permisos. Asigne estos roles solo a personas de confianza para ello.
       api_token_title: Nuevo token de API (no se podrá volver a mostrar)
@@ -576,7 +577,7 @@ es:
       sso_unknown: Ninguna cuenta usa este inicio de sesión.
       update_password: Establecer una nueva contraseña
       exceeds_parent_title: Más allá del grupo padre
-      exceeds_parent_notice: Guardado, pero concede más de lo que tiene el grupo padre '%{group}', algo que solo pueden hacer los administradores del sitio. Compruebe que es intencionado.
+      exceeds_parent_notice: "Guardado, pero concede más de lo que tiene el grupo superior '%{group}', algo que solo pueden hacer los administradores del sitio. Los gestores y administradores de los grupos superiores pueden unirse a este grupo y usarlo. Compruebe que es lo que quiere."
   serialization:
     counts: "%{created} añadidos, %{updated} actualizados, %{skipped} sin cambios"
     encryption_mismatch: No se puede descifrar. Compruebe el ajuste serialization_encryption_key en Configuraciones (debe ser el que se usó al exportar el archivo)

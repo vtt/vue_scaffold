@@ -542,6 +542,7 @@ de:
       confirm_wrong: "Das Passwort ist falsch"
       confirm_locked: "Zu viele Fehlversuche: Das Konto ist vorübergehend gesperrt"
       sso_not_yours: "Dieses Konto ist nicht mit Ihnen verbunden: nichts wurde geändert"
+      sso_stale: "Der Anbieter hat Sie nicht erneut zur Anmeldung aufgefordert: nichts wurde geändert. Versuchen Sie es noch einmal."
       sso_unlinked: "Single Sign-On getrennt"
       role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
       api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)
@@ -576,7 +577,7 @@ de:
       sso_unknown: Kein Konto verwendet diese Anmeldung.
       update_password: Neues Passwort festlegen
       exceeds_parent_title: Über die übergeordnete Gruppe hinaus
-      exceeds_parent_notice: Gespeichert, aber es gewährt mehr als die Berechtigungen der übergeordneten Gruppe '%{group}'; das dürfen nur Website-Administratoren. Prüfen Sie, ob das beabsichtigt ist.
+      exceeds_parent_notice: "Gespeichert, aber es gewährt mehr, als die übergeordnete Gruppe '%{group}' hat, was nur Website-Administratoren dürfen. Manager und Administratoren der übergeordneten Gruppen können dieser Gruppe beitreten und es nutzen. Prüfen Sie, ob das so gewollt ist."
   serialization:
     counts: "%{created} hinzugefügt, %{updated} aktualisiert, %{skipped} unverändert belassen"
     encryption_mismatch: Entschlüsselung nicht möglich. Prüfen Sie die Einstellung serialization_encryption_key unter Konfigurationen (es muss der Schlüssel sein, mit dem die Datei exportiert wurde)

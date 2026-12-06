@@ -78,6 +78,7 @@ class SsoTest < ScaffoldTestCase
   # The sign-in pages (LoginsController#sso): the whole page goes to the
   # provider, and comes back to the page that sent the user to sign in.
   def start_page(params = {})
+    params = { step: step_token }.merge(params) if (params[:link] || params[:confirm]) && !params.key?(:step)
     get '/en/login/sso', params: params
     assert_response :redirect
     uri = URI(response.location)
@@ -383,8 +384,8 @@ class SsoTest < ScaffoldTestCase
     VueScaffold.config.sso_link_email = nil
     sign_in(user)
     buttons = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons')
-    assert_equal '/en/login/sso?link=1', buttons.find { |b| b['href'] }&.dig('href')
-    get '/en/login/sso', params: { link: 1 }
+    assert_equal "/en/login/sso?link=1&step=#{step_token}", buttons.find { |b| b['href'] }&.dig('href') # (the session's token: no cross-site start)
+    get '/en/login/sso', params: { link: 1, step: step_token }
     uri = URI(response.location)
     @authorize = Rack::Utils.parse_query(uri.query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
@@ -397,7 +398,7 @@ class SsoTest < ScaffoldTestCase
     assert_equal 'ok', callback                                                # signs in by it now
     reset!
     sign_in(data.admin)                                                        # another user tries to take the same account
-    get '/en/login/sso', params: { link: 1 }
+    get '/en/login/sso', params: { link: 1, step: step_token }
     @authorize = Rack::Utils.parse_query(URI(response.location).query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
     assert_equal 'That single sign-on account is already connected to another user', flash[:alert]
@@ -406,7 +407,7 @@ class SsoTest < ScaffoldTestCase
   end
 
   test 'connecting needs a signed-in user' do
-    get '/en/login/sso', params: { link: 1 }
+    get '/en/login/sso', params: { link: 1, step: 'any' }
     assert_redirected_to '/en/login'
   end
 
@@ -442,16 +443,16 @@ class SsoTest < ScaffoldTestCase
     VueScaffold.config.sso_link_email = nil
     sign_in(user)
     buttons = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').filter_map { |b| b['href'] }
-    assert_equal [ '/en/login/sso?link=1&provider=corp', '/en/login/sso?link=1&provider=other' ], buttons
+    assert_equal [ "/en/login/sso?link=1&provider=corp&step=#{step_token}", "/en/login/sso?link=1&provider=other&step=#{step_token}" ], buttons
     [ [ 'corp', ISSUER, 'work-1' ], [ 'other', OTHER, 'personal-1' ] ].each do |key, issuer, subject|
       @claims = { iss: issuer, sub: subject }
-      get '/en/login/sso', params: { link: 1, provider: key }
+      get '/en/login/sso', params: { link: 1, step: step_token, provider: key }
       @authorize = Rack::Utils.parse_query(URI(response.location).query)
       get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
     end
     assert_equal [ [ ISSUER, 'work-1' ], [ OTHER, 'personal-1' ] ], subjects(user)
     @claims = { iss: OTHER, sub: 'personal-2' }                                # a second account of the same provider
-    get '/en/login/sso', params: { link: 1, provider: 'other' }
+    get '/en/login/sso', params: { link: 1, step: step_token, provider: 'other' }
     @authorize = Rack::Utils.parse_query(URI(response.location).query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
     assert_equal 'You already have an account of that provider connected: disconnect it first', flash[:alert]
@@ -466,6 +467,7 @@ class SsoTest < ScaffoldTestCase
 
   # the sign-in pages' flow (Connect, or Confirm it's you through a provider): to the provider and back
   def page_sso(params)
+    params = { step: step_token }.merge(params) if (params[:link] || params[:confirm]) && !params.key?(:step)
     get '/en/login/sso', params: params
     assert_response :redirect
     uri = URI(response.location)
@@ -561,11 +563,60 @@ class SsoTest < ScaffoldTestCase
 
   test "Confirm it's you, then a connect: through an account connected before, the connect follows" do
     sign_in(user)
+    VueScaffold::User.where(id: user.id).update_all(password_digest: nil)     # (single sign-on only)
     VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
     travel 11.minutes do
-      page_sso(confirm: 1, return_to: '/en/login/sso?link=1&return_to=%2Fen%2Fprojects')
+      connect = "/en/login/sso?link=1&step=#{step_token}&return_to=%2Fen%2Fprojects"
+      page_sso(confirm: 1, return_to: connect)
+      assert_equal 'login', @authorize['prompt']                               # (a fresh sign-in at the provider, max_age 0)
+      assert_equal '0', @authorize['max_age']
       page_callback
-      assert_redirected_to '/en/login/sso?link=1&return_to=%2Fen%2Fprojects'  # (the connect, now confirmed)
+      assert_redirected_to connect                                             # (the connect, now confirmed)
+    end
+  end
+
+  test "Confirm it's you through a provider: a sign-in at the provider older than the attempt changes nothing" do
+    sign_in(user)
+    VueScaffold::User.where(id: user.id).update_all(password_digest: nil)
+    VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
+    travel 11.minutes do
+      @claims = { auth_time: 1.hour.ago.to_i }                                 # (a provider session left open)
+      page_sso(confirm: 1, return_to: '/en/projects')
+      page_callback
+      assert_equal "The provider didn't ask you to sign in again: nothing changed. Try again.", flash[:alert]
+      confirm
+      assert_equal false, response.parsed_body['confirmed']
+    end
+  end
+
+  test 'a user with a password confirms with it: no provider offered, a provider confirmation refused' do
+    sign_in(user)
+    VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
+    travel 11.minutes do
+      confirm(target: '/en/projects')
+      assert_empty response.parsed_body.dig('dialog', 'providers')
+      assert_not page_sso(confirm: 1, return_to: '/en/projects').start_with?(ISSUER)
+      confirm
+      assert_equal false, response.parsed_body['confirmed']
+    end
+  end
+
+  test 'a connect or a confirmation from another site (no session token) never starts' do
+    sign_in(user)
+    VueScaffold::User.where(id: user.id).update_all(password_digest: nil)
+    VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
+    assert_not page_sso(link: 1, step: 'guessed').start_with?(ISSUER)
+    assert_not page_sso(confirm: 1, step: nil, return_to: '/en/login/sso?link=1').start_with?(ISSUER)
+    assert page_sso(link: 1).start_with?(ISSUER)                               # (from the profile: its token)
+  end
+
+  test 'a right confirmation password clears the wrong ones counted before' do
+    sign_in(user)
+    travel 11.minutes do
+      confirm(password: 'wrong-password')
+      assert_equal 1, user.reload.counters['password_attempts']
+      confirm(password: GemData::PASSWORD)
+      assert_equal 0, user.reload.counters['password_attempts']
     end
   end
 

@@ -112,8 +112,9 @@ en:
       confirm_wrong: "The password is wrong"
       confirm_locked: "Too many failed attempts: the account is locked for a while"
       sso_not_yours: "That account isn't connected to you: nothing changed"
+      sso_stale: "The provider didn't ask you to sign in again: nothing changed. Try again."
       sso_unlinked: "Single sign-on disconnected"
-      exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Check that this is intended."
+      exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Managers and admins of the groups above can join this group and use it. Check that this is intended."
       exceeds_parent_title: "Beyond the parent group"
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
       api_token_title: New API Token (cannot be shown again)
@@ -265,8 +266,9 @@ vi:
       confirm_wrong: "Mật khẩu không đúng"
       confirm_locked: "Quá nhiều lần thử sai: tài khoản tạm thời bị khóa"
       sso_not_yours: "Tài khoản đó không được kết nối với bạn: không có gì thay đổi"
+      sso_stale: "Nhà cung cấp không yêu cầu bạn đăng nhập lại: không có gì thay đổi. Hãy thử lại."
       sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
-      exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
+      exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Quản lý và quản trị viên của các nhóm cấp trên có thể tham gia nhóm này và dùng quyền đó. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
       exceeds_parent_title: "Vượt quá nhóm cha"
       role_scope: Quản lý và quản trị viên có thể sửa người dùng trong nhóm và nhóm con của họ, kể cả đặt lại mật khẩu, nghĩa là họ có thể đăng nhập như những người dùng đó và dùng mọi quyền mà những người dùng đó có từ các nhóm khác. Quản trị viên còn tạo nhóm con và cấp quyền cho chúng. Chỉ giao các vai trò này cho người đáng tin cậy.
       api_token_title: Mã API mới (không thể hiển thị lại)
