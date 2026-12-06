@@ -8,6 +8,7 @@ Configuration, platform models, rake tasks, testing your app and troubleshooting
 VueScaffold.configure do |config|
   config.layout = 'scaffold'                    # layout of the page shell (default 'application')
   config.favicon = '/icon.png'                  # the site's icon (a path here or an http(s) address); the site_icon setting overrides it; nil: none
+  config.logo = '/logo.svg'                     # the site's logo (sign-in screens, navbar); the site_logo setting overrides it; nil: none
   config.parent_controller = 'ApplicationController'
   config.parent_mailer = 'ActionMailer::Base'
   config.cache = MyCache                        # responds to fetch(*keys) { } and clear (default: in-process)
@@ -74,7 +75,7 @@ category, default and description on the first request, and describes any of
 them that have no description. It never changes a value someone set. Call
 `VueScaffold::Models::Configuration.seed!` in `db/seeds.rb` to have them in a
 fresh database straight away. Settings the browser uses (`panel_popout`,
-`session_reset_password_enabled`, `site_theme`, `site_title`, `site_icon`) come with the page and are
+`session_reset_password_enabled`, `site_theme`, `site_title`, `site_icon`, `site_logo`) come with the page and are
 pushed to open pages when they change. No other setting is sent to the
 browser.
 
@@ -97,6 +98,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `session_reset_password_expiry` | how long a reset link is valid |
 | `site_title` | the site's name: the Vue client's browser tab (open pages follow a change at once), the sign-in pages, and the security emails' sender name and subjects ("[Title] ..."); empty (default): the app's name (`VueScaffold.site_title`) |
 | `site_icon` | the site's icon, for the browser tab and the home screen: a path on this site (`/icon.png`) or an http(s) address; anything else is refused. Empty (default): `config.favicon`. The sign-in pages show it, the app's layout shows it with `<%= vs_favicon_tags %>`, and open Vue pages switch to a new one at once (`VueScaffold.site_icon`) |
+| `site_logo` | the site's logo: on the sign-in screens (the client's dialog and the sign-in pages, in place of the lock) and at the left of the navbar, leading to the dashboard. The same addresses as `site_icon`. Empty (default): `config.logo`; with neither, the lock and no logo in the navbar. Open Vue pages follow a change at once (`VueScaffold.site_logo`) |
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
 | `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |

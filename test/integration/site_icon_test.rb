@@ -1,16 +1,16 @@
 require 'test_helper'
 
-# The site's icon: the site_icon setting, else config.favicon; on the sign-in
-# pages (vs_favicon_tags) and sent to the client (vs-settings), which swaps
-# the tab icon as the setting changes.
+# The site's icon and logo: the site_icon / site_logo settings, else
+# config.favicon / config.logo; on the sign-in pages and sent to the client
+# (vs-settings), which follows changes of the settings.
 class SiteIconTest < ScaffoldTestCase
-  setup { @favicon = VueScaffold.config.favicon }
-  teardown { VueScaffold.config.favicon = @favicon }
+  setup { @favicon, @logo = VueScaffold.config.favicon, VueScaffold.config.logo }
+  teardown { VueScaffold.config.favicon, VueScaffold.config.logo = @favicon, @logo }
 
-  def setting = VueScaffold::Configuration.unscoped.find_by!(name: 'site_icon')
+  def setting(name = 'site_icon') = VueScaffold::Configuration.unscoped.find_by!(name: name)
 
-  def set(value)
-    setting.update_columns(value: value) # (stored as is: what validation would refuse, too)
+  def set(value, name = 'site_icon')
+    setting(name).update_columns(value: value) # (stored as is: what validation would refuse, too)
     VueScaffold.config.cache.clear
   end
 
@@ -47,5 +47,30 @@ class SiteIconTest < ScaffoldTestCase
     VueScaffold.config.favicon = '/images/app.png'
     set('javascript:alert(1)')
     assert_equal '/images/app.png', VueScaffold.site_icon
+  end
+
+  test 'the logo: none by default (the sign-in pages show the lock); config.logo, then the setting, replace it' do
+    assert_nil VueScaffold.site_logo
+    get '/en/login'
+    assert_select '.vs-login-badge', 1
+    assert_select '.vs-login-logo', 0
+    VueScaffold.config.logo = '/images/logo.svg'
+    get '/en/login'
+    assert_select '.vs-login-logo[src=?]', '/images/logo.svg'
+    assert_select '.vs-login-badge', 0
+    set('https://cdn.example.org/brand.svg', 'site_logo')
+    get '/en/login/reset'
+    assert_select '.vs-login-logo[src=?]', 'https://cdn.example.org/brand.svg'
+    get '/en/projects', headers: { 'Accept' => 'text/html' }
+    assert_equal 'https://cdn.example.org/brand.svg', JSON.parse(css_select('meta[name=vs-settings]').first['content'])['site_logo']
+  end
+
+  test 'the logo takes the same addresses as the icon; a stored bad one is ignored' do
+    assert setting('site_logo').tap { |s| s.value = '/logo.svg' }.valid?
+    record = setting('site_logo').tap { |s| s.value = 'javascript:alert(1)' }
+    assert_not record.valid?
+    assert_includes record.errors[:value], I18n.t('configuration.errors.icon_url')
+    set('//evil.example/logo.svg', 'site_logo')
+    assert_nil VueScaffold.site_logo
   end
 end

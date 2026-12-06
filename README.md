@@ -401,6 +401,7 @@ Rails.application.config.to_prepare do
   VueScaffold.configure do |config|
     config.layout = 'scaffold'                          # the layout from step 6
     config.favicon = '/icon.png'                        # the site's icon (Rails 8's public/icon.png); admins can change it (site_icon)
+    config.logo = '/logo.svg'                           # optional: the site's logo on the sign-in screens and navbar (site_logo)
     config.parent_mailer = 'ApplicationMailer'
     config.ip2location = ->(ip) { IpLocation.lookup(ip) } # optional: see IP locations
   end

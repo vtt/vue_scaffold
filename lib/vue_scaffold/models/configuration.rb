@@ -29,6 +29,7 @@ module VueScaffold::Models::Configuration
     'site_theme' => { category: 'string', default: 'blue', description: :'configuration.descriptions.site_theme' },
     'site_title' => { category: 'string', default: '', description: :'configuration.descriptions.site_title' },
     'site_icon' => { category: 'string', default: '', description: :'configuration.descriptions.site_icon' },
+    'site_logo' => { category: 'string', default: '', description: :'configuration.descriptions.site_logo' },
     'site_host' => { category: 'string', default: '', description: :'configuration.descriptions.site_host' }, # before site_email, which uses it
     'site_email' => { category: 'string', default: '', description: :'configuration.descriptions.site_email' }
   }.freeze
@@ -84,14 +85,15 @@ module VueScaffold::Models::Configuration
   # Settings the browser uses, with their defaults: sent with the page
   # (vs-settings meta tag) and pushed to open pages when they change. Only
   # these leave the server.
-  CLIENT_SETTINGS = { 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => '', 'site_icon' => '' }.freeze
+  CLIENT_SETTINGS = { 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => '', 'site_icon' => '', 'site_logo' => '' }.freeze
 
   def self.client_settings
     { 'panel_popout' => VueScaffold::Configuration.boolean('panel_popout', true),
       'session_reset_password_enabled' => VueScaffold::Security.reset_password_enabled?,
       'site_theme' => VueScaffold.site_theme,
       'site_title' => VueScaffold.site_title,
-      'site_icon' => VueScaffold.site_icon.to_s }
+      'site_icon' => VueScaffold.site_icon.to_s,
+      'site_logo' => VueScaffold.site_logo.to_s }
   end
   TRUE_VALUES = %w[1 on t true yes].freeze
   FALSE_VALUES = [ '', '0', 'off', 'f', 'false', 'no' ].freeze
@@ -155,9 +157,9 @@ module VueScaffold::Models::Configuration
       minimum = VueScaffold.config.audits_minimum_retention_months.to_i
       errors.add(:value, I18n.t('configuration.errors.retention_minimum', minimum: minimum)) if months.negative? || (months.positive? && months < minimum)
     end
-    # the site icon: a path on this site or an http(s) address
+    # the site icon and logo: a path on this site or an http(s) address
     validate do
-      errors.add(:value, I18n.t('configuration.errors.icon_url')) if name == 'site_icon' && !VueScaffold.icon_url?(value.to_s.strip)
+      errors.add(:value, I18n.t('configuration.errors.icon_url')) if %w[site_icon site_logo].include?(name) && !VueScaffold.icon_url?(value.to_s.strip)
     end
     # the export key: at least 32 characters once set (an empty one is made at startup)
     validate(on: :update) do

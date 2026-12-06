@@ -1,5 +1,7 @@
 <template>
   <nav v-if="data" class="vs-navbar">
+    <!-- the site's logo (site_logo): the dashboard -->
+    <a v-if="logo" :href="home" @click.prevent="navigate({ url: home, display: 0, label: site_title }, $event)" class="vs-navbar-brand" :title="site_title"><img :src="logo" :alt="site_title"></a>
     <div class="vs-navbar-menu" :class="{ 'is-active': burger_active }">
       <div class="vs-navbar-start">
         <vs-navbar-item @navigate="navigate" v-for="(item,index) in data.start" :data="item" :key="'item_start_' + index"></vs-navbar-item>
@@ -56,6 +58,11 @@
       }, (error) => {
         return Promise.reject(error);
       });
+    },
+    computed: {
+      logo: function() { return this.$util.shared.settings.site_logo || ''; },
+      site_title: function() { return this.$util.shared.settings.site_title || ''; },
+      home: function() { return this.$util.path('', this.$i18n.locale) || '/'; }
     },
     methods: {
       navigate: function(data, e) {
@@ -142,7 +149,22 @@
   justify-content: flex-end;
   position: relative;
 }
+.vs-navbar-brand {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0.2rem 0.75rem 0.2rem 0.6rem;
+}
+.vs-navbar-brand img {
+  display: block;
+  max-height: 1.6rem;
+  max-width: 10rem;
+  object-fit: contain;
+}
 @media screen and (max-width: 768px) {
+  .vs-navbar-brand {
+    margin-left: 2.25rem; /* after the burger */
+  }
   .vs-navbar-controls {
     display: flex;
     flex: 1 1;

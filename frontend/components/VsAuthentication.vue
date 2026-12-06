@@ -4,7 +4,8 @@
     <div class="modal-card vs-authentication">
       <header class="modal-card-head">
         <button v-if="!update_password" @click="close" class="delete" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')"></button>
-        <div class="vs-auth-badge" :class="{ 'is-warning': timeout.visible }" aria-hidden="true"><i class="fas" :class="timeout.visible ? 'fa-hourglass-half' : (reset_password > 0 || update_password ? 'fa-key' : 'fa-lock')"></i></div>
+        <img v-if="site_logo && !timeout.visible" :src="site_logo" class="vs-auth-logo" alt="">
+        <div v-else class="vs-auth-badge" :class="{ 'is-warning': timeout.visible }" aria-hidden="true"><i class="fas" :class="timeout.visible ? 'fa-hourglass-half' : (reset_password > 0 || update_password ? 'fa-key' : 'fa-lock')"></i></div>
         <p class="vs-auth-title" v-html="safe_html(title)"></p>
         <p v-if="!timeout.visible && site_title" class="vs-auth-site">{{ site_title }}</p>
       </header>
@@ -182,6 +183,9 @@
       },
       site_title: function() {
         return this.$util.shared.settings.site_title || '';
+      },
+      site_logo: function() {
+        return this.$util.shared.settings.site_logo || '';
       },
       reset_help: function() {
         return this.$i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)');
@@ -535,6 +539,13 @@
   font-size: 1rem;
   background: linear-gradient(135deg, var(--vs-theme, #2183B8), var(--vs-theme-dark, #1B6C97));
   box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--vs-theme, #2183B8) 60%, transparent);
+}
+.vs-auth-logo {
+  display: block;
+  max-width: 220px;
+  max-height: 64px;
+  margin-bottom: 1em;
+  object-fit: contain;
 }
 .vs-auth-badge.is-warning {
   background: linear-gradient(135deg, #f59e0b, #d97706);

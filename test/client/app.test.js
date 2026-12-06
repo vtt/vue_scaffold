@@ -65,6 +65,27 @@ describe('App', () => {
     })
   })
 
+  describe('site logo', () => {
+    it('shows at the navbar\'s left once set, leading to the dashboard; none without', async () => {
+      const globals = createGlobals()
+      globals.$i18n.locale = 'en'
+      document.head.innerHTML = '<meta name="vs-mount" content="/admin">'
+      globals.$http = axios.create({ adapter: (config) => Promise.resolve({ data: { _navbar_: { cache_key: 'n1', start: [], end: [] } }, status: 200, headers: {}, config }) })
+      const navbar = shallowMount(VsNavbar, { global: { config: { globalProperties: globals } } })
+      await globals.$http.get('/en/projects')
+      await nextTick()
+      expect(navbar.find('.vs-navbar-brand').exists()).toBe(false)
+      globals.$util.shared.settings.site_logo = '/images/logo.svg'
+      globals.$util.shared.settings.site_title = 'Acme'
+      await nextTick()
+      const brand = navbar.find('.vs-navbar-brand')
+      expect(brand.attributes('href')).toBe('/en/admin')
+      expect(brand.find('img').attributes()).toMatchObject({ src: '/images/logo.svg', alt: 'Acme' })
+      await brand.trigger('click')
+      expect(navbar.emitted('navigate')[0][0]).toMatchObject({ url: '/en/admin', display: 0 })
+    })
+  })
+
   describe('client settings', () => {
     it('reads them from the page, and applies changes pushed by the server at once', () => {
       const { globals } = setup({ settingsMeta: '{"panel_popout":true}' })

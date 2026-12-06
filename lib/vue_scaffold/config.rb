@@ -29,6 +29,10 @@ module VueScaffold
     # https://...). The site_icon setting overrides it; nil: none (browsers
     # ask for /favicon.ico). See vs_favicon_tags.
     attr_accessor :favicon
+    # The site's logo (sign-in screens, the navbar's left end): an image URL,
+    # like favicon. The site_logo setting overrides it; nil: none (the
+    # sign-in screens show a lock, the navbar no logo).
+    attr_accessor :logo
     # Single sign-on provider (VueScaffold::SSO): VueScaffold::SSO::OpenIDConnect
     # for any OpenID Connect provider, or an object with
     # authorize_url(request, attempt) and claims(code, request, attempt).
@@ -149,6 +153,7 @@ module VueScaffold
       @layout = 'application'
       @login_layout = 'vue_scaffold/login'
       @favicon = nil
+      @logo = nil
       @after_login_path = nil
       @sso = nil
       @sso_user = nil

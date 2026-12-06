@@ -196,8 +196,14 @@ module VueScaffold
     def site_title = VueScaffold::Configuration['site_title'].presence || default_site_title
 
     # The site's icon: the site_icon setting, else config.favicon; nil: none
-    def site_icon
-      [ VueScaffold::Configuration['site_icon'].to_s.strip, config.favicon.to_s.strip ].find { |url| url.present? && icon_url?(url) }
+    def site_icon = site_image('site_icon', config.favicon)
+
+    # The site's logo: the site_logo setting, else config.logo; nil: none
+    def site_logo = site_image('site_logo', config.logo)
+
+    # a setting's image address, else the code's default (each only when valid)
+    def site_image(setting, default)
+      [ VueScaffold::Configuration[setting].to_s.strip, default.to_s.strip ].find { |url| url.present? && icon_url?(url) }
     end
 
     # blank, a path on this site ('/icon.png', not '//host'), or an http(s) address

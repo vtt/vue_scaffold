@@ -24,6 +24,7 @@ en:
       site_theme: Color theme for everyone who hasn't chosen their own in their user menu (blue, gold, graphite, forest, burgundy, dark, or one the app adds). Open pages follow a change at once.
       site_title: "Title of this site: the browser tab, the sign-in pages, and the sender name and subjects of its emails (empty: the app's name)."
       site_icon: "Icon of this site: the browser tab and the home screen, as an image address (a path on this site such as /icon.png, or https://...). Empty: the application's default."
+      site_logo: "Logo of this site: on the sign-in screens and at the left of the navigation bar (leading to the dashboard), as an image address (a path on this site such as /logo.svg, or https://...). Empty: the application's default; with none, a lock on the sign-in screens and no logo in the bar."
       site_host: 'Host name used in links in emails (empty: this server''s name).'
       site_email: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).'
     categories:
@@ -62,6 +63,7 @@ vi:
       site_theme: Giao diện màu cho những ai chưa tự chọn trong trình đơn người dùng (blue, gold, graphite, forest, burgundy, dark, hoặc giao diện mà ứng dụng bổ sung). Các trang đang mở áp dụng thay đổi ngay.
       site_title: "Tiêu đề của trang: hiển thị trên thẻ trình duyệt, các trang đăng nhập, và tên người gửi cùng tiêu đề của các email (để trống: tên ứng dụng)."
       site_icon: "Biểu tượng của trang: trên thẻ trình duyệt và màn hình chính, là địa chỉ một hình ảnh (đường dẫn trên trang này như /icon.png, hoặc https://...). Để trống: mặc định của ứng dụng."
+      site_logo: "Logo của trang: trên các màn hình đăng nhập và bên trái thanh điều hướng (dẫn về trang tổng quan), là địa chỉ một hình ảnh (đường dẫn trên trang này như /logo.svg, hoặc https://...). Để trống: mặc định của ứng dụng; nếu không có, màn hình đăng nhập hiện ổ khóa và thanh điều hướng không có logo."
       site_host: 'Tên máy chủ dùng trong các liên kết trong email (để trống: tên của máy chủ này).'
       site_email: 'Địa chỉ người gửi của các email mà trang này gửi đi (để trống: webmaster@ site_host).'
     categories:
