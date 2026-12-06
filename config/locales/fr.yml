@@ -196,6 +196,8 @@ fr:
       session_lockout_attempts: Nombre d'échecs de connexion, de mots de passe à usage unique ou de codes de réinitialisation avant le blocage d'un identifiant (3-10).
       session_lockout_expiry: Durée de blocage d'un identifiant bloqué, en minutes (1-120).
       session_password_minimum_length: Nombre minimal de caractères d'un mot de passe (5-72).
+      session_mfa_required: "Qui doit aussi se connecter avec un mot de passe à usage unique, configuré à sa prochaine connexion : 0 personne, 1 les administrateurs du site, 2 aussi les responsables et administrateurs de groupe, 3 tous les utilisateurs (0-3)."
+      session_password_complexity: "Ce qu'un mot de passe doit contenir en plus de sa longueur : 0 rien de plus, 1 des lettres et des chiffres, 2 des majuscules, des minuscules et des chiffres, 3 tout cela et un symbole (0-3)."
       session_reset_password_enabled: 'Les utilisateurs peuvent réinitialiser un mot de passe oublié avec un code envoyé à leur adresse e-mail (true), ou non (false : la fenêtre de connexion ne propose pas de réinitialisation et les demandes sont refusées, p. ex. pour un site qui se connecte uniquement par authentification unique). Les pages ouvertes appliquent le changement immédiatement.'
       session_reset_password_expiry: Durée de validité d'un code de réinitialisation du mot de passe, en minutes (5-120).
       session_timeout: Minutes d'inactivité avant la déconnexion d'un utilisateur (5-480).
@@ -462,6 +464,8 @@ fr:
       anonymous_group: "concerne le groupe intégré Anonymous : il ne peut être ni supprimé ni renommé, ni avoir de parent, de sous-groupes ou de membres"
       immutable_admin: Un utilisateur immuable ne peut pas être administrateur du site
       last_admin: "Le dernier administrateur du site le reste : nommez d'abord un autre utilisateur administrateur du site"
+      own_fixed: "Vous ne pouvez pas modifier ceci sur votre propre compte"
+      password_rules: "Trop simple : %{rules}"
     labels:
       email: Adresse e-mail
       enable_one_time_password: Activer le mot de passe à usage unique
@@ -513,6 +517,11 @@ fr:
       added_user: Utilisateur '%{user_label}' ajouté au groupe '%{group_label}'
       api_token: Nouveau jeton d'API créé pour l'utilisateur '%{login}'
     texts:
+      otp_mandatory_help: "Votre compte a besoin d'un mot de passe à usage unique : scannez ce code QR avec une application d'authentification, puis saisissez le code affiché."
+      password_rules_0: "Au moins %{minimum} caractères"
+      password_rules_1: "Au moins %{minimum} caractères, avec des lettres et des chiffres"
+      password_rules_2: "Au moins %{minimum} caractères, avec des majuscules, des minuscules et des chiffres"
+      password_rules_3: "Au moins %{minimum} caractères, avec des majuscules, des minuscules, des chiffres et des symboles"
       sso_linked: "Authentification unique connectée : vous pouvez désormais vous connecter avec"
       sso_taken: "Ce compte d'authentification unique est déjà connecté à un autre utilisateur"
       sso_exists: "Vous avez déjà un compte de ce fournisseur connecté : déconnectez-le d'abord"

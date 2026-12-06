@@ -26,7 +26,7 @@ class AccountProtectionTest < ScaffoldTestCase
     other.post '/en/sessions', params: { login: member.login, password: GemData::PASSWORD }, as: :json
     sign_in(member)
     assert_equal 2, session_rows(member).count
-    result = scaffold(:put, "/en/users/#{member.id}", { current_password: GemData::PASSWORD, password: 'brand-new-pass-1', password_confirmation: 'brand-new-pass-1', lock_version: member.reload.lock_version })
+    result = scaffold(:put, '/en/users/profile', { current_password: GemData::PASSWORD, password: 'brand-new-pass-1', password_confirmation: 'brand-new-pass-1', lock_version: member.reload.lock_version })
     assert_equal 200, result.status, result.body.inspect
     assert_equal 1, session_rows(member).count
     assert_equal 200, scaffold(:get, '/en/projects').status                    # (still signed in here)

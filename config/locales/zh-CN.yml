@@ -196,6 +196,8 @@ zh-CN:
       session_lockout_attempts: 登录、一次性密码或重置码错误多少次后锁定账户（3-10）。
       session_lockout_expiry: 账户被锁定的时长（分钟，1-120）。
       session_password_minimum_length: 密码的最少字符数（5-72）。
+      session_mfa_required: "哪些人还必须使用一次性密码登录（在下次登录时设置）：0 无人，1 站点管理员，2 另加组经理和组管理员，3 所有用户（0-3）。"
+      session_password_complexity: "除长度外密码必须包含的内容：0 无其他要求，1 字母和数字，2 大小写字母和数字，3 再加一个符号（0-3）。"
       session_reset_password_enabled: 用户可以通过发送到其电子邮件的验证码重置忘记的密码（true），或不可以（false：登录对话框不提供重置功能，重置请求会被拒绝，例如仅通过单点登录（SSO）登录的站点）。已打开的页面会立即应用更改。
       session_reset_password_expiry: 密码重置码的有效时长（分钟，5-120）。
       session_timeout: 用户无操作多少分钟后自动退出登录（5-480）。
@@ -462,6 +464,8 @@ zh-CN:
       anonymous_group: "涉及内置的 Anonymous 组：它不能被删除或重命名，也不能有上级组、下级组或成员"
       immutable_admin: 固定用户不能是站点管理员
       last_admin: "最后一位站点管理员必须保留：请先将另一位用户设为站点管理员"
+      own_fixed: "您不能在自己的账户上更改此项"
+      password_rules: "过于简单：%{rules}"
     labels:
       email: 电子邮件地址
       enable_one_time_password: 启用一次性密码
@@ -513,6 +517,11 @@ zh-CN:
       added_user: 已将用户“%{user_label}”添加到群组“%{group_label}”
       api_token: 已为用户“%{login}”重置新的 API 令牌
     texts:
+      otp_mandatory_help: "您的账户需要一次性密码：请用身份验证器应用扫描此二维码，然后输入应用显示的代码。"
+      password_rules_0: "至少 %{minimum} 个字符"
+      password_rules_1: "至少 %{minimum} 个字符，包含字母和数字"
+      password_rules_2: "至少 %{minimum} 个字符，包含大小写字母和数字"
+      password_rules_3: "至少 %{minimum} 个字符，包含大小写字母、数字和符号"
       sso_linked: "已连接单点登录：现在可以用它登录"
       sso_taken: "该单点登录账号已连接到其他用户"
       sso_exists: "您已连接该提供方的账号：请先断开"

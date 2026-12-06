@@ -34,7 +34,9 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
   end
 
   def code
-    redirect_to login_page, status: :see_other unless pending_user
+    user = pending_user or return redirect_to(login_page, status: :see_other)
+    @otp_user = user
+    @otp_secret = authenticator.otp_setup_secret(user) # (one required, none yet: set up here)
   end
 
   def verify_code
@@ -52,6 +54,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     outcome = authenticator.reset_password(@user, token: @change['token'], password: '')
     return expired_change(outcome) unless outcome.status == :needs_password
     @password_minimum_length = outcome.data[:password_minimum_length]
+    @password_rules = outcome.data[:password_rules]
+    @otp_mandatory = outcome.data[:otp_mandatory]
     @otp_required = outcome.data[:otp_required]
     @otp_secret = outcome.data[:otp_secret]
   end
@@ -73,10 +77,13 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
                                                   enable_otp: params[:enable_otp] == '1')
     case outcome.status
     when :ok then redirect_to after_sign_in_path, status: :see_other
-    when :needs_password
-      flash[:alert] = I18n.t('security.texts.password_too_short', minimum: outcome.data[:password_minimum_length])
+    when :needs_password, :weak_password
+      flash[:alert] = outcome.data[:message] || VueScaffold::Security.password_error('')
       redirect_to vs_path(:vue_scaffold_login_password_path), status: :see_other
     when :invalid_token, :expired then expired_change(outcome)
+    when :otp_setup
+      flash[:alert] = I18n.t('security.texts.otp_mandatory_help')
+      redirect_to vs_path(:vue_scaffold_login_password_path), status: :see_other
     else
       flash[:alert] = message(outcome.status)
       redirect_to vs_path(:vue_scaffold_login_password_path), status: :see_other
@@ -165,7 +172,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     when :ok
       session.delete(:vs_pending_login)
       redirect_to after_sign_in_path, status: :see_other
-    when :otp_required
+    when :otp_required, :otp_setup
+      return refuse(outcome.status, page) if page == :code # (no code typed: asked again)
       authenticator.renew! # a password checked: a new session id before it remembers that
       session[:vs_pending_login] = { 'user_id' => outcome.user.id, 'at' => Time.now.to_i }
       redirect_to vs_path(:vue_scaffold_login_code_path), status: :see_other
@@ -184,6 +192,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     flash.now[:alert] = message(status)
     if page == :password
       @change = password_change(redirect: false)
+    elsif page == :code && (@otp_user = pending_user)
+      @otp_secret = authenticator.otp_setup_secret(@otp_user)
     end
     render page, status: :unprocessable_content
   end

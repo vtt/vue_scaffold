@@ -45,7 +45,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         elsif %w[linked taken exists].include?(@result) # connecting the signed-in user's account: back to the site
           flash[@result == 'linked' ? :notice : :alert] = I18n.t("security.texts.sso_#{@result}")
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
-        elsif @result == 'otp_required' # the user's one-time password: the sign-in pages' code step
+        elsif %w[otp_required otp_setup].include?(@result) # the user's one-time password (or one to set up): the sign-in pages' code step
           redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_code_path(locale: I18n.locale), status: :see_other
         else
           flash[:alert] = I18n.t("security.texts.#{@result == 'disabled' ? 'login_disabled' : "sso_#{@result}"}")
@@ -81,6 +81,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         user = authenticator.pending_sign_in(sso: true)
         return head(:request_timeout) unless user
         outcome = authenticator.one_time_password(user, params[:otp], sso: true)
+        return render(json: { login: user.login, otp_secret: outcome.data[:otp_secret] }, status: 428) if outcome.status == :otp_setup
         return head(VueScaffold::Authenticator::STATUS_CODES[outcome.status]) unless outcome.status == :ok
         render json: { login: user.login, name: user.name }, status: :ok
       end
@@ -124,6 +125,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     respond_to do |format|
       format.json do
         outcome = VueScaffold::Authenticator.new(self).password(params[:login], params[:password], otp: params[:otp])
+        return render(json: { login: outcome.user.login, otp_secret: outcome.data[:otp_secret] }, status: 428) if outcome.status == :otp_setup
         return head(VueScaffold::Authenticator::STATUS_CODES[outcome.status]) unless %i[ok password_change].include?(outcome.status)
         user = outcome.user
         render json: {
@@ -131,6 +133,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
           name: user.name,
           force_password_change: user.force_password_change,
           password_minimum_length: VueScaffold::Security.password_minimum_length,
+          password_rules: VueScaffold::Security.password_rules,
           reset_password_token: outcome.data[:reset_password_token],
           email: outcome.data[:email],
           otp_secret: outcome.data[:otp_secret]
@@ -189,6 +192,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         case outcome.status
         when :ok then render json: { login: user.login, name: user.name }, status: :ok
         when :sent, :needs_password then render json: outcome.data, status: :ok
+        when :weak_password then render json: { error: outcome.data[:message] }, status: :unprocessable_content
+        when :otp_setup then render json: { otp_secret: outcome.data[:otp_secret], otp_mandatory: true }, status: 428
         else head VueScaffold::Authenticator::STATUS_CODES[outcome.status]
         end
       end

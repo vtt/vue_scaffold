@@ -121,11 +121,11 @@ class GroupUserEditingTest < ScaffoldTestCase
   test 'a manager resets the password and edits the fields of members of the group and its subgroups' do
     alice = person('alice', [ @sub, VueScaffold::Membership::MEMBER ])
     sign_in(@operator)
-    assert_equal 200, edit(alice, { password: 'a brand new password', password_confirmation: 'a brand new password', email: 'alice@elsewhere.example' })
-    assert alice.reload.authenticate('a brand new password')
+    assert_equal 200, edit(alice, { password: 'a brand new password 2', password_confirmation: 'a brand new password 2', email: 'alice@elsewhere.example' })
+    assert alice.reload.authenticate('a brand new password 2')
     assert_equal 'alice@elsewhere.example', alice.email
     reset!
-    post '/en/sessions', params: { login: 'alice', password: 'a brand new password' }, as: :json
+    post '/en/sessions', params: { login: 'alice', password: 'a brand new password 2' }, as: :json
     assert_response :ok
   end
 

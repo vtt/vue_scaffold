@@ -39,6 +39,8 @@ en:
       anonymous_group: "belongs to the built-in Anonymous group: it can't be deleted or renamed, have a parent, children or members"
       immutable_admin: An immutable user cannot be a site admin
       last_admin: "The last site admin stays one: make another user a site admin first"
+      own_fixed: "You can't change this on your own record"
+      password_rules: "Too simple: %{rules}"
     labels:
       email: Email address
       enable_one_time_password: Enable one-time password
@@ -124,6 +126,11 @@ en:
       password_matching: Password confirmation does not match
       password_old: Cannot use old password
       password_too_short: Password too short (minimum %{minimum} characters)
+      otp_mandatory_help: "Your account needs a one-time password: scan this QR code with an authenticator app, then enter the code it shows."
+      password_rules_0: "At least %{minimum} characters"
+      password_rules_1: "At least %{minimum} characters, with letters and digits"
+      password_rules_2: "At least %{minimum} characters, with upper and lower case letters and digits"
+      password_rules_3: "At least %{minimum} characters, with upper and lower case letters, digits and symbols"
       required: Required
       anonymous: "Anonymous"
       reset_api_token_warning: This will create and return a new API token. The old one will no longer work.
@@ -185,6 +192,8 @@ vi:
       anonymous_group: "thuộc nhóm Ẩn danh có sẵn: không thể xóa, đổi tên, có nhóm cha, nhóm con hay thành viên"
       immutable_admin: Người dùng cố định không thể là quản trị viên trang
       last_admin: "Quản trị viên trang cuối cùng phải được giữ lại: hãy cho người dùng khác làm quản trị viên trang trước"
+      own_fixed: "Bạn không thể tự thay đổi mục này trên tài khoản của mình"
+      password_rules: "Quá đơn giản: %{rules}"
     labels:
       email: Địa chỉ email
       enable_one_time_password: Bật mật khẩu một lần (OTP)
@@ -270,6 +279,11 @@ vi:
       password_matching: Mật khẩu xác nhận không khớp
       password_old: Không thể dùng lại mật khẩu cũ
       password_too_short: Mật khẩu quá ngắn (ít nhất %{minimum} ký tự)
+      otp_mandatory_help: "Tài khoản của bạn cần mật khẩu một lần: quét mã QR này bằng ứng dụng xác thực, rồi nhập mã mà ứng dụng hiển thị."
+      password_rules_0: "Ít nhất %{minimum} ký tự"
+      password_rules_1: "Ít nhất %{minimum} ký tự, có chữ cái và chữ số"
+      password_rules_2: "Ít nhất %{minimum} ký tự, có chữ hoa, chữ thường và chữ số"
+      password_rules_3: "Ít nhất %{minimum} ký tự, có chữ hoa, chữ thường, chữ số và ký hiệu"
       required: Bắt buộc
       anonymous: "Ẩn danh"
       reset_api_token_warning: Thao tác này sẽ tạo và trả về mã API mới. Mã cũ sẽ không còn dùng được.

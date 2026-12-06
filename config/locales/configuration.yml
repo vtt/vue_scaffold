@@ -18,6 +18,8 @@ en:
       session_lockout_attempts: Failed sign-ins, one-time passwords or reset codes before a login is locked (3-10).
       session_lockout_expiry: Minutes a locked login stays locked (1-120).
       session_password_minimum_length: Fewest characters a password may have (5-72).
+      session_mfa_required: "Who must also sign in with a one-time password, set up at their next sign-in: 0 nobody, 1 site admins, 2 also group managers and group admins, 3 every user (0-3)."
+      session_password_complexity: "What a password must hold besides its length: 0 nothing more, 1 letters and digits, 2 upper and lower case letters and digits, 3 those and a symbol (0-3)."
       session_reset_password_enabled: 'Users may reset a forgotten password with a code sent to their email (true), or not (false: the login dialog offers no reset and reset requests are refused, e.g. a site signing in by single sign-on only). Open pages follow a change at once.'
       session_reset_password_expiry: Minutes a password reset code stays valid (5-120).
       session_timeout: Minutes without activity before a user is signed out (5-480).
@@ -57,6 +59,8 @@ vi:
       session_lockout_attempts: Số lần đăng nhập, mã OTP hoặc mã đặt lại sai trước khi tài khoản bị khóa (3-10).
       session_lockout_expiry: Số phút một tài khoản bị khóa (1-120).
       session_password_minimum_length: Số ký tự tối thiểu của mật khẩu (5-72).
+      session_mfa_required: "Ai phải đăng nhập thêm bằng mật khẩu một lần, thiết lập ở lần đăng nhập tới: 0 không ai, 1 quản trị viên trang, 2 thêm quản lý nhóm và quản trị viên nhóm, 3 mọi người dùng (0-3)."
+      session_password_complexity: "Mật khẩu phải có gì ngoài độ dài: 0 không thêm gì, 1 chữ cái và chữ số, 2 chữ hoa, chữ thường và chữ số, 3 những thứ đó và một ký hiệu (0-3)."
       session_reset_password_enabled: 'Người dùng có thể đặt lại mật khẩu đã quên bằng mã gửi qua email (true), hoặc không (false: hộp thoại đăng nhập không có chức năng đặt lại và các yêu cầu đặt lại bị từ chối, ví dụ trang chỉ đăng nhập bằng SSO). Các trang đang mở áp dụng thay đổi ngay.'
       session_reset_password_expiry: Số phút mã đặt lại mật khẩu còn hiệu lực (5-120).
       session_timeout: Số phút không hoạt động trước khi người dùng bị đăng xuất (5-480).

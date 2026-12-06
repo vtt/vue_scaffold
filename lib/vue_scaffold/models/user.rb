@@ -23,6 +23,10 @@ module VueScaffold::Models::User
 
     attr_accessor :simulated_user
 
+    # set by the profile's own command once the current password (or a
+    # recent sign-in) checked out: the only way a user's own password changes
+    attr_accessor :own_password_confirmed
+
     has_many :my_audits, class_name: 'VueScaffold::Audit', inverse_of: :user
 
     has_many :comments, inverse_of: :user, dependent: :destroy
@@ -48,7 +52,11 @@ module VueScaffold::Models::User
     # an immutable user (a service account) is never a site admin
     validate { errors.add(:admin, I18n.t('security.errors.immutable_admin')) if admin && immutable }
     validate :keep_a_site_admin
+    validate :password_policy
     before_destroy { throw(:abort) if last_site_admin? }
+    # (on every save, also those that skip validations: an import, a restore)
+    before_save :keep_own_fixed, if: :persisted?
+    before_save { keep_a_site_admin; throw(:abort) if errors.any? }
 
     validates_format_of :email, with: /\A[^@\s]+@([^@\s]+\.)+[^@\s]+\z/
 
@@ -325,7 +333,9 @@ module VueScaffold::Models::User
 
   # Columns nobody changes on their own record (login; enabled and
   # immutable: never locking themselves out; force_password_change: for
-  # someone else to set). A site admin may still untick their own Admin.
+  # someone else to set), site admins included, by any path (a form, a
+  # batch, an import, an audit restore). A site admin may still untick their
+  # own Admin. Their own password: on the profile only (own_password_confirmed).
   OWN_FIXED_COLUMNS = %w[login enabled immutable force_password_change].freeze
 
   def authorized_column_for?(user, permission = 'read', col)
@@ -454,7 +464,33 @@ module VueScaffold::Models::User
   # must be left to administer the site
   def keep_a_site_admin
     return if site_admin? || !last_site_admin?
-    errors.add(admin ? (enabled ? :immutable : :enabled) : :admin, I18n.t('security.errors.last_admin'))
+    column = admin ? (enabled ? :immutable : :enabled) : :admin
+    errors.add(column, I18n.t('security.errors.last_admin')) unless errors.added?(column, I18n.t('security.errors.last_admin'))
+  end
+
+  # The user acting (the one simulated, while simulating) writing their own
+  # record: none of OWN_FIXED_COLUMNS changes, nor the password but from
+  # the profile. The platform's own writes (a password reset, sign-in
+  # counters) aren't the user's.
+  def keep_own_fixed
+    return if Thread.current[:vs_trusted_write]
+    actor = VueScaffold::User.current
+    actor = actor.simulated_user || actor if actor.is_a?(VueScaffold::User)
+    return unless actor.is_a?(VueScaffold::User) && actor.id == id
+    columns = OWN_FIXED_COLUMNS.select { |col| will_save_change_to_attribute?(col) }
+    columns << 'password' if will_save_change_to_password_digest? && !own_password_confirmed
+    return if columns.empty?
+    columns.each { |col| errors.add(col, I18n.t(col == 'password' ? 'security.texts.current_password_profile' : 'security.errors.own_fixed')) }
+    throw :abort
+  end
+
+  # A new password follows the site's rules (Security.password_error):
+  # whoever sets it, site admins included; not the platform's own writes
+  # without a user (seeds, the console, jobs)
+  def password_policy
+    return if @password.nil? || @password.empty? || VueScaffold::User.current.nil?
+    error = VueScaffold::Security.password_error(@password)
+    errors.add(:password, error) if error
   end
 
   def set_defaults
@@ -466,12 +502,6 @@ module VueScaffold::Models::User
     self.email.downcase! if self.email
     # clear tokens when force_password_change is true
     self.tokens = {} if will_save_change_to_force_password_change? && force_password_change?
-    @password ||= ''
-    # if session user is not admin then enforce password length of at least Configuration's setting
-    minlength = VueScaffold::Configuration.int('session_password_minimum_length', 8)
-    return true if VueScaffold::User.current.nil? || VueScaffold::User.current.try(:admin?) || @password.length == 0 || @password.length >= minlength
-    errors[:password] << I18n.t('security.password_too_short', minimum: minlength)
-    false
   end
 
   # Form column values used by the scaffold (run inside VueScaffold::Handler).
@@ -590,21 +620,24 @@ module VueScaffold::Models::User
       end
     end
 
+    # The person's own profile: GET shows it, PUT saves it (its own command,
+    # never the Users screen's update: the record is always the person's,
+    # and the password changes here only, with the current one)
     def action_profile
       return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
       return halt(:forbidden) if @user.immutable # no access to its own record
       @record = VueScaffold::User.unscoped.find_by(id: @user.id) # (as stored: a socket's user is the one it connected with)
-      if @record
-        buttons = [
-          { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
-          { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
-        ]
-        # the single sign-on buttons: a row of their own, above Update and Cancel (never while simulating)
-        buttons += sso_profile_buttons(@record).map { |button| button.merge(aside: true) } unless @current_user&.simulated_user
-        @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: profile_components(@record),
-                              aside_label: VueScaffold::Identity.model_name.human(count: 2) }
-        @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
-      end
+      return halt(:not_found) unless @record
+      return profile_save if @verb == 'PUT'
+      buttons = [
+        { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_collection_path('profile'), primary: true },
+        { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
+      ]
+      # the single sign-on buttons: a row of their own, above Update and Cancel (never while simulating)
+      buttons += sso_profile_buttons(@record).map { |button| button.merge(aside: true) } unless @current_user&.simulated_user
+      @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: profile_components(@record),
+                            aside_label: VueScaffold::Identity.model_name.human(count: 2) }
+      @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
       respond(@json, :ok)
     end
 
@@ -626,22 +659,38 @@ module VueScaffold::Models::User
       components
     end
 
-    # A user's own record: what they never change themselves taken out, and a
-    # new password only with the current one (a user without one: after a
-    # sign-in in the last 10 minutes), so someone at an unlocked screen
-    # can't lock them out. Site admins setting another's password aren't asked.
+    # Saves the profile: what the user never changes themselves taken out,
+    # and a new password (any text, spaces too) only with the current one (a
+    # user without one: after a sign-in or a confirmation in the last 10
+    # minutes), so someone at an unlocked screen can't lock them out
+    def profile_save
+      VueScaffold::User::OWN_FIXED_COLUMNS.each { |col| params.delete(col) }
+      params.delete('_batch_')
+      if params.key?('password') && params['password'].to_s != ''
+        error = own_password_error(params['current_password'].to_s)
+        if error
+          column = @record.password_digest.present? ? 'current_password' : 'password'
+          @json['errors'] = { column => [ error ] }
+          # a first password (single sign-on only): Confirm it's you, then the form again
+          @json['_confirm_'] = Rails.application.routes.url_helpers.confirm_sessions_path(locale: I18n.locale) if @record.password_digest.blank?
+          return respond(@json, :not_acceptable)
+        end
+        @record.own_password_confirmed = true
+      end
+      @profile_save = true
+      action_update
+    end
+
+    # The Users screen's update of one's own record (or a batch of rows with
+    # it): the columns one never changes taken out, and no new password
+    # (the profile's). The model refuses them on any other path too.
     def action_update
-      if @record && !params['_batch_'] && @record.id == VueScaffold.principal(@user).try(:id) && @user.is_a?(VueScaffold::User)
+      own = @record && @user.is_a?(VueScaffold::User) && @record.id == (@user.simulated_user || @user).id
+      if own && !@profile_save
         VueScaffold::User::OWN_FIXED_COLUMNS.each { |col| params.delete(col) }
-        if params['password'].present?
-          error = own_password_error(params['current_password'].to_s)
-          if error
-            column = @record.password_digest.present? && params.key?('current_password') ? 'current_password' : 'password'
-            @json['errors'] = { column => [ error ] }
-            # a first password (single sign-on only): Confirm it's you, then the form again
-            @json['_confirm_'] = Rails.application.routes.url_helpers.confirm_sessions_path(locale: I18n.locale) if @record.password_digest.blank?
-            return respond(@json, :not_acceptable)
-          end
+        if params.key?('password') && params['password'].to_s != ''
+          @json['errors'] = { 'password' => [ I18n.t('security.texts.current_password_profile') ] }
+          return respond(@json, :not_acceptable)
         end
       end
       super
@@ -652,7 +701,6 @@ module VueScaffold::Models::User
     # here instead).
     def own_password_error(current)
       if @record.password_digest.present?
-        return I18n.t('security.texts.current_password_profile') unless params.key?('current_password') # (the Users screen asks none)
         return I18n.t('security.texts.confirm_locked') if VueScaffold::Authenticator.locked?(@record)
         unless BCrypt::Password.new(@record.password_digest).is_password?(current)
           VueScaffold::Authenticator.count_password_failure(VueScaffold::User.unscoped.find(@record.id))

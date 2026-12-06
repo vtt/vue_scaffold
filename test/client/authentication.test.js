@@ -75,3 +75,57 @@ describe('VsAuthentication single sign-on providers', () => {
   })
 })
 
+
+describe('VsAuthentication sign-in', () => {
+  const dialog = (reply) => {
+    const calls = []
+    const http = (config) => { calls.push(config); return reply }
+    return { calls, ctx: { urls: { session: '/en/sessions' }, login: 'ana', password: 'the-password', otp: '', otp_secret: '', otp_setup: false, enabled_otp: false,
+      message: '', visible: true, retry: null, $refs: {}, $nextTick: (f) => f(),
+      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } } }
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+
+  it('signed in: the password is not kept (a later timeout would send it again with one click)', async () => {
+    const { ctx } = dialog(Promise.resolve({ data: { login: 'ana' } }))
+    ctx.retry = { target: { dispatchEvent: vi.fn() } }
+    VsAuthentication.methods.sign_in.call(ctx)
+    await settle()
+    expect(ctx.password).toBe('')
+    expect(ctx.visible).toBe(false)
+  })
+
+  it('a one-time password the site requires (428): its secret shown, then the code sent with the password', async () => {
+    const { calls, ctx } = dialog(Promise.reject({ response: { status: 428, data: { login: 'ana', otp_secret: 'ABCDEFGHIJKLMNOP' } } }))
+    VsAuthentication.methods.sign_in.call(ctx)
+    await settle()
+    expect(ctx.otp_setup).toBe(true)
+    expect(ctx.enabled_otp).toBe(true)
+    expect(ctx.otp_secret).toBe('ABCDEFGHIJKLMNOP')
+    expect(ctx.password).toBe('the-password')                                  // (still needed: sent again with the code)
+    const next = dialog(Promise.resolve({ data: { login: 'ana' } }))
+    Object.assign(next.ctx, { otp: '123456', otp_setup: true, otp_secret: 'ABCDEFGHIJKLMNOP' })
+    next.ctx.retry = { target: { dispatchEvent: vi.fn() } }
+    VsAuthentication.methods.sign_in.call(next.ctx)
+    await settle()
+    expect(next.calls[0].data).toEqual({ login: 'ana', password: 'the-password', otp: '123456' })
+    expect([ next.ctx.password, next.ctx.otp, next.ctx.otp_secret, next.ctx.otp_setup ]).toEqual([ '', '', '', false ])
+  })
+
+  it('after a single sign-on, a required one-time password: the secret is fetched first', async () => {
+    const { calls, ctx } = dialog(Promise.reject({ response: { status: 428, data: { login: 'ana', otp_secret: 'SECRETSECRET' } } }))
+    Object.assign(ctx, { sso_code: true, login: '' })
+    VsAuthentication.methods.sso_setup.call(ctx)
+    await settle()
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/en/sessions/sso_code', data: {} })
+    expect([ ctx.otp_secret, ctx.login, ctx.sso_code ]).toEqual([ 'SECRETSECRET', 'ana', true ])
+  })
+
+  it("a new password the site's rules refuse (422) says why", async () => {
+    const { ctx } = dialog(Promise.reject({ response: { status: 422, data: { error: 'Too simple: At least 8 characters, with letters and digits' } } }))
+    Object.assign(ctx, { urls: { reset_password: '/en/sessions/reset_password' }, new_password: 'aaaaaaaa', $refs: { new_password: { focus: vi.fn() } } })
+    VsAuthentication.methods.password_update.call(ctx)
+    await settle()
+    expect(ctx.message).toBe('Too simple: At least 8 characters, with letters and digits')
+  })
+})

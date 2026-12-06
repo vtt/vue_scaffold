@@ -196,6 +196,8 @@ de:
       session_lockout_attempts: Fehlgeschlagene Anmeldungen, Einmalpasswörter oder Rücksetzcodes, bevor ein Benutzerkonto gesperrt wird (3-10).
       session_lockout_expiry: Minuten, die ein gesperrtes Benutzerkonto gesperrt bleibt (1-120).
       session_password_minimum_length: Mindestanzahl an Zeichen eines Passworts (5-72).
+      session_mfa_required: "Wer sich zusätzlich mit einem Einmalpasswort anmelden muss (bei der nächsten Anmeldung eingerichtet): 0 niemand, 1 Website-Administratoren, 2 auch Gruppenmanager und Gruppenadministratoren, 3 alle Benutzer (0-3)."
+      session_password_complexity: "Was ein Passwort außer seiner Länge enthalten muss: 0 nichts weiter, 1 Buchstaben und Ziffern, 2 Groß- und Kleinbuchstaben und Ziffern, 3 dazu ein Sonderzeichen (0-3)."
       session_reset_password_enabled: 'Benutzer können ein vergessenes Passwort mit einem per E-Mail gesendeten Code zurücksetzen (true) oder nicht (false: Der Anmeldedialog bietet kein Zurücksetzen an und Anfragen zum Zurücksetzen werden abgelehnt, z. B. bei einer Website, die nur Single Sign-On nutzt). Geöffnete Seiten übernehmen eine Änderung sofort.'
       session_reset_password_expiry: Minuten, die ein Code zum Zurücksetzen des Passworts gültig bleibt (5-120).
       session_timeout: Minuten ohne Aktivität, bevor ein Benutzer abgemeldet wird (5-480).
@@ -462,6 +464,8 @@ de:
       anonymous_group: "betrifft die eingebaute Gruppe Anonymous: sie kann nicht gelöscht oder umbenannt werden und hat keine übergeordnete Gruppe, Untergruppen oder Mitglieder"
       immutable_admin: Ein unveränderlicher Benutzer kann kein Website-Administrator sein
       last_admin: "Der letzte Website-Administrator bleibt es: machen Sie zuerst einen anderen Benutzer zum Website-Administrator"
+      own_fixed: "Das können Sie an Ihrem eigenen Konto nicht ändern"
+      password_rules: "Zu einfach: %{rules}"
     labels:
       email: E-Mail-Adresse
       enable_one_time_password: Einmalpasswort aktivieren
@@ -513,6 +517,11 @@ de:
       added_user: Benutzer '%{user_label}' zur Gruppe '%{group_label}' hinzugefügt
       api_token: Neues API-Token für Benutzer '%{login}' erstellt
     texts:
+      otp_mandatory_help: "Ihr Konto braucht ein Einmalpasswort: Scannen Sie diesen QR-Code mit einer Authenticator-App und geben Sie dann den angezeigten Code ein."
+      password_rules_0: "Mindestens %{minimum} Zeichen"
+      password_rules_1: "Mindestens %{minimum} Zeichen, mit Buchstaben und Ziffern"
+      password_rules_2: "Mindestens %{minimum} Zeichen, mit Groß- und Kleinbuchstaben und Ziffern"
+      password_rules_3: "Mindestens %{minimum} Zeichen, mit Groß- und Kleinbuchstaben, Ziffern und Sonderzeichen"
       sso_linked: "Single Sign-On verbunden: Sie können sich jetzt damit anmelden"
       sso_taken: "Dieses Single-Sign-On-Konto ist bereits mit einem anderen Benutzer verbunden"
       sso_exists: "Sie haben bereits ein Konto dieses Anbieters verbunden: trennen Sie es zuerst"

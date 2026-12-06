@@ -196,6 +196,8 @@ es:
       session_lockout_attempts: Intentos fallidos de inicio de sesión, contraseñas de un solo uso o códigos de restablecimiento antes de que se bloquee un usuario (3-10).
       session_lockout_expiry: Minutos que un usuario bloqueado permanece bloqueado (1-120).
       session_password_minimum_length: Número mínimo de caracteres de una contraseña (5-72).
+      session_mfa_required: "Quién debe iniciar sesión también con una contraseña de un solo uso, configurada en su próximo inicio de sesión: 0 nadie, 1 administradores del sitio, 2 también gestores y administradores de grupo, 3 todos los usuarios (0-3)."
+      session_password_complexity: "Lo que una contraseña debe contener además de su longitud: 0 nada más, 1 letras y dígitos, 2 mayúsculas, minúsculas y dígitos, 3 eso y un símbolo (0-3)."
       session_reset_password_enabled: 'Los usuarios pueden restablecer una contraseña olvidada con un código enviado a su correo electrónico (true) o no (false: el cuadro de inicio de sesión no ofrece restablecimiento y las solicitudes se rechazan, p. ej. en un sitio que solo inicia sesión mediante inicio de sesión único). Las páginas abiertas aplican el cambio de inmediato.'
       session_reset_password_expiry: Minutos durante los que un código de restablecimiento de contraseña es válido (5-120).
       session_timeout: Minutos sin actividad antes de cerrar la sesión de un usuario (5-480).
@@ -462,6 +464,8 @@ es:
       anonymous_group: "afecta al grupo integrado Anonymous: no puede eliminarse ni renombrarse, ni tener grupo padre, subgrupos o miembros"
       immutable_admin: Un usuario inmutable no puede ser administrador del sitio
       last_admin: "El último administrador del sitio debe seguir siéndolo: haga antes administrador del sitio a otro usuario"
+      own_fixed: "No puede cambiar esto en su propia cuenta"
+      password_rules: "Demasiado simple: %{rules}"
     labels:
       email: Dirección de correo electrónico
       enable_one_time_password: Activar contraseña de un solo uso
@@ -513,6 +517,11 @@ es:
       added_user: Usuario '%{user_label}' añadido al grupo '%{group_label}'
       api_token: Nuevo token de API creado para el usuario '%{login}'
     texts:
+      otp_mandatory_help: "Su cuenta necesita una contraseña de un solo uso: escanee este código QR con una aplicación de autenticación y escriba el código que muestra."
+      password_rules_0: "Al menos %{minimum} caracteres"
+      password_rules_1: "Al menos %{minimum} caracteres, con letras y dígitos"
+      password_rules_2: "Al menos %{minimum} caracteres, con mayúsculas, minúsculas y dígitos"
+      password_rules_3: "Al menos %{minimum} caracteres, con mayúsculas, minúsculas, dígitos y símbolos"
       sso_linked: "Inicio de sesión único conectado: ya puede iniciar sesión con él"
       sso_taken: "Esa cuenta de inicio de sesión único ya está conectada a otro usuario"
       sso_exists: "Ya tiene una cuenta de ese proveedor conectada: desconéctela primero"

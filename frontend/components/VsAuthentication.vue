@@ -12,7 +12,7 @@
       <div class="modal-card-body">
         <div v-if="timeout.visible" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval))"></div>
         <template v-else-if="update_password">
-          <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
+          <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, description: password_rules, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
           </vs-input>
           <vs-input v-model="new_password_confirmation" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password_confirmation', 'New password confirmation')" :options="{ placeholder: $i18n.translate('security', 'texts.required', 'Required'), minlength: password_minimum_length, equal: new_password, icon: 'fa-key', required: true, vertical: true }" key="new_password_confirmation" ref="new_password_confirmation" ui="password">
           </vs-input>
@@ -21,10 +21,10 @@
           <vs-input v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user-lock', required: true, vertical: true }" key="update_otp" ref="otp">
           </vs-input>
           </template>
-          <!-- else one can be turned on: scan the code, then type one to prove the app has it -->
+          <!-- else one can be turned on (or must be, when the site requires one): scan the code, then type one to prove the app has it -->
           <template v-else-if="otp_secret">
-          <vs-input v-model="enabled_otp" @enter="check_inputs" :label="$i18n.translate('security', 'labels.enable_one_time_password', 'Enable one-time password')" :options="{ login: login, token: otp_secret, vertical: true }" ui="otp"></vs-input>
-          <template v-if="enabled_otp">
+          <vs-input v-model="enabled_otp" @enter="check_inputs" :label="otp_mandatory ? otp_mandatory_help : $i18n.translate('security', 'labels.enable_one_time_password', 'Enable one-time password')" :options="{ login: login, token: otp_secret, vertical: true, mandatory: otp_mandatory }" ui="otp" key="update_otp_setup"></vs-input>
+          <template v-if="enabled_otp || otp_mandatory">
           <vs-input v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user-lock', required: true, vertical: true }" key="update_otp" ref="otp">
           </vs-input>
           </template>
@@ -32,6 +32,7 @@
         </template>
         <!-- after a single sign-on: the user's own one-time password, when the provider asked for no second factor -->
         <template v-else-if="sso_code">
+          <vs-input v-if="otp_secret" :label="otp_mandatory_help" :options="{ login: login, token: otp_secret, vertical: true, mandatory: true }" ui="otp" key="sso_otp_setup"></vs-input>
           <vs-input v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-user-lock', required: true, vertical: true }" key="sso_otp" ref="otp">
           </vs-input>
         </template>
@@ -42,6 +43,8 @@
           </vs-input>
           <vs-input v-else @enter="check_inputs" @input="message=''" v-model="password" :label="$i18n.translate('security', 'labels.password', 'Password')" :options="{ placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-lock', minlength: 1, vertical: true }" key="password" ref="password" ui="password">
           </vs-input>
+          <!-- a one-time password the site requires, none yet: set up here, then its code -->
+          <vs-input v-if="otp_setup && reset_password == 0" :label="otp_mandatory_help" :options="{ login: login, token: otp_secret, vertical: true, mandatory: true }" ui="otp" key="otp_setup"></vs-input>
           <vs-input v-if="reset_password > 1" v-model="reset_password_token" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.reset_password_token', 'Reset password token')" :options="{ minlength: 1, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="reset_password_token" ref="reset_password_token">
           </vs-input>
           <vs-input v-else-if="enabled_otp" v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: enabled_otp ? 1 : 0, placeholder: enabled_otp ? $i18n.translate('security', 'texts.required', 'Required') : $i18n.translate('security', 'texts.optional', 'Optional'), icon: 'fa-user-lock', vertical: true }" key="otp" ref="otp">
@@ -87,11 +90,13 @@
         // the server checked the sign-in itself)
         if (this.sso.win && e.source == this.sso.win && e.origin == window.location.origin && e.data && e.data.vsSso) {
           const result = e.data.vsSso;
-          if (result != 'ok' && result != 'otp_required') this.sso.prompt = true; // next time, ask the provider for a fresh login
-          if (result == 'otp_required') { // signed in at the provider without a second factor: the user's own code
+          if (result != 'ok' && result != 'otp_required' && result != 'otp_setup') this.sso.prompt = true; // next time, ask the provider for a fresh login
+          if (result == 'otp_required' || result == 'otp_setup') { // signed in at the provider without a second factor: the user's own code
             this.sso_code = true;
             this.otp = '';
+            this.otp_secret = '';
             this.message = '';
+            if (result == 'otp_setup') this.sso_setup(); // (one required, none yet: its secret first)
             this.$nextTick(() => { if (this.$refs.otp) this.$refs.otp.focus() });
           } else if (result == 'disabled') {
             this.message = this.$i18n.translate('security', 'texts.login_disabled', 'Account disabled!');
@@ -187,6 +192,9 @@
       site_logo: function() {
         return this.$util.shared.settings.site_logo || '';
       },
+      otp_mandatory_help: function() {
+        return this.$i18n.translate('security', 'texts.otp_mandatory_help', 'Your account needs a one-time password: scan this QR code with an authenticator app, then enter the code it shows.');
+      },
       reset_help: function() {
         return this.$i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)');
       },
@@ -233,7 +241,9 @@
         enabled_otp: false,
         sso_code: false,
         otp_required: false,
+        otp_mandatory: false,
         otp_secret: '',
+        otp_setup: false,
         login: '',
         message: '',
         new_password: '',
@@ -241,6 +251,7 @@
         otp: '',
         password: '',
         password_minimum_length: 0,
+        password_rules: '',
         reset_password: 0,
         reset_password_token: '',
         update_password: false
@@ -272,6 +283,8 @@
         this.sso_code = false;
         this.enabled_otp = false;
         this.otp_required = false;
+        this.otp_mandatory = false;
+        this.otp_setup = false;
         this.otp_secret = '';
         this.message = '';
         this.otp = '';
@@ -304,7 +317,7 @@
           } else if (this.new_password != this.new_password_confirmation) {
             this.message = this.$i18n.translate('security', 'texts.password_matching', 'Password confirmation does not match');
             this.$refs.new_password_confirmation.focus();
-          } else if ((this.otp_required || this.enabled_otp) && this.otp == '') {
+          } else if ((this.otp_required || this.enabled_otp || this.otp_mandatory) && this.otp == '') {
             this.$refs.otp.focus();
           } else {
             this.password_update();
@@ -346,6 +359,7 @@
           data: { login: this.login, email: this.email }
         }).then((response) => {
           if (response.data.password_minimum_length) this.password_minimum_length = response.data.password_minimum_length;
+          this.password_rules = response.data.password_rules || '';
           this.reset_password = 2;
           this.reset_password_token = '';
           this.message = this.$i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)');
@@ -364,9 +378,11 @@
           data: { login: this.login, email: this.email, reset_password_token: this.reset_password_token }
         }).then((response) => {
           if (response.data.password_minimum_length) this.password_minimum_length = response.data.password_minimum_length;
+          this.password_rules = response.data.password_rules || '';
           this.otp = '';
           this.otp_secret = response.data.otp_secret || '';
           this.otp_required = !!response.data.otp_required;
+          this.otp_mandatory = !!response.data.otp_mandatory;
           this.enabled_otp = false;
           this.reset_password = 0;
           this.update_password = true;
@@ -389,7 +405,7 @@
           method: 'POST',
           url: this.urls.reset_password,
           vsTransport: 'http',
-          data: { login: this.login, email: this.email, reset_password_token: this.reset_password_token, password: this.new_password, enable_otp: this.enabled_otp, otp: this.otp }
+          data: { login: this.login, email: this.email, reset_password_token: this.reset_password_token, password: this.new_password, enable_otp: this.enabled_otp || this.otp_mandatory, otp: this.otp }
         }).then((response) => {
           this.update_password = false;
           this.close();
@@ -397,7 +413,14 @@
         }).catch((error) => {
           const status = error.response && error.response.status;
           if (status == 409) this.message = this.$i18n.translate('security', 'texts.password_old', 'Cannot use old password');
-          else if (status == 412) {
+          else if (status == 422) { // (not by the site's rules: they say why)
+            this.message = (error.response.data && error.response.data.error) || this.password_rules;
+            this.$nextTick(() => { this.$refs.new_password.focus() });
+          } else if (status == 428) { // a one-time password the site requires
+            this.otp_mandatory = true;
+            if (error.response.data && error.response.data.otp_secret) this.otp_secret = error.response.data.otp_secret;
+            this.$nextTick(() => { if (this.$refs.otp) this.$refs.otp.focus() });
+          } else if (status == 412) {
             this.otp_required = true;
             this.$nextTick(() => { this.$refs.otp.focus() });
           } else if (status == 424) {
@@ -424,17 +447,22 @@
           data: data
         }).then((response) => {
           this.enabled_otp = false;
+          this.otp_setup = false;
+          this.password = ''; // (never kept: a later timeout would sign in again with one click)
           if (response.data.force_password_change) {
             this.otp = '';
             this.otp_secret = response.data.otp_secret || '';
             this.otp_required = false;
             this.password_minimum_length = response.data.password_minimum_length;
+            this.password_rules = response.data.password_rules || '';
             this.reset_password_token = response.data.reset_password_token;
             this.email = response.data.email;
             this.update_password = true;
             this.message = '';
             this.$nextTick(() => { this.$refs.new_password.focus() });
           } else {
+            this.otp = '';
+            this.otp_secret = '';
             this.$transport.reconnect();
             this.visible = false;
             if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
@@ -444,6 +472,11 @@
           if (error.response.status == 412) {
             this.enabled_otp = true;
             this.$nextTick(() => { this.$refs.otp.focus() });
+          } else if (error.response.status == 428) { // a one-time password the site requires, none yet: set it up
+            this.otp_secret = (error.response.data && error.response.data.otp_secret) || '';
+            this.otp_setup = true;
+            this.enabled_otp = true;
+            this.$nextTick(() => { if (this.$refs.otp) this.$refs.otp.focus() });
           } else if (error.response.status == 406) {
             this.message = this.$i18n.translate('security', 'texts.login_disabled', 'Account disabled!');
           } else if (error.response.status == 423) {
@@ -452,6 +485,21 @@
             this.message = this.$i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password');
           } else {
             this.message = this.$i18n.translate('security', 'texts.login_failed', 'Invalid login or password');
+          }
+        });
+      },
+      // after a single sign-on, a one-time password the site requires and the
+      // user has none of: the secret to set it up with (428)
+      sso_setup: function() {
+        if (!this.urls.session) return;
+        this.$http({ method: 'POST', url: this.urls.session + '/sso_code', vsTransport: 'http', data: {} }).then(() => {}).catch((error) => {
+          const data = error.response && error.response.status == 428 && error.response.data;
+          if (data && data.otp_secret) {
+            this.login = data.login || this.login;
+            this.otp_secret = data.otp_secret;
+          } else {
+            this.sso_code = false;
+            this.message = this.$i18n.translate('security', 'texts.sso_failed', 'Single sign-on failed. Please try again.');
           }
         });
       },
@@ -467,6 +515,7 @@
         }).then((response) => {
           this.sso_code = false;
           this.otp = '';
+          this.otp_secret = '';
           this.$transport.reconnect();
           this.visible = false;
           if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);

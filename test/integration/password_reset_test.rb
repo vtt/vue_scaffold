@@ -3,7 +3,7 @@ require 'test_helper'
 # Password reset by email token, and one-time passwords (TOTP): enabling
 # them, signing in with them, and how a reset treats them.
 class PasswordResetTest < ScaffoldTestCase
-  NEW_PASSWORD = 'a brand new password'
+  NEW_PASSWORD = 'a brand new password 2'
 
   def user = data.member
 
@@ -57,7 +57,7 @@ class PasswordResetTest < ScaffoldTestCase
     assert_equal 200, reset(reset_password_token: token, password: NEW_PASSWORD)
     assert signed_in?
     assert_equal '', user.reload.tokens['reset'] # used up
-    assert_equal 406, reset(reset_password_token: token, password: 'yet another password')
+    assert_equal 406, reset(reset_password_token: token, password: 'yet another password 3')
     reset!
     assert_equal 403, login
     assert_equal 200, login(password: NEW_PASSWORD)
@@ -83,7 +83,9 @@ class PasswordResetTest < ScaffoldTestCase
   test 'a wrong, expired or short request changes nothing' do
     token = request_token
     assert_equal 406, reset(reset_password_token: 'wrong', password: NEW_PASSWORD)
-    assert_equal 200, reset(reset_password_token: token, password: 'short') # too short: not set
+    assert_equal 422, reset(reset_password_token: token, password: 'short') # too short: not set
+    assert_equal 422, reset(reset_password_token: token, password: ' ' * 20) # only spaces: never
+    assert_equal 422, reset(reset_password_token: token, password: 'no digits in this one') # (letters and digits, by default)
     assert_equal 409, reset(reset_password_token: token, password: GemData::PASSWORD) # the old password
     travel VueScaffold::Security.reset_password_expiry + 1.minute
     assert_equal 408, reset(reset_password_token: token, password: NEW_PASSWORD)

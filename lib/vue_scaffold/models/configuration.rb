@@ -22,6 +22,8 @@ module VueScaffold::Models::Configuration
     'session_expiry' => { category: 'integer', default: 720, description: :'configuration.descriptions.session_expiry' },
     'session_lockout_attempts' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_lockout_attempts' },
     'session_lockout_expiry' => { category: 'integer', default: 5, description: :'configuration.descriptions.session_lockout_expiry' },
+    'session_mfa_required' => { category: 'integer', default: 0, description: :'configuration.descriptions.session_mfa_required' },
+    'session_password_complexity' => { category: 'integer', default: 1, description: :'configuration.descriptions.session_password_complexity' },
     'session_password_minimum_length' => { category: 'integer', default: 8, description: :'configuration.descriptions.session_password_minimum_length' },
     'session_reset_password_enabled' => { category: 'boolean', default: true, description: :'configuration.descriptions.session_reset_password_enabled' },
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_reset_password_expiry' },
@@ -383,6 +385,8 @@ module VueScaffold::Models::Configuration
     elsif self.name == 'session_password_minimum_length'
       self.value = 72 if self.value.to_i > 72
       self.value = 5 if self.value.to_i < 5
+    elsif %w[session_password_complexity session_mfa_required].include?(self.name)
+      self.value = self.value.to_i.clamp(0, 3)
     elsif self.name == 'session_reset_password_expiry'
       self.value = 120 if self.value.to_i > 120
       self.value = 5 if self.value.to_i < 5

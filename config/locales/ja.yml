@@ -196,6 +196,8 @@ ja:
       session_lockout_attempts: ログイン、ワンタイムパスワード、リセットコードを何回誤るとアカウントをロックするか（3-10）。
       session_lockout_expiry: ロックされたアカウントがロックされたままになる時間（分、1-120）。
       session_password_minimum_length: パスワードの最小文字数（5-72）。
+      session_mfa_required: "ワンタイムパスワードでのサインインも必要な人（次回サインイン時に設定）：0 なし、1 サイト管理者、2 グループのマネージャーと管理者も、3 全ユーザー（0-3）。"
+      session_password_complexity: "長さ以外にパスワードに必要なもの：0 なし、1 英字と数字、2 大文字・小文字と数字、3 それらと記号（0-3）。"
       session_reset_password_enabled: ユーザーがメールで届くコードを使って忘れたパスワードをリセットできる（true）か、できない（false：ログイン画面にリセット機能が表示されず、リセット要求は拒否されます。例：シングルサインオン（SSO）のみでログインするサイト）かを指定します。開いているページにもすぐに反映されます。
       session_reset_password_expiry: パスワードリセットコードの有効時間（分、5-120）。
       session_timeout: 操作がない状態で何分経つとユーザーをログアウトさせるか（5-480）。
@@ -462,6 +464,8 @@ ja:
       anonymous_group: "組み込みの Anonymous グループに関するものです。削除や名前の変更はできず、親グループ、子グループ、メンバーも持てません"
       immutable_admin: 固定ユーザーはサイト管理者にできません
       last_admin: "最後のサイト管理者は外せません。先に別のユーザーをサイト管理者にしてください"
+      own_fixed: "自分のアカウントのこの項目は変更できません"
+      password_rules: "単純すぎます：%{rules}"
     labels:
       email: メールアドレス
       enable_one_time_password: ワンタイムパスワードを有効にする
@@ -513,6 +517,11 @@ ja:
       added_user: ユーザー「%{user_label}」をグループ「%{group_label}」に追加しました
       api_token: ユーザー「%{login}」の API トークンを再発行しました
     texts:
+      otp_mandatory_help: "このアカウントにはワンタイムパスワードが必要です。認証アプリでこの QR コードを読み取り、表示されたコードを入力してください。"
+      password_rules_0: "%{minimum} 文字以上"
+      password_rules_1: "%{minimum} 文字以上、英字と数字を含む"
+      password_rules_2: "%{minimum} 文字以上、大文字・小文字と数字を含む"
+      password_rules_3: "%{minimum} 文字以上、大文字・小文字・数字・記号を含む"
       sso_linked: "シングルサインオンを接続しました。今後はこれでサインインできます"
       sso_taken: "このシングルサインオンのアカウントは、すでに別のユーザーに接続されています"
       sso_exists: "このプロバイダーのアカウントはすでに接続されています。先に切断してください"

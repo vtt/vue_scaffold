@@ -1,6 +1,14 @@
-<%# The one-time password, after the password checked out %>
+<%# The one-time password, after the password checked out (or, required and
+    none yet, the secret to set one up with first) %>
 <%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.labels.one_time_password') } do %>
-<p class="vs-help"><%= t('security.pages.code_help') %></p>
+<% if @otp_secret %>
+  <p class="vs-help"><%= t('security.texts.otp_mandatory_help') %></p>
+  <div class="vs-qr"><%= vs_otp_qr_svg(@otp_user.login, @otp_secret) %></div>
+  <p class="vs-help"><%= t('security.pages.otp_key') %></p>
+  <p class="vs-key"><%= @otp_secret.scan(/.{1,4}/).join(' ') %></p>
+<% else %>
+  <p class="vs-help"><%= t('security.pages.code_help') %></p>
+<% end %>
 <%= form_with url: vue_scaffold_login_code_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
   <div class="vs-field">
     <label for="vs-otp"><%= t('security.labels.one_time_password') %></label>
