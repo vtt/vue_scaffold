@@ -60,38 +60,6 @@
         },
         {
           "batched": null,
-          "column": "name",
-          "label": "Name",
-          "value": "create",
-          "ui": "select",
-          "options": {
-            "dependencies": [
-              "permissible_self"
-            ],
-            "select": {
-              "create": "create",
-              "read": "read",
-              "update": "update",
-              "delete": "delete",
-              "recycle": "recycle",
-              "expunge": "expunge",
-              "recover": "recover",
-              "serialize": "serialize",
-              "deserialize": "deserialize",
-              "comment": "comment",
-              "dashboard": "dashboard",
-              "help": "help"
-            },
-            "placeholder": "",
-            "description": "dashboard and help are for the whole site: they take no model or record.",
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
-        },
-        {
-          "batched": null,
           "column": "item_type",
           "label": "Item type",
           "value": "Project",
@@ -102,7 +70,9 @@
             "input": false,
             "column": "item_type",
             "dependencies": [
-              "item"
+              "item",
+              "permissible_self",
+              "name"
             ],
             "select": [
               [
@@ -153,7 +123,8 @@
           "ui": "select",
           "options": {
             "dependencies": [
-              "permissible_self"
+              "permissible_self",
+              "name"
             ],
             "description": null,
             "required": false,
@@ -171,6 +142,38 @@
               ]
             ],
             "is_loading": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
+          "column": "name",
+          "label": "Name",
+          "value": "create",
+          "ui": "select",
+          "options": {
+            "dependencies": [
+              "permissible_self"
+            ],
+            "select": {
+              "create": "create",
+              "read": "read",
+              "update": "update",
+              "delete": "delete",
+              "recycle": "recycle",
+              "expunge": "expunge",
+              "recover": "recover",
+              "serialize": "serialize",
+              "deserialize": "deserialize",
+              "comment": "comment",
+              "dashboard": "dashboard",
+              "help": "help"
+            },
+            "placeholder": "",
+            "description": "dashboard and help are for the whole site: they take no model or record.",
+            "required": true,
+            "error": null,
+            "input": false
           },
           "validated": true
         },

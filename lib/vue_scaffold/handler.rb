@@ -827,7 +827,7 @@ module VueScaffold
               error: nil,
               input: false,
               column: poly_column,
-              dependencies: [ col ],
+              dependencies: [ col ] + Array(options['dependencies']).map(&:to_s), # (what follows the record follows its type too)
               select: assoc_names.sort.map { |m| [m, m] }
             }
             # only a type the form offers; its records only where the user

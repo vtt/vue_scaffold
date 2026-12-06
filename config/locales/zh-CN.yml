@@ -460,6 +460,7 @@ zh-CN:
       switch: 切换到
     errors:
       exceeds_parent_group: 超出了上级群组“%{group}”所拥有的权限
+      own_permission: "“%{name}”只能授予于 %{models}"
       anonymous_group: "涉及内置的 Anonymous 组：它不能被删除或重命名，也不能有上级组、下级组或成员"
       immutable_admin: 固定用户不能是站点管理员
       last_admin: "最后一位站点管理员必须保留：请先将另一位用户设为站点管理员"

@@ -350,11 +350,27 @@ The built-in names:
 | `comment` | add comments to a record, and replies to its comments (see [Comments](audit.md#comments)); on the gem's own users, groups, memberships and permissions, `update` decides instead |
 | `dashboard`, `help` | site-wide, for no model or record: see the dashboard (and its status report), and the help pages and Help button. Site admins hold both; nobody else until a group is given them |
 
+A name is either global or a model's own:
+
+- **Global**: the built-in names and the app's own in `config.permissions`.
+  Offered on the Permissions screen for any grant.
+- **A model's own**: declared in its `vs_config` (`permissions: %w[archive]`),
+  and any name its custom actions declare (`permission: 'archive'`) that
+  isn't global. Offered once that model, or a model above it, is chosen
+  (a grant on a project, with descendants, reaches its tasks), and refused
+  on any other model or with no model. Several models may declare the same
+  name. A model declaring a global name stops the app at boot, naming it.
+
 Say projects can be archived, and only some people may do it:
 
 ```ruby
-# 1. Offer the name on the Permissions screen (actions that declare
-#    permission: 'archive' add it to the list too)
+# 1. Declare the name: on the model it's for (offered with Project, and
+#    with the models above it)...
+class Project < ApplicationRecord
+  def self.vs_config = { permissions: %w[archive], ... }
+end
+
+# ...or for every model
 VueScaffold.configure do |config|
   config.permissions = %w[archive]
 end

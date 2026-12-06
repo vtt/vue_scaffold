@@ -36,6 +36,7 @@ en:
       switch: Switch to
     errors:
       exceeds_parent_group: Exceeds what the parent group '%{group}' holds
+      own_permission: "'%{name}' can be granted on %{models} only"
       anonymous_group: "belongs to the built-in Anonymous group: it can't be deleted or renamed, have a parent, children or members"
       immutable_admin: An immutable user cannot be a site admin
       last_admin: "The last site admin stays one: make another user a site admin first"
@@ -190,6 +191,7 @@ vi:
       switch: Chuyển sang
     errors:
       exceeds_parent_group: Vượt quá quyền mà nhóm cha '%{group}' có
+      own_permission: "'%{name}' chỉ được cấp trên %{models}"
       anonymous_group: "thuộc nhóm Ẩn danh có sẵn: không thể xóa, đổi tên, có nhóm cha, nhóm con hay thành viên"
       immutable_admin: Người dùng cố định không thể là quản trị viên trang
       last_admin: "Quản trị viên trang cuối cùng phải được giữ lại: hãy cho người dùng khác làm quản trị viên trang trước"

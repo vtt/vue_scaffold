@@ -22,6 +22,10 @@ module VueScaffold::Models::Permission
     before_validation :site_wide_grant, if: :site_wide?
     validates :item_type, presence: true, unless: :site_wide?
 
+    # a model's own permission (vs_config permissions:) is granted on that
+    # model only (any of the models declaring it)
+    validate :own_permission_on_its_model
+
     # group admins grant a child group no more than its parent holds (VueScaffold::Delegation)
     validate :covered_by_parent_group, if: -> { enabled && (new_record? || grant_changing?) && VueScaffold::Delegation.capped_operator? }
 
@@ -96,7 +100,7 @@ module VueScaffold::Models::Permission
       {
         menu: { name: 'security.permissions', parent: 'security', i18n: 'activerecord.models.permission,2', label: 'Permissions', icon: 'fa-key', order: 400 },
         create: {
-          columns: [ :group, :name, :item, :description, :enabled, :permissible_self, :permissible_descendants ],
+          columns: [ :group, :item, :name, :description, :enabled, :permissible_self, :permissible_descendants ], # (the model first: it decides the names offered)
           groups: [
             {
               label: 'Permissible',
@@ -114,7 +118,7 @@ module VueScaffold::Models::Permission
           group: { css_class: 'vs-tight', search_sql: 'groups.name', sort_sql: 'groups.name' },
           item: {
             css_class: 'vs-tight',
-            options: { dependencies: [ :permissible_self ] }
+            options: { dependencies: [ :permissible_self, :name ] } # (its type too: the names offered follow it)
           },
           item_type: { css_class: 'vs-center' },
           name: {
@@ -145,18 +149,101 @@ module VueScaffold::Models::Permission
 
   NAMES = ([ 'create', 'read', 'update', 'delete', 'recycle', 'expunge', 'recover', 'serialize', 'deserialize', 'comment' ] + SITE_WIDE).freeze
 
-  # Permission names offered on the Permissions screen: the built-in ones, the
-  # app's own (VueScaffold.config.permissions), and those its models' custom
-  # actions declare (actions: { archive: { permission: 'archive' } }).
-  # Permissions are plain names: any name works in authorized_for?.
-  def self.names
-    declared = VueScaffold::Paths.registry.values.flat_map do |model|
-      next [] if model.include?(VueScaffold::Models::Permission) # its own config asks for these names
-      (model.vs_config.deep_stringify_keys['actions'] || {}).values.filter_map { |a| a['permission'].to_s.presence if a.is_a?(Hash) }
+  # Permission names. Global ones are offered for any grant: the built-in
+  # ones and the app's own (VueScaffold.config.permissions). A model's own
+  # are those it declares (vs_config permissions: %w[archive]) and those its
+  # custom actions declare that aren't global (actions: { archive:
+  # { permission: 'archive' } }): offered, and granted, on that model and on
+  # the models above it (a grant on a project, with descendants, reaches its
+  # tasks: the parents a belongs_to passes grants down from). Several models
+  # may declare the same name; none may declare a global one (the app
+  # doesn't start: check_model_permissions!). Checking takes any name
+  # (authorized_for?).
+  def self.global_names = (NAMES + Array(VueScaffold.config.permissions).map(&:to_s)).uniq
+
+  # model name => the names it declares, and the models above it (cached
+  # with the configs: VueScaffold::Model.clear_configs)
+  OWN_NAMES = Concurrent::Map.new
+  ANCESTORS = Concurrent::Map.new
+
+  def self.own_names(model)
+    return [] unless model.respond_to?(:vs_config) && !model.include?(VueScaffold::Models::Permission) # (its own config asks for these names)
+    declared = OWN_NAMES.compute_if_absent(model.name) do
+      config = (model.vs_config || {}).deep_stringify_keys
+      actions = (config['actions'] || {}).values.filter_map { |a| a['permission'].to_s.presence if a.is_a?(Hash) }
+      (Array(config['permissions']).map(&:to_s) + actions).uniq.freeze
     rescue StandardError
-      []
+      [].freeze
     end
-    (NAMES + Array(VueScaffold.config.permissions).map(&:to_s) + declared).uniq
+    declared - global_names
+  end
+
+  # the models whose grants reach model's records: its parents (belongs_to,
+  # polymorphic ones by the models pointing at it), theirs, and so on
+  def self.ancestors(model)
+    ANCESTORS.compute_if_absent(model.name) do
+      found = []
+      queue = [ model ]
+      while (current = queue.shift)
+        parents_of(current).each { |parent| next if parent == model || found.include?(parent); found << parent; queue << parent }
+      end
+      found.freeze
+    end
+  end
+
+  def self.parents_of(model)
+    return [] if VueScaffold::NON_PERMISSIBLES.include?(model.name) || !model.respond_to?(:reflect_on_all_associations)
+    skipped = model.const_defined?(:SKIP_AUTHORIZATIONS) ? Array(model.const_get(:SKIP_AUTHORIZATIONS)) : []
+    model.reflect_on_all_associations(:belongs_to).flat_map do |assoc|
+      parents = if assoc.polymorphic?
+        VueScaffold::Paths.registry.values.select do |other|
+          other.reflect_on_all_associations.any? { |a| %i[has_many has_one].include?(a.macro) && a.options[:as] == assoc.name && (a.klass == model rescue false) }
+        end
+      else
+        [ (assoc.klass rescue nil) ].compact
+      end
+      parents.select { |parent| VueScaffold.rules_pass_down?(parent) && !skipped.include?(parent) }
+    end.uniq
+  end
+
+  # where a name may be granted: nil for any model (a global one), else the
+  # model names (those declaring it, and the models above them)
+  def self.grantable_on(name)
+    owners = VueScaffold::Paths.registry.values.select { |model| own_names(model).include?(name.to_s) }
+    return nil if owners.empty?
+    (owners + owners.flat_map { |model| ancestors(model) }).uniq.map(&:name)
+  end
+
+  # the names offered for a grant on item_type (none: the global ones only):
+  # the global ones, its own, and those of the models below it
+  def self.names_for(item_type)
+    return global_names if item_type.blank?
+    below = VueScaffold::Paths.registry.values.select { |model| model.name == item_type.to_s || ancestors(model).any? { |a| a.name == item_type.to_s } }
+    (global_names + below.flat_map { |model| own_names(model) }).uniq
+  end
+
+  # every name: the global ones and every model's own (the list's filter)
+  def self.names = (global_names + VueScaffold::Paths.registry.values.flat_map { |model| own_names(model) }).uniq
+
+  # At boot (and each reload): a model declaring a global name (vs_config
+  # permissions:) stops the app, naming it
+  def self.check_model_permissions!
+    global = global_names
+    VueScaffold::Paths.registry.each_value do |model|
+      next if model.include?(VueScaffold::Models::Permission)
+      declared = Array((model.vs_config || {}).deep_stringify_keys['permissions']).map(&:to_s)
+      clash = declared & global
+      next if clash.empty?
+      raise VueScaffold::ConfigError, "#{model.name}.vs_config permissions: #{clash.join(', ')} #{clash.size > 1 ? 'are' : 'is'} global (built in, or config.permissions): " \
+                                      'a model declares only its own (a global one is offered on every model already)'
+    end
+  end
+
+  def own_permission_on_its_model
+    allowed = VueScaffold::Models::Permission.grantable_on(name)
+    return if allowed.nil? || allowed.include?(item_type.to_s)
+    models = allowed.map { |model| model.safe_constantize&.model_name&.human(count: 2) || model }
+    errors.add(:name, I18n.t('security.errors.own_permission', name: name, models: models.to_sentence))
   end
 
   def site_wide? = SITE_WIDE.include?(name.to_s)
@@ -277,6 +364,14 @@ module VueScaffold::Models::Permission
       title = I18n.t('security.errors.exceeds_parent_group', group: group)
       { style: 'color: #b86e00; font-weight: 600', value: record.name, sort_value: record.name,
         html: %(<span title="#{ERB::Util.h(title)}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> #{ERB::Util.h(record.name)}</span>) }
+    end
+
+    # the names offered: the global ones, and the chosen model's own (the
+    # type's select refreshes it); a name it holds already stays offered
+    def permission_name_form_column(record, config)
+      names = VueScaffold::Models::Permission.names_for(record.try(:item_type))
+      names |= [ record.name ] if record.try(:name).present?
+      { 'ui' => 'select', 'options' => (config[:options] || {}).merge('select' => names.to_h { |n| [ n, n ] }), 'value' => record.try(:name) }
     end
 
     def permission_group_form_column(record, config)

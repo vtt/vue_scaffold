@@ -36,7 +36,8 @@
             "css_class": "vs-tight",
             "options": {
               "dependencies": [
-                "permissible_self"
+                "permissible_self",
+                "name"
               ]
             },
             "label": "Item",

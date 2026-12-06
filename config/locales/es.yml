@@ -460,6 +460,7 @@ es:
       switch: Cambiar a
     errors:
       exceeds_parent_group: Supera lo que tiene el grupo padre '%{group}'
+      own_permission: "'%{name}' solo puede concederse en %{models}"
       anonymous_group: "afecta al grupo integrado Anonymous: no puede eliminarse ni renombrarse, ni tener grupo padre, subgrupos o miembros"
       immutable_admin: Un usuario inmutable no puede ser administrador del sitio
       last_admin: "El último administrador del sitio debe seguir siéndolo: haga antes administrador del sitio a otro usuario"

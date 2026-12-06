@@ -10,6 +10,7 @@ class CustomPermissionsTest < ScaffoldTestCase
     Task.singleton_class.alias_method(:original_vs_config, :vs_config)
     Task.define_singleton_method(:vs_config) { declared }
     VueScaffold.config.cache.clear
+    VueScaffold::Model.clear_configs
   end
 
   teardown do

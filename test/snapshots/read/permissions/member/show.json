@@ -69,7 +69,8 @@
           "ui": "string",
           "options": {
             "dependencies": [
-              "permissible_self"
+              "permissible_self",
+              "name"
             ],
             "readonly": true
           }

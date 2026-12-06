@@ -460,6 +460,7 @@ de:
       switch: Wechseln zu
     errors:
       exceeds_parent_group: Übersteigt die Berechtigungen der übergeordneten Gruppe '%{group}'
+      own_permission: "'%{name}' kann nur für %{models} vergeben werden"
       anonymous_group: "betrifft die eingebaute Gruppe Anonymous: sie kann nicht gelöscht oder umbenannt werden und hat keine übergeordnete Gruppe, Untergruppen oder Mitglieder"
       immutable_admin: Ein unveränderlicher Benutzer kann kein Website-Administrator sein
       last_admin: "Der letzte Website-Administrator bleibt es: machen Sie zuerst einen anderen Benutzer zum Website-Administrator"

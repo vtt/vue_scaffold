@@ -44,6 +44,7 @@ module VueScaffold
         end
         raise VueScaffold::ConfigError, "#{model.name}.vs_config must return a Hash (it gave #{config.class})" unless config.nil? || config.is_a?(Hash)
       end
+      VueScaffold::Models::Permission.check_model_permissions! # (a model's own permissions: never a global one)
     end
 
     # A column and the names that are the same column to column rules: an
@@ -67,6 +68,10 @@ module VueScaffold
       UNIQUE_INDEXES.clear
       FOREIGN_KEYS.clear
       COLUMN_ALIASES.clear
+      if defined?(VueScaffold::Models::Permission::OWN_NAMES)
+        VueScaffold::Models::Permission::OWN_NAMES.clear
+        VueScaffold::Models::Permission::ANCESTORS.clear
+      end
     end
 
     extend ActiveSupport::Concern
