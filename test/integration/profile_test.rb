@@ -10,11 +10,10 @@ class ProfileTest < ScaffoldTestCase
   def column(dialog, name) = dialog['components'].find { |component| component['column'] == name }
   def update(user, values) = scaffold(:put, "/en/users/#{user.id}", values.merge(lock_version: user.reload.lock_version))
 
-  test 'the profile shows the login without changing it, hides Enabled and Force password change, and names the new password' do
+  test 'the profile hides Login, Enabled and Force password change, and names the new password' do
     sign_in(member)
     dialog = profile
-    assert_equal 'login', dialog['components'].first['column']
-    assert column(dialog, 'login')['options']['readonly']
+    assert_nil column(dialog, 'login')
     assert_nil column(dialog, 'enabled')
     assert_nil column(dialog, 'force_password_change')
     assert_equal 'New password', column(dialog, 'password')['label']
@@ -85,5 +84,20 @@ class ProfileTest < ScaffoldTestCase
     VueScaffold::Model.clear_configs
     sign_in(member)
     assert_includes column(profile, 'current_password')['options']['description'], 'administrator'
+  end
+
+  test "a site admin can't make themselves immutable, and can give up Admin" do
+    admin = data.admin
+    other_admin = user('admin2', admin: true)                                  # (someone left to administer)
+    sign_in(admin)
+    dialog = profile
+    assert_nil column(dialog, 'immutable')
+    assert column(dialog, 'admin')
+    update(admin, { immutable: true })
+    assert_not admin.reload.immutable
+    assert admin.admin
+    assert_equal 200, update(admin, { admin: false }).status
+    assert_not admin.reload.admin
+    assert other_admin.reload.admin
   end
 end

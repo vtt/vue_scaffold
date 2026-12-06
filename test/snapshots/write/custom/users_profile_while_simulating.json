@@ -19,16 +19,6 @@
       "label": "Edit (Member)",
       "components": [
         {
-          "column": "login",
-          "label": "Login",
-          "value": "member",
-          "ui": "string",
-          "options": {
-            "readonly": true
-          },
-          "validated": true
-        },
-        {
           "batched": null,
           "column": "name",
           "label": "Name",

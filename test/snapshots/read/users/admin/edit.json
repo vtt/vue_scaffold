@@ -117,23 +117,6 @@
             "submit": true
           },
           "validated": true
-        },
-        {
-          "batched": null,
-          "column": "immutable",
-          "label": "Immutable",
-          "value": false,
-          "ui": "checkbox",
-          "options": {
-            "dependencies": [
-              "admin"
-            ],
-            "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
-            "required": true,
-            "error": null,
-            "input": false
-          },
-          "validated": true
         }
       ],
       "groups": [

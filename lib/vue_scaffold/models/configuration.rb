@@ -259,6 +259,7 @@ module VueScaffold::Models::Configuration
         show: {
           columns: [ :id, :name, :description, :category, :value ]
         },
+        sorting: { name: :asc },
         columns: {
           name: { css_class: 'vs-tight' },
           category: { css_class: 'vs-tight', form_ui: :select, search_ui: :select,

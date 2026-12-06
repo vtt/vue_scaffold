@@ -321,9 +321,10 @@ module VueScaffold::Models::User
     ids.include?(self.id)
   end
 
-  # Columns nobody changes on their own record (login, enabled: never
-  # locking themselves out, force_password_change: for someone else to set)
-  OWN_FIXED_COLUMNS = %w[login enabled force_password_change].freeze
+  # Columns nobody changes on their own record (login; enabled and
+  # immutable: never locking themselves out; force_password_change: for
+  # someone else to set). A site admin may still untick their own Admin.
+  OWN_FIXED_COLUMNS = %w[login enabled immutable force_password_change].freeze
 
   def authorized_column_for?(user, permission = 'read', col)
     return false unless user.is_a?(VueScaffold::User)
@@ -575,14 +576,11 @@ module VueScaffold::Models::User
       respond(@json, :ok)
     end
 
-    # The profile's fields: the update form's, the login shown (not
-    # changed), the password fields named as the new one, and the current
-    # password asked first (a user without one: none, a recent sign-in instead)
+    # The profile's fields: the update form's (none of OWN_FIXED_COLUMNS),
+    # the password fields named as the new one, and the current password
+    # asked first (a user without one: none, a recent sign-in instead)
     def profile_components(record)
       components = get_form_components(record, 'update')
-      login = { 'column' => 'login', 'label' => @config.dig('columns', 'login', 'label') || VueScaffold::User.human_attribute_name(:login),
-                'value' => record.login, 'ui' => 'string', 'options' => { 'readonly' => true }, 'validated' => true }
-      components.unshift(login)
       components.each do |component|
         component['label'] = I18n.t('security.texts.new_password') if component['column'] == 'password'
         component['label'] = I18n.t('security.texts.new_password_confirmation') if component['column'] == 'password_confirmation'
