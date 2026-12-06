@@ -92,11 +92,11 @@ module VueScaffold::Paths
     model.vs_features.include?(:auditing) ? list + RECYCLING_ACTIONS : list
   end
 
-  # The model's own action methods (ScaffoldActions#action_<name>), declared
-  # or not.
+  # The model's own action methods (ScaffoldActions#action_<name>, its own
+  # or from a module it includes: an action models share), declared or not.
   def custom_actions(model)
     VueScaffold::Handler.model_modules(model, :ScaffoldActions)
-                        .flat_map { |m| m.instance_methods(false) + m.private_instance_methods(false) }
+                        .flat_map { |m| m.instance_methods + m.private_instance_methods } # (a module's: its own and its included modules')
                         .filter_map { |m| m.to_s.delete_prefix('action_') if m.to_s.start_with?('action_') } - builtin_actions(model)
   end
 
