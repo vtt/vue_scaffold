@@ -225,6 +225,7 @@ class VueScaffold::Authenticator
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
     return 'unknown' unless user.is_a?(VueScaffold::User)
+    return 'unknown' if user.immutable # (a kiosk user signs in with its password only, whatever an app's sso_user picks)
     return 'disabled' unless user.enabled
     VueScaffold.debug("single sign-on: amr #{Array(claims['amr']).inspect}")
     setup = user.tokens['otp'].to_s.empty? && VueScaffold::Security.mfa_required?(user)

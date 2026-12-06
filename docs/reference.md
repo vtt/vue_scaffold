@@ -94,7 +94,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `session_expiry` | maximum session age |
 | `session_lockout_attempts`, `session_lockout_expiry` | failed logins before a lockout, and its duration |
 | `session_password_minimum_length` | the fewest characters a new password has (5-72, default 8) |
-| `session_password_complexity` | what a new password holds besides its length: `0` nothing more, `1` letters and digits (default), `2` upper and lower case letters and digits, `3` those and a symbol (see [Authentication](authentication.md#authentication)) |
+| `session_password_complexity` | what a new password holds besides its length: `0` nothing more, `1` letters and digits (default), `2` upper and lower case letters and digits, `3` those and a symbol; immutable users' passwords follow none (see [Authentication](authentication.md#authentication)) |
 | `session_mfa_required` | who must sign in with a one-time password too, set up at their next sign-in: `0` nobody (default), `1` site admins, `2` also group managers and group admins, `3` every user; immutable users never |
 | `session_reset_password_enabled` | `true` (default): users may reset a forgotten password by email; `false`: the login dialog offers no reset and reset requests are refused (e.g. a site signing in by single sign-on only) |
 | `session_reset_password_expiry` | how long a reset link is valid |

@@ -156,6 +156,24 @@ class SsoHardeningTest < ScaffoldTestCase
     assert_empty VueScaffold::Identity.where(user_id: kiosk.id)
   end
 
+  test 'a kiosk (immutable) user signs in with its password only: not with an account linked to it, nor by email, nor an app\'s sso_user' do
+    kiosk = VueScaffold::User.create!(login: 'kiosk', name: 'K', email: 'kiosk@example.org', enabled: true, immutable: true, password: GemData::PASSWORD)
+    VueScaffold::Identity.create!(user: kiosk, issuer: ISSUER, subject: 'subject-1')
+    start
+    assert_equal 'unknown', callback
+    assert_nil session[:user_id]
+    VueScaffold::Identity.where(user_id: kiosk.id).delete_all
+    VueScaffold.config.sso_link_email = 'email'
+    @claims = { email: 'kiosk@example.org' }
+    start
+    assert_not_equal 'ok', callback
+    assert_empty VueScaffold::Identity.where(user_id: kiosk.id)
+    VueScaffold.config.sso_user = ->(_claims, _request) { kiosk }
+    start
+    assert_equal 'unknown', callback
+    assert_nil session[:user_id]
+  end
+
   test 'a one-time code alone at the provider (amr otp) is no second factor: the local one-time password is asked' do
     assert_not VueScaffold::SSO.second_factor?('amr' => [ 'otp' ])
     assert VueScaffold::SSO.second_factor?('amr' => %w[pwd otp mfa])

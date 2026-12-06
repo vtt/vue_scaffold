@@ -274,7 +274,7 @@ module VueScaffold::Models::User
           # sorted by having one or not (IS NOT NULL reads no file)
           picture: { sort_sql: "(#{quoted_table_name}.picture IS NOT NULL)",
                      options: { accept: VueScaffold::Attachments::INLINE_TYPES.join(','), max_size: 2.megabytes, image: { width: 40, height: 40 } } },
-          immutable: { description: :'security.texts.immutable', options: { dependencies: [ :admin ] } }, # ticked: Admin off (user_admin_form_column)
+          immutable: { description: :'security.texts.immutable', options: { dependencies: [ :admin, :force_password_change ] } }, # ticked: Admin and Force password change off (user_admin_form_column, user_force_password_change_form_column)
           password: { form_ui: :password },
           password_confirmation: {
             form_ui: :password,
@@ -486,10 +486,13 @@ module VueScaffold::Models::User
 
   # A new password follows the site's rules (Security.password_error):
   # whoever sets it, site admins included; not the platform's own writes
-  # without a user (seeds, the console, jobs)
+  # without a user (seeds, the console, jobs). A kiosk (immutable) user's
+  # follows none (a shared account, its password the site admins' choice):
+  # only never all spaces.
   def password_policy
     return if @password.nil? || @password.empty? || VueScaffold::User.current.nil?
-    error = VueScaffold::Security.password_error(@password)
+    return errors.add(:password, :blank) if immutable && @password.strip.empty?
+    error = VueScaffold::Security.password_error(@password) unless immutable
     errors.add(:password, error) if error
   end
 
@@ -500,6 +503,8 @@ module VueScaffold::Models::User
   def check_user
     self.login.downcase! if self.login
     self.email.downcase! if self.email
+    # a kiosk (immutable) user never changes its own password: never forced to
+    self.force_password_change = false if immutable
     # clear tokens when force_password_change is true
     self.tokens = {} if will_save_change_to_force_password_change? && force_password_change?
   end
@@ -527,6 +532,15 @@ module VueScaffold::Models::User
     def user_admin_form_column(record, config)
       immutable = !!record.try(:immutable)
       { 'ui' => 'checkbox', 'value' => immutable ? false : record.try(:admin),
+        'options' => { 'disabled' => immutable, 'submit' => true } }
+    end
+
+    # Force password change, likewise: unticked and disabled while the user
+    # is immutable (a kiosk user changes no password of its own, nor resets
+    # one: only site admins set it)
+    def user_force_password_change_form_column(record, config)
+      immutable = !!record.try(:immutable)
+      { 'ui' => 'checkbox', 'value' => immutable ? false : record.try(:force_password_change),
         'options' => { 'disabled' => immutable, 'submit' => true } }
     end
   end

@@ -34,7 +34,7 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal 'Front desk', @kiosk.reload.name
   end
 
-  test 'an immutable user is never a site admin: refused on save, and the form unticks and disables Admin' do
+  test 'an immutable user is never a site admin: refused on save, and the form unticks and disables Admin and Force password change' do
     assert_not VueScaffold::User.new(login: 'both', name: 'Both', email: 'both@example.org', password: 'both-pass-12', admin: true, immutable: true).valid?
     sign_in(data.admin)
     result = scaffold(:post, '/en/users', { login: 'both', name: 'Both', email: 'both@example.org', password: 'both-pass-12', password_confirmation: 'both-pass-12', admin: true, immutable: true, enabled: true })
@@ -46,6 +46,12 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal [ false, true, true ], [ field['value'], field.dig('options', 'disabled'), field.dig('options', 'submit') ]
     assert_equal false, admin_field.('/en/users/new', { _refresh_: { immutable: { value: false }, admin: { value: true } }.to_json }).dig('options', 'disabled')
     assert_equal true, admin_field.("/en/users/#{@kiosk.id}/edit").dig('options', 'disabled') # an immutable user's form
+    # and Force password change with it (a kiosk user changes or resets no password of its own)
+    force_field = ->(path, params = {}) { scaffold(:get, path, params).body.dig('_panel_', 'components').find { |c| c['column'] == 'force_password_change' } }
+    field = force_field.('/en/users/new', { _refresh_: { immutable: { value: true }, force_password_change: { value: true } }.to_json })
+    assert_equal [ false, true ], [ field['value'], field.dig('options', 'disabled') ]
+    assert_equal false, force_field.('/en/users/new', { _refresh_: { immutable: { value: false }, force_password_change: { value: true } }.to_json }).dig('options', 'disabled')
+    assert_equal true, force_field.("/en/users/#{@kiosk.id}/edit").dig('options', 'disabled')
     # an admin made immutable: Admin goes off with it
     boss = user('boss', admin: true)
     assert_equal 200, scaffold(:put, "/en/users/#{boss.id}", { immutable: true, admin: false, lock_version: boss.reload.lock_version }).status
@@ -107,6 +113,24 @@ class ImmutableUsersTest < ScaffoldTestCase
     assert_equal 423, response.status # from here, for lockout_expiry
     post '/en/sessions', params: { login: 'kiosk', password: GemData::PASSWORD }, as: :json, env: { 'REMOTE_ADDR' => '10.9.8.7' }
     assert_equal 200, response.status # the account itself: never locked
+  end
+
+  test "a kiosk user's password follows none of the site's rules (never all spaces), and is never forced to change" do
+    VueScaffold::Configuration.find_or_initialize_by(name: 'session_password_complexity').tap { |c| c.category = 'integer'; c.value = '3' }.then { |c| VueScaffold.trusted_write { c.save! } }
+    VueScaffold::Model.clear_configs
+    sign_in(data.admin)
+    update = ->(values) { scaffold(:put, "/en/users/#{@kiosk.id}", values.merge(lock_version: @kiosk.reload.lock_version)) }
+    assert_equal 200, update.call(password: '1234', password_confirmation: '1234').status
+    assert @kiosk.reload.authenticate('1234')
+    assert_equal 406, update.call(password: '    ', password_confirmation: '    ').status
+    assert_equal 406, scaffold(:put, "/en/users/#{data.member.id}", { password: '1234', password_confirmation: '1234', lock_version: data.member.reload.lock_version }).status # (anyone else's: the rules)
+    update.call(force_password_change: true)
+    assert_not @kiosk.reload.force_password_change
+    @kiosk.update_columns(force_password_change: true)                         # (were it set: no change asked, the session works)
+    reset!
+    post '/en/sessions', params: { login: 'kiosk', password: '1234' }, as: :json
+    assert_equal 200, response.status
+    assert_equal 200, scaffold(:get, '/en/projects').status
   end
 
   test "an immutable user has no profile, nor preferences in its record, and none of the platform's screens" do

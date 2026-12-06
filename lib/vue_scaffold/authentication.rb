@@ -47,7 +47,7 @@ module VueScaffold::Authentication
   def around_authentication
     timeout = VueScaffold::Security.timeout.to_i
     authenticated_session = current_user.try(:immutable) || (current_user && (Time.now.to_i - session[:timestamp].to_i <= timeout))
-    authenticated_session = false if session[:auth] == 'local' && current_user.try(:force_password_change)
+    authenticated_session = false if session[:auth] == 'local' && current_user.try(:force_password_change) && !current_user.immutable
     if authenticated_session
       response.headers['vs-session-login'] = current_user.login
       response.headers['vs-session-timeout'] = timeout.to_s

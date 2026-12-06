@@ -175,7 +175,8 @@
           "ui": "checkbox",
           "options": {
             "dependencies": [
-              "admin"
+              "admin",
+              "force_password_change"
             ],
             "description": "Only site admins see and change this user (a service account, e.g. a kiosk login): no password reset, and its sessions never time out or lock.",
             "required": true,

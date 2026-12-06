@@ -33,7 +33,7 @@ module VueScaffold::Cable
     data = record&.data || {}
     user = VueScaffold::User.find_by(id: data['user_id'], enabled: true) if data['user_id']
     return unless user
-    return if data['auth'] == 'local' && user.force_password_change
+    return if data['auth'] == 'local' && user.force_password_change && !user.immutable
     return if !user.immutable && Time.now.to_i - data['timestamp'].to_i > VueScaffold::Security.timeout.to_i
     user
   end

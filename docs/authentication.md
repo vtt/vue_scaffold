@@ -99,15 +99,21 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   screen (the field shows only to site admins); the list shows their logins
   in red, and site admins' in blue (no Admin or Immutable columns: both are
   in the search's further options). An immutable user is never a
-  site admin: ticking Immutable unticks and disables Admin, and a save with
-  both is refused. Other users don't see them,
+  site admin: ticking Immutable unticks and disables Admin (and Force
+  password change: they change and reset no password of their own; only
+  site admins set it), and a save with both is refused. Other users don't see them,
   in Users, Memberships or Sessions, and can't edit, delete or add them to
   groups; only site admins put them in groups. In their groups they hold
   what the groups grant, like any user, but they have no access to the
   platform's own screens (Users, their own record included, so no profile;
   Groups, Memberships, Permissions, Sessions): the navbar shows their name,
   which opens no profile. They have no preferences: the theme, language and
-  list layouts they choose last only for the session. They
+  list layouts they choose last only for the session (each sign-in starts
+  from the site's). They sign in with their password only, never with
+  single sign-on (no account connects to them, by email or an app's
+  `sso_user`), and their password follows none of
+  `session_password_complexity` and its minimum length (never all spaces,
+  though). They
   can't reset their password, and their sessions never time out, expire
   or lock. Wrong passwords never lock their account either (an attacker
   could lock a kiosk out): they count against the IP address that typed

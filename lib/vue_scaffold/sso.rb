@@ -256,7 +256,8 @@ module VueScaffold::SSO
     identity
   end
 
-  # config.sso_link_email: the one enabled, unlinked user whose column holds
+  # config.sso_link_email: the one enabled, unlinked user (never a kiosk
+  # one: password only) whose column holds
   # the email, linked to the account (false: several match, refused; nil:
   # none, or not configured)
   def link_by_email(email, issuer, subject, key = nil)
@@ -267,7 +268,7 @@ module VueScaffold::SSO
       return nil
     end
     unlinked = VueScaffold::User.where.not(id: VueScaffold::Identity.where(issuer: issuer).select(:user_id)) # (none of this provider yet)
-    candidates = unlinked.where(enabled: true).where("lower(#{VueScaffold::User.connection.quote_column_name(column)}) = ?", email).limit(2).to_a
+    candidates = unlinked.where(enabled: true, immutable: false).where("lower(#{VueScaffold::User.connection.quote_column_name(column)}) = ?", email).limit(2).to_a
     return nil if candidates.empty?
     return false if candidates.size > 1 # (which of them: an admin's call; they connect it themselves)
     user = candidates.first
