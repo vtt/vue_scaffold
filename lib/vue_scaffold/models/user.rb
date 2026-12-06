@@ -20,6 +20,8 @@ module VueScaffold::Models::User
     # other session ends (this one stays); by anyone else (an admin, a
     # manager, a job), every session.
     after_update_commit :end_sessions_after_password_change, if: :saved_change_to_password_digest?
+    # a new email (where resets go): the address it had is told, whoever changed it
+    after_update_commit :email_change_notice, if: -> { saved_change_to_email? && saved_change_to_email.first.present? }
 
     attr_accessor :simulated_user
 
@@ -491,7 +493,7 @@ module VueScaffold::Models::User
   # only never all spaces.
   def password_policy
     return if @password.nil? || @password.empty? || VueScaffold::User.current.nil?
-    return errors.add(:password, :blank) if immutable && @password.strip.empty?
+    return errors.add(:password, :blank) if immutable && VueScaffold::Security.blank_password?(@password)
     error = VueScaffold::Security.password_error(@password) unless immutable
     errors.add(:password, error) if error
   end
@@ -500,11 +502,18 @@ module VueScaffold::Models::User
     # any default settings
   end
 
+  def email_change_notice
+    VueScaffold::SecurityMailer.email_change_notice(self, saved_change_to_email.first).deliver_later
+  end
+
   def check_user
     self.login.downcase! if self.login
     self.email.downcase! if self.email
-    # a kiosk (immutable) user never changes its own password: never forced to
+    # a kiosk (immutable) user never changes its own password: never forced to;
+    # no longer one, its password (set without the rules) is changed at the
+    # next sign-in
     self.force_password_change = false if immutable
+    self.force_password_change = true if persisted? && will_save_change_to_immutable? && !immutable
     # clear tokens when force_password_change is true
     self.tokens = {} if will_save_change_to_force_password_change? && force_password_change?
   end

@@ -57,6 +57,45 @@ class TreeGrantsTest < ScaffoldTestCase
     assert_equal [ @mid.id ], TreeNode.authorized_query(data.member.reload, 'read').pluck(:id)
   end
 
+  test 'a deny for its descendants on a node cuts its whole subtree off' do
+    grant('read', @top)
+    VueScaffold::Permission.create!(group: data[:group], name: 'read', item_type: 'TreeNode', item_id: @mid.id, permissible_self: true, permissible_descendants: false)
+    bump(data.member)
+    member = data.member.reload
+    assert_equal [ @top, @mid ].map(&:id).sort, TreeNode.authorized_query(member, 'read').pluck(:id).sort # (on.ca itself: its own grant; under it: cut)
+    assert_empty TreeLeaf.authorized_query(member, 'read').where(id: @leaf.id)
+  end
+
+  test "granted for its descendants by one group, denied for them by another: nothing below it" do
+    grant('read', @mid)
+    other = VueScaffold::Group.create!(name: 'Others')
+    VueScaffold::Membership.create!(group: other, user: data.member, enabled: true)
+    VueScaffold::Permission.create!(group: other, name: 'read', item_type: 'TreeNode', item_id: @mid.id, permissible_self: true, permissible_descendants: false)
+    bump(data.member)
+    assert_equal [ @mid.id ], TreeNode.authorized_query(data.member.reload, 'read').pluck(:id)
+  end
+
+  test 'a node is never put under itself or one below it' do
+    @top.parent = @deep
+    assert_not @top.valid?
+    assert @top.errors[:parent].any?
+    @mid.parent = @mid
+    assert_not @mid.valid?
+    @deep.parent = @sibling
+    assert @deep.valid?
+  end
+
+  test "only the parent link is a tree: another link to the model itself passes nothing down" do
+    ActiveRecord::Base.connection.execute('ALTER TABLE public.tree_nodes ADD COLUMN template_id uuid')
+    TreeNode.reset_column_information
+    TreeNode.belongs_to :template, class_name: 'TreeNode', optional: true
+    copy = TreeNode.create!(name: 'copy', template: @sibling)
+    grant('read', @sibling)
+    assert_not_includes TreeNode.authorized_query(data.member.reload, 'read').pluck(:id), copy.id
+  ensure
+    TreeNode._reflections.delete('template') if TreeNode.respond_to?(:_reflections)
+  end
+
   test 'a new node under a reached one may be made there; not under the sibling' do
     grant('create', @top)
     member = data.member.reload

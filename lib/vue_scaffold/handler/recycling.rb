@@ -186,7 +186,8 @@ module VueScaffold
         # only this model's deleted records the user may expunge
         ids = recycled_audits('expunge').where(id: params_ids).pluck(:id)
         return halt(:not_found) if ids.count == 0
-        recycle_close(VueScaffold::Audit.unscoped.where(id: ids).to_a, 'expunged')
+        ids = VueScaffold::Audit.transaction { recycle_close(open_deletions(ids), 'expunged') }
+        return halt(:not_found) if ids.count == 0 # (closed meanwhile: recovered, or expunged)
         @status = ids.count > 1 ? "#{I18n.t('scaffold.batch.label')} (#{ids.count}): #{I18n.t('audit.texts.expunged', label: VueScaffold.human_model_name(@model, count: 2).downcase)}" : I18n.t('audit.texts.expunged', label: @model.model_name.human.downcase)
         @json['_refresh_'] = 'parent'
         @json['_unmark_'] = true if params.key?('_batch_')
@@ -197,7 +198,7 @@ module VueScaffold
         return halt(refusal_status) unless @model.recycle_expunge_all_authorized_for?(@user)
         ids = recycled_audits('expunge').ids
         return halt(:ok) if ids.count == 0
-        recycle_close(VueScaffold::Audit.unscoped.where(id: ids).to_a, 'expunged')
+        ids = VueScaffold::Audit.transaction { recycle_close(open_deletions(ids), 'expunged') }
         @status = I18n.t('audit.texts.expunged_all', count: ids.count, label: VueScaffold.human_model_name(@model, count: ids.count).downcase)
         @json['_refresh_'] = 'parent'
         respond(@json, :ok)
@@ -213,6 +214,18 @@ module VueScaffold
         ids = params['_batch_'].is_a?(Array) ? params['_batch_'].map { |h| h['id'] } : [ params['id'] ]
         audits = recycled_audits('recover').where(id: ids).to_a
         return halt(:not_found) if audits.empty?
+        VueScaffold::Audit.transaction do # (the deletions locked: a recover and an expunge at once can't both close one)
+          audits = open_deletions(audits.map(&:id))
+          recycle_recover_locked(audits) if audits.any?
+        end
+        return halt(:not_found) if audits.empty? # (closed meanwhile)
+        @json['_refresh_'] = 'parent'
+        @json['_unmark_'] = true if params.key?('_batch_')
+        respond(@json, :ok)
+      end
+
+      # (action_recycle_recover's, its deletions locked and still open)
+      def recycle_recover_locked(audits)
         recovered = Hash.new { |h, k| h[k] = [] } # model => recovered record ids
         recovered_audit_ids = []
         recovered_roots = []
@@ -242,10 +255,8 @@ module VueScaffold
           @status = count > 1 ? "#{I18n.t('scaffold.batch.label')} (#{count}): #{I18n.t('audit.texts.recovered', label: VueScaffold.human_model_name(@model, count: 2).downcase)}" : I18n.t('audit.texts.recovered', label: @model.model_name.human.downcase)
         end
         @json['_message_'] = { css_class: 'is-danger', label: I18n.t('audit.actions.recover'), text: failures.map { |f| ERB::Util.h(f) }.join('<br>') } if failures.any?
-        @json['_refresh_'] = 'parent'
-        @json['_unmark_'] = true if params.key?('_batch_')
-        respond(@json, :ok)
       end
+      private :recycle_recover_locked
 
       def action_recycle_show
         @audit = recycled_audits('recycle').find_by(id: params['id'])
@@ -275,11 +286,16 @@ module VueScaffold
       # pointing to its deletion (data: audit_id, and the record's label
       # then, for when the deletion is gone with the audit retention). The
       # deletions are only marked out of the recycle bin (meta: recycled).
+      # The deletions of `ids` still open (not recovered nor expunged),
+      # locked for this transaction
+      def open_deletions(ids) = VueScaffold::Audit.unscoped.where(id: ids).where("(audits.meta ->> 'recycled') IS NULL").lock.to_a
+
       def recycle_close(roots, event, ids = nil)
-        return if roots.empty?
+        return [] if roots.empty?
         ids ||= roots.map(&:id) + VueScaffold::Audit.nested_children_ids(roots.map(&:id), nil, 'deleted')
         closing = ids.to_set
-        VueScaffold::Audit.unscoped.where(id: ids).update_all([ "meta = COALESCE(meta, '{}'::jsonb) || jsonb_build_object('recycled', ?::text)", event ])
+        VueScaffold::Audit.unscoped.where(id: ids).where("(audits.meta ->> 'recycled') IS NULL")
+                          .update_all([ "meta = COALESCE(meta, '{}'::jsonb) || jsonb_build_object('recycled', ?::text)", event ])
         roots.each do |root|
           top = VueScaffold::Audit.generate(event: event, item_type: root.item_type, item_id: root.item_id, parent_id: nil, object_data: recycle_pointer(root))
           subtree = VueScaffold::Audit.unscoped.reorder(:created_at, :id).where(id: VueScaffold::Audit.nested_children_ids([ root.id ], nil, 'deleted') & ids).to_a
@@ -298,6 +314,7 @@ module VueScaffold
           end
           VueScaffold.trusted_write { VueScaffold::Audit.import(entries, validate: false, timestamps: false) } if entries.any?
         end
+        roots.map(&:id)
       end
 
       # What a recovery's or an expunge's entry keeps of a deletion: where it

@@ -22,12 +22,15 @@ module VueScaffold::Security
   def password_error(password)
     password = password.to_s
     complexity = password_complexity
-    simple = password.strip.empty? || password.length < password_minimum_length ||
+    simple = blank_password?(password) || password.length < password_minimum_length ||
              (complexity >= 1 && !(password.match?(/\p{L}/) && password.match?(/\p{N}/))) ||
              (complexity >= 2 && !(password.match?(/\p{Lu}/) && password.match?(/\p{Ll}/))) ||
              (complexity >= 3 && !password.match?(/[^\p{L}\p{N}\s]/))
     I18n.t('security.errors.password_rules', rules: password_rules) if simple
   end
+
+  # nothing but spaces, of any kind (non-breaking, zero-width, ...)
+  def blank_password?(password) = password.to_s.gsub(/[[:space:]\u200B-\u200D\u2060\uFEFF]/, '').empty?
 
   # Whether the user must sign in with a one-time password too (and set one
   # up at sign-in when they have none)

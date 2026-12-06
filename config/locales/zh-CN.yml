@@ -287,6 +287,7 @@ zh-CN:
       502_body: 服务器正在维护中。请稍后再试。
       batch: 批量操作错误
       cascade_delete_denied: 删除它还会同时删除 %{label}，而您无权删除后者
+      parent_cycle: 不能放在其自身之下，也不能放在其下级之下
       cascade_recover_denied: 这还会同时恢复 %{label}，而您无权恢复后者
       batch_delete: 批量删除错误
       batch_update: 批量更新错误
@@ -487,6 +488,9 @@ zh-CN:
       notice_password_update: 密码已更新
       notice_password_update_subject: 账户“%{login}”的密码已更新通知
       notice_sign_in_method: "登录方式"
+      notice_email_changed: "电子邮件已更改"
+      notice_email_changed_subject: "登录名“%{login}”的电子邮件已更改"
+      notice_new_email: "新电子邮件"
       notice_sign_in_method_added: "已连接登录方式"
       notice_sign_in_method_added_subject: "已为 '%{login}' 连接一种登录方式"
       notice_sign_in_method_removed: "已移除登录方式"

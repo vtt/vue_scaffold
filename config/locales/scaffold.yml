@@ -53,6 +53,7 @@ en:
       502_body: The server is undergoing maintenance at the moment.  Please try again later.
       batch: Batch Error
       cascade_delete_denied: Deleting it would also delete %{label}, which you may not delete
+      parent_cycle: It cannot be under itself, or under one below it
       cascade_recover_denied: It would also bring back %{label}, which you may not recover
       batch_delete: Batch Delete Error
       batch_update: Batch Update Error
@@ -268,6 +269,7 @@ vi:
       502_body: Máy chủ hiện đang được bảo trì. Vui lòng thử lại sau.
       batch: Lỗi thao tác hàng loạt
       cascade_delete_denied: Xóa bản ghi này cũng sẽ xóa %{label}, mà bạn không có quyền xóa
+      parent_cycle: Không thể đặt dưới chính nó, hoặc dưới một mục con của nó
       cascade_recover_denied: Thao tác này cũng sẽ khôi phục %{label}, mà bạn không có quyền khôi phục
       batch_delete: Lỗi xóa hàng loạt
       batch_update: Lỗi cập nhật hàng loạt

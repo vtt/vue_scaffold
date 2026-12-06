@@ -63,16 +63,18 @@ class VueScaffold::Authenticator
     elsif VueScaffold::Security.mfa_required?(user)
       # one is required (session_mfa_required) and the user has none: set up
       # here, the secret offered, then a code from it proves the app has it
-      return Outcome.new(status: :otp_setup, user: user, data: { otp_secret: pending_otp_secret(user) }) if otp.blank?
-      return Outcome.new(status: :otp_invalid, user: user) unless otp_enable(user, otp)
+      return Outcome.new(status: :otp_setup, user: user, data: { otp_secret: session_otp_secret(user) }) if otp.blank?
+      return Outcome.new(status: :otp_invalid, user: user) unless otp_enable(user, otp, session_otp_secret(user))
     end
     signed_in(user)
   end
 
-  # The secret to set a one-time password up with, for a user who must have
-  # one (session_mfa_required) and has none; else nil
+  # The secret to set a one-time password up with at sign-in, for a user who
+  # must have one (session_mfa_required) and has none; else nil. It is this
+  # session's own (session_otp_secret): someone else holding the password
+  # sees another, and can't have the user enroll theirs.
   def otp_setup_secret(user)
-    pending_otp_secret(user) if user.tokens['otp'].to_s.empty? && VueScaffold::Security.mfa_required?(user)
+    session_otp_secret(user) if user.tokens['otp'].to_s.empty? && VueScaffold::Security.mfa_required?(user)
   end
 
   # What a new password must be, for the forms that ask one
@@ -92,7 +94,7 @@ class VueScaffold::Authenticator
       return Outcome.new(status: :otp_invalid, user: user) unless otp_sign_in(user, otp.to_s)
     else # (one required, set up at this step)
       return Outcome.new(status: :otp_setup, user: user, data: { otp_secret: otp_setup_secret(user) }) if otp.blank? && otp_setup_secret(user)
-      return Outcome.new(status: :otp_invalid, user: user) unless otp_setup_secret(user) && otp_enable(user, otp.to_s)
+      return Outcome.new(status: :otp_invalid, user: user) unless otp_setup_secret(user) && otp_enable(user, otp.to_s, session_otp_secret(user))
     end
     pending = session.delete(:vs_pending_login)
     return signed_in(user) unless sso
@@ -187,8 +189,10 @@ class VueScaffold::Authenticator
       secret = user.tokens['otp_pending']
       return Outcome.new(status: :otp_invalid, user: user) unless secret.present? && otp_valid?(user, secret, otp)
       user.tokens['otp'] = secret
+      @otp_turned_on = true
     end
     user.tokens.delete('otp_pending')
+    otp_turned_on_notice(user) if @otp_turned_on
     user.counters['reset_attempts'] = 0
     user.counters['password_attempts'] = 0 # (else one wrong password locks it again)
     user.counters['otp_attempts'] = 0
@@ -511,9 +515,19 @@ class VueScaffold::Authenticator
 
   private
 
-  # The one-time password secret offered while a password is (re)set, made
-  # here (never by the browser) and kept until it is turned on or a new
-  # reset starts.
+  # The one-time password secret offered at sign-in, when one is required:
+  # made here (never by the browser), kept in this session (a new session, a
+  # new secret), gone once turned on or signed in
+  def session_otp_secret(user)
+    pending = session[:vs_otp_setup]
+    return pending['secret'] if pending.is_a?(Hash) && pending['user_id'].to_s == user.id.to_s && pending['secret'].present?
+    session[:vs_otp_setup] = { 'user_id' => user.id.to_s, 'secret' => ROTP::Base32.random }
+    session[:vs_otp_setup]['secret']
+  end
+
+  # The one-time password secret offered while a password is (re)set (behind
+  # the emailed reset token), made here (never by the browser) and kept
+  # until it is turned on or a new reset starts.
   def pending_otp_secret(user)
     return user.tokens['otp_pending'] if user.tokens['otp_pending'].present?
     user.tokens['otp_pending'] = ROTP::Base32.random
@@ -534,16 +548,24 @@ class VueScaffold::Authenticator
     false
   end
 
-  # A code from the secret offered (pending_otp_secret) turns the user's
-  # one-time password on; a wrong one counts like a wrong sign-in code
-  def otp_enable(user, code)
-    secret = user.tokens['otp_pending']
+  # A code from the secret offered at sign-in (session_otp_secret) turns the
+  # user's one-time password on, and the user is told by email; a wrong code
+  # counts like a wrong sign-in code
+  def otp_enable(user, code, secret)
     return otp_sign_in(user, nil) unless secret.present? && otp_valid?(user, secret, code)
     user.tokens['otp'] = secret
     user.tokens.delete('otp_pending')
+    session.delete(:vs_otp_setup)
     VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'otp_enabled')
+    otp_turned_on_notice(user)
     true
+  end
+
+  # A one-time password just turned on: the user told (someone who set it up
+  # with their password alone shows up here)
+  def otp_turned_on_notice(user)
+    VueScaffold::SecurityMailer.sign_in_method_notice(user, I18n.t('security.labels.one_time_password'), added: true).deliver_later
   end
 
   # A current code (30 s either side) not used before: each code works once.

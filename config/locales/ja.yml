@@ -287,6 +287,7 @@ ja:
       502_body: 現在サーバーはメンテナンス中です。しばらくしてからもう一度お試しください。
       batch: 一括操作エラー
       cascade_delete_denied: 削除すると %{label} も削除されますが、それを削除する権限がありません
+      parent_cycle: それ自身や、その下にある項目の下には置けません
       cascade_recover_denied: "%{label} も復元されることになりますが、それを復元する権限がありません"
       batch_delete: 一括削除エラー
       batch_update: 一括更新エラー
@@ -487,6 +488,9 @@ ja:
       notice_password_update: パスワードが更新されました
       notice_password_update_subject: ログイン名「%{login}」のパスワード更新のお知らせ
       notice_sign_in_method: "サインイン方法"
+      notice_email_changed: "メールアドレスが変更されました"
+      notice_email_changed_subject: "ログイン「%{login}」のメールアドレスが変更されました"
+      notice_new_email: "新しいメールアドレス"
       notice_sign_in_method_added: "サインイン方法を接続しました"
       notice_sign_in_method_added_subject: "'%{login}' にサインイン方法が接続されました"
       notice_sign_in_method_removed: "サインイン方法を削除しました"

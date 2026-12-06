@@ -287,6 +287,7 @@ de:
       502_body: Der Server wird gerade gewartet.  Bitte versuchen Sie es später erneut.
       batch: Stapelfehler
       cascade_delete_denied: Das Löschen würde auch %{label} löschen, das Sie nicht löschen dürfen
+      parent_cycle: Es kann nicht unter sich selbst oder einem darunterliegenden Eintrag stehen
       cascade_recover_denied: Dadurch würde auch %{label} zurückgeholt, das Sie nicht zurückholen dürfen
       batch_delete: Fehler beim Stapellöschen
       batch_update: Fehler bei der Stapelaktualisierung
@@ -487,6 +488,9 @@ de:
       notice_password_update: Neues Passwort festgelegt
       notice_password_update_subject: 'Benachrichtigung: neues Passwort für ''%{login}'' festgelegt'
       notice_sign_in_method: "Anmeldemethode"
+      notice_email_changed: "E-Mail geändert"
+      notice_email_changed_subject: "Die E-Mail-Adresse des Logins '%{login}' wurde geändert"
+      notice_new_email: "Neue E-Mail"
       notice_sign_in_method_added: "Anmeldemethode verbunden"
       notice_sign_in_method_added_subject: "Eine Anmeldemethode wurde mit '%{login}' verbunden"
       notice_sign_in_method_removed: "Anmeldemethode entfernt"

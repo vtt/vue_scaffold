@@ -129,3 +129,12 @@ describe('VsAuthentication sign-in', () => {
     expect(ctx.message).toBe('Too simple: At least 8 characters, with letters and digits')
   })
 })
+
+describe('VsAuthentication trusts only this site', () => {
+  it("lists providers whose sign-in starts at a page of this site; nothing else", () => {
+    const providers = (value) => VsAuthentication.methods.sso_providers.call({ sso_providers: VsAuthentication.methods.sso_providers }, value)
+    expect(providers([ { key: 'g', url: '/en/sessions/sso?provider=g' }, { key: 'x', url: 'https://evil.example/sso' }, { key: 'y', url: '//evil.example' } ]).map((p) => p.key)).toEqual([ 'g' ])
+    expect(providers('/en/sessions/sso')).toEqual([ { url: '/en/sessions/sso' } ])
+    expect(providers('https://evil.example/sso')).toEqual([])
+  })
+})

@@ -287,6 +287,7 @@ hi:
       502_body: इस समय सर्वर का रखरखाव चल रहा है।  कृपया बाद में फिर से प्रयास करें।
       batch: बैच त्रुटि
       cascade_delete_denied: इसे हटाने से %{label} भी हट जाएगा, जिसे हटाने की आपको अनुमति नहीं है
+      parent_cycle: यह स्वयं के नीचे, या अपने नीचे वाले किसी के नीचे नहीं हो सकता
       cascade_recover_denied: इससे %{label} भी वापस आ जाएगा, जिसे वापस लाने की आपको अनुमति नहीं है
       batch_delete: बैच में हटाने में त्रुटि
       batch_update: बैच अपडेट त्रुटि
@@ -487,6 +488,9 @@ hi:
       notice_password_update: नया पासवर्ड सेट किया गया
       notice_password_update_subject: लॉगिन '%{login}' के लिए नया पासवर्ड सेट होने की सूचना
       notice_sign_in_method: "साइन-इन विधि"
+      notice_email_changed: "ईमेल बदला गया"
+      notice_email_changed_subject: "लॉगिन '%{login}' का ईमेल बदला गया"
+      notice_new_email: "नया ईमेल"
       notice_sign_in_method_added: "साइन-इन विधि जोड़ी गई"
       notice_sign_in_method_added_subject: "'%{login}' से एक साइन-इन विधि जोड़ी गई"
       notice_sign_in_method_removed: "साइन-इन विधि हटाई गई"

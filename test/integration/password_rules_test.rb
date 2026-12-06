@@ -78,7 +78,8 @@ class PasswordRulesTest < ScaffoldTestCase
     assert_redirected_to '/en/login/code'
     get '/en/login/code'
     assert_includes response.body, '<svg'
-    secret = member.reload.tokens['otp_pending']
+    secret = session[:vs_otp_setup]['secret'] # (this session's own: none in the user's record)
+    assert_nil member.reload.tokens['otp_pending']
     post '/en/login/code', params: { otp: '000000' }
     assert_includes response.body, '<svg'                                      # (wrong: the secret still shown)
     post '/en/login/code', params: { otp: totp(secret) }

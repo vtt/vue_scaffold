@@ -287,6 +287,7 @@ fr:
       502_body: Le serveur est actuellement en maintenance. Veuillez réessayer plus tard.
       batch: Erreur de traitement par lot
       cascade_delete_denied: Le supprimer supprimerait aussi %{label}, que vous n'êtes pas autorisé à supprimer
+      parent_cycle: Il ne peut pas être sous lui-même, ni sous un élément placé en dessous
       cascade_recover_denied: Cela récupérerait aussi %{label}, que vous n'êtes pas autorisé à récupérer
       batch_delete: Erreur de suppression par lot
       batch_update: Erreur de mise à jour par lot
@@ -487,6 +488,9 @@ fr:
       notice_password_update: Nouveau mot de passe enregistré
       notice_password_update_subject: Avis de modification du mot de passe pour l'identifiant '%{login}'
       notice_sign_in_method: "Méthode de connexion"
+      notice_email_changed: "E-mail modifié"
+      notice_email_changed_subject: "L'e-mail de l'identifiant '%{login}' a été modifié"
+      notice_new_email: "Nouvel e-mail"
       notice_sign_in_method_added: "Méthode de connexion connectée"
       notice_sign_in_method_added_subject: "Une méthode de connexion a été connectée à '%{login}'"
       notice_sign_in_method_removed: "Méthode de connexion supprimée"

@@ -93,19 +93,23 @@ module VueScaffold::Models::Help
     VueScaffold::Visibility.open_to?(viewer, access, role) || VueScaffold::Visibility.granted?(viewer, self, role)
   end
 
+  # its parents' ids, nearest first (a cycle in the data stops at the repeat)
   def ancestor_ids
     ids = []
-    if self.parent
-      ids << self.parent_id
-      ids += self.parent.ancestor_ids
+    node = self
+    while (node = node.parent) && !ids.include?(node.id) && node.id != id
+      ids << node.id
     end
     ids
   end
 
+  # its title and its parents', nearest first (a cycle stops at the repeat)
   def titles
-    titles = [ self.title ]
-    titles += self.parent.titles if self.parent
-    titles
+    nodes = [ self ]
+    while (node = nodes.last.parent) && !nodes.include?(node)
+      nodes << node
+    end
+    nodes.map(&:title)
   end
 
   # Custom scaffold actions (run inside VueScaffold::Handler).

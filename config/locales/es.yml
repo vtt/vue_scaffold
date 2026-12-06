@@ -287,6 +287,7 @@ es:
       502_body: El servidor está en mantenimiento en este momento. Inténtelo de nuevo más tarde.
       batch: Error en la operación por lotes
       cascade_delete_denied: Eliminarlo también eliminaría %{label}, que usted no puede eliminar
+      parent_cycle: No puede estar bajo sí mismo, ni bajo uno que esté debajo de él
       cascade_recover_denied: También recuperaría %{label}, que usted no puede recuperar
       batch_delete: Error en la eliminación por lotes
       batch_update: Error en la actualización por lotes
@@ -487,6 +488,9 @@ es:
       notice_password_update: Nueva contraseña guardada
       notice_password_update_subject: Aviso de cambio de contraseña para el usuario '%{login}'
       notice_sign_in_method: "Método de inicio de sesión"
+      notice_email_changed: "Correo cambiado"
+      notice_email_changed_subject: "Se cambió el correo del usuario '%{login}'"
+      notice_new_email: "Correo nuevo"
       notice_sign_in_method_added: "Método de inicio de sesión conectado"
       notice_sign_in_method_added_subject: "Se conectó un método de inicio de sesión a '%{login}'"
       notice_sign_in_method_removed: "Método de inicio de sesión eliminado"

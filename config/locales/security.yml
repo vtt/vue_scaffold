@@ -63,6 +63,9 @@ en:
       notice_password_update: New Password Updated
       notice_password_update_subject: Notification of new password updated for login '%{login}'
       notice_sign_in_method: "Sign-in method"
+      notice_email_changed: "Email Changed"
+      notice_email_changed_subject: "The email of login '%{login}' was changed"
+      notice_new_email: "New email"
       notice_sign_in_method_added: "Sign-in Method Connected"
       notice_sign_in_method_added_subject: "A sign-in method was connected to login '%{login}'"
       notice_sign_in_method_removed: "Sign-in Method Removed"
@@ -218,6 +221,9 @@ vi:
       notice_password_update: Đã cập nhật mật khẩu mới
       notice_password_update_subject: Thông báo đã cập nhật mật khẩu mới cho tài khoản '%{login}'
       notice_sign_in_method: "Phương thức đăng nhập"
+      notice_email_changed: "Đã đổi email"
+      notice_email_changed_subject: "Email của tên đăng nhập '%{login}' đã được đổi"
+      notice_new_email: "Email mới"
       notice_sign_in_method_added: "Đã kết nối phương thức đăng nhập"
       notice_sign_in_method_added_subject: "Một phương thức đăng nhập đã được kết nối với tài khoản '%{login}'"
       notice_sign_in_method_removed: "Đã gỡ phương thức đăng nhập"

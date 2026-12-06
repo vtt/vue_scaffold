@@ -24,7 +24,7 @@ module VueScaffold::Models::Permission
 
     # a model's own permission (vs_config permissions:) is granted on that
     # model only (any of the models declaring it)
-    validate :own_permission_on_its_model
+    validate :own_permission_on_its_model, if: -> { new_record? || will_save_change_to_name? || will_save_change_to_item_type? } # (not when it's only turned off: a revocation never fails on it)
 
     # group admins grant a child group no more than its parent holds (VueScaffold::Delegation)
     validate :covered_by_parent_group, if: -> { enabled && (new_record? || grant_changing?) && VueScaffold::Delegation.capped_operator? }

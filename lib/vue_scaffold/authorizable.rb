@@ -2,6 +2,8 @@ module VueScaffold::Authorizable
   extend ActiveSupport::Concern
   included do
     has_many(:permissions, as: :item, class_name: 'VueScaffold::Permission', inverse_of: :item, dependent: :destroy) unless VueScaffold::NON_PERMISSIBLES.include?(self.name)
+    # a tree's node never under itself (a cycle: its subtree would be its own ancestors)
+    validate :parent_outside_own_subtree
   end
 
   ### Class methods ###
@@ -46,14 +48,25 @@ module VueScaffold::Authorizable
 
     protected
 
-    # the rows below `roots` in a tree (parent_id: `assoc`), at any depth
-    def subtree_sql(assoc, roots)
+    # A tree: the model's own `parent` association, its parent its own model
+    # (belongs_to :parent, class_name: name). Other links to the model itself
+    # (a template, a duplicate of) pass nothing down.
+    def tree_association?(assoc) = assoc.name == :parent && !assoc.options[:polymorphic] && assoc.klass == self
+
+    # the rows below `roots` in a tree (`assoc`: its parent, by the key it
+    # names), at any depth; the reach stops at `fences` (denied for their
+    # descendants: they and what's below them left out)
+    def subtree_sql(assoc, roots, fences = [])
       table = quoted_table_name
       pk = connection.quote_column_name(primary_key)
       fk = connection.quote_column_name(assoc.foreign_key)
+      key = connection.quote_column_name(assoc.association_primary_key)
       ids = roots.map { |id| connection.quote(id) }.join(', ')
-      "WITH RECURSIVE subtree(id) AS (SELECT #{table}.#{pk} FROM #{table} WHERE #{table}.#{fk} IN (#{ids}) " \
-        "UNION SELECT node.#{pk} FROM #{table} node JOIN subtree ON node.#{fk} = subtree.id) SELECT id FROM subtree"
+      fenced = fences.any? ? " AND node.#{pk} NOT IN (#{fences.map { |id| connection.quote(id) }.join(', ')})" : ''
+      "WITH RECURSIVE subtree(id, key) AS (" \
+        "SELECT node.#{pk}, node.#{key} FROM #{table} node JOIN #{table} root ON node.#{fk} = root.#{key} WHERE root.#{pk} IN (#{ids})#{fenced} " \
+        "UNION SELECT node.#{pk}, node.#{key} FROM #{table} node JOIN subtree ON node.#{fk} = subtree.key WHERE true#{fenced}" \
+        ") SELECT id FROM subtree"
     end
 
     # returns ActiveRecord query
@@ -89,10 +102,12 @@ module VueScaffold::Authorizable
         # get parents'authorized query checking on descendants flag
         descendants << self.name
         self.reflect_on_all_associations(:belongs_to).each do |assoc|
-          if !assoc.options[:polymorphic] && assoc.klass == self # a tree (parent_id): a node granted for its descendants reaches its whole subtree
+          if tree_association?(assoc) # a tree (its parent its own model): a node granted for its descendants reaches its subtree
             next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(self)
-            roots = options[:permissions].select { |p| p.item_type == self.name && p.item_id && p.permissible_descendants }.map(&:item_id)
-            query = query.or(self.unscoped.where("#{self.quoted_table_name}.#{connection.quote_column_name(primary_key)} IN (#{subtree_sql(assoc, roots)})")) if roots.any?
+            mine = options[:permissions].select { |p| p.item_type == self.name && p.item_id }
+            fences = mine.reject(&:permissible_descendants).map(&:item_id) # (a deny for its descendants: the reach stops there)
+            roots = mine.select(&:permissible_descendants).map(&:item_id) - fences # (granted and denied below it: denied, as in parent chains)
+            query = query.or(self.unscoped.where("#{self.quoted_table_name}.#{connection.quote_column_name(primary_key)} IN (#{subtree_sql(assoc, roots, fences)})")) if roots.any?
           elsif assoc.options[:polymorphic]
             self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
               model = poly_type.safe_constantize rescue nil
@@ -115,6 +130,21 @@ module VueScaffold::Authorizable
   end
 
   ### Instance methods ###
+
+  # A tree (tree_association?): a node is not its own parent, nor under one
+  # of its own descendants
+  def parent_outside_own_subtree
+    assoc = self.class.reflect_on_association(:parent)
+    return unless assoc && self.class.send(:tree_association?, assoc) && will_save_change_to_attribute?(assoc.foreign_key)
+    key_column = assoc.association_primary_key
+    own = self[key_column]
+    current = self[assoc.foreign_key]
+    seen = Set.new
+    while current && own && seen.add?(current)
+      return errors.add(:parent, I18n.t('scaffold.errors.parent_cycle')) if current.to_s == own.to_s
+      current = self.class.unscoped.where(key_column => current).pick(assoc.foreign_key)
+    end
+  end
 
   # returns boolean
   # - use options[:column] for column authorization
@@ -179,7 +209,7 @@ module VueScaffold::Authorizable
       next false unless VueScaffold.rules_pass_down?(parent_class) # (the platform's models: nothing)
       next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
       # (a tree's parent is its own model: as one reached from below, not a cycle)
-      scope = parent_class.send(:get_query, options.dup, [ parent_class == klass ? "#{klass.name} (child)" : klass.name ])
+      scope = parent_class.send(:get_query, options.dup, [ klass.send(:tree_association?, assoc) ? "#{klass.name} (child)" : klass.name ])
       next false if VueScaffold.denied_query?(scope)
       scope.where((assoc.polymorphic? ? parent_class.primary_key : assoc.join_primary_key) => parent_key).exists?
     end

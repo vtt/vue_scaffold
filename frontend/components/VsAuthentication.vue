@@ -120,7 +120,7 @@
       window.addEventListener('vs:session-ended', () => {
         if (this.visible) return;
         const meta = (name) => { const el = document.querySelector('meta[name="' + name + '"]'); return el ? el.getAttribute('content') : null; };
-        this.urls.session = meta('vs-session-url');
+        if (isLocalPath(meta('vs-session-url'))) this.urls.session = meta('vs-session-url'); // (the password goes only to this site)
         this.urls.reset_password = meta('vs-session-reset-password');
         this.sso.providers = this.sso_providers(meta('vs-session-sso'));
         this.sso.prompt = false;
@@ -165,7 +165,7 @@
         if (error.response && error.response.status == 401 && !this.visible) {
           this.sso.prompt = false;
           this.sso.win = null;
-          if (error.response.headers['vs-session-url']) this.urls.session = error.response.headers['vs-session-url'];
+          if (isLocalPath(error.response.headers['vs-session-url'])) this.urls.session = error.response.headers['vs-session-url']; // (likewise)
           if (error.response.headers['vs-session-sso']) this.sso.providers = this.sso_providers(error.response.headers['vs-session-sso']);
           if (error.response.headers['vs-session-reset-password']) this.urls.reset_password = error.response.headers['vs-session-reset-password'];
           this.visible = true;
@@ -537,8 +537,9 @@
       // the providers the server lists (JSON, or already parsed): [{ key, url, label }]
       sso_providers: function(value) {
         if (!value) return [];
-        if (Array.isArray(value)) return value.filter((p) => p && p.url);
-        try { return this.sso_providers(JSON.parse(value)); } catch (e) { return [ { url: String(value) } ]; } // (a server before several providers: one URL)
+        // (each starts at this site's own sign-in path, which redirects to the provider: nothing else is opened)
+        if (Array.isArray(value)) return value.filter((p) => p && isLocalPath(p.url));
+        try { return this.sso_providers(JSON.parse(value)); } catch (e) { return isLocalPath(String(value)) ? [ { url: String(value) } ] : []; } // (a server before several providers: one URL)
       },
       sso_connect: function(provider) {
         // the server starts the sign-in (state, nonce, PKCE) and redirects to the provider

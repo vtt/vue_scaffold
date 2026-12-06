@@ -88,6 +88,7 @@ module VueScaffold
       @nesting = JSON.parse(params['_nesting_']) rescue nil
       if @nesting.is_a?(Hash)
         @nesting_parent_id = @nesting['parent_id']
+        return halt(:bad_request) unless @nesting_parent_id.is_a?(String) || @nesting_parent_id.is_a?(Integer) # (one id: not a list, nor an object)
         @nesting_parent_model = @nesting['parent'].to_s.safe_constantize
         return halt(:bad_request) unless @nesting_parent_model.is_a?(Class) && @nesting_parent_model < ActiveRecord::Base
         @nesting_parent_record = @nesting_parent_model.find_by(id: @nesting_parent_id)

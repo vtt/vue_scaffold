@@ -22,6 +22,24 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     mail(from: sender, to: email, subject: titled(I18n.t("security.mailers.#{key}_subject", login: login, locale: locale)))
   end
 
+  # A user's email changed: queued, to the address it had (a reset now goes
+  # to the new one: the owner learns of a change they didn't make)
+  def self.email_change_notice(user, old_email)
+    ip = VueScaffold::Audit.data[:ip_address].to_s
+    email_changed(Time.now.utc.to_s, old_email, user.email, user.login, ip, I18n.locale.to_s)
+  end
+
+  def email_changed(time, old_email, new_email, login, ip, locale)
+    @locale = locale
+    @login = login
+    @time = time
+    @new_email = new_email
+    @ip = ip.presence || '-'
+    geoip = VueScaffold.ip_location(ip) if ip.present?
+    @ip += " - #{geoip}" if geoip
+    mail(from: sender, to: old_email, subject: titled(I18n.t('security.mailers.notice_email_changed_subject', login: login, locale: locale)))
+  end
+
   def login_notice(time, email, login, referer, ip, agent, locale)
     @locale = locale
     @login = login

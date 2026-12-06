@@ -287,6 +287,7 @@ ko:
       502_body: 현재 서버 점검 중입니다. 잠시 후 다시 시도하십시오.
       batch: 일괄 처리 오류
       cascade_delete_denied: 이 항목을 삭제하면 삭제 권한이 없는 %{label}도 함께 삭제됩니다
+      parent_cycle: 자기 자신이나 그 아래 항목의 아래에 둘 수 없습니다
       cascade_recover_denied: 이 항목을 되살리면 되살릴 권한이 없는 %{label}도 함께 되살아납니다
       batch_delete: 일괄 삭제 오류
       batch_update: 일괄 업데이트 오류
@@ -487,6 +488,9 @@ ko:
       notice_password_update: 새 비밀번호 설정됨
       notice_password_update_subject: 로그인 ID '%{login}'의 새 비밀번호 설정 알림
       notice_sign_in_method: "로그인 방법"
+      notice_email_changed: "이메일이 변경됨"
+      notice_email_changed_subject: "로그인 '%{login}'의 이메일이 변경되었습니다"
+      notice_new_email: "새 이메일"
       notice_sign_in_method_added: "로그인 방법이 연결됨"
       notice_sign_in_method_added_subject: "'%{login}'에 로그인 방법이 연결되었습니다"
       notice_sign_in_method_removed: "로그인 방법이 제거됨"

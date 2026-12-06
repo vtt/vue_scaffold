@@ -91,7 +91,10 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   covers who has none sets one up at their next sign-in, wherever it
   happens: the dialog, the sign-in pages, after a single sign-on (unless
   the provider reports a second factor of its own, `amr`), or while
-  setting a new password, where it can't be skipped.
+  setting a new password, where it can't be skipped. The secret offered at
+  sign-in is that session's own (someone else holding the password sees
+  another, and can't have the user enroll theirs), and turning a one-time
+  password on emails the user.
 - **Single sign-on:** any OpenID Connect provider, configured in a few
   lines. See [Single sign-on](#single-sign-on).
 - **Immutable users:** service accounts (a kiosk, a shared screen) that only
@@ -155,7 +158,10 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   signing in on the site) for `session_lockout_expiry`. Refused requests
   answer 403.
 - **Emails:** login, password reset and password change notices are sent
-  through `config.parent_mailer`.
+  through `config.parent_mailer`; so are a sign-in method connected or
+  removed (a one-time password turned on among them), and an email changed
+  (to the address it had: resets now go to the new one, by whoever changed
+  it).
 
 The settings these use (lockout, timeouts, password length, password reset)
 are on the Configurations screen: see [Settings](reference.md#settings-the-configurations-screen).
