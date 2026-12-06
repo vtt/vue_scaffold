@@ -24,7 +24,7 @@ class ListColumnOrderTest < ActiveSupport::TestCase
 
   test 'the gem models list their own columns, then notes, audits, updated_by, updated_at' do
     assert_equal %w[notes audits updated_by updated_at], VueScaffold::Group.vs_normalized_config['list']['columns'].last(4)
-    assert_equal 'updated_at', VueScaffold::Audit.vs_normalized_config['list']['columns'].first # (its own order)
+    assert_equal 'created_at', VueScaffold::Audit.vs_normalized_config['list']['columns'].first # (its own order)
   end
 
 end

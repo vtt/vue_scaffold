@@ -86,7 +86,6 @@ hi:
         event: घटना
         location: स्थान
         operator: किसने किया
-        updated_at: समय
       configuration:
         category: श्रेणी
     models:

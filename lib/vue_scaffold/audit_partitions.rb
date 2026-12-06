@@ -70,7 +70,6 @@ module VueScaffold::AuditPartitions
         data jsonb NOT NULL DEFAULT '{}',
         meta jsonb,
         created_at timestamp(6) without time zone NOT NULL,
-        updated_at timestamp(6) without time zone NOT NULL,
         CONSTRAINT #{name}_pkey PRIMARY KEY (id)
       ) PARTITION BY RANGE (id)
     SQL
@@ -80,19 +79,19 @@ module VueScaffold::AuditPartitions
 
   # What audits are looked up by: a record's history and the authorization
   # (item_type, item_id, in time order); records deleted together (parent_id);
-  # the Audits screen (updated_at; operator, ip_address, location: equals
-  # searches and sorting); time ranges (created_at); the recycle bin and
-  # deleted-record history (deleted and expunged entries only); API audits
+  # the Audits screen and time ranges (created_at; operator, ip_address,
+  # location: equals searches and sorting); the recycle bin and
+  # deleted-record history (deleted entries only); API audits
   # (api set); and contains / begins with searches on operator and ip_address
   # (trigram).
   def create_indexes!(conn, name)
     table = "#{schema}.#{name}"
     conn.execute 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
     { 'created_at' => 'created_at', 'ip_address' => 'ip_address', 'item_type_and_item_id_and_created_at' => 'item_type, item_id, created_at',
-      'location' => 'location', 'operator' => 'operator', 'parent_id' => 'parent_id', 'updated_at' => 'updated_at' }.each do |suffix, columns|
+      'location' => 'location', 'operator' => 'operator', 'parent_id' => 'parent_id' }.each do |suffix, columns|
       conn.execute "CREATE INDEX index_#{name}_on_#{suffix} ON #{table} (#{columns})"
     end
-    conn.execute "CREATE INDEX index_#{name}_deleted_on_item_type_and_created_at ON #{table} (item_type, created_at) INCLUDE (item_id, parent_id) WHERE event IN ('deleted', 'expunged')"
+    conn.execute "CREATE INDEX index_#{name}_deleted_on_item_type_and_created_at ON #{table} (item_type, created_at) INCLUDE (item_id, parent_id) WHERE event = 'deleted'"
     conn.execute "CREATE INDEX index_#{name}_on_api_and_created_at ON #{table} (api, created_at) WHERE api IS NOT NULL"
     %w[operator ip_address].each do |column|
       conn.execute "CREATE INDEX index_#{name}_on_#{column}_trgm ON #{table} USING gin (#{column} gin_trgm_ops)"

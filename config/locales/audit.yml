@@ -16,7 +16,6 @@ en:
         event: Event
         location: Location
         operator: Operator
-        updated_at: Timestamp
   audit:
     actions:
       expunge: Expunge
@@ -91,7 +90,6 @@ vi:
         event: Sự kiện
         location: Vị trí
         operator: Người thực hiện
-        updated_at: Thời gian
   audit:
     actions:
       expunge: Xóa vĩnh viễn

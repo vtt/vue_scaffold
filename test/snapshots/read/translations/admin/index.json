@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 647",
+  "status_text": "Displaying translations 1-25 of 646",
   "body": {
     "_scaffold_": {
       "config": {
@@ -763,58 +763,6 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.updated_at"
-          },
-          "value": {
-            "style": null,
-            "value": "Timestamp"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.attributes.audit.updated_at",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:12>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
             "value": "activerecord.attributes.comment.commentable"
           },
           "value": {
@@ -860,7 +808,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:13>",
+          "id": "<uuid:12>",
           "language": {
             "style": null,
             "value": "en"
@@ -912,7 +860,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:14>",
+          "id": "<uuid:13>",
           "language": {
             "style": null,
             "value": "en"
@@ -964,7 +912,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:15>",
+          "id": "<uuid:14>",
           "language": {
             "style": null,
             "value": "en"
@@ -1016,7 +964,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:16>",
+          "id": "<uuid:15>",
           "language": {
             "style": null,
             "value": "en"
@@ -1068,7 +1016,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:17>",
+          "id": "<uuid:16>",
           "language": {
             "style": null,
             "value": "en"
@@ -1120,7 +1068,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:18>",
+          "id": "<uuid:17>",
           "language": {
             "style": null,
             "value": "en"
@@ -1172,7 +1120,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:19>",
+          "id": "<uuid:18>",
           "language": {
             "style": null,
             "value": "en"
@@ -1224,7 +1172,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:20>",
+          "id": "<uuid:19>",
           "language": {
             "style": null,
             "value": "en"
@@ -1276,7 +1224,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:21>",
+          "id": "<uuid:20>",
           "language": {
             "style": null,
             "value": "en"
@@ -1328,7 +1276,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:22>",
+          "id": "<uuid:21>",
           "language": {
             "style": null,
             "value": "en"
@@ -1380,7 +1328,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:22>",
           "language": {
             "style": null,
             "value": "en"
@@ -1432,7 +1380,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:24>",
+          "id": "<uuid:23>",
           "language": {
             "style": null,
             "value": "en"
@@ -1484,7 +1432,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:24>",
           "language": {
             "style": null,
             "value": "en"
@@ -1534,13 +1482,65 @@
           "_panel_": null,
           "_deleted_": false,
           "_modified_": false
+        },
+        {
+          "id": "<uuid:25>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.menu.link_confirm"
+          },
+          "value": {
+            "style": null,
+            "value": "Link confirm"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.menu.link_confirm",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
         }
       ],
       "nesting": null,
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 647,
+        "total": 646,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

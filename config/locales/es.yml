@@ -86,7 +86,6 @@ es:
         event: Evento
         location: Ubicación
         operator: Autor
-        updated_at: Fecha y hora
       configuration:
         category: Categoría
     models:

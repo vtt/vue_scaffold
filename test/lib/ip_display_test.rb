@@ -21,6 +21,5 @@ class IpDisplayTest < ActiveSupport::TestCase
     assert_equal '192.168.1.5', show.(ip_address: '192.168.1.5')
     assert_equal '', show.(ip_address: '::1')
     assert_equal '', show.(ip_address: nil)
-    assert_equal '10.1.1.1', show.(meta: { 'ip_address' => '10.1.1.1' })
   end
 end

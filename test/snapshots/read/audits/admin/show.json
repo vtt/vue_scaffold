@@ -83,15 +83,6 @@
           "options": {
             "readonly": true
           }
-        },
-        {
-          "column": "updated_at",
-          "label": "Timestamp",
-          "value": "<time>",
-          "ui": "datetime",
-          "options": {
-            "readonly": true
-          }
         }
       ],
       "groups": [],

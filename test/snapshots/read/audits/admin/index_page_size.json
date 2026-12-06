@@ -68,7 +68,7 @@
         },
         "list": {
           "columns": [
-            "updated_at",
+            "created_at",
             "location",
             "operator",
             "event",
@@ -145,7 +145,7 @@
             },
             "ui": "string"
           },
-          "updated_at": {
+          "created_at": {
             "array": false,
             "required": true,
             "sortable": true,
@@ -168,7 +168,7 @@
           ],
           "optional_columns": [],
           "columns": [
-            "updated_at",
+            "created_at",
             "location",
             "operator",
             "event",
@@ -184,7 +184,7 @@
       "items": [
         {
           "id": "<uuid:1>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -228,7 +228,7 @@
         },
         {
           "id": "<uuid:3>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -284,9 +284,9 @@
       },
       "sorting": {
         "_order_": [
-          "updated_at"
+          "created_at"
         ],
-        "updated_at": "sort-up",
+        "created_at": "sort-up",
         "_default_": true
       }
     }

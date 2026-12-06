@@ -68,7 +68,7 @@
         },
         "list": {
           "columns": [
-            "updated_at",
+            "created_at",
             "location",
             "operator",
             "event",
@@ -145,7 +145,7 @@
             },
             "ui": "string"
           },
-          "updated_at": {
+          "created_at": {
             "array": false,
             "required": true,
             "sortable": true,
@@ -168,7 +168,7 @@
           ],
           "optional_columns": [],
           "columns": [
-            "updated_at",
+            "created_at",
             "location",
             "operator",
             "event",
@@ -184,7 +184,7 @@
       "items": [
         {
           "id": "<uuid:1>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -228,7 +228,7 @@
         },
         {
           "id": "<uuid:3>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -271,7 +271,7 @@
         },
         {
           "id": "<uuid:5>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -314,7 +314,7 @@
         },
         {
           "id": "<uuid:7>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -357,7 +357,7 @@
         },
         {
           "id": "<uuid:9>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -400,7 +400,7 @@
         },
         {
           "id": "<uuid:11>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -443,7 +443,7 @@
         },
         {
           "id": "<uuid:13>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -486,7 +486,7 @@
         },
         {
           "id": "<uuid:15>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -529,7 +529,7 @@
         },
         {
           "id": "<uuid:17>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -572,7 +572,7 @@
         },
         {
           "id": "<uuid:19>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -615,7 +615,7 @@
         },
         {
           "id": "<uuid:21>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -658,7 +658,7 @@
         },
         {
           "id": "<uuid:23>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -701,7 +701,7 @@
         },
         {
           "id": "<uuid:25>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -744,7 +744,7 @@
         },
         {
           "id": "<uuid:27>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -787,7 +787,7 @@
         },
         {
           "id": "<uuid:29>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -830,7 +830,7 @@
         },
         {
           "id": "<uuid:31>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -873,7 +873,7 @@
         },
         {
           "id": "<uuid:33>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -916,7 +916,7 @@
         },
         {
           "id": "<uuid:35>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -959,7 +959,7 @@
         },
         {
           "id": "<uuid:37>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1002,7 +1002,7 @@
         },
         {
           "id": "<uuid:39>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1045,7 +1045,7 @@
         },
         {
           "id": "<uuid:41>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1088,7 +1088,7 @@
         },
         {
           "id": "<uuid:43>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1131,7 +1131,7 @@
         },
         {
           "id": "<uuid:45>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1174,7 +1174,7 @@
         },
         {
           "id": "<uuid:47>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1217,7 +1217,7 @@
         },
         {
           "id": "<uuid:49>",
-          "updated_at": {
+          "created_at": {
             "style": null,
             "value": "<time>"
           },
@@ -1273,9 +1273,9 @@
       },
       "sorting": {
         "_order_": [
-          "updated_at"
+          "created_at"
         ],
-        "updated_at": "sort-up",
+        "created_at": "sort-up",
         "_default_": true
       }
     }

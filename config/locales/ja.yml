@@ -86,7 +86,6 @@ ja:
         event: イベント
         location: 場所
         operator: 操作者
-        updated_at: 日時
       configuration:
         category: 型
     models:

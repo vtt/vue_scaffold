@@ -63,7 +63,7 @@ module VueScaffold::Models::Permission
       # covered by their parent group when deleted, and no longer: off, as when
       # a parent group loses a grant (whoever recovers them; never covered,
       # a site admin's beyond the parent: as they were)
-      covered = VueScaffold::Audit.unscoped.where(item_type: name, item_id: ids, event: 'deleted').where("audits.meta ->> 'covered' = 'true'").pluck(:item_id)
+      covered = VueScaffold::Audit.unscoped.where(item_type: name, item_id: ids, event: 'deleted').where("audits.meta ->> 'covered' = 'true' AND (audits.meta ->> 'recycled') IS NULL").pluck(:item_id)
       VueScaffold.trusted_write { VueScaffold::Delegation.disable_lost!(covered) } if covered.any?
       group_ids = unscoped.where(id: ids).distinct.pluck(:group_id)
       VueScaffold::Group.anonymous_changed! if group_ids.include?(VueScaffold::Models::Group::ANONYMOUS_ID)

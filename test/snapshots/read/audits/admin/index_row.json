@@ -4,7 +4,7 @@
   "body": {
     "item": {
       "id": "<uuid:1>",
-      "updated_at": {
+      "created_at": {
         "style": null,
         "value": "<time>"
       },

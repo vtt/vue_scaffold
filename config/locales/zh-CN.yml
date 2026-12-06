@@ -86,7 +86,6 @@ zh-CN:
         event: 事件
         location: 位置
         operator: 操作人
-        updated_at: 时间
       configuration:
         category: 类型
     models:

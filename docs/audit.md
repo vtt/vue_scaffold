@@ -32,6 +32,21 @@ Files). Its name keeps it clear of the app's own columns.
   for good. Recovery checks unique constraints first, so it never fails
   half-way.
 
+The trail is written once and never rewritten. A deletion is a `deleted`
+entry, with the entries of the children deleted with it under it (the
+Audits screen lists the top one; its **More** opens the rest). Recovering or
+expunging it adds a `recovered` or `expunged` entry of its own, by whoever
+did it, from where and when, with the same tree of the records that came
+back (or went): a user recovered without its memberships (they stay in
+their own bin) has none under it. Each of these entries points to the
+deletion it closed: its details show the record as it was deleted, and when
+and by whom. The deletion is only marked out of the recycle bin. With the
+deletion gone (removed with its month by the audit retention, below), a
+recovered record's entry shows the record as it is now, and an expunged
+one's the record's label, kept for that. Expunging erases nothing: the
+deleted record's last values stay in the trail until the retention removes
+them. Audit entries have one time, `created_at`.
+
 Deleting a record does what its associations declare, at every level, as
 Rails would:
 

@@ -68,7 +68,8 @@ module VueScaffold::Models::Audit
             query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{ids.to_sql})"))
           end
           if deleted_history_placeable?(model)
-            deleted = model.recycle_scope(user, self.unscoped.where(item_type: model.name, event: %w[deleted expunged]), 'read')
+            # (a deletion since recovered: the record's own rules again)
+            deleted = model.recycle_scope(user, self.unscoped.where(item_type: model.name, event: 'deleted').where("(audits.meta ->> 'recycled') IS DISTINCT FROM 'recovered'"), 'read')
             query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{deleted.select(:item_id).to_sql})")) unless VueScaffold.denied_query?(deleted)
           end
           query
@@ -123,7 +124,7 @@ module VueScaffold::Models::Audit
       location ||= VueScaffold.ip_location(ip_address)
       timestamp ||= Time.now
       parent_id = self.data[:nesting].last.try(:id) if parent_id.nil? && self.data.key?(:nesting)
-      audit = VueScaffold::Audit.new(id: SecureRandom.uuid_v7, event: event.to_s, item_type: item_type, item_id: item_id, ip_address: ip_address, location: location, operator: operator, created_at: timestamp, updated_at: timestamp)
+      audit = VueScaffold::Audit.new(id: SecureRandom.uuid_v7, event: event.to_s, item_type: item_type, item_id: item_id, ip_address: ip_address, location: location, operator: operator, created_at: timestamp)
       audit.parent_id = parent_id if parent_id
       audit.api = api if api
       audit.message = message if message
@@ -263,10 +264,10 @@ module VueScaffold::Models::Audit
           restore: { icon: 'fa-history', confirm: true, preview: true, hidden: true, label: :'audit.actions.restore', order: 1, type: 'member' },
         },
         list: {
-          columns: [ :updated_at, :location, :operator, :event, :data, :children ]
+          columns: [ :created_at, :location, :operator, :event, :data, :children ]
         },
         show: {
-          columns: [ :id, :data, :event, :operator, :location, :message, :created_at, :updated_at ]
+          columns: [ :id, :data, :event, :operator, :location, :message, :created_at ]
         },
         columns: {
           location: { css_class: 'vs-center' },
@@ -283,7 +284,7 @@ module VueScaffold::Models::Audit
         },
         includes: [ :children ],
         search: { text: [ :operator, :event, :message, :item_type ]  },
-        sorting: { updated_at: :desc }
+        sorting: { created_at: :desc }
       }
     end
   end
@@ -318,13 +319,9 @@ module VueScaffold::Models::Audit
 
   # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
-    # Who acted last on the entry: for a deleted record recovered or
-    # expunged, the recycle bin keeps them in meta (operator, location,
-    # ip_address); otherwise the entry's own columns. (meta also holds other
-    # things, e.g. a restore's restored_from.)
+    # Who acted: the entry's own columns (entries are never rewritten: a
+    # recovery or an expunge is an entry of its own)
     def audit_actor(record)
-      meta = record.meta
-      return meta.values_at('operator', 'location', 'ip_address') if meta.is_a?(Hash) && (meta.keys & %w[operator location ip_address]).any?
       [ record.operator, record.location, record.ip_address ]
     end
 
@@ -368,9 +365,21 @@ module VueScaffold::Models::Audit
 
   # Custom scaffold actions (run inside VueScaffold::Handler).
   module ScaffoldActions
+    # The record an entry is about, as it was then. A recovery or an expunge
+    # points to the deletion it closed (data: audit_id, and the record's
+    # label then): that deletion's record, and when and by whom it was
+    # deleted. With the deletion gone (the audit retention), a recovered
+    # record as it is now, else the label kept.
     def action_details
       if @record
-        @record = VueScaffold::Audit.find_by(id: @record.data['audit_id']) if @record.data.key?('audit_id')
+        pointer = @record
+        if pointer.data.key?('audit_id')
+          @record = VueScaffold::Audit.find_by(id: pointer.data['audit_id'])
+          if @record.nil? && RECYCLE_EVENTS.include?(pointer.event)
+            return unauthorized unless pointer.authorized_for?(@user, 'read')
+            return details_of_closed(pointer)
+          end
+        end
         return halt(:not_found) unless @record # (an entry pointing at one gone)
         @audit = @record
         @model = @record.item_type.safe_constantize
@@ -387,7 +396,7 @@ module VueScaffold::Models::Audit
             c['label'] = "<span class='has-text-danger'>#{c['label']}</span>" if changes.key?(c['column']) || (@model.reflections.key?(c['column']) && changes.key?(@model.reflections[c['column']].foreign_key))
           end
         end
-        if ['expunged', 'recovered'].include?(@audit.event)
+        if RECYCLE_EVENTS.include?(pointer.event) && @audit.event == 'deleted'
           components << { label: I18n.t('audit.texts.deleted_at'), value: @audit.created_at, ui: :datetime } # (labels are text)
           components << { label: I18n.t('audit.texts.deleted_by'), value: VueScaffold::Audit.operator_name(*audit_actor(@audit).values_at(0, 2)), ui: :string } unless VueScaffold.visitor?(@user) # (visitors: nobody's name)
         end
@@ -395,6 +404,25 @@ module VueScaffold::Models::Audit
       else
         halt(:not_found)
       end
+    end
+
+    RECYCLE_EVENTS = %w[recovered expunged].freeze
+
+    # A recovery or an expunge whose deletion is gone: the recovered record as
+    # it is now (when the user may read it), else the record's label then
+    def details_of_closed(pointer)
+      model = pointer.item_type.safe_constantize
+      live = pointer.item if pointer.event == 'recovered' && model.try(:vs_scaffolded?)
+      if live && (!live.respond_to?(:authorized_for?) || live.authorized_for?(@user, 'read'))
+        @model = model
+        use_model_columns(@model)
+        @record = live
+        @config = @model.vs_normalized_config.deep_dup
+        return respond({ components: get_show_components }, :ok)
+      end
+      label = pointer.data['label'].to_s
+      return halt(:not_found) if label.empty?
+      respond({ components: [ { label: (model.try(:model_name)&.human || pointer.item_type).to_s, value: label, ui: :string } ] }, :ok)
     end
 
     # Puts a record back to the version an audit entry holds: an ordinary

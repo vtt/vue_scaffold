@@ -4,7 +4,7 @@ require 'test_helper'
 # deleted along with it), refuses what would break uniqueness or has lost
 # its parent, and every action is limited to what the user may see.
 class RecycleBinTest < ScaffoldTestCase
-  def deleted_audit(record) = VueScaffold::Audit.unscoped.find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted')
+  def deleted_audit(record) = VueScaffold::Audit.unscoped.where("(meta ->> 'recycled') IS NULL").find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted')
 
   def delete_record(path, record)
     assert_equal 200, scaffold(:delete, "#{path}/#{record.id}", { lock_version: record.try(:lock_version) }.compact).status
@@ -27,6 +27,73 @@ class RecycleBinTest < ScaffoldTestCase
     assert_match(/Could not recover 'Launch.*': .*already been taken/, notice(result))
     assert_equal 'deleted', audit.reload.event
     assert_equal 1, Task.where(project: data[:project], name: 'Launch').count
+  end
+
+  test "the trail as written: a recovery and an expunge are entries of their own, pointing to the deletion" do
+    sign_in(data.admin)
+    task = Task.create!(project: data[:project], name: 'Splashdown')
+    deleted = delete_record('/en/tasks', task)
+    travel 1.minute do
+      assert_equal 200, recover('/en/tasks', deleted).status
+    end
+    deleted.reload
+    assert_equal [ 'deleted', 'recovered' ], [ deleted.event, deleted.meta['recycled'] ]
+    recovered = VueScaffold::Audit.unscoped.find_by!(event: 'recovered', item_id: task.id)
+    assert_equal [ 'Task', nil, deleted.id, 'Splashdown' ], [ recovered.item_type, recovered.parent_id, *recovered.data.values_at('audit_id', 'label') ]
+    assert recovered.created_at > deleted.created_at
+    assert_empty items(scaffold(:get, '/en/tasks/recycle_list'))                  # (out of the bin)
+    history = items(scaffold(:get, '/en/audits', { _nesting_: { parent: 'Task', parent_id: task.id, association: 'audits' }.to_json })).map { |i| i.dig('event', 'value') }
+    assert_equal %w[recovered deleted created], history.first(3)       # (the record's own history, in order)
+    details = scaffold(:get, "/en/audits/#{recovered.id}/details").body['components']
+    assert_equal 'Splashdown', details.find { |c| c['column'] == 'name' }['value']
+    assert_equal deleted.created_at.to_i, details.find { |c| c['label'] == 'Deleted at' }['value'].to_time.to_i
+    # the deletion gone (the audit retention): the record as it is now
+    VueScaffold::Audit.unscoped.where(id: deleted.id).delete_all
+    task.update_columns(name: 'Splashdown 2')
+    details = scaffold(:get, "/en/audits/#{recovered.id}/details").body['components']
+    assert_equal 'Splashdown 2', details.find { |c| c['column'] == 'name' }['value']
+    # expunged, and the deletion gone: the label kept
+    deleted = delete_record('/en/tasks', task)
+    assert_equal 200, scaffold(:delete, "/en/tasks/#{deleted.id}/recycle_expunge").status
+    expunged = VueScaffold::Audit.unscoped.find_by!(event: 'expunged', item_id: task.id)
+    assert_equal 'Splashdown 2', scaffold(:get, "/en/audits/#{expunged.id}/details").body['components'].find { |c| c['column'] == 'name' }['value']
+    VueScaffold::Audit.unscoped.where(id: deleted.id).delete_all
+    assert_equal [ [ 'Task', 'Splashdown 2' ] ], scaffold(:get, "/en/audits/#{expunged.id}/details").body['components'].map { |c| c.values_at('label', 'value') }
+  end
+
+  test "a recovery's and an expunge's tree: what came back or went with the record, each pointing to its own deletion" do
+    sign_in(data.admin)
+    project, task = data[:project], data[:task]
+    deleted = delete_record('/en/projects', project)
+    child = VueScaffold::Audit.unscoped.find_by!(event: 'deleted', item_id: task.id, parent_id: deleted.id)
+    assert_equal 200, recover('/en/projects', deleted).status
+    top = VueScaffold::Audit.unscoped.find_by!(event: 'recovered', item_id: project.id, parent_id: nil)
+    under = VueScaffold::Audit.unscoped.where(parent_id: top.id).to_a
+    assert_equal VueScaffold::Audit.unscoped.where(parent_id: deleted.id).count, under.size # (its grants and comment too)
+    mine = under.find { |a| a.item_id == task.id }
+    assert_equal [ 'recovered', 'Task', child.id, 'Launch' ], [ mine.event, mine.item_type, *mine.data.values_at('audit_id', 'label') ]
+    assert_equal [ top.operator, top.created_at.to_i ], [ mine.operator, mine.created_at.to_i ]
+    assert_equal 'recovered', child.reload.meta['recycled']
+    listed = items(scaffold(:get, '/en/audits')).find { |i| i['id'] == top.id }
+    assert listed.dig('children', 'link')                                       # (More: the tree)
+    assert_nil items(scaffold(:get, '/en/audits')).find { |i| i['id'] == under[0].id } # (not top-level)
+    deleted = delete_record('/en/projects', project.reload)
+    assert_equal 200, scaffold(:delete, "/en/projects/#{deleted.id}/recycle_expunge").status
+    top = VueScaffold::Audit.unscoped.find_by!(event: 'expunged', item_id: project.id, parent_id: nil)
+    assert_includes VueScaffold::Audit.unscoped.where(parent_id: top.id).map { |a| [ a.item_type, a.item_id ] }, [ 'Task', task.id ]
+  end
+
+  test "a user recovered without its memberships: the recovery's tree leaves them out, still in their bin" do
+    sign_in(data.admin)
+    agent = VueScaffold::User.create!(login: 'agent', name: 'Agent', email: 'agent@example.org', enabled: true, password: GemData::PASSWORD)
+    membership = VueScaffold::Membership.create!(user: agent, group: data[:group], enabled: true)
+    deleted = delete_record('/en/users', agent)
+    assert_equal 200, recover('/en/users', deleted).status
+    top = VueScaffold::Audit.unscoped.find_by!(event: 'recovered', item_id: agent.id, parent_id: nil)
+    assert_not_includes VueScaffold::Audit.unscoped.where(parent_id: top.id).pluck(:item_type), 'VueScaffold::Membership'
+    left = VueScaffold::Audit.unscoped.find_by!(event: 'deleted', item_id: membership.id)
+    assert_equal [ nil, nil ], [ left.parent_id, left.meta.to_h['recycled'] ]
+    assert_includes items(scaffold(:get, '/en/memberships/recycle_list')).map { |i| i['id'] }, left.id
   end
 
   test 'a group tree is recovered whole or not at all' do
@@ -88,8 +155,8 @@ class RecycleBinTest < ScaffoldTestCase
     result = recover('/en/tasks', taken, other_audit)
     assert Task.exists?(other.id)
     assert_match(/Could not recover 'Launch/, notice(result))
-    assert_equal 'recovered', other_audit.reload.event
-    assert_equal 'deleted', taken.reload.event
+    assert_equal [ 'deleted', 'recovered' ], [ other_audit.reload.event, other_audit.meta['recycled'] ]
+    assert_equal [ 'deleted', nil ], [ taken.reload.event, taken.meta.to_h['recycled'] ]
     assert_equal 'deleted', elsewhere.reload.event # untouched: another model
   end
 

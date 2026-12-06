@@ -21,7 +21,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   test 'audits get UUIDv7 ids, and land in the partition of their month' do
     generated = VueScaffold::Audit.generate(event: 'updated', item_type: 'VueScaffold::User', item_id: SecureRandom.uuid)
     created = VueScaffold::Audit.create!(event: 'updated', item_type: 'VueScaffold::User', item_id: SecureRandom.uuid, data: {})
-    raw = VueScaffold::Audit.connection.select_value("INSERT INTO admin.audits (event, data, created_at, updated_at) VALUES ('updated', '{}', now(), now()) RETURNING id")
+    raw = VueScaffold::Audit.connection.select_value("INSERT INTO admin.audits (event, data, created_at) VALUES ('updated', '{}', now()) RETURNING id")
     [ generated.id, created.id, raw ].each do |id|
       assert_equal '7', version(id), id
       assert_equal this_month, partition_of(id)

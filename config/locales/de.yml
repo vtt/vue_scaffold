@@ -86,7 +86,6 @@ de:
         event: Ereignis
         location: Ort
         operator: Ausgeführt von
-        updated_at: Zeitpunkt
       configuration:
         category: Kategorie
     models:

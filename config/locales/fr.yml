@@ -86,7 +86,6 @@ fr:
         event: Événement
         location: Emplacement
         operator: Auteur
-        updated_at: Horodatage
       configuration:
         category: Catégorie
     models:

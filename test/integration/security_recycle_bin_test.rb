@@ -14,7 +14,8 @@ class SecurityRecycleBinTest < ScaffoldTestCase
 
   def child(name, parent = @team) = VueScaffold::Group.create!(name: name, parent: parent, enabled: true)
   def grant(group, name = 'read') = VueScaffold::Permission.create!(group: group, name: name, item: data[:project], permissible_self: true, permissible_descendants: true, enabled: true)
-  def deleted_audit(record) = VueScaffold::Audit.unscoped.find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted', parent_id: nil)
+  def deleted_audit(record) = VueScaffold::Audit.unscoped.where("(meta ->> 'recycled') IS NULL").find_by!(item_type: record.class.name, item_id: record.id, event: 'deleted', parent_id: nil) # (in the bin)
+  def closed_by(audit, event) = VueScaffold::Audit.unscoped.find_by(event: event, item_type: audit.item_type, item_id: audit.item_id, parent_id: nil)
   def listed(path) = items(scaffold(:get, "#{path}/recycle_list")).to_a.map { |row| row['id'] }
   def recover(path, audit) = scaffold(:post, "#{path}/#{audit.id}/recycle_recover")
   def delete(path, record) = scaffold(:delete, "#{path}/#{record.id}", { lock_version: record.reload.lock_version })
@@ -62,7 +63,8 @@ class SecurityRecycleBinTest < ScaffoldTestCase
     assert_equal 200, delete('/en/groups', support).status
     audit = deleted_audit(support)
     assert_equal 200, scaffold(:delete, "/en/groups/#{audit.id}/recycle_expunge").status
-    assert_equal 'expunged', audit.reload.event
+    assert_equal [ 'deleted', 'expunged' ], [ audit.reload.event, audit.meta['recycled'] ] # (the deletion as written, out of the bin)
+    assert_equal audit.id, closed_by(audit, 'expunged').data['audit_id']
   end
 
   test 'group admins recover the permissions they deleted, no more than the parent group holds' do
@@ -129,6 +131,7 @@ class SecurityRecycleBinTest < ScaffoldTestCase
     assert_equal 200, delete('/en/users', agent).status
     audit = deleted_audit(agent)
     assert_equal 200, scaffold(:delete, "/en/users/#{audit.id}/recycle_expunge").status
-    assert_equal 'expunged', audit.reload.event
+    assert_equal 'expunged', audit.reload.meta['recycled']
+    assert_equal [ audit.id, 'Agent' ], closed_by(audit, 'expunged').data.values_at('audit_id', 'label')
   end
 end

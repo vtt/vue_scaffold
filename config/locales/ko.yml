@@ -86,7 +86,6 @@ ko:
         event: 이벤트
         location: 위치
         operator: 작업자
-        updated_at: 일시
       configuration:
         category: 유형
     models:
