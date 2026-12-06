@@ -71,6 +71,12 @@ module VueScaffold::SSO
   # single sign-on"
   def label(key) = name(key) || I18n.t('security.texts.sso_connect')
 
+  # A provider's icon (an image URL), or nil
+  def icon(key)
+    provider = providers[key.to_s]
+    (provider.respond_to?(:icon) ? provider.icon : nil).presence&.to_s
+  end
+
   # A provider's own label (a Symbol: translated), or nil
   def name(key)
     provider = providers[key.to_s]
@@ -258,12 +264,14 @@ module VueScaffold::SSO
     # authorization parameters (e.g. { hd: 'example.org' } for Google).
     # label: the login screens' link text (a Symbol: translated). signup,
     # accept_unverified_email, link_email, email_claim: this provider's own
-    # (nil: config.sso_<name>).
-    attr_reader :label, :signup, :accept_unverified_email, :link_email, :email_claim
+    # (nil: config.sso_<name>). icon: an image URL shown beside the label
+    # (e.g. '/images/sso/google.svg').
+    attr_reader :label, :icon, :signup, :accept_unverified_email, :link_email, :email_claim
 
     def initialize(issuer:, client_id:, client_secret: nil, scope: 'openid email profile', redirect_uri: nil,
-                   token_auth: nil, params: {}, leeway: 60, label: nil, signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil)
+                   token_auth: nil, params: {}, leeway: 60, label: nil, icon: nil, signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil)
       @label = label
+      @icon = icon
       @signup = signup
       @accept_unverified_email = accept_unverified_email
       @link_email = link_email

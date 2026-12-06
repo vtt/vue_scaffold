@@ -524,6 +524,16 @@ class SsoTest < ScaffoldTestCase
     assert_response :not_found
   end
 
+  test "a provider's icon shows on its button in both login screens; one without has none" do
+    second_provider!(icon: '/images/sso/other.svg')
+    get '/en/projects'
+    providers = JSON.parse(css_select('meta[name=vs-session-sso]').first['content'])
+    assert_equal [ nil, '/images/sso/other.svg' ], providers.map { |p| p['icon'] }
+    get '/en/login'
+    assert_select 'a[href=?] img[src=?]', '/en/login/sso?provider=other', '/images/sso/other.svg'
+    assert_select 'a[href=?] img', '/en/login/sso?provider=corp', count: 0
+  end
+
   test "a provider's own settings take over config's: sign-up for one, not the other" do
     VueScaffold.config.sso_signup = false
     VueScaffold.config.sso_link_email = nil

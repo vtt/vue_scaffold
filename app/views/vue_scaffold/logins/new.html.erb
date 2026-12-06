@@ -11,13 +11,13 @@
   </div>
   <button type="submit"><%= t('security.pages.submit') %></button>
 <% end %>
+<% if vs_reset_enabled? %>
+  <div class="vs-links"><a href="<%= vue_scaffold_login_reset_path(locale: I18n.locale) %>"><%= t('security.pages.forgot_password') %></a></div>
+<% end %>
 <% if vs_sso_enabled? %>
   <div class="vs-or"><%= t('security.pages.or') %></div>
   <% VueScaffold::SSO.providers.each_key do |key| %>
-  <a class="vs-button vs-secondary" href="<%= vue_scaffold_login_sso_path(locale: I18n.locale, **(key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key })) %>"><%= VueScaffold::SSO.label(key) %></a>
+  <a class="vs-button vs-secondary" href="<%= vue_scaffold_login_sso_path(locale: I18n.locale, **(key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key })) %>"><% if (icon = VueScaffold::SSO.icon(key)) %><img src="<%= icon %>" alt=""><% end %><span><%= VueScaffold::SSO.label(key) %></span></a>
   <% end %>
-<% end %>
-<% if vs_reset_enabled? %>
-  <div class="vs-links"><a href="<%= vue_scaffold_login_reset_path(locale: I18n.locale) %>"><%= t('security.pages.forgot_password') %></a></div>
 <% end %>
 <% end %>

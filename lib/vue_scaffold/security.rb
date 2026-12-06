@@ -18,7 +18,7 @@ module VueScaffold::Security
     urls = Rails.application.routes.url_helpers
     VueScaffold::SSO.providers.keys.map do |key|
       query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
-      { 'key' => key, 'url' => urls.sso_sessions_path(locale: I18n.locale, **query), 'label' => VueScaffold::SSO.label(key) }
+      { 'key' => key, 'url' => urls.sso_sessions_path(locale: I18n.locale, **query), 'label' => VueScaffold::SSO.label(key), 'icon' => VueScaffold::SSO.icon(key) }.compact
     end
   end
 

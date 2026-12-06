@@ -406,10 +406,14 @@ VueScaffold::SSO::OpenIDConnect.new(
   params: { hd: 'example.org' },   # extra authorization parameters (Google: your Workspace domain)
   leeway: 60,                      # seconds of clock difference tolerated
   label: :'sso.microsoft',         # the login screens' link text (a Symbol: translated)
+  icon: '/images/sso/microsoft.svg', # an image beside the label on the login screens (any URL; none by default)
   signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil # this provider's own (nil: config.sso_*)
 )
 ```
 
+- **`icon`**: the provider's logo on its sign-in button, as an image URL (an
+  SVG in the app's `public/` works on both the client's dialog and the sign-in
+  pages). The gem ships no logos: use each provider's own, by its brand rules.
 - **`scope`**: what the provider is asked for. `email` is usually needed for
   the `email` claim. Use only scopes the provider lists (`scopes_supported` in
   its discovery document); a provider that sends all its claims for `openid`

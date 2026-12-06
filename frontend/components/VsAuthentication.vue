@@ -3,10 +3,10 @@
     <div class="modal-background"></div>
     <div class="modal-card vs-authentication">
       <header class="modal-card-head">
-        <p v-if="timeout.visible" class="modal-card-title" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_title', 'Session expiring soon'))"></p>
-        <p v-else-if="reset_password > 0 || update_password" class="is-size-5">{{ reset_password > 0 ? $i18n.translate('security', 'texts.reset_password', 'Reset your password') : $i18n.translate('security', 'texts.update_password', 'Set a new password') }}</p>
-        <img v-else src="../images/security-icon.png">
-        <button v-if="!update_password" @click="close" class="delete"></button>
+        <button v-if="!update_password" @click="close" class="delete" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')"></button>
+        <div class="vs-auth-badge" :class="{ 'is-warning': timeout.visible }" aria-hidden="true"><i class="fas" :class="timeout.visible ? 'fa-hourglass-half' : (reset_password > 0 || update_password ? 'fa-key' : 'fa-lock')"></i></div>
+        <p class="vs-auth-title" v-html="safe_html(title)"></p>
+        <p v-if="!timeout.visible && site_title" class="vs-auth-site">{{ site_title }}</p>
       </header>
       <div class="modal-card-body">
         <div v-if="timeout.visible" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval))"></div>
@@ -46,14 +46,20 @@
           <vs-input v-else-if="enabled_otp" v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: enabled_otp ? 1 : 0, placeholder: enabled_otp ? $i18n.translate('security', 'texts.required', 'Required') : $i18n.translate('security', 'texts.optional', 'Optional'), icon: 'fa-user-lock', vertical: true }" key="otp" ref="otp">
           </vs-input>
         </template>
+        <template v-if="!timeout.visible">
+          <p v-if="message" class="vs-auth-message" :class="{ 'is-help': message == reset_help }" v-html="safe_html(message)" role="alert"></p>
+          <button @click="check_inputs" type="button" class="button is-link is-fullwidth vs-auth-submit">{{ submit_label }}</button>
+          <div v-if="reset_password > 0" class="vs-auth-links"><a @click="close">{{ $i18n.translate('security', 'pages.back_to_login', 'Back to sign in') }}</a></div>
+          <div v-else-if="reset_enabled && !update_password && !sso_code" class="vs-auth-links"><a @click="message = ''; reset_password = 1">{{ $i18n.translate('security', 'pages.forgot_password', 'Forgot your password?') }}</a></div>
+          <!-- single sign-on: one button per provider -->
+          <div v-if="reset_password == 0 && !update_password && !sso_code && sso.providers.length" class="vs-sso-providers">
+            <div class="vs-sso-or"><span>{{ $i18n.translate('security', 'pages.or', 'or') }}</span></div>
+            <button v-for="provider in sso.providers" :key="provider.key || provider.url" @click="sso_connect(provider)" type="button" class="button is-fullwidth vs-sso-provider"><img v-if="provider.icon" :src="provider.icon" alt=""><span>{{ provider.label || $i18n.translate('security', 'texts.sso_connect', 'Connect with single sign-on') }}</span></button>
+          </div>
+        </template>
       </div>
-      <footer class="modal-card-foot">
-        <button v-if="timeout.visible" @click="extend_session" class="button is-link">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
-        <span class="has-text-danger has-text-centered" :class="message == $i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)') ? 'help' : ''" v-html="safe_html(message)"></span>
-        <a v-if="reset_enabled && (message == $i18n.translate('security', 'texts.login_failed', 'Invalid login or password') || message == $i18n.translate('security', 'texts.login_failed_otp', 'Invalid one time password'))" @click="message = null; reset_password = 1" class="is-size-7">({{ $i18n.translate('security', 'texts.reset_password', 'Reset your password') }})</a>
-        <span v-else-if="reset_password == 0 && !timeout.visible && sso.providers.length" class="vs-sso-providers">
-          <span v-for="provider in sso.providers" :key="provider.key || provider.url" style="display:block"><i class="fas fa-sign-in-alt" style="color:var(--vs-theme-accent);margin-top:0.5em"></i> <a @click="sso_connect(provider)">{{ provider.label || $i18n.translate('security', 'texts.sso_connect', 'Connect with single sign-on') }}</a></span>
-        </span>
+      <footer v-if="timeout.visible" class="modal-card-foot">
+        <button @click="extend_session" class="button is-link is-fullwidth">{{ $i18n.translate('security', 'texts.session_extend', 'Extend session') }}</button>
       </footer>
     </div>
   </div>
@@ -173,6 +179,29 @@
       // resetting a forgotten password (the session_reset_password_enabled setting)
       reset_enabled: function() {
         return this.$util.shared.settings.session_reset_password_enabled !== false;
+      },
+      site_title: function() {
+        return this.$util.shared.settings.site_title || '';
+      },
+      reset_help: function() {
+        return this.$i18n.translate('security', 'texts.reset_password_help', 'Reset password token has been sent to the given email address. (don\'t forget to check the SPAM folder)');
+      },
+      title: function() {
+        const t = (key, fallback) => this.$i18n.translate('security', key, fallback);
+        if (this.timeout.visible) return t('texts.session_expiring_title', 'Session expiring soon');
+        if (this.reset_password > 0) return t('texts.reset_password', 'Reset your password');
+        if (this.update_password) return t('texts.update_password', 'Set a new password');
+        if (this.sso_code) return t('labels.one_time_password', 'One time password');
+        return t('actions.login', 'Sign in');
+      },
+      // the main button: what Enter does in this step
+      submit_label: function() {
+        const t = (key, fallback) => this.$i18n.translate('security', key, fallback);
+        if (this.update_password) return t('pages.save_password', 'Save and sign in');
+        if (this.reset_password == 1) return t('pages.send_reset', 'Email me a token');
+        if (this.reset_password > 1) return t('pages.continue', 'Continue');
+        if (this.sso_code) return t('pages.verify', 'Verify');
+        return t('pages.submit', 'Sign in');
       }
     },
     data: function () {
@@ -473,30 +502,130 @@
   }
 </script>
 <style>
-.vs-authentication {
-  max-width: 22em;
+.modal-card.vs-authentication {
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 20px 50px -12px rgba(0, 0, 0, .45);
+}
+.vs-authentication > .modal-card-head {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2em 2em 0.25em;
+  border: 0;
+  background: var(--bulma-modal-card-body-background-color, var(--bulma-scheme-main, #fff));
+}
+.vs-authentication > .modal-card-head > .delete {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.vs-auth-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3em;
+  height: 3em;
+  margin-bottom: 0.875em;
+  border-radius: 0.875em;
+  color: #fff;
+  font-size: 1rem;
+  background: linear-gradient(135deg, var(--vs-theme, #2183B8), var(--vs-theme-dark, #1B6C97));
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--vs-theme, #2183B8) 60%, transparent);
+}
+.vs-auth-badge.is-warning {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  box-shadow: 0 6px 16px -4px rgba(217, 119, 6, .5);
+}
+.vs-auth-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: var(--bulma-text-strong, #363636);
+}
+.vs-auth-site {
+  margin: 0.2em 0 0;
+  font-size: 0.875rem;
+  color: var(--bulma-text-weak, #7a7a7a);
+}
+.vs-authentication > .modal-card-body {
+  padding: 1.25em 2em 2em;
+}
+.vs-authentication > .modal-card-body:last-child {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+.vs-authentication .input {
+  border-radius: 10px;
+}
+.vs-auth-message {
+  margin: 0.25em 0 1em;
+  padding: 0.6em 0.8em;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  color: var(--bulma-danger, #cc0f35);
+  background: color-mix(in srgb, var(--bulma-danger, #cc0f35) 8%, transparent);
+}
+.vs-auth-message.is-help {
+  color: var(--bulma-success, #257942);
+  background: color-mix(in srgb, var(--bulma-success, #257942) 8%, transparent);
+}
+.vs-authentication .vs-auth-submit {
+  height: 2.75em;
+  margin-top: 0.5em;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.vs-auth-links {
+  margin-top: 1em;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.vs-auth-links a {
+  font-weight: 500;
 }
 .vs-authentication a:hover {
   color: var(--vs-theme-accent);
   text-decoration: underline;
 }
-.vs-authentication > header,
-.vs-authentication > footer {
-  justify-content: center;
-  min-height: 4.5em;
-  padding: 0 20px;
-}
-.vs-authentication > footer,
-.vs-authentication > footer > div {
+.vs-sso-or {
   display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 0.75em;
+  margin: 1.25em 0;
+  color: var(--bulma-text-weak, #7a7a7a);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.vs-authentication > header > img {
-  width: 3em;
+.vs-sso-or::before,
+.vs-sso-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--bulma-border, #dbdbdb);
 }
-.vs-authentication > header > button {
-  position: absolute;
-  right: 20px;
+.vs-authentication .vs-sso-provider {
+  height: 2.75em;
+  gap: 0.6em;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.vs-authentication .vs-sso-provider + .vs-sso-provider {
+  margin-top: 0.625em;
+}
+.vs-sso-provider img {
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+}
+.vs-authentication > .modal-card-foot {
+  padding: 0 2em 2em;
+  border: 0;
+  background: var(--bulma-modal-card-body-background-color, var(--bulma-scheme-main, #fff));
 }
 </style>
