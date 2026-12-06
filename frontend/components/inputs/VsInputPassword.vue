@@ -3,7 +3,7 @@
   <div v-else-if="options.vertical" class="field vs-input-password-vertical">
     <label class="label" :for="field_id" :id="field_id + '-label'">{{ label }}</label>
     <div :class="options.icon ? 'has-icons-left' : ''" class="control">
-      <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="value || ''" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="password" autocorrect="off" autocapitalize="off" :autocomplete="autocomplete" spellcheck="false">
       <span v-if="options.icon" class="icon is-small is-left">
         <i :class="options.icon" class="fas"></i>
       </span>
@@ -17,7 +17,7 @@
       <div class="field">
         <div class="control">
           <div :class="options.icon ? 'has-icons-left' : ''" class="control">
-            <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="hidden" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="url" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <input @blur="blur" @keyup.enter="$emit('enter', $event)" @input="input" :disabled="options.disabled" :value="value || ''" :placeholder="options.placeholder" :class="validated && !options.error ? 'is-success' : 'is-danger'" class="input" :id="field_id" :aria-invalid="aria_invalid" :aria-required="aria_required" :aria-describedby="field_id + '-help'" ref="input" type="password" autocorrect="off" autocapitalize="off" :autocomplete="autocomplete" spellcheck="false">
             <span v-if="options.icon" class="icon is-small is-left">
               <i :class="options.icon" class="fas"></i>
             </span>
@@ -34,17 +34,16 @@
     mixins: [ fieldA11y ],
     emits: ['batching', 'blur', 'enter', 'input', 'validation'],
     props: [ 'container', 'column', 'label', 'options', 'value' ],
-    data: function () {
-      return {
-        hidden: '',
-        password: '',
-        timer: null
-      }
-    },
     mounted: function() {
       if (this.options.autofocus) this.$refs.input.focus();
     },
     computed: {
+      // what a password manager may fill in: the user's current password, or
+      // a new one it may also suggest (options.autocomplete to say otherwise)
+      autocomplete: function() {
+        if (this.options.autocomplete) return this.options.autocomplete;
+        return [ 'password', 'password_confirmation' ].includes(this.column) || this.options.match ? 'new-password' : 'current-password';
+      },
       validated: function() {
         var validations = [];
         if (this.options.input) validations.push(false);
@@ -72,33 +71,7 @@
         this.$refs.input.focus();
       },
       input: function(e) {
-        var deleting = false;
-        var pos = e.target.selectionStart;
-        var chars = e.target.value.split('');
-        var pw = this.password.split('');
-        if (chars.length < pw.length) {
-          deleting = true;
-          pw.splice(pos, pw.length - chars.length);
-        }
-        var k = 0;
-        for (var i = 0; i < chars.length; i++) {
-          if (k >= pw.length) break;
-          if (chars[i] == '\u2022') {
-            chars[i] = pw[k];
-            k++;
-          }
-        }
-        var tmp = '\u2022'.repeat(chars.length).split('');
-        if (!deleting) tmp[pos-1] = chars[pos-1];
-        this.password = chars.join('');
-        this.hidden = tmp.join('');
-        this.$nextTick(() => { e.target.selectionStart = e.target.selectionEnd = pos });
-        this.$emit('input', this.password);
-        clearTimeout(this.timer);
-        this.timer = setTimeout(() => {
-          this.hidden = '\u2022'.repeat(this.password.length);
-          this.$nextTick(() => { e.target.selectionStart = e.target.selectionEnd = pos });
-        }, 500);
+        this.$emit('input', e.target.value);
       },
     }
   }

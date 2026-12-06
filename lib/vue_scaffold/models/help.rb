@@ -125,7 +125,7 @@ module VueScaffold::Models::Help
         help = VueScaffold::Help.find_by(id: params['id'])
         return halt(:not_found) unless help
         return halt(refusal_status) unless ([ help ] + VueScaffold::Help.unscoped.where(id: help.ancestor_ids).to_a).all? { |h| h.accessible?(@user) }
-        respond({ title: help.titles.reverse.join(' &#187; '), content: help.content.to_s, id: help.id, pids: { help.id => true }.merge(help.ancestor_ids.map {|x| [x, false]}.to_h) }, :ok)
+        respond({ title: help.titles.reverse.join(' » '), content: help.content.to_s, id: help.id, pids: { help.id => true }.merge(help.ancestor_ids.map {|x| [x, false]}.to_h) }, :ok)
       end
     end
   end

@@ -384,7 +384,7 @@ module VueScaffold::Models::Audit
         components = get_show_components
         if changes
           components.each do |c|
-            c['label'] = "<span style='color:red'>#{c['label']}</span>" if changes.key?(c['column']) || (@model.reflections.key?(c['column']) && changes.key?(@model.reflections[c['column']].foreign_key))
+            c['label'] = "<span class='has-text-danger'>#{c['label']}</span>" if changes.key?(c['column']) || (@model.reflections.key?(c['column']) && changes.key?(@model.reflections[c['column']].foreign_key))
           end
         end
         if ['expunged', 'recovered'].include?(@audit.event)

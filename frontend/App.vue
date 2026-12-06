@@ -35,6 +35,7 @@
   import VsScaffold from './components/VsScaffold.vue'
   import VsStatus from './components/VsStatus.vue'
   import { localizedPath } from './locales'
+  import { sameSite } from './sanitize'
   export default {
     components: {
       'vs-authentication': VsAuthentication,
@@ -204,7 +205,11 @@
           return this.$http({ url: data.url }).then(open, open);
         }
         if (!data.url || data.url == '') return;
-        if (!/^(\/(?!\/)|https?:\/\/)/i.test(String(data.url).trim())) return; // a path of this site or a web address, never a script
+        const url = String(data.url).trim();
+        if (!/^(\/(?![\/\\])|https?:\/\/)/i.test(url) || /[\s\\]/.test(url)) return; // a path of this site or a web address, never a script
+        // only this site's own pages open inside (their answers are trusted:
+        // they may run code); another site's always in a tab of its own
+        if (data.display == 0 && !sameSite(url)) return window.open(url, '_blank', 'noopener,noreferrer');
         if (data.display == 0) {
           this.$http.indicator = e;
           this.$http({ url: data.url, method: data.method || 'GET' }).then((response) => {
@@ -215,7 +220,7 @@
               this.view = 'scaffold';
             }
           }).catch((error) => {});
-        } else if (data.display == 2) window.open(data.url, '_blank');
+        } else if (data.display == 2) window.open(url, '_blank', 'noopener,noreferrer');
       }
     }
   }

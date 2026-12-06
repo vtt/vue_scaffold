@@ -88,11 +88,11 @@ module VueScaffold
       @nesting = JSON.parse(params['_nesting_']) rescue nil
       if @nesting.is_a?(Hash)
         @nesting_parent_id = @nesting['parent_id']
-        @nesting_parent_model = @nesting['parent'].safe_constantize
-        return halt(:bad_request) unless @nesting_parent_model
+        @nesting_parent_model = @nesting['parent'].to_s.safe_constantize
+        return halt(:bad_request) unless @nesting_parent_model.is_a?(Class) && @nesting_parent_model < ActiveRecord::Base
         @nesting_parent_record = @nesting_parent_model.find_by(id: @nesting_parent_id)
         return halt(:bad_request) unless @nesting_parent_record
-        @nesting_parent_association = @nesting_parent_model.reflections[@nesting['association']]
+        @nesting_parent_association = @nesting_parent_model.reflections[@nesting['association'].to_s]
         return halt(:bad_request) unless @nesting_parent_association
         # a list of this screen's model, under a parent the user may read
         # (else any association of any record could be listed or exported here)
@@ -177,6 +177,12 @@ module VueScaffold
         if @nesting_parent_association
           children = @nesting_parent_record.send(@nesting_parent_association.name).unscope(:order, :select, :includes, :preload, :eager_load)
           @query = @query.where(@model.primary_key => children.select(@model.arel_table[@model.primary_key]))
+          # through rows in between (a group's users, through its memberships):
+          # only those the user may read lead to a child, or the list would
+          # tell of rows they may not see (a disabled membership)
+          if (through = readable_through_ids)
+            @query = @query.where(@model.primary_key => through)
+          end
         end
         # includes associations from config
         @query = @query.includes(@config['includes']) if @config.key?('includes')
@@ -632,9 +638,7 @@ module VueScaffold
       end
       if @list_config.key?('recycle') && @model.respond_to?(:recycle_list_authorized_for?)
         if @model.recycle_list_authorized_for?(@user)
-          audit_query = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: @model.name, parent_id: nil)
-          audit_query = audit_query.where("data->'attributes'->>'#{@nesting_parent_association.foreign_key}' = ?", @nesting_parent_id) if @nesting_parent_association
-          @list_config['recycle']['empty'] = (audit_query.count == 0)
+          @list_config['recycle']['empty'] = !recycled_audits('recycle').exists? # (the user's own bin: what it would list)
         else
           @list_config.delete('recycle')
         end
@@ -683,10 +687,7 @@ module VueScaffold
         map = {}
         @model.reflect_on_all_associations(:has_many).each do |assoc|
           next if !@list_config['list']['columns'].include?(assoc.name.to_s)
-          counted = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name)
-          conditions = count_conditions(assoc.name)
-          counted = counted.merge(assoc.klass.unscoped.where(conditions)) if conditions
-          counted = counted.merge(assoc.klass.authorized_query(@user)) # (last: a condition on the rule's column can't replace it)
+          counted = counted_children(@model.unscoped.where(id: @query_ids || record.id), assoc, assoc.name, rule: true)
           map[assoc.name.to_s] = counted.group(:id).count(:id)
         end
         map
@@ -1226,6 +1227,37 @@ module VueScaffold
       conditions.is_a?(Hash) && conditions.any? ? conditions : nil
     end
 
+    # For nesting through a has_many :through whose source belongs to the
+    # child (Group#users through memberships.user_id): the child ids of the
+    # through rows the user may read; nil otherwise (or for site admins)
+    def readable_through_ids
+      reflection = @nesting_parent_association
+      return nil unless reflection.through_reflection? && !@user.try(:admin?)
+      source = reflection.source_reflection
+      return nil unless source.belongs_to? && !reflection.through_reflection.through_reflection?
+      klass = reflection.through_reflection.klass
+      rows = @nesting_parent_record.send(reflection.through_reflection.name).unscope(:order, :select, :includes, :preload, :eager_load)
+      readable = klass.respond_to?(:authorized_query) ? klass.authorized_query(@user, 'read').unscope(:order) : klass.none
+      rows.where(klass.primary_key => readable.select(klass.arel_table[klass.primary_key])).select(klass.arel_table[source.foreign_key])
+    end
+
+    # The rows of `parents` joined to their children through assoc, only the
+    # children that count (count_conditions) and the user may read (rule):
+    # each an id subquery on the child model, on the joined table as Rails
+    # names it (a self-join's alias, children_helps: a merged rule would land
+    # on the parent's table instead)
+    def counted_children(parents, assoc, col, rule: true)
+      relation = parents.joins(assoc.name)
+      klass = assoc.klass
+      connection = klass.connection
+      column = "#{connection.quote_table_name(relation.arel.join_sources.last.left.name)}.#{connection.quote_column_name(klass.primary_key)}"
+      within = ->(scope) { relation.where(Arel.sql("#{column} IN (#{scope.unscope(:order).select(klass.arel_table[klass.primary_key]).to_sql})")) }
+      conditions = count_conditions(col)
+      relation = within.call(klass.unscoped.where(conditions)) if conditions
+      relation = within.call(klass.authorized_query(@user, 'read')) if rule
+      relation
+    end
+
     # Sorting by a to-many column: the count of the children the user may
     # read (the number the list shows), joined in per page row; nil when the
     # user may read none of the model's (models without rules: admins only)
@@ -1233,13 +1265,8 @@ module VueScaffold
       assoc = @model.reflections[col]
       return nil unless assoc
       klass = assoc.klass
-      children = @model.unscoped.joins(assoc.name)
-      conditions = count_conditions(col)
-      children = children.merge(klass.unscoped.where(conditions)) if conditions
-      unless @user.try(:admin?) # (the rule last: a condition on its column can't replace it)
-        return nil unless klass.respond_to?(:authorized_query)
-        children = children.merge(klass.authorized_query(@user, 'read').unscope(:order))
-      end
+      return nil unless @user.try(:admin?) || klass.respond_to?(:authorized_query)
+      children = counted_children(@model.unscoped, assoc, col, rule: !@user.try(:admin?))
       key = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(@model.primary_key)}"
       name = @model.connection.quote_table_name("vs_count_#{col}")
       counts = children.unscope(:order, :select).group(Arel.sql(key)).select(Arel.sql("#{key} AS vs_id, COUNT(*) AS vs_count"))

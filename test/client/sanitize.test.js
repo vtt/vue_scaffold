@@ -3,7 +3,7 @@
 // a translation or a host column hook can't run script in another browser).
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { sanitizeHtml } from '../../frontend/sanitize'
+import { sanitizeHtml, isLocalPath, sameSite } from '../../frontend/sanitize'
 import VsOutputString from '../../frontend/components/outputs/VsOutputString.vue'
 import { createGlobals } from '../../frontend/globals'
 
@@ -17,6 +17,21 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<a href="javascript:alert(1)">x</a>')).toBe('<a>x</a>')
     expect(sanitizeHtml(null)).toBe('')
     expect(sanitizeHtml(42)).toBe('42')
+  })
+
+  it('no style sheets, forms or inputs, named targets, or styles that move things over the page', () => {
+    expect(sanitizeHtml('<style>body{display:none}</style>hi')).toBe('hi')
+    expect(sanitizeHtml('<form action="https://evil.example"><input name="password"><button>Go</button></form>')).toBe('Go')
+    expect(sanitizeHtml('<a href="/x" target="login">x</a>')).toBe('<a href="/x">x</a>')
+    expect(sanitizeHtml('<span style="color: red; position: fixed; top: 0">x</span>')).toBe('<span style="color: red">x</span>')
+    expect(sanitizeHtml('<div style="position:absolute;width:100vw">x</div>')).toBe('<div>x</div>')
+  })
+
+  it("tells this site's paths from another site's", () => {
+    expect(isLocalPath('/en/projects')).toBe(true)
+    for (const bad of [ '//evil.example', '/\\evil.example', '/\tevil', 'https://evil.example', 'javascript:x', '', null ]) expect(isLocalPath(bad)).toBe(false)
+    expect(sameSite(window.location.origin + '/en/x')).toBe(true)
+    expect(sameSite('https://evil.example/en/x')).toBe(false)
   })
 
   it('keeps YouTube videos only', () => {

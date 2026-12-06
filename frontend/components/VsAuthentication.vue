@@ -12,9 +12,9 @@
       <div class="modal-card-body">
         <div v-if="timeout.visible" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval))"></div>
         <template v-else-if="update_password">
-          <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, description: password_rules, placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
+          <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, description: password_rules, autocomplete: 'new-password', placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
           </vs-input>
-          <vs-input v-model="new_password_confirmation" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password_confirmation', 'New password confirmation')" :options="{ placeholder: $i18n.translate('security', 'texts.required', 'Required'), minlength: password_minimum_length, equal: new_password, icon: 'fa-key', required: true, vertical: true }" key="new_password_confirmation" ref="new_password_confirmation" ui="password">
+          <vs-input v-model="new_password_confirmation" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password_confirmation', 'New password confirmation')" :options="{ placeholder: $i18n.translate('security', 'texts.required', 'Required'), minlength: password_minimum_length, equal: new_password, autocomplete: 'new-password', icon: 'fa-key', required: true, vertical: true }" key="new_password_confirmation" ref="new_password_confirmation" ui="password">
           </vs-input>
           <!-- a user with a one-time password confirms the change with a code -->
           <template v-if="otp_required">
@@ -70,7 +70,7 @@
 </template>
 
 <script>
-  import { sanitizeHtml } from '../sanitize'
+  import { sanitizeHtml, isLocalPath } from '../sanitize'
   import security_icon from '../images/security-small.png'
   import VsInput from './VsInput.vue'
   export default {
@@ -141,7 +141,7 @@
         if (response.data._logout_) {
           this.$http.indicator = null;
           this.message = this.$i18n.translate('security', 'texts.session_ended', 'Session has ended. Please login again');
-          this.urls.session = response.data.url;
+          if (isLocalPath(response.data.url)) this.urls.session = response.data.url; // (the password goes only to this site)
           this.sso.providers = this.sso_providers(response.data.sso);
           this.sso.prompt = false;
           this.sso.win = null;

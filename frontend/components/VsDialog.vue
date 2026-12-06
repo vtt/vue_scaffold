@@ -21,7 +21,7 @@
             </div>
             <p v-else-if="confirming.error" class="help is-danger">{{ confirming.error }}</p>
             <div v-if="confirming.providers && confirming.providers.length" class="buttons vs-dialog-confirm-providers">
-              <a v-for="(provider, index) in confirming.providers" :key="'provider_' + index" :href="provider.href" class="button">
+              <a v-for="(provider, index) in confirming.providers" :key="'provider_' + index" :href="local_href(provider.href)" class="button">
                 <img v-if="provider.icon" :src="provider.icon" class="vs-dialog-confirm-icon" alt="">
                 <span>{{ provider.label }}</span>
               </a>
@@ -77,7 +77,7 @@
 </template>
 
 <script>
-  import { sanitizeHtml } from '../sanitize'
+  import { sanitizeHtml, isLocalPath } from '../sanitize'
 import VsInput from './VsInput.vue'
   export default {
     emits: ['close'],
@@ -145,10 +145,12 @@ import VsInput from './VsInput.vue'
           return isNaN(date) ? tag : '<time datetime="' + iso + '">' + date.toLocaleString() + '</time>';
         });
       },
+      local_href: function(href) { return isLocalPath(href) ? href : null; },
       // this page, to come back to (a page of the site opened from the dialog)
       here: function() { return window.location.pathname + window.location.search; },
       // a button's page, with this one to come back to (return_here)
       button_href: function(button) {
+        if (!isLocalPath(button.href)) return null; // (only a page of this site, never a script)
         if (!button.return_here) return button.href;
         return button.href + (button.href.includes('?') ? '&' : '?') + 'return_to=' + encodeURIComponent(this.here());
       },
@@ -186,9 +188,12 @@ import VsInput from './VsInput.vue'
       click: function(button, e) {
         if (button.href && button.confirm) { // a page that needs Confirm it's you first (connecting single sign-on)
           const href = this.button_href(button);
-          this.confirm_identity(button.confirm, href).then((confirmed) => { if (confirmed) window.location.assign(href); });
+          if (href) this.confirm_identity(button.confirm, href).then((confirmed) => { if (confirmed) window.location.assign(href); });
         }
-        else if (button.href) window.location.assign(this.button_href(button)); // a page of the site (the provider and back)
+        else if (button.href) { // a page of the site (the provider and back)
+          const href = this.button_href(button);
+          if (href) window.location.assign(href);
+        }
         else if (button.request) { // a request of its own, not the form (e.g. disconnecting a single sign-on account): then closed
           this.$http.indicator = e;
           this.$http({ method: button.method || 'POST', url: button.url, data: button.params || {}, headers: { 'vs-id': this.vsid } })

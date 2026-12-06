@@ -561,11 +561,11 @@ module VueScaffold::Models::User
         name = VueScaffold::SSO.name(key)
         # (Confirm it's you first, unless signed in or confirmed in the last
         # 10 minutes; then back to the page it started from)
-        { label: [ I18n.t('security.actions.sso_link'), name ].compact.join(': '), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, step: VueScaffold::Authenticator.step_token(session), **query),
+        { label: ERB::Util.h([ I18n.t('security.actions.sso_link'), name ].compact.join(': ')), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, step: VueScaffold::Authenticator.step_token(session), **query),
           confirm: urls.confirm_sessions_path(locale: I18n.locale), return_here: true }
       end
       disconnect = linked.select { |identity| identity.authorized_for?(@user, 'delete') }.map do |identity|
-        { label: "#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}", request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id } }
+        { label: ERB::Util.h("#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}"), request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id } }
       end
       connect + disconnect
     end

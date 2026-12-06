@@ -155,6 +155,19 @@ describe('App', () => {
     expect(wrapper.vm.scaffold).toMatchObject({ url: '/en/projects', prefetch: { scaffold: { config: {} } } })
   })
 
+  it("another site's page never opens inside (its answer would be trusted): a tab of its own, cut off from this one", async () => {
+    const { wrapper, adapter } = setup()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const calls = adapter.mock.calls.length
+    wrapper.vm.navigate({ url: 'https://evil.example/x', label: 'X', display: 0 }, {})
+    wrapper.vm.navigate({ url: '/\\evil.example/x', label: 'X', display: 0 }, {})        // (a browser reads it as another site)
+    wrapper.vm.navigate({ url: 'javascript:alert(1)', label: 'X', display: 2 }, {})
+    await flushPromises()
+    expect(adapter.mock.calls.length).toBe(calls)                              // nothing fetched
+    expect(open.mock.calls).toEqual([ [ 'https://evil.example/x', '_blank', 'noopener,noreferrer' ] ])
+    open.mockRestore()
+  })
+
 describe('App: notices over the socket', () => {
   it('shows a message sent to the user (an export cut short: why)', async () => {
     const { globals } = setup()

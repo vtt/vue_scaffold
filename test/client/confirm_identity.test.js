@@ -88,6 +88,14 @@ describe("Confirm it's you", () => {
     expect(link.text()).toBe('Continue with Microsoft')
   })
 
+  it('a button to anything but a page of this site goes nowhere', async () => {
+    const http = vi.fn()
+    const wrapper = open(http, [ { label: 'Bad', href: 'javascript:alert(1)', aside: true }, { label: 'Away', href: '//evil.example', aside: true } ])
+    for (const button of wrapper.findAll('.vs-dialog-aside button')) await button.trigger('click')
+    await flushPromises()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
   it('a first password refused for want of a confirmation: confirmed, the form is sent again', async () => {
     const update = { label: 'Update', method: 'PUT', url: '/en/users/1', primary: true }
     const http = vi.fn()

@@ -130,4 +130,11 @@ class HardeningTest < ScaffoldTestCase
     Task.singleton_class.send(:remove_method, :authorized_column_for?) if Task.singleton_methods(false).include?(:authorized_column_for?)
     VueScaffold::Model.clear_configs
   end
+
+  test 'a menu links a path of this site or a web address: never /\\host, //host, spaces or control characters' do
+    [ '/en/projects', 'https://example.com/x?a=1', 'vue_scaffold_root_path', '' ].each { |link| assert VueScaffold::Menu.new(name: 'm', link: link).link_safe?, link }
+    [ '//evil.example', '/\\evil.example', "/\tevil.example", "/\nx", 'javascript:alert(1)', '/a b', 'https://evil.example/a\\b' ].each do |link|
+      assert_not VueScaffold::Menu.new(name: 'm', link: link).link_safe?, link.inspect
+    end
+  end
 end

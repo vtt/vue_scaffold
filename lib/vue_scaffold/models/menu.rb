@@ -139,7 +139,9 @@ module VueScaffold::Models::Menu
   end
 
   ROOT_LINK = 'vue_scaffold_root_path'.freeze
-  WEB_LINK = %r{\A(/(?!/)|https?://)}i # a path of this site, or a web address
+  # a path of this site, or a web address: never /\host or //host (browsers
+  # read them as another site), no spaces, backslashes or control characters
+  WEB_LINK = %r{\A(?:/(?![/\\])|https?://)[^\s\\[:cntrl:]]*\z}i
 
   # A model, an action, the dashboard, a path or a web address: nothing else
   # (a javascript: link would run as whoever clicks it).
@@ -152,7 +154,7 @@ module VueScaffold::Models::Menu
     locale = (I18n.locale == I18n.default_locale ? nil : I18n.locale)
     return VueScaffold::Paths.root(locale: locale) if self.link.to_s.strip == ROOT_LINK
     model, action = target
-    return (link_safe? ? self.link : nil) unless model # (stored before the rule: not sent)
+    return (link_safe? ? self.link.to_s.strip : nil) unless model # (stored before the rule: not sent)
     model.vs_collection_path(action, locale: locale)
   end
 

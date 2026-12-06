@@ -42,14 +42,25 @@ module VueScaffold::Models::Session
       id.respond_to?(:private_id) ? [ id.private_id, id.public_id ] : [ id.to_s ]
     end
 
+    # whether this browser's session is a site admin's simulating someone
+    def simulating_here?
+      store = self.current
+      store.respond_to?(:[]) && (store['simulated_user_id'] || store[:simulated_user_id]).present?
+    rescue StandardError
+      false
+    end
+
     def authorized_query(user, permission = 'read', options = {})
       return self.unscoped.where(session_id: self.current_session_ids) if permission.to_s == 'create'
       return self.none unless user.is_a?(VueScaffold::User)
+      simulating = user.simulated_user.present? || simulating_here?
       user = user.simulated_user if user.simulated_user
       return self.none unless user.enabled
       return self.unscoped if user.admin?
       return self.none if user.immutable # no access to the platform's models
-      current = self.unscoped.where(session_id: self.current_session_ids)
+      # this browser's session: the user's own, but not while a site admin
+      # simulates them (it is the admin's)
+      current = simulating ? self.none : self.unscoped.where(session_id: self.current_session_ids)
       case permission.to_s
       when 'read'
         # the sessions of the users they read (VueScaffold::User): their own

@@ -1,5 +1,5 @@
 // Form inputs: validation (the field turns red, the form hears 'validation'),
-// the password field's masking, and the duration field.
+// the password field (a native one), and the duration field.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -102,22 +102,15 @@ describe('VsInputPassword', () => {
     await input.trigger('input')
   }
 
-  it('shows the last character typed for a moment, then only dots, and passes the real password on', async () => {
-    vi.useFakeTimers()
+  it('is a real password field: the browser masks it, password managers fill it, the value passes on', async () => {
     const wrapper = field(VsInputPassword, { value: '', options: {} })
-    await type(wrapper, 's')
-    expect(wrapper.vm.hidden).toBe('s')
-    await type(wrapper, '•e')
-    expect(wrapper.vm.hidden).toBe('•e')
-    expect(wrapper.emitted('input').at(-1)).toEqual([ 'se' ])
-    vi.advanceTimersByTime(500)
-    expect(wrapper.vm.hidden).toBe('••')
-
-    await type(wrapper, '••c')
-    await type(wrapper, '••') // backspace
-    expect(wrapper.emitted('input').at(-1)).toEqual([ 'se' ])
-    await type(wrapper, '•X•', 2) // typed in the middle
-    expect(wrapper.emitted('input').at(-1)).toEqual([ 'sXe' ])
+    const input = wrapper.find('input')
+    expect(input.attributes('type')).toBe('password')
+    expect(input.attributes('autocomplete')).toBe('current-password')
+    await type(wrapper, 'secret-123')
+    expect(wrapper.emitted('input').at(-1)).toEqual([ 'secret-123' ])
+    expect(field(VsInputPassword, { column: 'password', value: '', options: {} }).find('input').attributes('autocomplete')).toBe('new-password')
+    expect(field(VsInputPassword, { value: '', options: { autocomplete: 'off' } }).find('input').attributes('autocomplete')).toBe('off')
   })
 
   it('checks the minimum length, and that the confirmation matches its password', async () => {
