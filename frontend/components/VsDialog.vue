@@ -4,10 +4,35 @@
     <div class="modal-card" :style="{ width: data.width }" role="dialog" aria-modal="true" :aria-labelledby="title_id" tabindex="-1" ref="card">
       <template v-if="data.components">
         <header class="modal-card-head">
-          <p class="modal-card-title noselection" :id="title_id">{{ data.label }}</p>
-          <button @click="$emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
+          <p class="modal-card-title noselection" :id="title_id">{{ confirming ? confirming.label : data.label }}</p>
+          <button @click="confirming ? confirm_cancel() : $emit('close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" class="delete"></button>
         </header>
-        <div class="modal-card-body">
+        <!-- Confirm it's you (before connecting a sign-in method, or setting a
+             first password): in place of the form, which keeps its values -->
+        <template v-if="confirming">
+          <div class="modal-card-body vs-dialog-confirm">
+            <p class="vs-dialog-confirm-text">{{ confirming.text }}</p>
+            <div v-if="confirming.password" class="field">
+              <label class="label" :for="title_id + '-confirm'">{{ confirming.password_label }}</label>
+              <div class="control">
+                <input v-model="confirming.value" @keyup.enter="confirm_submit" :class="{ 'is-danger': confirming.error }" class="input" :id="title_id + '-confirm'" ref="confirm_input" type="password" autocomplete="current-password" :aria-invalid="confirming.error ? 'true' : 'false'" :aria-describedby="title_id + '-confirm-help'">
+              </div>
+              <p :id="title_id + '-confirm-help'" class="help is-danger">{{ confirming.error }}</p>
+            </div>
+            <p v-else-if="confirming.error" class="help is-danger">{{ confirming.error }}</p>
+            <div v-if="confirming.providers && confirming.providers.length" class="buttons vs-dialog-confirm-providers">
+              <a v-for="(provider, index) in confirming.providers" :key="'provider_' + index" :href="provider.href" class="button">
+                <img v-if="provider.icon" :src="provider.icon" class="vs-dialog-confirm-icon" alt="">
+                <span>{{ provider.label }}</span>
+              </a>
+            </div>
+          </div>
+          <footer class="modal-card-foot">
+            <button v-if="confirming.password" @click="confirm_submit" :disabled="!confirming.value" class="button is-link">{{ confirming.confirm_label }}</button>
+            <button @click="confirm_cancel" class="button">{{ confirming.cancel_label }}</button>
+          </footer>
+        </template>
+        <div v-show="!confirming" class="modal-card-body">
           <template v-for="(component,index) in data.components" :key="'component_' + index">
             <vs-input v-if="component.ui" v-model="component.value" @batching="component.batched = $event" @validation="component.validated = $event" :ui="component.ui" :column="component.column" :options="component.options" :label="component.label" :container="data" :ref="component.column"></vs-input>
           </template>
@@ -18,7 +43,7 @@
             </div>
           </div>
         </div>
-        <footer class="modal-card-foot">
+        <footer v-show="!confirming" class="modal-card-foot">
           <button v-for="(button,index) in main_buttons" :key="'button_' + index" :class="css_class(button)" class="button" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
         </footer>
       </template>
@@ -68,7 +93,8 @@ import VsInput from './VsInput.vue'
     data: function () {
       return {
         title_id: 'vs-dialog-title-' + Math.random().toString(36).slice(2, 10),
-        returning: null // where the focus was: it goes back there on closing
+        returning: null, // where the focus was: it goes back there on closing
+        confirming: null // the Confirm it's you step, while it shows (confirm_identity)
       }
     },
     unmounted: function() {
@@ -106,7 +132,8 @@ import VsInput from './VsInput.vue'
       },
       // Escape closes it, as its × does
       escape: function(e) {
-        if (this.data.promise) this.close(e);
+        if (this.confirming) this.confirm_cancel();
+        else if (this.data.promise) this.close(e);
         else this.$emit('close');
       },
       // <time datetime="..."> from the server (it doesn't know the browser's
@@ -118,8 +145,50 @@ import VsInput from './VsInput.vue'
           return isNaN(date) ? tag : '<time datetime="' + iso + '">' + date.toLocaleString() + '</time>';
         });
       },
+      // this page, to come back to (a page of the site opened from the dialog)
+      here: function() { return window.location.pathname + window.location.search; },
+      // a button's page, with this one to come back to (return_here)
+      button_href: function(button) {
+        if (!button.return_here) return button.href;
+        return button.href + (button.href.includes('?') ? '&' : '?') + 'return_to=' + encodeURIComponent(this.here());
+      },
+      // Confirm it's you (the session's own: url, POST): resolves true once
+      // confirmed (at once when signed in or confirmed lately), false when
+      // cancelled. The server sends what to ask: the password, and the
+      // accounts connected before (each a page: the provider, then target).
+      confirm_identity: function(url, target) {
+        return this.$http({ method: 'POST', url: url, vsTransport: 'http', data: { target: target } }).then((response) => {
+          if (response.data.confirmed) return true;
+          return new Promise((resolve) => {
+            this.confirming = Object.assign({ url: url, target: target, value: '', error: null, resolve: resolve }, response.data.dialog);
+            this.$nextTick(() => { if (this.$refs.confirm_input) this.$refs.confirm_input.focus(); });
+          });
+        }).catch(() => false);
+      },
+      confirm_submit: function(e) {
+        const confirming = this.confirming;
+        if (!confirming || !confirming.value) return;
+        this.$http.indicator = e;
+        this.$http({ method: 'POST', url: confirming.url, vsTransport: 'http', data: { target: confirming.target, password: confirming.value } }).then(() => {
+          this.confirming = null;
+          confirming.resolve(true);
+        }).catch((error) => {
+          confirming.value = '';
+          confirming.error = (error.response && error.response.data && error.response.data.error) || this.$i18n.translate('scaffold', 'errors.unauthorized', 'Not allowed');
+          this.$nextTick(() => { if (this.$refs.confirm_input) this.$refs.confirm_input.focus(); });
+        });
+      },
+      confirm_cancel: function() {
+        const confirming = this.confirming;
+        this.confirming = null;
+        if (confirming) confirming.resolve(false);
+      },
       click: function(button, e) {
-        if (button.href) window.location.assign(button.href); // a page of the site (e.g. connecting single sign-on: the provider and back)
+        if (button.href && button.confirm) { // a page that needs Confirm it's you first (connecting single sign-on)
+          const href = this.button_href(button);
+          this.confirm_identity(button.confirm, href).then((confirmed) => { if (confirmed) window.location.assign(href); });
+        }
+        else if (button.href) window.location.assign(this.button_href(button)); // a page of the site (the provider and back)
         else if (button.request) { // a request of its own, not the form (e.g. disconnecting a single sign-on account): then closed
           this.$http.indicator = e;
           this.$http({ method: button.method || 'POST', url: button.url, data: button.params || {}, headers: { 'vs-id': this.vsid } })
@@ -148,6 +217,11 @@ import VsInput from './VsInput.vue'
             if (result.data._dialog_ || result.data._message_) return;
             this.$emit('close');
           }).catch((error) => {
+            // a first password (single sign-on only): Confirm it's you, then sent again
+            if (error.response.data._confirm_) {
+              this.confirm_identity(error.response.data._confirm_, this.here()).then((confirmed) => { if (confirmed) this.click(button, e); });
+              return;
+            }
             if (error.response.data.conflicts) {
               for (var col in error.response.data.conflicts) {
                 if (col == 'lock_version') {
@@ -209,6 +283,10 @@ import VsInput from './VsInput.vue'
 }
 .vs-dialog .vs-restore-preview { margin: 0.5em 0; background: transparent }
 .vs-dialog .vs-restore-preview td { word-break: break-word }
+.vs-dialog .vs-dialog-confirm-text { margin-bottom: 1rem }
+.vs-dialog .vs-dialog-confirm-providers { margin-top: 1rem; gap: 0.5rem }
+.vs-dialog .vs-dialog-confirm-providers .button { margin: 0; justify-content: flex-start; gap: 0.5rem; width: 100% }
+.vs-dialog .vs-dialog-confirm-icon { width: 1.1rem; height: 1.1rem; object-fit: contain }
 .vs-dialog .vs-dialog-aside { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--bulma-border-weak, #ededed) }
 .vs-dialog .vs-dialog-aside-label { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem }
 .vs-dialog .vs-dialog-aside .buttons { flex-wrap: wrap; gap: 0.5rem }

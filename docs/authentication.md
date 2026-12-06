@@ -25,12 +25,21 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   (site admins included: those are for someone else to set, on the Users
   screen; a site admin may still untick their own Admin, unless they are
   the last site admin: the last one is never unticked, disabled, made
-  immutable or deleted, by anyone). A new password needs the current one, so
-  someone at an unlocked screen can't lock the user out; a user without
-  one (single sign-on only) sets one after a sign-in in the last 10
-  minutes. Forgotten, it's *Reset your password* (or a site admin or group
-  manager sets one: they're never asked for it). A site admin's own
-  password changes on their profile too, not on the Users screen.
+  immutable or deleted, by anyone). A new password needs the current one
+  (wrong ones count towards the lockout, as at sign-in), so someone at an
+  unlocked screen can't lock the user out; a user without one (single
+  sign-on only) sets one after [Confirm it's you](#confirm-its-you).
+  Forgotten, it's *Reset your password* (or a site admin or group manager
+  sets one: they're never asked for it). A site admin's own password
+  changes on their profile too, not on the Users screen.
+- <a id="confirm-its-you"></a>**Confirm it's you.** Connecting a single
+  sign-on account, and a first password, need a sign-in or a confirmation
+  in the last 10 minutes. Otherwise the open dialog asks, in place of the
+  form (which keeps what was typed): the password, or, for a user without
+  one, a sign-in through an account they connected before (any other
+  account changes nothing). Nobody is signed out; the session stays as it
+  is (`POST <mount path>/sessions/confirm`, which counts wrong passwords
+  towards the lockout). Not while simulating, nor for immutable users.
 - **A new password signs the user out elsewhere.** Changing their own
   password ends the user's other sessions (this one stays); a password set
   by someone else (an admin, a group manager) ends all of them.
@@ -334,8 +343,8 @@ several users may share one. The login identifies the user.)
 - **The user connects it.** Signed in, they choose **Connect single sign-on**
   (one per provider) in their profile, sign in at the provider, and come
   back linked: they prove both identities. Connecting needs a sign-in in the
-  last 10 minutes, so someone at an unlocked screen can't add their own
-  account: after that the user signs in again and goes on. The connect
+  last 10 minutes or [Confirm it's you](#confirm-its-you), so someone at an
+  unlocked screen can't add their own account. The connect
   belongs to that one attempt at the provider: given up halfway, it leaves
   nothing behind (a later sign-in in that browser is a sign-in, never a
   connect). Not while simulating a user, and not for immutable users. An account

@@ -464,16 +464,108 @@ class SsoTest < ScaffoldTestCase
     end
   end
 
-  test 'connecting asks a recent sign-in: after a while, the user signs in again and goes on' do
-    VueScaffold.config.sso_link_email = nil
+  # the sign-in pages' flow (Connect, or Confirm it's you through a provider): to the provider and back
+  def page_sso(params)
+    get '/en/login/sso', params: params
+    assert_response :redirect
+    uri = URI(response.location)
+    @authorize = Rack::Utils.parse_query(uri.query) if response.location.start_with?(ISSUER)
+    response.location
+  end
+
+  def page_callback = get('/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' })
+
+  def confirm(values = {}) = post('/en/sessions/confirm', params: values, as: :json)
+
+  test "connecting asks a recent sign-in or confirmation: after a while, back to the page, signed in still" do
     sign_in(user)
     travel 11.minutes do
-      get '/en/login/sso', params: { link: 1 }
-      assert_redirected_to '/en/login'
-      assert_equal 'To connect a sign-in method, sign in again first', flash[:alert]
-      assert_not signed_in?
-      post '/en/login', params: { login: user.login, password: GemData::PASSWORD }
-      assert_redirected_to '/en/login/sso?link=1'                                # (back to connecting)
+      page_sso(link: 1, return_to: '/en/projects')
+      assert_redirected_to '/en/projects'
+      assert_equal "To connect a sign-in method, confirm it's you first", flash[:alert]
+      assert signed_in?
+    end
+  end
+
+  test "Confirm it's you with the password: then the connect goes on, nobody signed out" do
+    sign_in(user)
+    travel 11.minutes do
+      confirm(target: '/en/login/sso?link=1')
+      assert_equal false, response.parsed_body['confirmed']
+      dialog = response.parsed_body['dialog']
+      assert dialog['password']
+      assert_equal "Confirm it's you", dialog['label']
+      confirm(password: 'wrong-password')
+      assert_response :forbidden
+      assert_equal 'The password is wrong', response.parsed_body['error']
+      assert_equal 1, user.reload.counters['password_attempts']                # (counted towards the lockout)
+      confirm(password: GemData::PASSWORD)
+      assert_response :ok
+      assert response.parsed_body['confirmed']
+      confirm
+      assert response.parsed_body['confirmed']                                 # (for the next 10 minutes)
+      @claims = { sub: 'new-account' }
+      assert page_sso(link: 1).start_with?(ISSUER)                             # on to the provider
+      page_callback
+      assert_equal [ 'new-account' ], subjects(user).map(&:last)
+      assert signed_in?
+    end
+  end
+
+  test "Confirm it's you is refused at the lockout, and to nobody signed in, a simulation or a kiosk user" do
+    confirm(password: 'x')
+    assert_response :forbidden
+    sign_in(user)
+    travel 11.minutes do
+      VueScaffold::User.where(id: user.id).update_all(timestamps: user.timestamps.merge('locked' => Time.now.to_i))
+      confirm(password: GemData::PASSWORD)
+      assert_response :locked
+    end
+    reset!
+    sign_in(data.admin)
+    scaffold(:get, "/en/users/#{data.member.id}/simulate")
+    confirm(password: GemData::PASSWORD)
+    assert_response :forbidden
+    reset!
+    sign_in(VueScaffold::User.create!(login: 'kiosk', name: 'K', email: 'kiosk@example.org', enabled: true, immutable: true, password: GemData::PASSWORD))
+    confirm(password: GemData::PASSWORD)
+    assert_response :forbidden
+  end
+
+  test "Confirm it's you without a password: through an account connected before, then on to the page; another account changes nothing" do
+    sign_in(user)
+    VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
+    VueScaffold::User.where(id: user.id).update_all(password_digest: nil)
+    travel 11.minutes do
+      confirm(target: '/en/projects')
+      dialog = response.parsed_body['dialog']
+      assert_not dialog['password']
+      href = dialog['providers'].first['href']
+      assert_includes href, 'confirm=1'
+      assert page_sso(Rack::Utils.parse_query(URI(href).query)).start_with?(ISSUER)
+      @claims = { sub: 'someone-else' }
+      page_callback
+      assert_redirected_to '/en/projects'
+      assert_equal "That account isn't connected to you: nothing changed", flash[:alert]
+      confirm
+      assert_equal false, response.parsed_body['confirmed']
+      page_sso(confirm: 1, return_to: '/en/projects')
+      @claims = {}
+      page_callback                                                            # their own account
+      assert_redirected_to '/en/projects'
+      assert signed_in?
+      confirm
+      assert response.parsed_body['confirmed']
+    end
+  end
+
+  test "Confirm it's you, then a connect: through an account connected before, the connect follows" do
+    sign_in(user)
+    VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
+    travel 11.minutes do
+      page_sso(confirm: 1, return_to: '/en/login/sso?link=1&return_to=%2Fen%2Fprojects')
+      page_callback
+      assert_redirected_to '/en/login/sso?link=1&return_to=%2Fen%2Fprojects'  # (the connect, now confirmed)
     end
   end
 

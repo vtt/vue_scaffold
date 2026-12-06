@@ -529,7 +529,10 @@ module VueScaffold::Models::User
         next if linked.any? { |identity| identity.provider == key || (issuer && identity.issuer.to_s.chomp('/') == issuer) }
         query = key == VueScaffold::SSO::DEFAULT_KEY ? {} : { provider: key }
         name = VueScaffold::SSO.name(key)
-        { label: [ I18n.t('security.actions.sso_link'), name ].compact.join(': '), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, **query) }
+        # (Confirm it's you first, unless signed in or confirmed in the last
+        # 10 minutes; then back to the page it started from)
+        { label: [ I18n.t('security.actions.sso_link'), name ].compact.join(': '), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, **query),
+          confirm: urls.confirm_sessions_path(locale: I18n.locale), return_here: true }
       end
       disconnect = linked.select { |identity| identity.authorized_for?(@user, 'delete') }.map do |identity|
         { label: "#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}", request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id } }
@@ -635,6 +638,8 @@ module VueScaffold::Models::User
           if error
             column = @record.password_digest.present? && params.key?('current_password') ? 'current_password' : 'password'
             @json['errors'] = { column => [ error ] }
+            # a first password (single sign-on only): Confirm it's you, then the form again
+            @json['_confirm_'] = Rails.application.routes.url_helpers.confirm_sessions_path(locale: I18n.locale) if @record.password_digest.blank?
             return respond(@json, :not_acceptable)
           end
         end
@@ -642,12 +647,21 @@ module VueScaffold::Models::User
       super
     end
 
+    # Why a user's own new password isn't taken, or nil. A wrong current
+    # password counts towards the lockout, as at sign-in (no guessing it
+    # here instead).
     def own_password_error(current)
       if @record.password_digest.present?
         return I18n.t('security.texts.current_password_profile') unless params.key?('current_password') # (the Users screen asks none)
-        return I18n.t('security.texts.current_password_wrong') unless BCrypt::Password.new(@record.password_digest).is_password?(current)
-      elsif Time.now.to_i - session[:signed_in_at].to_i > VueScaffold::Authenticator::RECENT_SIGN_IN.to_i
-        return I18n.t('security.texts.password_reauthenticate')
+        return I18n.t('security.texts.confirm_locked') if VueScaffold::Authenticator.locked?(@record)
+        unless BCrypt::Password.new(@record.password_digest).is_password?(current)
+          VueScaffold::Authenticator.count_password_failure(VueScaffold::User.unscoped.find(@record.id))
+          return I18n.t('security.texts.current_password_wrong')
+        end
+      else
+        recent = VueScaffold::Authenticator::RECENT_SIGN_IN.to_i
+        verified = [ session[:signed_in_at], session[:vs_confirmed_at] ].any? { |at| Time.now.to_i - at.to_i <= recent }
+        return I18n.t('security.texts.password_reauthenticate') unless verified
       end
       nil
     end

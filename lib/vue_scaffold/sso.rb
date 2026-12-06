@@ -39,8 +39,10 @@ module VueScaffold::SSO
 
   # One sign-in: what the callback must match, and the PKCE verifier; link:
   # the id of the signed-in user connecting this account (from the profile),
-  # nil for a sign-in (so an abandoned connect leaves nothing behind).
-  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, keyword_init: true) do
+  # confirm: of the signed-in user confirming it's them with an account they
+  # connected before; both nil for a sign-in (so an abandoned connect or
+  # confirmation leaves nothing behind).
+  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, :confirm, keyword_init: true) do
     def code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
   end
 
@@ -118,11 +120,11 @@ module VueScaffold::SSO
   # sessions/authorize under the mount path: https://<host>/admin/sessions/authorize
   def default_redirect_uri(request) = "#{request.base_url}#{VueScaffold.config.mount_path}/sessions/authorize"
 
-  def begin!(session, request, prompt: nil, provider: nil, link: nil)
+  def begin!(session, request, prompt: nil, provider: nil, link: nil, confirm: nil)
     key = key_for(provider)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
                           code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request, key),
-                          prompt: prompt.presence_in(PROMPTS), provider: key, link: link&.to_s)
+                          prompt: prompt.presence_in(PROMPTS), provider: key, link: link&.to_s, confirm: confirm&.to_s)
     session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s).merge('at' => Time.now.to_i)
     attempt
   end

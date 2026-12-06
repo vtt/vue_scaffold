@@ -110,19 +110,23 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     key = VueScaffold::SSO.key_for(params[:provider])
     return head(:not_found) unless VueScaffold::SSO.key?(key)
     remember_return_to
-    link = nil
-    if params[:link].present? # connecting the signed-in user's account (from the profile): never while simulating
+    link = confirm = nil
+    if params[:link].present? || params[:confirm].present?
+      # connecting the signed-in user's account (from the profile), or
+      # confirming it's them with one connected before: never while
+      # simulating, nor for a shared kiosk user
       user = current_user
-      return redirect_to(login_page, status: :see_other) unless user && !user.immutable && !session[:simulated_user_id] # (a shared kiosk user: no one connects their own account to it)
-      unless authenticator.recently_signed_in? # (someone at an unlocked screen can't add their own account): sign in again, then on
-        session[:vs_return_to] = request.fullpath
-        authenticator.sign_out!
+      return redirect_to(login_page, status: :see_other) unless user && !user.immutable && !session[:simulated_user_id]
+      if params[:confirm].present?
+        confirm = user.id
+      elsif authenticator.recently_verified? # (someone at an unlocked screen can't add their own account)
+        link = user.id
+      else # not confirmed in the last 10 minutes (the profile's Confirm it's you comes first): back, signed in still
         flash[:alert] = I18n.t('security.texts.sso_reauthenticate')
-        return redirect_to(login_page, status: :see_other)
+        return redirect_to(after_sign_in_path, status: :see_other)
       end
-      link = user.id
     end
-    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key, link: link)
+    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key, link: link, confirm: confirm)
     session[:vs_sso_page] = true # back at /sessions/authorize: to the page, not the dialog's popup
     redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
@@ -149,7 +153,7 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
   # where to go back to (?return_to=, a path of this site; never a sign-in page)
   def remember_return_to
     path = VueScaffold::Authenticator.local_path(params[:return_to])
-    session[:vs_return_to] = path if path && !path.start_with?(login_page)
+    session[:vs_return_to] = path if path && (!path.start_with?(login_page) || VueScaffold::Authenticator.sso_step_path?(path)) # (connecting an account, once confirmed)
   end
 
   def after_sign_in_path = authenticator.after_sign_in_path

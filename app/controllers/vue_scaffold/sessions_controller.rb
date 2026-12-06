@@ -39,6 +39,9 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         return render(layout: false) unless page
         if @result == 'ok'
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
+        elsif %w[confirmed not_yours].include?(@result) # confirming it's them: on (to the connect, or the page)
+          flash[:alert] = I18n.t('security.texts.sso_not_yours') if @result == 'not_yours'
+          redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
         elsif %w[linked taken exists].include?(@result) # connecting the signed-in user's account: back to the site
           flash[@result == 'linked' ? :notice : :alert] = I18n.t("security.texts.sso_#{@result}")
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
@@ -80,6 +83,34 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
         outcome = authenticator.one_time_password(user, params[:otp], sso: true)
         return head(VueScaffold::Authenticator::STATUS_CODES[outcome.status]) unless outcome.status == :ok
         render json: { login: user.login, name: user.name }, status: :ok
+      end
+      format.all { head :no_content }
+    end
+  end
+
+  # "Confirm it's you" (POST /sessions/confirm), before connecting a
+  # single sign-on account or setting a first password; the session stays
+  # as it is. Without a password: confirmed (signed in or confirmed in the
+  # last 10 minutes) or the dialog to ask with (the password, or the
+  # accounts connected before: each confirms through the provider, then
+  # goes to target). With one: 200 confirmed, 403 wrong (counted towards the
+  # lockout), 423 locked. 403 too when nobody (or a simulation, or a kiosk
+  # user) is signed in.
+  def confirm
+    respond_to do |format|
+      format.json do
+        user = current_user
+        return head(:forbidden) unless user && !user.immutable && !session[:simulated_user_id]
+        authenticator = VueScaffold::Authenticator.new(self)
+        unless params.key?(:password)
+          return render(json: { confirmed: true }) if authenticator.recently_verified?
+          return render(json: { confirmed: false, dialog: confirm_dialog(user, params[:target]) })
+        end
+        case authenticator.confirm_password(user, params[:password])
+        when :ok then render json: { confirmed: true }
+        when :locked then render json: { error: I18n.t('security.texts.confirm_locked') }, status: :locked
+        else render json: { error: I18n.t('security.texts.confirm_wrong') }, status: :forbidden
+        end
       end
       format.all { head :no_content }
     end
@@ -166,6 +197,24 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   end
 
   private
+
+  # What the Confirm it's you step shows: the password, when the user has
+  # one, and the providers of the accounts they connected (still
+  # configured), each a page to confirm through and then go to target
+  def confirm_dialog(user, target)
+    target = VueScaffold::Authenticator.local_path(target)
+    urls = Rails.application.routes.url_helpers
+    keys = user.identities.select(&:usable?).map { |identity| VueScaffold::SSO.key?(identity.provider) ? identity.provider.to_s : VueScaffold::SSO.providers.keys.find { |key| VueScaffold::SSO.declared_issuer(key) == identity.issuer.to_s.chomp('/') } }.compact.uniq
+    providers = keys.map do |key|
+      query = { confirm: 1, return_to: target }.compact
+      query[:provider] = key unless key == VueScaffold::SSO::DEFAULT_KEY
+      { label: I18n.t('security.texts.confirm_with', provider: VueScaffold::SSO.label(key)), icon: VueScaffold::SSO.icon(key), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, **query) }.compact
+    end
+    password = user.password_digest.present?
+    { label: I18n.t('security.texts.confirm_title'), text: I18n.t(password ? 'security.texts.confirm_password_text' : 'security.texts.confirm_sso_text'),
+      password: password, password_label: VueScaffold::User.human_attribute_name(:password),
+      confirm_label: I18n.t('security.texts.confirm_button'), cancel_label: I18n.t('scaffold.buttons.cancel'), providers: providers }
+  end
 
   # (the popup reports how it went: ok, disabled, unknown, noconsent, failed)
   def sso_sign_in = VueScaffold::Authenticator.new(self).single_sign_on(params)

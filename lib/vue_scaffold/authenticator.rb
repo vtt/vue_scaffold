@@ -193,6 +193,7 @@ class VueScaffold::Authenticator
       nil
     end
     return 'failed' unless claims.is_a?(Hash)
+    return sso_confirm(attempt.confirm, claims, attempt.provider) if attempt.confirm.present? # (confirming it's them, not signing in)
     return sso_link(attempt.link, claims, attempt.provider) if attempt.link.present? # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
@@ -210,6 +211,16 @@ class VueScaffold::Authenticator
     @sso_identity = VueScaffold::SSO.identity_for(claims, attempt.provider) # (an app's sso_user may pick a user without one)
     sso_signed_in(user)
     'ok'
+  end
+
+  # Confirming it's them (before connecting another account, or setting a
+  # first password) with an account the signed-in user connected before:
+  # 'confirmed'; 'not_yours' for any other account (nothing changes)
+  def sso_confirm(user_id, claims, key)
+    identity = VueScaffold::SSO.identity_for(claims, key)
+    return 'not_yours' unless identity && identity.user_id.to_s == user_id.to_s && session[:user_id].to_s == user_id.to_s
+    confirmed!
+    'confirmed'
   end
 
   # Connecting the provider's account to the user signed in (the one who
@@ -264,8 +275,7 @@ class VueScaffold::Authenticator
   def after_sign_in_path
     login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
     back = self.class.local_path(session.delete(:vs_return_to))
-    connecting = back&.start_with?("#{login_page}/sso?") && back.include?('link=') # (connecting an account, after signing in again)
-    return back if back && (!back.start_with?(login_page) || connecting)
+    return back if back && (!back.start_with?(login_page) || self.class.sso_step_path?(back)) # (connecting an account, after confirming it's them)
     configured = VueScaffold.config.after_login_path
     configured = configured.call(@controller) if configured.respond_to?(:call)
     self.class.local_path(configured) || '/'
@@ -318,6 +328,35 @@ class VueScaffold::Authenticator
   RECENT_SIGN_IN = 10.minutes
   def recently_signed_in? = Time.now.to_i - session[:signed_in_at].to_i <= RECENT_SIGN_IN.to_i
 
+  # Signed in, or confirmed it's them, in the last RECENT_SIGN_IN: what
+  # connecting an account and setting a first password ask for
+  def recently_verified? = recently_signed_in? || Time.now.to_i - session[:vs_confirmed_at].to_i <= RECENT_SIGN_IN.to_i
+
+  # "Confirm it's you" with the password (the session stays as it is): :ok,
+  # :invalid (counted towards the lockout, as at sign-in), :locked
+  def confirm_password(user, password)
+    return :locked if locked?(user)
+    unless user.password_digest
+      BCrypt::Password.new(self.class.dummy_digest).is_password?(password.to_s)
+      return :invalid
+    end
+    unless user.authenticate(password.to_s)
+      failed_password(user)
+      return locked?(user.reload) ? :locked : :invalid
+    end
+    confirmed!
+    :ok
+  end
+
+  def confirmed! = session[:vs_confirmed_at] = Time.now.to_i
+
+  # A path the sign-in pages go back to that is theirs: connecting an
+  # account, or confirming it's them first (/login/sso?...link= / confirm=)
+  def self.sso_step_path?(path)
+    login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
+    !!(path&.start_with?("#{login_page}/sso?") && path.match?(/[?&](link|confirm)=/))
+  end
+
   private
 
   # What a new session keeps of the old: the page to go back to, and what
@@ -364,7 +403,7 @@ class VueScaffold::Authenticator
 
   def ip = @request.remote_ip.to_s
   def notice_details = [ @request.referer, ip, @request.env['HTTP_USER_AGENT'], I18n.locale.to_s ]
-  def locked?(user) = Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
+  def locked?(user) = self.class.locked?(user)
 
   # the stored id of the session (what its sockets are identified by)
   def session_id
@@ -407,6 +446,17 @@ class VueScaffold::Authenticator
 
   def failed_password(user)
     return throttle_store.increment(immutable_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry) if user.immutable
+    self.class.count_password_failure(user)
+  end
+
+  public
+
+  # Whether the user's account is locked by wrong passwords or codes
+  def self.locked?(user) = Time.now.to_i - user.timestamps['locked'].to_i < VueScaffold::Security.lockout_expiry.to_i
+
+  # A wrong password counted towards the user's lockout (the sign-in's, and
+  # the profile's current password), locking it at lockout_attempts
+  def self.count_password_failure(user)
     user.counters['password_attempts'] = user.counters['password_attempts'].to_i + 1
     user.counters['password_failures'] = user.counters['password_failures'].to_i + 1
     locked = user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
@@ -414,6 +464,8 @@ class VueScaffold::Authenticator
     VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: locked ? 'locked_password' : 'failed_password')
   end
+
+  private
 
   # The one-time password secret offered while a password is (re)set, made
   # here (never by the browser) and kept until it is turned on or a new

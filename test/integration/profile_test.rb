@@ -73,7 +73,8 @@ class ProfileTest < ScaffoldTestCase
     travel 11.minutes do
       result = update(member, { password: 'first-pass-12', password_confirmation: 'first-pass-12' })
       assert_equal 406, result.status
-      assert_equal 'To set a password, sign in again first', result.body.dig('errors', 'password', 0)
+      assert_equal "To set a password, confirm it's you first", result.body.dig('errors', 'password', 0)
+      assert_equal '/en/sessions/confirm', result.body['_confirm_']                # (the form asks, then sends it again)
     end
     assert_equal 200, update(member, { password: 'first-pass-12', password_confirmation: 'first-pass-12' }).status
     assert member.reload.authenticate('first-pass-12')
