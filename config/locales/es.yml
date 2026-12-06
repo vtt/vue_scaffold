@@ -201,6 +201,7 @@ es:
       session_timeout: Minutos sin actividad antes de cerrar la sesión de un usuario (5-480).
       site_theme: Tema de colores para quienes no hayan elegido uno en su menú de usuario (blue, gold, graphite, forest, burgundy, dark o uno que añada la aplicación). Las páginas abiertas aplican el cambio de inmediato.
       site_title: 'Título de este sitio: la pestaña del navegador, las páginas de inicio de sesión y el nombre del remitente y el asunto de sus correos (vacío: el nombre de la aplicación).'
+      site_icon: "Icono de este sitio: la pestaña del navegador y la pantalla de inicio, como dirección de una imagen (una ruta de este sitio como /icon.png, o https://...). Vacío: el predeterminado de la aplicación."
       site_host: 'Nombre de host usado en los enlaces de los correos (vacío: el nombre de este servidor).'
       site_email: 'Dirección de remitente de los correos que envía este sitio (vacío: webmaster@ el site_host).'
     categories:
@@ -211,6 +212,7 @@ es:
       string: Cadena
     errors:
       retention_minimum: "debe ser 0 (ilimitado) o al menos %{minimum} meses, el mínimo de la aplicación"
+      icon_url: "debe ser una ruta de este sitio (como /icon.png) o una dirección http(s)"
       built_in: "es un ajuste propio de la aplicación: puede cambiarse, pero no eliminarse ni renombrarse"
       invalid_value: no es un valor %{category} válido
   menu:

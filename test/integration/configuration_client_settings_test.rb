@@ -11,12 +11,12 @@ class ConfigurationClientSettingsTest < ScaffoldTestCase
   test 'the page carries the client settings' do
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy' }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => true, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy', 'site_icon' => '' }, JSON.parse(meta.first['content']))
     end
     VueScaffold::Configuration.find_by!(name: 'panel_popout').update!(value: 'false') # seeded
     get '/en/projects'
     assert_select 'meta[name=vs-settings]' do |meta|
-      assert_equal({ 'panel_popout' => false, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy' }, JSON.parse(meta.first['content']))
+      assert_equal({ 'panel_popout' => false, 'session_reset_password_enabled' => true, 'site_theme' => 'blue', 'site_title' => 'Dummy', 'site_icon' => '' }, JSON.parse(meta.first['content']))
     end
   end
 

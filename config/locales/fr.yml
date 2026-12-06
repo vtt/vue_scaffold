@@ -201,6 +201,7 @@ fr:
       session_timeout: Minutes d'inactivité avant la déconnexion d'un utilisateur (5-480).
       site_theme: Thème de couleurs pour tous ceux qui n'en ont pas choisi un dans leur menu utilisateur (blue, gold, graphite, forest, burgundy, dark, ou un thème ajouté par l'application). Les pages ouvertes appliquent le changement immédiatement.
       site_title: 'Titre de ce site : l''onglet du navigateur, les pages de connexion, ainsi que le nom d''expéditeur et l''objet de ses e-mails (vide : le nom de l''application).'
+      site_icon: "Icône de ce site : l'onglet du navigateur et l'écran d'accueil, sous forme d'adresse d'image (un chemin de ce site comme /icon.png, ou https://...). Vide : celle par défaut de l'application."
       site_host: 'Nom d''hôte utilisé dans les liens des e-mails (vide : le nom de ce serveur).'
       site_email: 'Adresse d''expéditeur des e-mails envoyés par ce site (vide : webmaster@ le site_host).'
     categories:
@@ -211,6 +212,7 @@ fr:
       string: Chaîne
     errors:
       retention_minimum: "doit valoir 0 (illimité) ou au moins %{minimum} mois, le minimum de l'application"
+      icon_url: "doit être un chemin de ce site (comme /icon.png) ou une adresse http(s)"
       built_in: "est un paramètre propre à l'application : il peut être modifié, mais ni supprimé ni renommé"
       invalid_value: n'est pas une valeur %{category} valide
   menu:

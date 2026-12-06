@@ -195,6 +195,18 @@ module VueScaffold
     # security emails' sender name and subjects.
     def site_title = VueScaffold::Configuration['site_title'].presence || default_site_title
 
+    # The site's icon: the site_icon setting, else config.favicon; nil: none
+    def site_icon
+      [ VueScaffold::Configuration['site_icon'].to_s.strip, config.favicon.to_s.strip ].find { |url| url.present? && icon_url?(url) }
+    end
+
+    # blank, a path on this site ('/icon.png', not '//host'), or an http(s) address
+    def icon_url?(url)
+      return true if url.blank?
+      return false if url.match?(/[\s\\]/) # (no spaces; browsers read a backslash as a slash: /\\host)
+      (url.start_with?('/') && !url.start_with?('//')) || url.match?(%r{\Ahttps?://[^/]+}i)
+    end
+
     def default_site_title
       defined?(Rails) && Rails.application ? Rails.application.class.module_parent_name.underscore.humanize.titleize : 'VueScaffold'
     end

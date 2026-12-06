@@ -160,6 +160,8 @@ end
 From least to most:
 
 - **The site's color theme** (`site_theme`): the pages take it by default.
+- **The site's icon** (`site_icon` setting, else `config.favicon`): the
+  pages' tab icon. With neither, browsers ask for `/favicon.ico`.
 - **The app's layout**: `config.login_layout = 'application'` shows the
   pages inside it (default `'vue_scaffold/login'`, a page of its own that
   needs none of the app's assets). The pages set `content_for :title`. To

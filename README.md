@@ -341,9 +341,7 @@ The layout is the HTML shell that boots the client:
     <title><%= VueScaffold.site_title %></title>
     <meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
     <meta charset="utf-8">
-    <link rel="icon" href="/icon.png" type="image/png">          <%# the app's icons (Rails 8's public/icon.*) %>
-    <link rel="icon" href="/icon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="/icon.png">
+    <%= vs_favicon_tags %>                                        <%# the site's icon: site_icon setting, else config.favicon %>
     <%= vue_scaffold_meta_tags %>
     <%= vite_client_tag %>
     <%= vite_javascript_tag 'scaffold' %>
@@ -402,6 +400,7 @@ before the client starts (see [Color themes](docs/client.md#color-themes)):
 Rails.application.config.to_prepare do
   VueScaffold.configure do |config|
     config.layout = 'scaffold'                          # the layout from step 6
+    config.favicon = '/icon.png'                        # the site's icon (Rails 8's public/icon.png); admins can change it (site_icon)
     config.parent_mailer = 'ApplicationMailer'
     config.ip2location = ->(ip) { IpLocation.lookup(ip) } # optional: see IP locations
   end

@@ -25,6 +25,10 @@ module VueScaffold
     # app/views/vue_scaffold/logins/), and where a sign-in goes when no page
     # sent it there (a path, or a proc called with the controller; '/' by default).
     attr_accessor :login_layout, :after_login_path
+    # The site's icon (browser tab, home screen): an image URL ('/icon.png' or
+    # https://...). The site_icon setting overrides it; nil: none (browsers
+    # ask for /favicon.ico). See vs_favicon_tags.
+    attr_accessor :favicon
     # Single sign-on provider (VueScaffold::SSO): VueScaffold::SSO::OpenIDConnect
     # for any OpenID Connect provider, or an object with
     # authorize_url(request, attempt) and claims(code, request, attempt).
@@ -144,6 +148,7 @@ module VueScaffold
       @parent_mailer = 'ActionMailer::Base'
       @layout = 'application'
       @login_layout = 'vue_scaffold/login'
+      @favicon = nil
       @after_login_path = nil
       @sso = nil
       @sso_user = nil

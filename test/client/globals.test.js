@@ -98,3 +98,20 @@ describe('$util.path', () => {
     expect($util.path('/helps/1/fetch')).toBe('/admin/helps/1/fetch')
   })
 })
+
+describe('$util.set_site_icon', () => {
+  it("points the layout's icon links at the new icon, dropping their fixed size", () => {
+    document.head.innerHTML = '<link rel="icon" sizes="256x256" href="/old.png"><link rel="apple-touch-icon" href="/old.png">'
+    const { $util } = createGlobals()
+    $util.set_site_icon('/images/new.svg')
+    const links = [ ...document.head.querySelectorAll('link') ]
+    expect(links.map((l) => [ l.rel, l.getAttribute('href'), l.getAttribute('sizes') ])).toEqual([ [ 'icon', '/images/new.svg', null ], [ 'apple-touch-icon', '/images/new.svg', null ] ])
+  })
+
+  it('adds the links when the layout has none', () => {
+    document.head.innerHTML = ''
+    const { $util } = createGlobals()
+    $util.set_site_icon('https://cdn.example.org/i.png')
+    expect([ ...document.head.querySelectorAll('link') ].map((l) => [ l.rel, l.href ])).toEqual([ [ 'icon', 'https://cdn.example.org/i.png' ], [ 'apple-touch-icon', 'https://cdn.example.org/i.png' ] ])
+  })
+})

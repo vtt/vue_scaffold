@@ -24,6 +24,15 @@ module VueScaffold::ViewHelper
     ], "\n")
   end
 
+  # The site's icon for a layout's <head> (site_icon setting, else
+  # config.favicon): the tab icon and the home-screen one. Nothing when
+  # neither is set. The client follows later changes of the setting.
+  def vs_favicon_tags
+    icon = VueScaffold.site_icon
+    return ''.html_safe if icon.blank?
+    safe_join([ tag.link(rel: 'icon', href: icon), tag.link(rel: 'apple-touch-icon', href: icon) ], "\n")
+  end
+
   # A file column's file for the app's own pages (VueScaffold::Attachments):
   # where it is downloaded, uploaded to (POST, multipart "file") and removed
   # (DELETE); inline: true for an image's <img src>; public: true for a link

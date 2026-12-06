@@ -10,6 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title><%= content_for?(:title) ? yield(:title) : t('security.actions.login') %> · <%= VueScaffold.site_title %></title>
+  <%= vs_favicon_tags %>
   <%= csrf_meta_tags %>
   <%= render 'vue_scaffold/logins/style' %>
 </head>

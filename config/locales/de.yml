@@ -201,6 +201,7 @@ de:
       session_timeout: Minuten ohne Aktivität, bevor ein Benutzer abgemeldet wird (5-480).
       site_theme: Farbschema für alle, die im Benutzermenü kein eigenes gewählt haben (blue, gold, graphite, forest, burgundy, dark oder eines, das die Anwendung hinzufügt). Geöffnete Seiten übernehmen eine Änderung sofort.
       site_title: 'Titel dieser Website: im Browser-Tab, auf den Anmeldeseiten sowie als Absendername und im Betreff ihrer E-Mails (leer: der Name der Anwendung).'
+      site_icon: "Symbol dieser Website: im Browser-Tab und auf dem Startbildschirm, als Bildadresse (ein Pfad auf dieser Website wie /icon.png oder https://...). Leer: die Vorgabe der Anwendung."
       site_host: 'Hostname, der in Links in E-Mails verwendet wird (leer: der Name dieses Servers).'
       site_email: 'Absenderadresse der E-Mails, die diese Website versendet (leer: webmaster@ der site_host).'
     categories:
@@ -211,6 +212,7 @@ de:
       string: Zeichenkette
     errors:
       retention_minimum: "muss 0 (unbegrenzt) oder mindestens %{minimum} Monate sein, das Minimum der Anwendung"
+      icon_url: "muss ein Pfad auf dieser Website (etwa /icon.png) oder eine http(s)-Adresse sein"
       built_in: "ist eine Einstellung der Anwendung selbst: sie kann geändert, aber nicht gelöscht oder umbenannt werden"
       invalid_value: ist kein gültiger %{category}-Wert
   menu:

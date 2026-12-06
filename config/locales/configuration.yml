@@ -23,6 +23,7 @@ en:
       session_timeout: Minutes without activity before a user is signed out (5-480).
       site_theme: Color theme for everyone who hasn't chosen their own in their user menu (blue, gold, graphite, forest, burgundy, dark, or one the app adds). Open pages follow a change at once.
       site_title: "Title of this site: the browser tab, the sign-in pages, and the sender name and subjects of its emails (empty: the app's name)."
+      site_icon: "Icon of this site: the browser tab and the home screen, as an image address (a path on this site such as /icon.png, or https://...). Empty: the application's default."
       site_host: 'Host name used in links in emails (empty: this server''s name).'
       site_email: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).'
     categories:
@@ -33,6 +34,7 @@ en:
       string: String
     errors:
       retention_minimum: "must be 0 (unlimited) or at least %{minimum} months, the application's minimum"
+      icon_url: "must be a path on this site (such as /icon.png) or an http(s) address"
       built_in: "is one of the application's own settings: it can be changed, not deleted or renamed"
       invalid_value: is not a valid %{category} value
 vi:
@@ -59,6 +61,7 @@ vi:
       session_timeout: Số phút không hoạt động trước khi người dùng bị đăng xuất (5-480).
       site_theme: Giao diện màu cho những ai chưa tự chọn trong trình đơn người dùng (blue, gold, graphite, forest, burgundy, dark, hoặc giao diện mà ứng dụng bổ sung). Các trang đang mở áp dụng thay đổi ngay.
       site_title: "Tiêu đề của trang: hiển thị trên thẻ trình duyệt, các trang đăng nhập, và tên người gửi cùng tiêu đề của các email (để trống: tên ứng dụng)."
+      site_icon: "Biểu tượng của trang: trên thẻ trình duyệt và màn hình chính, là địa chỉ một hình ảnh (đường dẫn trên trang này như /icon.png, hoặc https://...). Để trống: mặc định của ứng dụng."
       site_host: 'Tên máy chủ dùng trong các liên kết trong email (để trống: tên của máy chủ này).'
       site_email: 'Địa chỉ người gửi của các email mà trang này gửi đi (để trống: webmaster@ site_host).'
     categories:
@@ -69,5 +72,6 @@ vi:
       string: Chuỗi
     errors:
       retention_minimum: "phải là 0 (không giới hạn) hoặc ít nhất %{minimum} tháng, mức tối thiểu của ứng dụng"
+      icon_url: "phải là đường dẫn trên trang này (như /icon.png) hoặc địa chỉ http(s)"
       built_in: "là thiết lập riêng của ứng dụng: có thể thay đổi giá trị, nhưng không thể xóa hay đổi tên"
       invalid_value: không phải là giá trị %{category} hợp lệ

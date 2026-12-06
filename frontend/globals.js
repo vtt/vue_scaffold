@@ -84,6 +84,20 @@ export function createGlobals() {
     test_email: function(email) {
       return /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/.test(String(email).toLowerCase());
     },
+    // the page's tab and home-screen icons point at `url` (site_icon): the
+    // layout's own <link>s are updated, missing ones added
+    set_site_icon: function(url) {
+      [ 'icon', 'apple-touch-icon' ].forEach((rel) => {
+        const links = document.head.querySelectorAll('link[rel="' + rel + '"]');
+        if (links.length) links.forEach((link) => { link.removeAttribute('sizes'); link.href = url; });
+        else {
+          const link = document.createElement('link');
+          link.rel = rel;
+          link.href = url;
+          document.head.appendChild(link);
+        }
+      });
+    },
     // a path of the gem's: the locale (when given), its mount path
     // (config.mount_path, the vs-mount meta tag), then the rest:
     // path('/helps/0/fetch', 'en') -> '/en/admin/helps/0/fetch'

@@ -78,6 +78,8 @@
       });
       // the browser tab: the site's title (site_title), as it changes
       this.$watch(() => this.$util.shared.settings.site_title, (title) => { if (title) document.title = title; }, { immediate: true });
+      // the tab and home-screen icons: the site's (site_icon), as it changes (none set: the layout's own)
+      this.$watch(() => this.$util.shared.settings.site_icon, (icon) => { if (icon) this.$util.set_site_icon(icon); }, { immediate: true });
       window.onpopstate = (e) => {
         this.scaffold = { url: window.location.pathname };
       };
