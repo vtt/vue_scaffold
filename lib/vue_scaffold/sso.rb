@@ -37,8 +37,10 @@ module VueScaffold::SSO
   EXPIRY = 10.minutes
   PROMPTS = %w[login select_account consent].freeze
 
-  # One sign-in: what the callback must match, and the PKCE verifier.
-  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, keyword_init: true) do
+  # One sign-in: what the callback must match, and the PKCE verifier; link:
+  # the id of the signed-in user connecting this account (from the profile),
+  # nil for a sign-in (so an abandoned connect leaves nothing behind).
+  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, keyword_init: true) do
     def code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
   end
 
@@ -88,9 +90,11 @@ module VueScaffold::SSO
   end
 
   # The sign-in methods (OpenID Connect "amr", RFC 8176) that are a second
-  # factor at the provider: multi-factor, one-time code, hardware or software
-  # key, biometrics, smart card; and Entra ID's Windows Hello and RSA token.
-  SECOND_FACTORS = %w[mfa otp hwk swk fpt face iris retina vbm sc ngcmfa rsa fido].freeze
+  # factor at the provider: multi-factor, hardware or software key,
+  # biometrics, smart card; and Entra ID's Windows Hello and RSA token. Not
+  # "otp": some providers say it for a sign-in by an emailed or texted code
+  # alone (a provider's real second step says "mfa" too).
+  SECOND_FACTORS = %w[mfa hwk swk fpt face iris retina vbm sc ngcmfa rsa fido].freeze
 
   # Whether the provider says the user signed in there with a second factor:
   # then a user's local one-time password isn't asked again.
@@ -114,11 +118,11 @@ module VueScaffold::SSO
   # sessions/authorize under the mount path: https://<host>/admin/sessions/authorize
   def default_redirect_uri(request) = "#{request.base_url}#{VueScaffold.config.mount_path}/sessions/authorize"
 
-  def begin!(session, request, prompt: nil, provider: nil)
+  def begin!(session, request, prompt: nil, provider: nil, link: nil)
     key = key_for(provider)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
                           code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request, key),
-                          prompt: prompt.presence_in(PROMPTS), provider: key)
+                          prompt: prompt.presence_in(PROMPTS), provider: key, link: link&.to_s)
     session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s).merge('at' => Time.now.to_i)
     attempt
   end
@@ -161,11 +165,40 @@ module VueScaffold::SSO
   end
 
   # The provider's account: its issuer and subject ("sub"), the pair an
-  # identity (VueScaffold::Identity) links to a user; nil without both.
-  def account(claims)
+  # identity (VueScaffold::Identity) links to a user; nil without both, or
+  # when the issuer isn't the provider's own: a provider declaring its issuer
+  # answers for that issuer only, and one that doesn't (a custom or legacy
+  # provider) never for another provider's (so the weakest provider can't
+  # sign in as the users of another).
+  def account(claims, key = nil)
     issuer = claims['iss'].to_s
     subject = claims['sub'].to_s
-    [ issuer, subject ] unless issuer.empty? || subject.empty?
+    return nil if issuer.empty? || subject.empty?
+    key = key_for(key)
+    own = declared_issuer(key)
+    if own
+      return nil unless issuer.chomp('/') == own
+    else
+      return nil if providers.keys.any? { |other| other != key && declared_issuer(other) == issuer.chomp('/') }
+    end
+    [ issuer, subject ]
+  end
+
+  # The issuer a provider declares (OpenIDConnect's), without a trailing
+  # slash; nil: it declares none
+  def declared_issuer(key)
+    provider = providers[key.to_s]
+    provider.respond_to?(:issuer) ? provider.issuer.to_s.chomp('/').presence : nil
+  end
+
+  # The identity linked to the provider's account, or nil. A provider
+  # declaring no issuer only finds the identities it linked itself.
+  def identity_for(claims, key = nil)
+    key = key_for(key)
+    issuer, subject = account(claims, key)
+    return nil unless subject
+    identity = VueScaffold::Identity.find_by(issuer: issuer, subject: subject)
+    identity if identity && (declared_issuer(key) || identity.provider.to_s == key)
   end
 
   # The user an identity links to the provider's account (issuer, subject),
@@ -176,9 +209,9 @@ module VueScaffold::SSO
   # the email claim, the user's primary contact address).
   def default_user(claims, key = nil)
     key = key_for(key)
-    issuer, subject = account(claims)
+    issuer, subject = account(claims, key)
     return nil unless subject
-    identity = VueScaffold::Identity.find_by(issuer: issuer, subject: subject)
+    return nil if VueScaffold::Identity.exists?(issuer: issuer, subject: subject) && !(identity = identity_for(claims, key)) # (another provider's)
     return identity.user if identity
     email = email_from(claims, key)
     linked = email && link_by_email(email, issuer, subject, key)

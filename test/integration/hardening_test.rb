@@ -105,4 +105,29 @@ class HardeningTest < ScaffoldTestCase
       assert_includes controller.ancestors, VueScaffold::OriginCheck, controller.name
     end
   end
+
+  test "a restore leaves out a belongs_to whose rule names the association, and puts back the rest" do
+    member_id = data.member.id
+    Task.define_singleton_method(:authorized_column_for?) do |user, permission = 'read', col|
+      return false if col.to_s == 'project' && permission.to_s == 'update' && VueScaffold.principal(user).try(:id) == member_id
+      super(user, permission, col)
+    end
+    VueScaffold::Model.clear_configs
+    target = Project.create!(name: 'Apollo II')
+    data[:group].permissions.where(item_type: 'Project', item_id: data[:project].id).each { |p| p.dup.tap { |c| c.item_id = target.id }.save! }
+    bump(data.member)
+    task = data[:task]
+    version = VueScaffold::Audit.unscoped.where(item_type: 'Task', item_id: task.id, event: 'created').first
+    task.update!(name: 'Launch v2', project_id: target.id)                      # (an admin's change: another name, another project)
+    assert_not_includes VueScaffold::Audit.restorable_columns(data.member.reload, Task), 'project_id'
+    sign_in(data.member)
+    result = scaffold(:put, "/en/audits/#{version.id}/restore", { _nesting_: { parent: 'Task', parent_id: task.id, association: 'audits' } })
+    assert_equal 200, result.status
+    task.reload
+    assert_equal 'Launch', task.name                                            # the name put back
+    assert_equal target.id, task.project_id                                     # the project left as it is
+  ensure
+    Task.singleton_class.send(:remove_method, :authorized_column_for?) if Task.singleton_methods(false).include?(:authorized_column_for?)
+    VueScaffold::Model.clear_configs
+  end
 end

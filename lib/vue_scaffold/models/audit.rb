@@ -244,7 +244,8 @@ module VueScaffold::Models::Audit
       skip = %w[id created_at updated_at] + [ model.locking_column, VueScaffold::Auditable::COLUMN ] + model.vs_secret_columns
       columns.uniq.select do |column|
         model.columns_hash.key?(column) && !skip.include?(column) &&
-          !(model.respond_to?(:authorized_column_for?) && !model.authorized_column_for?(user, 'update', column))
+          !(model.respond_to?(:authorized_column_for?) && # (a belongs_to's rule may name the association or its key: both asked)
+            !VueScaffold::Model.column_aliases(model, column).all? { |name| model.authorized_column_for?(user, 'update', name) })
       end
     end
 

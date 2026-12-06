@@ -14,8 +14,12 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   old session's sockets reconnect with it. Passwords are stored with `has_secure_password` (bcrypt). Repeated
   failures lock the account for a while (`session_lockout_attempts`,
   `session_lockout_expiry`). A login nobody has locks the same way, after
-  the same failures, so neither the answer, its timing nor the lockout tells
-  which logins exist (counted in `Rails.cache`, by the name's digest).
+  the same failures, and so does a user without a password (single sign-on
+  only), so neither the answer, its timing nor the lockout tells which
+  logins exist (counted in `Rails.cache`, by the name's digest). Immutable
+  users are the exception (below): they lock by IP address, so from a
+  second address an immutable login answers where an unknown one stays
+  locked.
 - **A new password signs the user out elsewhere.** Changing their own
   password ends the user's other sessions (this one stays); a password set
   by someone else (an admin, a group manager) ends all of them.
@@ -64,6 +68,7 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   could lock a kiosk out): they count against the IP address that typed
   them, which gets no more tries at immutable users for
   `session_lockout_expiry` after `session_lockout_attempts` of them.
+  Nobody connects a single sign-on account to them.
 - **Sessions:** each login is a `Session` record, listed on the Sessions
   screen. Everyone sees and logs out their own sessions, on every device.
   Others' sessions show as their users do on the Users screen: group
@@ -256,8 +261,11 @@ config.sso = {
 }
 ```
 
-Each sign-in is checked against the provider it started with (a token from
-another issuer is refused). Register the same redirect URI with each
+Each sign-in is checked against the provider it started with: a provider
+answers for its own issuer only. An `OpenIDConnect` provider refuses a token
+from another issuer; a [provider of your own](#your-own-provider) that
+declares no `issuer` can't name another provider's, and signs in only the
+users it linked itself. Register the same redirect URI with each
 (`<mount path>/sessions/authorize`). A provider's `signup`,
 `accept_unverified_email`, `link_email` and `email_claim` take over the
 `sso_*` settings of the same names (which apply to providers that don't set
@@ -314,7 +322,10 @@ several users may share one. The login identifies the user.)
   (one per provider) in their profile, sign in at the provider, and come
   back linked: they prove both identities. Connecting needs a sign-in in the
   last 10 minutes, so someone at an unlocked screen can't add their own
-  account: after that the user signs in again and goes on. An account
+  account: after that the user signs in again and goes on. The connect
+  belongs to that one attempt at the provider: given up halfway, it leaves
+  nothing behind (a later sign-in in that browser is a sign-in, never a
+  connect). Not while simulating a user, and not for immutable users. An account
   already linked to another user is refused, and so is a second account of
   a provider the user has one of.
 - **New users** (`config.sso_signup = true`, below) are created linked to the
@@ -363,7 +374,9 @@ config.sso_email_claim = %w[office365_email email]   # the first one present
 **One-time passwords.** A user who has one gives it after single sign-on
 too (the login dialog asks for it, as do the sign-in pages), unless the
 provider says it asked for a second factor itself: its `amr` claim names
-one (`mfa`, `otp`, `hwk`, `swk`, `fpt`, `sc`, Entra ID's `ngcmfa`, ...).
+one (`mfa`, `hwk`, `swk`, `fpt`, `sc`, Entra ID's `ngcmfa`, ...). Not
+`otp`: some providers say it for a sign-in by an emailed or texted code
+alone (a real second step says `mfa` too).
 So users who turned on MFA at the provider aren't asked twice, and those
 who didn't give their local code. The `amr` a sign-in carried goes to
 `config.logger` at debug level (to check what your provider sends: some,
@@ -442,21 +455,27 @@ class MySSO
     }.to_query
   end
 
-  # The callback's code turned into the user's claims (a Hash with at least
-  # the email claim you match on). Raise VueScaffold::SSO::Error, or return
-  # nil, to refuse.
+  # The callback's code turned into the user's claims: a Hash with at least
+  # "iss" and "sub" (the account an identity links), and the email claim
+  # for sign-ups. Raise VueScaffold::SSO::Error, or return nil, to refuse.
   def claims(code, request, attempt)
     # exchange the code, verify what you got, return its claims
   end
 
   # Optional: the redirect URI (default https://<host>/<mount path>/sessions/authorize).
   def redirect_uri(request) = "https://#{request.host}/admin/sessions/authorize"
+
+  # Optional: the issuer its tokens carry. Declared, a sign-in whose "iss"
+  # differs is refused; otherwise it signs in only the users it linked
+  # itself, and never with another provider's issuer.
+  def issuer = 'https://login.example.com'
 end
 ```
 
 Providers written for earlier versions of the gem, with
 `authorize_url(request)` and `token(code, request)` (an object whose
-`params['id_token']` is the JWT), still work. The state is added to their URL
+`params['id_token']` is the JWT), still work when the token carries `iss`
+and `sub` (an account with neither links to nobody). The state is added to their URL
 and checked for you, and the token's expiry is checked. Its signature isn't
 (it came straight from the provider's token endpoint over HTTPS), so prefer
 `OpenIDConnect` when the provider supports it.
@@ -544,7 +563,8 @@ What to look out for:
   (`encrypted_password`), but not Devise with a `pepper`. Other schemes
   (Argon2, SHA, ...) can't be copied. Leave `password_digest` empty and set
   `force_password_change`, and people use *Reset your password* at their
-  first login. With [single sign-on](#single-sign-on), matching by email
+  first login. With [single sign-on](#single-sign-on) and
+  `config.sso_link_email`, a user's first sign-in links them by email and
   needs no password at all.
 - **Polymorphic references.** Rewrite the type as well as the id:
   `UPDATE notes SET owner_type = 'VueScaffold::User' WHERE owner_type = 'User'`.

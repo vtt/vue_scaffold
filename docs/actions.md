@@ -422,8 +422,9 @@ runs.
 **Every request is authorized**, whatever its format, before the action
 runs: the record (`@record`), its nesting and the action's rule
 (`<name>_authorized_for?`), as over the socket. An HTTP action naming no rule
-is for site admins only (as a custom action). So use `@record`, never
-`params[:id]` yourself.
+is for site admins only (as a custom action), and a routed action the model
+doesn't declare (in `vs_http_actions` or `vs_download_actions`) answers 404.
+So use `@record`, never `params[:id]` yourself.
 
 This applies only to controllers that include `VueScaffold::Controller`.
 Your app's own pages and controllers (plain MVC, with

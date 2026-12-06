@@ -53,7 +53,7 @@ module VueScaffold
       json = request.format.json?
       return if action_name == 'index' && !json # the page shell: no data
       model = self.class.vs_model
-      return head(:not_found) unless model
+      return head(:not_found) unless model && VueScaffold::Paths.actions(model).include?(action_name) # (a routed action nobody declared: none, as over the socket)
       return head(:not_acceptable) unless json || model.vs_download_actions.include?(action_name) # JSON only, but a declared download (nothing unchecked)
       @json = {}
       @user = vs_user

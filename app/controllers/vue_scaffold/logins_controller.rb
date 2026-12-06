@@ -110,18 +110,19 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     key = VueScaffold::SSO.key_for(params[:provider])
     return head(:not_found) unless VueScaffold::SSO.key?(key)
     remember_return_to
+    link = nil
     if params[:link].present? # connecting the signed-in user's account (from the profile): never while simulating
       user = current_user
-      return redirect_to(login_page, status: :see_other) unless user && !session[:simulated_user_id]
+      return redirect_to(login_page, status: :see_other) unless user && !user.immutable && !session[:simulated_user_id] # (a shared kiosk user: no one connects their own account to it)
       unless authenticator.recently_signed_in? # (someone at an unlocked screen can't add their own account): sign in again, then on
         session[:vs_return_to] = request.fullpath
         authenticator.sign_out!
         flash[:alert] = I18n.t('security.texts.sso_reauthenticate')
         return redirect_to(login_page, status: :see_other)
       end
-      session[:vs_sso_link] = user.id
+      link = user.id
     end
-    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key)
+    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key, link: link)
     session[:vs_sso_page] = true # back at /sessions/authorize: to the page, not the dialog's popup
     redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e

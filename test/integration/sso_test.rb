@@ -423,7 +423,10 @@ class SsoTest < ScaffoldTestCase
     button = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['request'] }
     assert_nil button                                                          # (not offered)
     assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink", { identity: identity.id }).status
-    other = link!(user, issuer: 'https://personal.example', subject: 'p-1')    # another way in
+    other = link!(user, issuer: 'https://personal.example', subject: 'p-1')    # an account of a provider no longer configured: no way in
+    assert_nil scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['request'] && b['params']['identity'] == identity.id }
+    assert_not_equal 200, scaffold(:put, "/en/users/#{user.id}/sso_unlink", { identity: identity.id }).status
+    VueScaffold.config.sso = { 'sso' => VueScaffold.config.sso, 'personal' => VueScaffold::SSO::OpenIDConnect.new(issuer: 'https://personal.example', client_id: CLIENT_ID, client_secret: 's3cret') }
     button = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons').find { |b| b['request'] && b['params']['identity'] == identity.id }
     assert button
     assert_emails(1) { perform_enqueued_jobs { assert_equal 200, scaffold(:put, button['url'], button['params']).status } } # (and the user hears of it)

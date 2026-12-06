@@ -171,7 +171,13 @@ module VueScaffold
       if @record
         @query = @query.where(id: @record.id)
       else
-        @query = @query.merge(@nesting_parent_record.send(@nesting_parent_association.name).unscope(:order)) if @nesting_parent_association
+        # the parent row's children, as a list of ids: merged in, the
+        # association's condition would replace a rule's on the same column
+        # (Identity's user_id = the user, by user_id = the parent row's id)
+        if @nesting_parent_association
+          children = @nesting_parent_record.send(@nesting_parent_association.name).unscope(:order, :select, :includes, :preload, :eager_load)
+          @query = @query.where(@model.primary_key => children.select(@model.arel_table[@model.primary_key]))
+        end
         # includes associations from config
         @query = @query.includes(@config['includes']) if @config.key?('includes')
         # includes all non-polymorphic belongs_to associations for eager loading
@@ -677,9 +683,10 @@ module VueScaffold
         map = {}
         @model.reflect_on_all_associations(:has_many).each do |assoc|
           next if !@list_config['list']['columns'].include?(assoc.name.to_s)
-          counted = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name).merge(assoc.klass.authorized_query(@user))
+          counted = @model.unscoped.where(id: @query_ids || record.id).joins(assoc.name)
           conditions = count_conditions(assoc.name)
           counted = counted.merge(assoc.klass.unscoped.where(conditions)) if conditions
+          counted = counted.merge(assoc.klass.authorized_query(@user)) # (last: a condition on the rule's column can't replace it)
           map[assoc.name.to_s] = counted.group(:id).count(:id)
         end
         map
@@ -1227,12 +1234,12 @@ module VueScaffold
       return nil unless assoc
       klass = assoc.klass
       children = @model.unscoped.joins(assoc.name)
-      unless @user.try(:admin?)
+      conditions = count_conditions(col)
+      children = children.merge(klass.unscoped.where(conditions)) if conditions
+      unless @user.try(:admin?) # (the rule last: a condition on its column can't replace it)
         return nil unless klass.respond_to?(:authorized_query)
         children = children.merge(klass.authorized_query(@user, 'read').unscope(:order))
       end
-      conditions = count_conditions(col)
-      children = children.merge(klass.unscoped.where(conditions)) if conditions
       key = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(@model.primary_key)}"
       name = @model.connection.quote_table_name("vs_count_#{col}")
       counts = children.unscope(:order, :select).group(Arel.sql(key)).select(Arel.sql("#{key} AS vs_id, COUNT(*) AS vs_count"))

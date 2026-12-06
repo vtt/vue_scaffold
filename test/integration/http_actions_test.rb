@@ -59,4 +59,18 @@ class HttpActionsTest < ScaffoldTestCase
     get '/secret', headers: { 'Accept' => 'application/json' }
     assert_equal data.member.login, response.parsed_body['login']
   end
+
+  test "a routed action the model doesn't declare answers 404 to anyone, as over the socket" do
+    original = Project.method(:vs_download_actions)
+    Project.define_singleton_method(:vs_download_actions) { %w[brief] }         # projects#raw still routed, no longer declared
+    secret = data[:other_project]
+    get "/en/projects/#{secret.id}/raw", headers: { 'Accept' => 'application/json' }
+    assert_response :not_found
+    assert_not_includes response.body, secret.name
+    sign_in(data.admin)
+    get "/en/projects/#{secret.id}/raw", headers: { 'Accept' => 'application/json' }
+    assert_response :not_found
+  ensure
+    Project.define_singleton_method(:vs_download_actions, original)
+  end
 end

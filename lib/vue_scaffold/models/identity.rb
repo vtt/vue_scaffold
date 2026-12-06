@@ -25,6 +25,7 @@ module VueScaffold::Models::Identity
     validates :subject, uniqueness: { scope: :issuer }   # (one account, one user)
     validates :issuer, uniqueness: { scope: :user_id }   # (one per provider per user)
 
+    before_destroy :check_again_in_turn
     after_destroy_commit :end_sessions_and_notify
   end
 
@@ -80,7 +81,17 @@ module VueScaffold::Models::Identity
   end
 
   # Whether the user can still sign in without it: a password, or another one
-  def other_way_in? = user.password_digest.present? || VueScaffold::Identity.where(user_id: user_id).where.not(id: id).exists?
+  # of a provider still configured
+  def other_way_in?
+    return true if user.password_digest.present?
+    VueScaffold::Identity.where(user_id: user_id).where.not(id: id).any?(&:usable?)
+  end
+
+  # Whether it still signs in: its provider is configured (by key, or by its
+  # issuer when the key changed)
+  def usable?
+    VueScaffold::SSO.key?(provider) || VueScaffold::SSO.providers.keys.any? { |key| VueScaffold::SSO.declared_issuer(key) == issuer.to_s.chomp('/') }
+  end
 
   # The provider's own label when it is still configured with one, else its
   # issuer's host (login.microsoftonline.com)
@@ -93,6 +104,15 @@ module VueScaffold::Models::Identity
   def to_label = [ provider_label, (email.presence && "(#{email})") ].compact.join(' ')
 
   private
+
+  # Removals of one user's sign-in methods take turns (the user's row locked
+  # till this one commits), then this one is judged again: two at once can't
+  # both see the other and leave the user with no way in.
+  def check_again_in_turn
+    return unless VueScaffold::WriteGuard.active? # (the system's: a user's own delete takes them all)
+    VueScaffold::User.unscoped.lock.where(id: user_id).pick(:id)
+    VueScaffold::WriteGuard.check!(self, 'delete')
+  end
 
   # its sessions end (signed in with it); the user hears of it, unless the
   # user is going too

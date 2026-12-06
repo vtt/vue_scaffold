@@ -42,14 +42,17 @@ class VueScaffold::Authenticator
   # A login and password (and a one-time password code when the user has one)
   def password(login, password, otp: nil)
     user = VueScaffold::User.find_by(login: login.to_s.downcase)
-    unless user
-      BCrypt::Password.new(self.class.dummy_digest).is_password?(password.to_s) # as long as a real check: no telling logins apart by time
-      return Outcome.new(status: unknown_login_failed(login)) # (locked as a real login would be: no telling them apart by the lockout either)
+    # an unknown login, or a user without a password (single sign-on only):
+    # answered alike, a password check as long as a real one, locked as a
+    # real login would be (no telling them apart by time or by the lockout)
+    unless user&.password_digest
+      BCrypt::Password.new(self.class.dummy_digest).is_password?(password.to_s)
+      return Outcome.new(status: unknown_login_failed(login))
     end
     return Outcome.new(status: :locked, user: user) if locked?(user)
     return Outcome.new(status: :locked, user: user) if user.immutable && immutable_throttled?
     VueScaffold::Audit.set(ip_address: ip, user_id: user.id, user_login: user.login)
-    unless user.password_digest && user.try(:authenticate, password.to_s)
+    unless user.try(:authenticate, password.to_s)
       failed_password(user)
       return Outcome.new(status: :invalid, user: user)
     end
@@ -190,8 +193,7 @@ class VueScaffold::Authenticator
       nil
     end
     return 'failed' unless claims.is_a?(Hash)
-    link = session.delete(:vs_sso_link)
-    return sso_link(link, claims, attempt.provider) if link # (connecting a signed-in user's account, not signing in)
+    return sso_link(attempt.link, claims, attempt.provider) if attempt.link.present? # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
     return 'unknown' unless user.is_a?(VueScaffold::User)
@@ -202,10 +204,10 @@ class VueScaffold::Authenticator
       # second factor itself: the sign-in waits for the code
       renew! # a half sign-in: never in a session someone else may hold the id of
       session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true,
-                                     'identity' => VueScaffold::Identity.find_by(issuer: claims['iss'].to_s, subject: claims['sub'].to_s)&.id }
+                                     'identity' => VueScaffold::SSO.identity_for(claims, attempt.provider)&.id }
       return 'otp_required'
     end
-    @sso_identity = VueScaffold::Identity.find_by(issuer: claims['iss'].to_s, subject: claims['sub'].to_s) # (an app's sso_user may pick a user without one)
+    @sso_identity = VueScaffold::SSO.identity_for(claims, attempt.provider) # (an app's sso_user may pick a user without one)
     sso_signed_in(user)
     'ok'
   end
@@ -216,8 +218,8 @@ class VueScaffold::Authenticator
   # sign-in here, and the provider's.
   # ('exists': the user has another account of that provider: disconnect it first)
   def sso_link(user_id, claims, key = nil)
-    user = VueScaffold::User.find_by(id: user_id, enabled: true)
-    account = VueScaffold::SSO.account(claims)
+    user = VueScaffold::User.find_by(id: user_id, enabled: true, immutable: false)
+    account = VueScaffold::SSO.account(claims, key)
     return 'failed' unless user && account && session[:user_id].to_s == user.id.to_s
     found = VueScaffold::Identity.find_by(issuer: account[0], subject: account[1])
     return (found.user_id == user.id ? 'linked' : 'taken') if found
@@ -405,7 +407,6 @@ class VueScaffold::Authenticator
 
   def failed_password(user)
     return throttle_store.increment(immutable_failures_key, 1, expires_in: VueScaffold::Security.lockout_expiry) if user.immutable
-    return if user.password_digest.nil?
     user.counters['password_attempts'] = user.counters['password_attempts'].to_i + 1
     user.counters['password_failures'] = user.counters['password_failures'].to_i + 1
     locked = user.counters['password_attempts'].to_i >= VueScaffold::Security.lockout_attempts
