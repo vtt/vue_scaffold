@@ -563,6 +563,14 @@
 .vs-authentication .input {
   border-radius: 10px;
 }
+/* an empty field: a neutral border (no valid/invalid colour before typing) */
+.vs-authentication .input:placeholder-shown:not(:disabled) {
+  border-color: var(--bulma-border, #dbdbdb);
+}
+.vs-authentication .input:placeholder-shown:not(:disabled):focus {
+  border-color: var(--vs-theme-accent, #3273dc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vs-theme-accent, #3273dc) 22%, transparent);
+}
 .vs-auth-message {
   margin: 0.25em 0 1em;
   padding: 0.6em 0.8em;
