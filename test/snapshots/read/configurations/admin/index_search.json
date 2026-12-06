@@ -381,7 +381,7 @@
           },
           "description": {
             "style": null,
-            "value": "Logo of this site: on the sign-in screens and at the left of the navigation bar (leading to the dashboard), as an image address (a path on this site such as /logo.svg, or https://...). Empty: the application's default; with none, a lock on the sign-in screens and no logo in the bar."
+            "value": "Logo of this site: on the sign-in screens and at the left of the navigation bar (leading to the dashboard), as an image address (a path on this site such as /logo.svg, or https://...). Empty: the application's default; with none, a lock on the sign-in screens and no logo in the bar. Shown at most 220×64 (scaled down, never cropped). Best: an SVG, or a PNG of about 440×128 and under 100 KB (it loads with every sign-in screen and page)."
           },
           "value": {
             "style": null,
@@ -437,7 +437,7 @@
           },
           "description": {
             "style": null,
-            "value": "Icon of this site: the browser tab and the home screen, as an image address (a path on this site such as /icon.png, or https://...). Empty: the application's default."
+            "value": "Icon of this site: the browser tab and the home screen, as an image address (a path on this site such as /icon.png, or https://...). Empty: the application's default. Best: an SVG, or a square PNG of 180×180."
           },
           "value": {
             "style": null,

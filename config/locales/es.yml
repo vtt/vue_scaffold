@@ -201,8 +201,8 @@ es:
       session_timeout: Minutos sin actividad antes de cerrar la sesión de un usuario (5-480).
       site_theme: Tema de colores para quienes no hayan elegido uno en su menú de usuario (blue, gold, graphite, forest, burgundy, dark o uno que añada la aplicación). Las páginas abiertas aplican el cambio de inmediato.
       site_title: 'Título de este sitio: la pestaña del navegador, las páginas de inicio de sesión y el nombre del remitente y el asunto de sus correos (vacío: el nombre de la aplicación).'
-      site_icon: "Icono de este sitio: la pestaña del navegador y la pantalla de inicio, como dirección de una imagen (una ruta de este sitio como /icon.png, o https://...). Vacío: el predeterminado de la aplicación."
-      site_logo: "Logotipo de este sitio: en las pantallas de inicio de sesión y a la izquierda de la barra de navegación (lleva al panel), como dirección de una imagen (una ruta de este sitio como /logo.svg, o https://...). Vacío: el predeterminado de la aplicación; sin ninguno, un candado en las pantallas de inicio de sesión y ningún logotipo en la barra."
+      site_icon: "Icono de este sitio: la pestaña del navegador y la pantalla de inicio, como dirección de una imagen (una ruta de este sitio como /icon.png, o https://...). Vacío: el predeterminado de la aplicación. Lo mejor: un SVG, o un PNG cuadrado de 180×180."
+      site_logo: "Logotipo de este sitio: en las pantallas de inicio de sesión y a la izquierda de la barra de navegación (lleva al panel), como dirección de una imagen (una ruta de este sitio como /logo.svg, o https://...). Vacío: el predeterminado de la aplicación; sin ninguno, un candado en las pantallas de inicio de sesión y ningún logotipo en la barra. Se muestra como máximo a 220×64 (reducido, nunca recortado). Lo mejor: un SVG, o un PNG de unos 440×128 y menos de 100 KB (se carga con cada pantalla de inicio de sesión y cada página)."
       site_host: 'Nombre de host usado en los enlaces de los correos (vacío: el nombre de este servidor).'
       site_email: 'Dirección de remitente de los correos que envía este sitio (vacío: webmaster@ el site_host).'
     categories:

@@ -201,8 +201,8 @@ fr:
       session_timeout: Minutes d'inactivité avant la déconnexion d'un utilisateur (5-480).
       site_theme: Thème de couleurs pour tous ceux qui n'en ont pas choisi un dans leur menu utilisateur (blue, gold, graphite, forest, burgundy, dark, ou un thème ajouté par l'application). Les pages ouvertes appliquent le changement immédiatement.
       site_title: 'Titre de ce site : l''onglet du navigateur, les pages de connexion, ainsi que le nom d''expéditeur et l''objet de ses e-mails (vide : le nom de l''application).'
-      site_icon: "Icône de ce site : l'onglet du navigateur et l'écran d'accueil, sous forme d'adresse d'image (un chemin de ce site comme /icon.png, ou https://...). Vide : celle par défaut de l'application."
-      site_logo: "Logo de ce site : sur les écrans de connexion et à gauche de la barre de navigation (vers le tableau de bord), sous forme d'adresse d'image (un chemin de ce site comme /logo.svg, ou https://...). Vide : celui par défaut de l'application ; sans logo, un cadenas sur les écrans de connexion et rien dans la barre."
+      site_icon: "Icône de ce site : l'onglet du navigateur et l'écran d'accueil, sous forme d'adresse d'image (un chemin de ce site comme /icon.png, ou https://...). Vide : celle par défaut de l'application. Idéalement : un SVG, ou un PNG carré de 180×180."
+      site_logo: "Logo de ce site : sur les écrans de connexion et à gauche de la barre de navigation (vers le tableau de bord), sous forme d'adresse d'image (un chemin de ce site comme /logo.svg, ou https://...). Vide : celui par défaut de l'application ; sans logo, un cadenas sur les écrans de connexion et rien dans la barre. Affiché au plus en 220×64 (réduit, jamais rogné). Idéalement : un SVG, ou un PNG d'environ 440×128 et de moins de 100 Ko (il est chargé avec chaque écran de connexion et chaque page)."
       site_host: 'Nom d''hôte utilisé dans les liens des e-mails (vide : le nom de ce serveur).'
       site_email: 'Adresse d''expéditeur des e-mails envoyés par ce site (vide : webmaster@ le site_host).'
     categories:
