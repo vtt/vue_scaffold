@@ -138,3 +138,28 @@ describe('VsAuthentication trusts only this site', () => {
     expect(providers('https://evil.example/sso')).toEqual([])
   })
 })
+
+describe('VsAuthentication remembered device', () => {
+  const ctx = () => ({ resuming: false, $transport: { reconnect: vi.fn() } })
+
+  it('its session over, a remembered device signs in again (204): the socket reconnects, no dialog', async () => {
+    const c = ctx()
+    globalThis.fetch = vi.fn(() => Promise.resolve({ status: 204 }))
+    expect(await VsAuthentication.methods.try_resume.call(c, '/en/admin/login/resume')).toBe(true)
+    expect(globalThis.fetch).toHaveBeenCalledWith('/en/admin/login/resume', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }))
+    expect(c.$transport.reconnect).toHaveBeenCalled()
+    expect(c.resuming).toBe(false)
+  })
+
+  it('none (401), no network, or a foreign URL: the dialog asks', async () => {
+    const c = ctx()
+    globalThis.fetch = vi.fn(() => Promise.resolve({ status: 401 }))
+    expect(await VsAuthentication.methods.try_resume.call(c, '/en/admin/login/resume')).toBe(false)
+    globalThis.fetch = vi.fn(() => Promise.reject(new Error('offline')))
+    expect(await VsAuthentication.methods.try_resume.call(c, '/en/admin/login/resume')).toBe(false)
+    globalThis.fetch = vi.fn()
+    expect(await VsAuthentication.methods.try_resume.call(c, 'https://evil.example/resume')).toBe(false)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+    expect(c.$transport.reconnect).not.toHaveBeenCalled()
+  })
+})

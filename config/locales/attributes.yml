@@ -42,11 +42,17 @@ en:
         comments: Comments
         force_password_change: Force password change
         identities: "Sign-in methods"
+        trusted_devices: "Remembered devices"
         immutable: Immutable
         memberships: Memberships
         password: Password
         password_confirmation: Password confirmation
         picture: Picture
+      trusted_device:
+        name: "Device"
+        created_ip: "Remembered from"
+        last_used_at: "Last used"
+        last_used_ip: "Last used from"
       identity:
         issuer: "Provider (issuer)"
         subject: "Account (subject)"
@@ -119,11 +125,17 @@ vi:
         comments: Bình luận
         force_password_change: Buộc đổi mật khẩu
         identities: "Phương thức đăng nhập"
+        trusted_devices: "Thiết bị đã ghi nhớ"
         immutable: Cố định
         memberships: Nhóm tham gia
         password: Mật khẩu
         password_confirmation: Xác nhận mật khẩu
         picture: Ảnh
+      trusted_device:
+        name: "Thiết bị"
+        created_ip: "Ghi nhớ từ"
+        last_used_at: "Lần dùng cuối"
+        last_used_ip: "Dùng lần cuối từ"
       identity:
         issuer: "Nhà cung cấp (issuer)"
         subject: "Tài khoản (subject)"

@@ -40,11 +40,17 @@ es:
         comments: Comentarios
         force_password_change: Forzar cambio de contraseña
         identities: "Métodos de inicio de sesión"
+        trusted_devices: "Dispositivos recordados"
         immutable: Inmutable
         memberships: Grupos
         password: Contraseña
         password_confirmation: Confirmación de contraseña
         picture: Foto
+      trusted_device:
+        name: "Dispositivo"
+        created_ip: "Recordado desde"
+        last_used_at: "Último uso"
+        last_used_ip: "Último uso desde"
       identity:
         issuer: "Proveedor (issuer)"
         subject: "Cuenta (subject)"
@@ -113,6 +119,9 @@ es:
       group:
         one: Grupo
         other: Grupos
+      trusted_device:
+        one: "Dispositivo recordado"
+        other: "Dispositivos recordados"
       identity:
         one: "Método de inicio de sesión"
         other: "Métodos de inicio de sesión"
@@ -155,6 +164,8 @@ es:
       locked_password: 'Demasiadas contraseñas incorrectas: bloqueado temporalmente'
       login_success: Inicio de sesión correcto
       login_sso: Inicio de sesión mediante inicio de sesión único (SSO)
+      login_device: "Inicio de sesión desde un dispositivo recordado"
+      device_remembered: "Sesión mantenida en un dispositivo"
       more: "...más"
       new_user_sso: Nuevo usuario mediante inicio de sesión único (SSO)
       reset_failed: Intento fallido de restablecer la contraseña
@@ -200,6 +211,7 @@ es:
       session_reset_password_enabled: 'Los usuarios pueden restablecer una contraseña olvidada con un código enviado a su correo electrónico (true) o no (false: el cuadro de inicio de sesión no ofrece restablecimiento y las solicitudes se rechazan, p. ej. en un sitio que solo inicia sesión mediante inicio de sesión único). Las páginas abiertas aplican el cambio de inmediato.'
       session_reset_password_expiry: Minutos durante los que un código de restablecimiento de contraseña es válido (5-120).
       session_timeout: Minutos sin actividad antes de cerrar la sesión de un usuario (5-480).
+      session_trusted_device_days: "Días que un dispositivo recordado mantiene la sesión sin usarse («¿Mantener la sesión en este dispositivo?» tras iniciar sesión); 0: nunca se ofrece."
       site_theme: Tema de colores para quienes no hayan elegido uno en su menú de usuario (blue, gold, graphite, forest, burgundy, dark o uno que añada la aplicación). Las páginas abiertas aplican el cambio de inmediato.
       site_title: 'Título de este sitio: la pestaña del navegador, las páginas de inicio de sesión y el nombre del remitente y el asunto de sus correos (vacío: el nombre de la aplicación).'
       site_icon: "Icono de este sitio: la pestaña del navegador y la pantalla de inicio, como dirección de una imagen (una ruta de este sitio como /icon.png, o https://...). Vacío: el predeterminado de la aplicación. Lo mejor: un SVG, o un PNG cuadrado de 180×180."
@@ -511,6 +523,11 @@ es:
       save_password: Guardar e iniciar sesión
       send_reset: Enviarme un código por correo
       signed_out: Ha cerrado la sesión.
+      remember_title: "¿Mantener la sesión iniciada en este dispositivo?"
+      remember_help: "No se le pedirá iniciar sesión aquí durante %{days} días sin usarlo, o hasta que cierre la sesión en él."
+      remember_warning: "Elíjalo solo en un dispositivo suyo: cualquiera que lo use podrá abrir su cuenta."
+      remember_yes: "Sí, mantener la sesión"
+      remember_no: "Ahora no"
       submit: Iniciar sesión
       verify: Verificar
     roles:

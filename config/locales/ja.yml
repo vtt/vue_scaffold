@@ -40,11 +40,17 @@ ja:
         comments: コメント
         force_password_change: パスワード変更を強制
         identities: "サインイン方法"
+        trusted_devices: "記憶されたデバイス"
         immutable: 固定ユーザー
         memberships: 所属グループ
         password: パスワード
         password_confirmation: パスワード（確認）
         picture: 画像
+      trusted_device:
+        name: "デバイス"
+        created_ip: "記憶した場所"
+        last_used_at: "最終使用"
+        last_used_ip: "最終使用場所"
       identity:
         issuer: "プロバイダー（issuer）"
         subject: "アカウント（subject）"
@@ -113,6 +119,9 @@ ja:
       group:
         one: グループ
         other: グループ
+      trusted_device:
+        one: "記憶されたデバイス"
+        other: "記憶されたデバイス"
       identity:
         one: "サインイン方法"
         other: "サインイン方法"
@@ -155,6 +164,8 @@ ja:
       locked_password: パスワードの失敗が多すぎます：一時的にロックされました
       login_success: ログイン成功
       login_sso: シングルサインオン（SSO）でログイン
+      login_device: "記憶されたデバイスからサインイン"
+      device_remembered: "デバイスでサインインしたままにした"
       more: "...その他"
       new_user_sso: シングルサインオン（SSO）による新規ユーザー
       reset_failed: パスワードのリセットに失敗
@@ -200,6 +211,7 @@ ja:
       session_reset_password_enabled: ユーザーがメールで届くコードを使って忘れたパスワードをリセットできる（true）か、できない（false：ログイン画面にリセット機能が表示されず、リセット要求は拒否されます。例：シングルサインオン（SSO）のみでログインするサイト）かを指定します。開いているページにもすぐに反映されます。
       session_reset_password_expiry: パスワードリセットコードの有効時間（分、5-120）。
       session_timeout: 操作がない状態で何分経つとユーザーをログアウトさせるか（5-480）。
+      session_trusted_device_days: "記憶されたデバイスが使われないままサインインを保つ日数（サインイン後の「このデバイスでサインインしたままにしますか？」）。0：表示しない。"
       site_theme: ユーザーメニューで自分のテーマを選んでいないユーザー向けのカラーテーマです（blue、gold、graphite、forest、burgundy、dark、またはアプリが追加したテーマ）。開いているページにもすぐに反映されます。
       site_title: このサイトのタイトルです。ブラウザのタブ、ログインページ、送信するメールの差出人名と件名に使われます（空欄：アプリ名）。
       site_icon: "このサイトのアイコンです。ブラウザのタブとホーム画面に使われ、画像のアドレスで指定します（/icon.png のようなこのサイトのパス、または https://...）。空欄：アプリケーションの既定。 推奨：SVG、または 180×180 の正方形の PNG。"
@@ -511,6 +523,11 @@ ja:
       save_password: 保存してログイン
       send_reset: コードをメールで送信
       signed_out: ログアウトしました。
+      remember_title: "このデバイスでサインインしたままにしますか？"
+      remember_help: "使わない状態が %{days} 日続くか、このデバイスでサインアウトするまで、ここで再びサインインを求められません。"
+      remember_warning: "ご自分のデバイスでのみ選んでください。このデバイスを使う人は誰でもあなたのアカウントを開けます。"
+      remember_yes: "はい、サインインしたままにする"
+      remember_no: "今はしない"
       submit: ログイン
       verify: 確認
     roles:

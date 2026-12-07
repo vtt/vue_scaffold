@@ -28,6 +28,7 @@ module VueScaffold::Models::Configuration
     'session_reset_password_enabled' => { category: 'boolean', default: true, description: :'configuration.descriptions.session_reset_password_enabled' },
     'session_reset_password_expiry' => { category: 'integer', default: 10, description: :'configuration.descriptions.session_reset_password_expiry' },
     'session_timeout' => { category: 'integer', default: 120, description: :'configuration.descriptions.session_timeout' },
+    'session_trusted_device_days' => { category: 'integer', default: 0, description: :'configuration.descriptions.session_trusted_device_days' },
     'site_theme' => { category: 'string', default: 'blue', description: :'configuration.descriptions.site_theme' },
     'site_title' => { category: 'string', default: '', description: :'configuration.descriptions.site_title' },
     'site_icon' => { category: 'string', default: '', description: :'configuration.descriptions.site_icon' },

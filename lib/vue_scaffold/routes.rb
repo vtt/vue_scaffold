@@ -44,6 +44,10 @@ module VueScaffold::Routes
     get 'login/reset', to: 'vue_scaffold/logins#reset', as: :vue_scaffold_login_reset
     post 'login/reset', to: 'vue_scaffold/logins#send_reset'
     get 'login/sso', to: 'vue_scaffold/logins#sso', as: :vue_scaffold_login_sso
+    get 'login/remember', to: 'vue_scaffold/logins#remember', as: :vue_scaffold_login_remember # "Stay signed in on this device?"
+    post 'login/remember', to: 'vue_scaffold/logins#trust'
+    delete 'login/remember', to: 'vue_scaffold/logins#forget' # (this browser no longer remembered; the session stays)
+    post 'login/resume', to: 'vue_scaffold/logins#resume', as: :vue_scaffold_login_resume # (the dialog: a remembered device first)
     match 'logout', to: 'vue_scaffold/logins#destroy', via: %i[post delete], as: :vue_scaffold_logout
     resources :sessions, controller: 'vue_scaffold/sessions', only: %i[create destroy] do
       get 'sso', on: :collection

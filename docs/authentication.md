@@ -246,6 +246,46 @@ From least to most:
 
 ---
 
+## Staying signed in on a device
+
+Off until a site turns it on: set **`session_trusted_device_days`** (Settings;
+0, the default, is off) to the days a remembered device may go unused, 30
+say. Then, after every sign-in on the sign-in pages (a password, a one-time
+password, single sign-on, a password reset), the user is asked once
+**"Stay signed in on this device?"** (`/login/remember`):
+
+- **Yes:** the browser gets a random token in an HttpOnly, SameSite=Lax cookie
+  (`vs_device`; Secure over HTTPS) that the page's scripts can't read; the
+  server keeps only its SHA-256, with the device's name (its browser and
+  system), where it was remembered from, and when and where it was last used
+  (`VueScaffold::TrustedDevice`, `admin.trusted_devices`).
+- **Not now:** nothing is kept; the question comes back at the next sign-in.
+
+A request with no session (or one timed out) and a valid token gets a new
+session, with no password or code (`VueScaffold::Authentication`; the
+session's `auth` is `device`), recorded as *A remembered device signed in*.
+The login dialog, its socket's session over, tries this first
+(`POST /login/resume`, the `vs-session-resume` meta tag) and only asks when
+there is no remembered device.
+
+A device stops working when it goes unused for longer than the setting, and
+it is removed:
+
+- when the user signs out on it, or the app has the browser forget it
+  (`DELETE /login/remember`: 204, the session goes on);
+- on a new password, a one-time password turned on or off, the user disabled
+  or made immutable: every device of theirs;
+- when the user signs out of every other session: every other device (this
+  one stays);
+- by the user (their profile lists their *Remembered devices*) or a site
+  admin (any user's);
+- by the daily cleanup (`VueScaffold::SessionsCleanupJob`) once expired.
+
+Immutable (kiosk) users are never asked; a locked user, or one who must
+change their password, never resumes with a device. A remembered device
+skips the one-time password: that is what remembering it means, so the
+page warns to choose it only on a device that is the user's own.
+
 ## Single sign-on
 
 Users can sign in through your organization's identity provider instead of

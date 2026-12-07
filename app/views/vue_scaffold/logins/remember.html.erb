@@ -1,0 +1,9 @@
+<%# "Stay signed in on this device?", once, after a sign-in %>
+<%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.pages.remember_title') } do %>
+<p class="vs-help"><%= t('security.pages.remember_help', days: VueScaffold::TrustedDevice.days) %></p>
+<p class="vs-help"><%= t('security.pages.remember_warning') %></p>
+<%= form_with url: vue_scaffold_login_remember_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
+  <button type="submit" name="remember" value="1"><%= t('security.pages.remember_yes') %></button>
+  <button type="submit" name="remember" value="0" class="vs-secondary"><%= t('security.pages.remember_no') %></button>
+<% end %>
+<% end %>

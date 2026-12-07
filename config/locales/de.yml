@@ -40,11 +40,17 @@ de:
         comments: Kommentare
         force_password_change: Passwortänderung erzwingen
         identities: "Anmeldemethoden"
+        trusted_devices: "Gemerkte Geräte"
         immutable: Unveränderlich
         memberships: Mitgliedschaften
         password: Passwort
         password_confirmation: Passwort bestätigen
         picture: Bild
+      trusted_device:
+        name: "Gerät"
+        created_ip: "Gemerkt von"
+        last_used_at: "Zuletzt verwendet"
+        last_used_ip: "Zuletzt verwendet von"
       identity:
         issuer: "Anbieter (Issuer)"
         subject: "Konto (Subject)"
@@ -113,6 +119,9 @@ de:
       group:
         one: Gruppe
         other: Gruppen
+      trusted_device:
+        one: "Gemerktes Gerät"
+        other: "Gemerkte Geräte"
       identity:
         one: "Anmeldemethode"
         other: "Anmeldemethoden"
@@ -155,6 +164,8 @@ de:
       locked_password: 'Zu viele falsche Passwörter: vorübergehend gesperrt'
       login_success: Anmeldung erfolgreich
       login_sso: Anmeldung über Single Sign-On
+      login_device: "Anmeldung über ein gemerktes Gerät"
+      device_remembered: "Angemeldet bleiben auf einem Gerät"
       more: "...mehr"
       new_user_sso: Neuer Benutzer über Single Sign-On
       reset_failed: Fehlgeschlagener Versuch, das Passwort zurückzusetzen
@@ -200,6 +211,7 @@ de:
       session_reset_password_enabled: 'Benutzer können ein vergessenes Passwort mit einem per E-Mail gesendeten Code zurücksetzen (true) oder nicht (false: Der Anmeldedialog bietet kein Zurücksetzen an und Anfragen zum Zurücksetzen werden abgelehnt, z. B. bei einer Website, die nur Single Sign-On nutzt). Geöffnete Seiten übernehmen eine Änderung sofort.'
       session_reset_password_expiry: Minuten, die ein Code zum Zurücksetzen des Passworts gültig bleibt (5-120).
       session_timeout: Minuten ohne Aktivität, bevor ein Benutzer abgemeldet wird (5-480).
+      session_trusted_device_days: "Tage, die ein gemerktes Gerät ohne Nutzung angemeldet bleibt („Auf diesem Gerät angemeldet bleiben?“ nach der Anmeldung); 0: nie angeboten."
       site_theme: Farbschema für alle, die im Benutzermenü kein eigenes gewählt haben (blue, gold, graphite, forest, burgundy, dark oder eines, das die Anwendung hinzufügt). Geöffnete Seiten übernehmen eine Änderung sofort.
       site_title: 'Titel dieser Website: im Browser-Tab, auf den Anmeldeseiten sowie als Absendername und im Betreff ihrer E-Mails (leer: der Name der Anwendung).'
       site_icon: "Symbol dieser Website: im Browser-Tab und auf dem Startbildschirm, als Bildadresse (ein Pfad auf dieser Website wie /icon.png oder https://...). Leer: die Vorgabe der Anwendung. Am besten: ein SVG oder ein quadratisches PNG mit 180×180."
@@ -511,6 +523,11 @@ de:
       save_password: Speichern und anmelden
       send_reset: Code per E-Mail senden
       signed_out: Sie sind abgemeldet.
+      remember_title: "Auf diesem Gerät angemeldet bleiben?"
+      remember_help: "Sie werden hier %{days} Tage ohne Nutzung nicht erneut nach der Anmeldung gefragt, oder bis Sie sich darauf abmelden."
+      remember_warning: "Wählen Sie dies nur auf einem eigenen Gerät: Jeder, der es benutzt, kann Ihr Konto öffnen."
+      remember_yes: "Ja, angemeldet bleiben"
+      remember_no: "Jetzt nicht"
       submit: Anmelden
       verify: Bestätigen
     roles:

@@ -66,6 +66,22 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :identities, %i[issuer subject], %i[user_id issuer], unique: true
     references :identities, :user_id, :users
 
+    # devices a user chose to stay signed in on (VueScaffold::TrustedDevice):
+    # the browser holds a token (an HttpOnly cookie), this its digest only
+    create(:trusted_devices) do |t|
+      t.uuid :user_id, null: false
+      t.string :token_digest, null: false # SHA-256 of the token, hex
+      t.string :name                      # the browser and system, as its user agent said
+      t.string :created_ip
+      t.datetime :last_used_at, null: false
+      t.string :last_used_ip
+      t.jsonb :__vs_data__, null: false, default: {} # who created / updated it (VueScaffold::Auditable)
+      t.timestamps null: false
+    end
+    indexes :trusted_devices, :user_id, :last_used_at, :created_at, :updated_at
+    indexes :trusted_devices, :token_digest, unique: true
+    references :trusted_devices, :user_id, :users
+
     create(:groups) do |t|
       t.uuid :parent_id
       t.string :name, null: false
@@ -228,7 +244,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
   end
 
   def down
-    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups identities users].each do |name|
+    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups trusted_devices identities users].each do |name|
       drop_table table(name), if_exists: true
     end
     execute "DROP SCHEMA IF EXISTS #{connection.quote_table_name(schema)}"

@@ -40,11 +40,17 @@ ko:
         comments: 댓글
         force_password_change: 비밀번호 변경 강제
         identities: "로그인 방법"
+        trusted_devices: "기억된 기기"
         immutable: 변경 불가
         memberships: 그룹 소속
         password: 비밀번호
         password_confirmation: 비밀번호 확인
         picture: 사진
+      trusted_device:
+        name: "기기"
+        created_ip: "기억한 위치"
+        last_used_at: "마지막 사용"
+        last_used_ip: "마지막 사용 위치"
       identity:
         issuer: "제공자(issuer)"
         subject: "계정(subject)"
@@ -113,6 +119,9 @@ ko:
       group:
         one: 그룹
         other: 그룹
+      trusted_device:
+        one: "기억된 기기"
+        other: "기억된 기기"
       identity:
         one: "로그인 방법"
         other: "로그인 방법"
@@ -155,6 +164,8 @@ ko:
       locked_password: '비밀번호 실패 횟수 초과: 일시적으로 잠겼습니다'
       login_success: 로그인 성공
       login_sso: SSO(통합 로그인)로 로그인
+      login_device: "기억된 기기에서 로그인"
+      device_remembered: "기기에서 로그인 상태 유지"
       more: "...더 보기"
       new_user_sso: SSO(통합 로그인)로 생성된 새 사용자
       reset_failed: 비밀번호 재설정 시도 실패
@@ -200,6 +211,7 @@ ko:
       session_reset_password_enabled: '사용자가 이메일로 받은 코드로 잊어버린 비밀번호를 재설정할 수 있습니다(true). false이면 재설정할 수 없습니다(로그인 창에 재설정 옵션이 표시되지 않고 재설정 요청이 거부됩니다. 예: SSO로만 로그인하는 사이트). 열려 있는 페이지에도 변경 사항이 즉시 반영됩니다.'
       session_reset_password_expiry: 비밀번호 재설정 코드의 유효 시간(분)입니다(5-120).
       session_timeout: 활동이 없을 때 사용자가 로그아웃되기까지의 시간(분)입니다(5-480).
+      session_trusted_device_days: "기억된 기기가 사용되지 않아도 로그인 상태를 유지하는 일수(로그인 후 \"이 기기에서 로그인 상태를 유지할까요?\"); 0: 묻지 않음."
       site_theme: 사용자 메뉴에서 자신의 테마를 선택하지 않은 모든 사용자에게 적용되는 색상 테마입니다(blue, gold, graphite, forest, burgundy, dark 또는 앱에서 추가한 테마). 열려 있는 페이지에도 변경 사항이 즉시 반영됩니다.
       site_title: 이 사이트의 제목입니다. 브라우저 탭, 로그인 페이지, 사이트에서 보내는 이메일의 발신자 이름과 제목에 사용됩니다(비워 두면 앱 이름 사용).
       site_icon: "이 사이트의 아이콘입니다. 브라우저 탭과 홈 화면에 사용되며 이미지 주소로 지정합니다(/icon.png 같은 이 사이트의 경로 또는 https://...). 비워 두면 애플리케이션 기본값 사용. 권장: SVG 또는 180×180 정사각형 PNG."
@@ -511,6 +523,11 @@ ko:
       save_password: 저장하고 로그인
       send_reset: 토큰을 이메일로 받기
       signed_out: 로그아웃되었습니다.
+      remember_title: "이 기기에서 로그인 상태를 유지할까요?"
+      remember_help: "사용하지 않은 지 %{days}일이 지나거나 이 기기에서 로그아웃할 때까지 여기서 다시 로그인하라는 요청을 받지 않습니다."
+      remember_warning: "본인 기기에서만 선택하세요. 이 기기를 사용하는 누구나 계정을 열 수 있습니다."
+      remember_yes: "예, 로그인 상태 유지"
+      remember_no: "나중에"
       submit: 로그인
       verify: 확인
     roles:

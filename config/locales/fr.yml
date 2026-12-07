@@ -40,11 +40,17 @@ fr:
         comments: Commentaires
         force_password_change: Forcer le changement de mot de passe
         identities: "Méthodes de connexion"
+        trusted_devices: "Appareils mémorisés"
         immutable: Immuable
         memberships: Groupes
         password: Mot de passe
         password_confirmation: Confirmation du mot de passe
         picture: Photo
+      trusted_device:
+        name: "Appareil"
+        created_ip: "Mémorisé depuis"
+        last_used_at: "Dernière utilisation"
+        last_used_ip: "Dernière utilisation depuis"
       identity:
         issuer: "Fournisseur (issuer)"
         subject: "Compte (subject)"
@@ -113,6 +119,9 @@ fr:
       group:
         one: Groupe
         other: Groupes
+      trusted_device:
+        one: "Appareil mémorisé"
+        other: "Appareils mémorisés"
       identity:
         one: "Méthode de connexion"
         other: "Méthodes de connexion"
@@ -155,6 +164,8 @@ fr:
       locked_password: 'Trop de mots de passe incorrects : bloqué temporairement'
       login_success: Connexion réussie
       login_sso: Connexion par authentification unique (SSO)
+      login_device: "Connexion depuis un appareil mémorisé"
+      device_remembered: "Session conservée sur un appareil"
       more: "...plus"
       new_user_sso: Nouvel utilisateur par authentification unique (SSO)
       reset_failed: Échec de la tentative de réinitialisation du mot de passe
@@ -200,6 +211,7 @@ fr:
       session_reset_password_enabled: 'Les utilisateurs peuvent réinitialiser un mot de passe oublié avec un code envoyé à leur adresse e-mail (true), ou non (false : la fenêtre de connexion ne propose pas de réinitialisation et les demandes sont refusées, p. ex. pour un site qui se connecte uniquement par authentification unique). Les pages ouvertes appliquent le changement immédiatement.'
       session_reset_password_expiry: Durée de validité d'un code de réinitialisation du mot de passe, en minutes (5-120).
       session_timeout: Minutes d'inactivité avant la déconnexion d'un utilisateur (5-480).
+      session_trusted_device_days: "Jours pendant lesquels un appareil mémorisé reste connecté sans être utilisé (« Rester connecté sur cet appareil ? » après la connexion) ; 0 : jamais proposé."
       site_theme: Thème de couleurs pour tous ceux qui n'en ont pas choisi un dans leur menu utilisateur (blue, gold, graphite, forest, burgundy, dark, ou un thème ajouté par l'application). Les pages ouvertes appliquent le changement immédiatement.
       site_title: 'Titre de ce site : l''onglet du navigateur, les pages de connexion, ainsi que le nom d''expéditeur et l''objet de ses e-mails (vide : le nom de l''application).'
       site_icon: "Icône de ce site : l'onglet du navigateur et l'écran d'accueil, sous forme d'adresse d'image (un chemin de ce site comme /icon.png, ou https://...). Vide : celle par défaut de l'application. Idéalement : un SVG, ou un PNG carré de 180×180."
@@ -511,6 +523,11 @@ fr:
       save_password: Enregistrer et se connecter
       send_reset: M'envoyer un code par e-mail
       signed_out: Vous êtes déconnecté.
+      remember_title: "Rester connecté sur cet appareil ?"
+      remember_help: "Vous n’aurez plus à vous connecter ici pendant %{days} jours sans l’utiliser, ou jusqu’à ce que vous vous déconnectiez dessus."
+      remember_warning: "Ne choisissez ceci que sur un appareil qui vous appartient : toute personne qui l’utilise pourra ouvrir votre compte."
+      remember_yes: "Oui, rester connecté"
+      remember_no: "Pas maintenant"
       submit: Se connecter
       verify: Vérifier
     roles:

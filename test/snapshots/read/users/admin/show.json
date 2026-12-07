@@ -73,6 +73,15 @@
           }
         },
         {
+          "column": "trusted_devices",
+          "label": "Remembered devices",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
           "column": "admin",
           "label": "Admin",
           "value": true,

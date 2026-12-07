@@ -308,12 +308,52 @@ class VueScaffold::Authenticator
   # there (a path of this site, never a sign-in page), else
   # config.after_login_path, else /
   def after_sign_in_path
+    path = destination_after_sign_in
+    return path unless offer_trust?
+    session[:vs_trust_return] = path # ("Stay signed in on this device?" first, then there)
+    Rails.application.routes.url_helpers.vue_scaffold_login_remember_path(locale: I18n.locale)
+  end
+
+  def destination_after_sign_in
     login_page = Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale)
     back = self.class.local_path(session.delete(:vs_return_to))
     return back if back && (!back.start_with?(login_page) || self.class.sso_step_path?(back)) # (connecting an account, after confirming it's them)
     configured = VueScaffold.config.after_login_path
     configured = configured.call(@controller) if configured.respond_to?(:call)
     self.class.local_path(configured) || '/'
+  end
+
+  # Whether to ask "Stay signed in on this device?": trusted devices on, a
+  # user signed in by password, code or single sign-on just now (not a
+  # remembered device), not a kiosk user, not simulating, not asked yet this
+  # session, and this browser not remembered for them already
+  def offer_trust? = !session[:vs_trust_asked] && may_trust?
+
+  # This session may remember its browser: signed in just now on the sign-in
+  # pages (never by a device, nor someone holding an old session), as a user
+  # who may stay signed in, on a browser not remembered for them already
+  def may_trust?
+    return false unless VueScaffold::TrustedDevice.enabled? && session[:user_id] && !session[:simulated_user_id]
+    return false if session[:auth] == 'device' || !recently_signed_in?
+    user = VueScaffold::User.find_by(id: session[:user_id], enabled: true)
+    return false if user.nil? || user.immutable
+    device = VueScaffold::TrustedDevice.from(@controller)
+    !(device && device.user_id == user.id)
+  end
+
+  # A remembered device's token in the request: a new session for its user,
+  # no password or code (VueScaffold::Authentication, when there's none);
+  # the user, or nil
+  def resume_device
+    device = VueScaffold::TrustedDevice.from(@controller) or return nil
+    user = device.user
+    start_session!(user, 'device')
+    VueScaffold.trusted_write do # (the system's: no user yet to judge it by)
+      device.used!(@controller)
+      VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_device')
+    end
+    user
   end
 
   # A new session id, keeping the session's data (a sign-in step about to
@@ -332,12 +372,15 @@ class VueScaffold::Authenticator
     ids = sessions.pluck(:session_id)
     VueScaffold::Cable.disconnect_sessions(ids)
     sessions.delete_all
+    token = @controller.send(:cookies)[VueScaffold::TrustedDevice::COOKIE]
+    VueScaffold::TrustedDevice.revoke!(user.id, except: token.present? ? VueScaffold::TrustedDevice.digest(token) : nil) # (this device stays)
   end
 
   # Signs the session out (it ends a simulation first when one is active:
   # returns :simulation then) and drops its sockets
   def sign_out!
     return :simulation if session.delete(:simulated_user_id)
+    VueScaffold::TrustedDevice.forget!(@controller) # (signing out on a remembered device: it is forgotten)
     old = session_id
     renew_session!
     VueScaffold::Cable.disconnect_sessions(old) if old

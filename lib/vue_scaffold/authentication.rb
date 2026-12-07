@@ -48,6 +48,11 @@ module VueScaffold::Authentication
     timeout = VueScaffold::Security.timeout.to_i
     authenticated_session = current_user.try(:immutable) || (current_user && (Time.now.to_i - session[:timestamp].to_i <= timeout))
     authenticated_session = false if session[:auth] == 'local' && current_user.try(:force_password_change) && !current_user.immutable
+    # none (or timed out): a remembered device's token signs this browser in again
+    if !authenticated_session && !session[:simulated_user_id] && (user = VueScaffold::Authenticator.new(self).resume_device)
+      @current_user = user
+      authenticated_session = true
+    end
     if authenticated_session
       response.headers['vs-session-login'] = current_user.login
       response.headers['vs-session-timeout'] = timeout.to_s

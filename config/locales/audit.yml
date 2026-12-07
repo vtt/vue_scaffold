@@ -43,6 +43,8 @@ en:
       locked_password: 'Too many failed passwords: temporarily locked'
       login_success: Login successful
       login_sso: Login via single sign-on
+      login_device: "A remembered device signed in"
+      device_remembered: "Stayed signed in on a device"
       more: ...more
       new_user_sso: New user via single sign-on
       reset_failed: Failed reset password attempt
@@ -117,6 +119,8 @@ vi:
       locked_password: 'Sai mật khẩu quá nhiều lần: tạm thời bị khóa'
       login_success: Đăng nhập thành công
       login_sso: Đăng nhập qua SSO
+      login_device: "Đăng nhập từ thiết bị đã ghi nhớ"
+      device_remembered: "Giữ đăng nhập trên một thiết bị"
       more: "...thêm"
       new_user_sso: Người dùng mới qua SSO
       reset_failed: Đặt lại mật khẩu không thành công

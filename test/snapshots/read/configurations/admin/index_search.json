@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying configurations 1-19 of 19",
+  "status_text": "Displaying configurations 1-20 of 20",
   "body": {
     "_scaffold_": {
       "config": {
@@ -989,6 +989,62 @@
           "id": "<uuid:14>",
           "name": {
             "style": null,
+            "value": "session_trusted_device_days"
+          },
+          "category": {
+            "style": null,
+            "value": "integer"
+          },
+          "description": {
+            "style": null,
+            "value": "Days a remembered device stays signed in without being used (\"Stay signed in on this device?\" after signing in); 0: never offered."
+          },
+          "value": {
+            "style": null,
+            "value": "0"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": false,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "session_trusted_device_days",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "name": {
+            "style": null,
             "value": "site_email"
           },
           "category": {
@@ -1042,7 +1098,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:15>",
+          "id": "<uuid:16>",
           "name": {
             "style": null,
             "value": "site_host"
@@ -1098,7 +1154,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:16>",
+          "id": "<uuid:17>",
           "name": {
             "style": null,
             "value": "site_icon"
@@ -1154,7 +1210,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:17>",
+          "id": "<uuid:18>",
           "name": {
             "style": null,
             "value": "site_logo"
@@ -1210,7 +1266,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:18>",
+          "id": "<uuid:19>",
           "name": {
             "style": null,
             "value": "site_theme"
@@ -1266,7 +1322,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:19>",
+          "id": "<uuid:20>",
           "name": {
             "style": null,
             "value": "site_title"
@@ -1326,7 +1382,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 19,
+        "total": 20,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

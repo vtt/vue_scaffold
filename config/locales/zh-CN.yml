@@ -40,11 +40,17 @@ zh-CN:
         comments: 评论
         force_password_change: 强制修改密码
         identities: "登录方式"
+        trusted_devices: "记住的设备"
         immutable: 固定用户
         memberships: 所属群组
         password: 密码
         password_confirmation: 确认密码
         picture: 头像
+      trusted_device:
+        name: "设备"
+        created_ip: "记住于"
+        last_used_at: "上次使用"
+        last_used_ip: "上次使用自"
       identity:
         issuer: "提供方（issuer）"
         subject: "账号（subject）"
@@ -113,6 +119,9 @@ zh-CN:
       group:
         one: 群组
         other: 群组
+      trusted_device:
+        one: "记住的设备"
+        other: "记住的设备"
       identity:
         one: "登录方式"
         other: "登录方式"
@@ -155,6 +164,8 @@ zh-CN:
       locked_password: 密码错误次数过多：已暂时锁定
       login_success: 登录成功
       login_sso: 通过单点登录（SSO）登录
+      login_device: "从记住的设备登录"
+      device_remembered: "在设备上保持登录"
       more: "...更多"
       new_user_sso: 通过单点登录（SSO）创建的新用户
       reset_failed: 重置密码失败
@@ -200,6 +211,7 @@ zh-CN:
       session_reset_password_enabled: 用户可以通过发送到其电子邮件的验证码重置忘记的密码（true），或不可以（false：登录对话框不提供重置功能，重置请求会被拒绝，例如仅通过单点登录（SSO）登录的站点）。已打开的页面会立即应用更改。
       session_reset_password_expiry: 密码重置码的有效时长（分钟，5-120）。
       session_timeout: 用户无操作多少分钟后自动退出登录（5-480）。
+      session_trusted_device_days: "记住的设备在未使用时保持登录的天数（登录后询问“在此设备上保持登录？”）；0：从不询问。"
       site_theme: 未在用户菜单中自行选择主题的用户所使用的颜色主题（blue、gold、graphite、forest、burgundy、dark，或应用添加的主题）。已打开的页面会立即应用更改。
       site_title: 本站点的标题：用于浏览器标签页、登录页面，以及所发邮件的发件人名称和主题（留空：使用应用名称）。
       site_icon: "本站点的图标：用于浏览器标签页和主屏幕，填写图片地址（本站路径如 /icon.png，或 https://...）。留空：使用应用的默认图标。 建议：SVG，或 180×180 的正方形 PNG。"
@@ -511,6 +523,11 @@ zh-CN:
       save_password: 保存并登录
       send_reset: 通过邮件发送重置码
       signed_out: 您已退出登录。
+      remember_title: "在此设备上保持登录？"
+      remember_help: "在 %{days} 天未使用之前，或在此设备上退出登录之前，这里不会再要求您登录。"
+      remember_warning: "仅在您自己的设备上选择此项：任何使用它的人都能打开您的账户。"
+      remember_yes: "是，保持登录"
+      remember_no: "暂不"
       submit: 登录
       verify: 验证
     roles:

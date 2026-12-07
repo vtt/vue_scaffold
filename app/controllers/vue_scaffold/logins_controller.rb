@@ -145,6 +145,31 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     redirect_to login_page, status: :see_other
   end
 
+  # "Stay signed in on this device?", once, after a sign-in
+  def remember
+    return redirect_to(login_page, status: :see_other) unless signed_in?
+    @return_to = session[:vs_trust_return] || '/'
+  end
+
+  def trust
+    return redirect_to(login_page, status: :see_other) unless signed_in?
+    session[:vs_trust_asked] = true
+    VueScaffold::TrustedDevice.remember!(current_user, self) if params[:remember] == '1' && authenticator.may_trust?
+    redirect_to VueScaffold::Authenticator.local_path(session.delete(:vs_trust_return)) || '/', status: :see_other
+  end
+
+  # This browser forgets its remembered device (the session goes on); 204
+  def forget
+    VueScaffold::TrustedDevice.forget!(self)
+    head :no_content
+  end
+
+  # The login dialog, its session over: a remembered device signed this
+  # request in again (VueScaffold::Authentication), or 401
+  def resume
+    signed_in? ? head(:no_content) : head(:unauthorized)
+  end
+
   def destroy
     back = VueScaffold::Authenticator.local_path(params[:return_to])
     authenticator.sign_out!

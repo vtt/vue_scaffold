@@ -117,9 +117,11 @@
       }, false);
       // The server closed the socket (not logged in, idle timeout, logout
       // elsewhere, disabled account): open this dialog.
-      window.addEventListener('vs:session-ended', () => {
-        if (this.visible) return;
+      window.addEventListener('vs:session-ended', async () => {
+        if (this.visible || this.resuming) return;
         const meta = (name) => { const el = document.querySelector('meta[name="' + name + '"]'); return el ? el.getAttribute('content') : null; };
+        // a remembered device signs this browser in again, without the dialog
+        if (await this.try_resume(meta('vs-session-resume'))) return;
         if (isLocalPath(meta('vs-session-url'))) this.urls.session = meta('vs-session-url'); // (the password goes only to this site)
         this.urls.reset_password = meta('vs-session-reset-password');
         this.sso.providers = this.sso_providers(meta('vs-session-sso'));
@@ -218,6 +220,7 @@
     },
     data: function () {
       return {
+        resuming: false, // (a remembered device being tried, before the dialog)
         sso: {
           prompt: false,
           providers: [],  // [{ key, url, label }]: a link each
@@ -258,6 +261,23 @@
       }
     },
     methods: {
+      // A remembered device (VueScaffold::TrustedDevice): its cookie signs
+      // this browser in again at the resume URL (204), the socket then
+      // reconnecting; true when it did (false: the dialog asks)
+      try_resume: async function (url) {
+        if (!isLocalPath(url) || this.resuming) return false;
+        this.resuming = true;
+        try {
+          const answer = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          if (answer.status !== 204) return false;
+          this.$transport.reconnect();
+          return true;
+        } catch (e) {
+          return false; // (no network)
+        } finally {
+          this.resuming = false;
+        }
+      },
       safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       check_timeout: function() {
         if (this.visible || !this.timeout.enabled) return;

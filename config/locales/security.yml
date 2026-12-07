@@ -5,6 +5,9 @@ en:
       group:
         one: Group
         other: Groups
+      trusted_device:
+        one: "Remembered device"
+        other: "Remembered devices"
       identity:
         one: "Sign-in method"
         other: "Sign-in methods"
@@ -86,6 +89,11 @@ en:
       save_password: Save and sign in
       send_reset: Email me a token
       signed_out: You are signed out.
+      remember_title: "Stay signed in on this device?"
+      remember_help: "You won’t be asked to sign in here again for %{days} days of not using it, or until you sign out on it."
+      remember_warning: "Choose this only on a device that is yours: anyone using it can open your account."
+      remember_yes: "Yes, stay signed in"
+      remember_no: "Not now"
       submit: Sign in
       verify: Verify
     roles:
@@ -163,6 +171,9 @@ vi:
       group:
         one: Nhóm
         other: Nhóm
+      trusted_device:
+        one: "Thiết bị đã ghi nhớ"
+        other: "Thiết bị đã ghi nhớ"
       identity:
         one: "Phương thức đăng nhập"
         other: "Phương thức đăng nhập"
@@ -244,6 +255,11 @@ vi:
       save_password: Lưu và đăng nhập
       send_reset: Gửi mã qua email
       signed_out: Bạn đã đăng xuất.
+      remember_title: "Giữ đăng nhập trên thiết bị này?"
+      remember_help: "Bạn sẽ không phải đăng nhập lại ở đây trong %{days} ngày không dùng, hoặc cho đến khi bạn đăng xuất trên thiết bị này."
+      remember_warning: "Chỉ chọn trên thiết bị của riêng bạn: bất kỳ ai dùng thiết bị này đều có thể mở tài khoản của bạn."
+      remember_yes: "Có, giữ đăng nhập"
+      remember_no: "Để sau"
       submit: Đăng nhập
       verify: Xác nhận
     roles:

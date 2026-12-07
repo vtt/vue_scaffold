@@ -37,6 +37,9 @@ module VueScaffold::Models::User
 
     # single sign-on accounts linked to the user (one per provider)
     has_many :identities, class_name: 'VueScaffold::Identity', inverse_of: :user, dependent: :destroy
+    # devices the user stays signed in on (they go with a change that should sign them out)
+    has_many :trusted_devices, class_name: 'VueScaffold::TrustedDevice', inverse_of: :user, dependent: :delete_all
+    after_update_commit :revoke_trusted_devices, if: :trusted_devices_lost?
 
     has_many :groups, through: :memberships, inverse_of: :users
 
@@ -264,7 +267,7 @@ module VueScaffold::Models::User
         # options; Immutable for site admins only, like the field)
         search: { optional_columns: [ :admin, :immutable ] },
         show: {
-          columns: [:id, :login, :name, :picture, :email, :identities, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :login, :name, :picture, :email, :identities, :trusted_devices, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
@@ -746,4 +749,13 @@ module VueScaffold::Models::User
       end
     end
   end
+
+  # A change that should sign the user out on every device: a new password,
+  # a one-time password turned on or off, disabled, made immutable
+  def trusted_devices_lost?
+    otp_before, otp_after = (saved_change_to_tokens || [ tokens, tokens ]).map { |t| t.to_h['otp'].to_s }
+    saved_change_to_password_digest? || otp_before != otp_after || (saved_change_to_enabled? && !enabled) || (saved_change_to_immutable? && immutable)
+  end
+
+  def revoke_trusted_devices = VueScaffold::TrustedDevice.revoke!(id)
 end
