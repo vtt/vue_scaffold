@@ -204,5 +204,24 @@ class SsoHardeningTest < ScaffoldTestCase
     assert_empty items(nested)
   end
 
+  test "Sign-in methods, its own screen: an admin finds anyone's (searched by email or subject) and removes it; a member sees only their own" do
+    mate = user_named('mate')
+    theirs = VueScaffold::Identity.create!(user: mate, issuer: ISSUER, subject: 'mate-sub', provider: 'corp', email: 'mate@corp.example')
+    mine = VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'member-sub', provider: 'corp')
+    assert_equal 'security', VueScaffold::Identity.vs_config.dig(:menu, :parent)
+    as(data.admin)
+    all = scaffold(:get, '/en/identities')
+    assert_equal 200, all.status
+    assert_equal [ mine.id, theirs.id ].sort, items(all).map { |item| item['id'] }.sort
+    found = scaffold(:get, '/en/identities', { _searching_: { text: 'mate@corp' }.to_json })
+    assert_equal [ theirs.id ], items(found).map { |item| item['id'] }
+    found = scaffold(:get, '/en/identities', { _searching_: { text: 'member-sub' }.to_json })
+    assert_equal [ mine.id ], items(found).map { |item| item['id'] }
+    assert_equal 200, scaffold(:delete, "/en/identities/#{theirs.id}", { lock_version: theirs.reload.lock_version }).status
+    assert_not VueScaffold::Identity.exists?(theirs.id)
+    as(user)
+    assert_equal [ mine.id ], items(scaffold(:get, '/en/identities')).map { |item| item['id'] }
+  end
+
   def user_named(login) = VueScaffold::User.create!(login: login, name: login.capitalize, email: "#{login}@example.org", enabled: true, password: GemData::PASSWORD)
 end

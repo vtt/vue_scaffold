@@ -105,10 +105,14 @@ module VueScaffold::Models::TrustedDevice
     def update_authorized_for?(user, record = nil, options = {}) = false
     def recycle_scope(user, audits, permission = 'recycle') = VueScaffold.admin_user?(user) ? audits : audits.none
 
+    # its own screen under Security (site admins: every user's, to find and
+    # remove; a user sees their own, as on their profile), and in a user's
     def vs_config
       {
+        menu: { name: 'security.trusted_devices', parent: 'security', i18n: 'activerecord.models.trusted_device,2', label: 'Remembered devices', icon: 'fa-laptop', order: 360 },
         actions: { create: false, update: false },
-        list: { columns: [ :name, :last_used_at, :last_used_ip, :created_at ] },
+        list: { columns: [ :user, :name, :last_used_at, :last_used_ip, :created_at ] },
+        search: { text: [ :name, :last_used_ip, :created_ip ] },
         show: { columns: [ :user, :name, :created_ip, :created_at, :last_used_at, :last_used_ip ] },
         sorting: { last_used_at: :desc }
       }

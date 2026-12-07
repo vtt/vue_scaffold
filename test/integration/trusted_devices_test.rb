@@ -189,4 +189,20 @@ class TrustedDevicesTest < ScaffoldTestCase
     assert VueScaffold.denied_query?(VueScaffold::TrustedDevice.authorized_query(data.admin, 'update'))
     assert_not VueScaffold::TrustedDevice.create_authorized_for?(data.admin)
   end
+
+  test "Remembered devices, its own screen: an admin finds anyone's (searched by name or address) and removes it; a member sees only their own" do
+    setting('session_trusted_device_days', 30)
+    mine = VueScaffold.trusted_write { VueScaffold::TrustedDevice.create!(user: member, token_digest: 'a' * 64, name: 'Firefox on Linux', last_used_at: Time.now, last_used_ip: '192.0.2.10') }
+    theirs = VueScaffold.trusted_write { VueScaffold::TrustedDevice.create!(user: data.admin, token_digest: 'b' * 64, name: 'Safari on iPhone', last_used_at: Time.now, last_used_ip: '198.51.100.7') }
+    assert_equal 'security', VueScaffold::TrustedDevice.vs_config.dig(:menu, :parent)
+    as(data.admin)
+    assert_equal [ mine.id, theirs.id ].sort, items(scaffold(:get, '/en/trusted_devices')).map { |item| item['id'] }.sort
+    assert_equal [ theirs.id ], items(scaffold(:get, '/en/trusted_devices', { _searching_: { text: 'iphone' }.to_json })).map { |item| item['id'] }
+    assert_equal [ mine.id ], items(scaffold(:get, '/en/trusted_devices', { _searching_: { text: '192.0.2' }.to_json })).map { |item| item['id'] }
+    assert_equal 200, scaffold(:delete, "/en/trusted_devices/#{mine.id}").status
+    assert_not VueScaffold::TrustedDevice.exists?(mine.id)
+    as(member)
+    assert_empty items(scaffold(:get, '/en/trusted_devices'))
+  end
 end
+

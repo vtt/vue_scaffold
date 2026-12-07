@@ -57,10 +57,14 @@ module VueScaffold::Models::Identity
       VueScaffold.admin_user?(user) ? audits : audits.none
     end
 
+    # its own screen under Security (site admins: every user's, to find and
+    # remove; a user sees their own, as on their profile), and in a user's
     def vs_config
       {
+        menu: { name: 'security.identities', parent: 'security', i18n: 'activerecord.models.identity,2', label: 'Sign-in methods', icon: 'fa-id-card', order: 350 },
         actions: { create: false, update: false },
-        list: { columns: [ :provider, :email, :last_used_at, :created_at ] },
+        list: { columns: [ :user, :provider, :email, :subject, :last_used_at, :created_at ] },
+        search: { text: [ :email, :subject, :provider, :issuer ] },
         show: { columns: [ :user, :provider, :issuer, :subject, :email, :last_used_at, :last_used_ip, :created_at ] },
         columns: { provider: { sort_sql: 'provider' } },
         sorting: { created_at: :asc }

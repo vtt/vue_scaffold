@@ -51,70 +51,78 @@
               ],
               [
                 "<uuid:5>",
-                "Sessions"
+                "Remembered devices"
               ],
               [
                 "<uuid:6>",
-                "Permissions"
+                "Sessions"
               ],
               [
                 "<uuid:7>",
-                "Memberships"
+                "Permissions"
               ],
               [
                 "<uuid:8>",
-                "Internationalization"
+                "Memberships"
               ],
               [
                 "<uuid:9>",
-                "Groups"
+                "Internationalization"
               ],
               [
                 "<uuid:10>",
-                "System"
+                "Sign-in methods"
               ],
               [
                 "<uuid:11>",
-                "Comments"
+                "Groups"
               ],
               [
                 "<uuid:12>",
-                "Audits"
+                "System"
               ],
               [
                 "<uuid:13>",
-                "Tasks"
+                "Comments"
               ],
               [
                 "<uuid:14>",
-                "Projects"
+                "Audits"
               ],
               [
                 "<uuid:15>",
-                "Translations"
+                "Tasks"
               ],
               [
                 "<uuid:16>",
-                "Menus"
+                "Projects"
               ],
               [
                 "<uuid:17>",
-                "Languages"
+                "Translations"
               ],
               [
                 "<uuid:18>",
-                "Helps"
+                "Menus"
               ],
               [
                 "<uuid:19>",
-                "Configurations"
+                "Languages"
               ],
               [
                 "<uuid:20>",
-                "Download YAML file"
+                "Helps"
               ],
               [
                 "<uuid:21>",
+                "Configurations"
+              ],
+              [
+                "<uuid:22>",
+                "Download YAML file"
+              ],
+              [
+                "<uuid:23>",
                 "Clear Cache"
               ]
             ]

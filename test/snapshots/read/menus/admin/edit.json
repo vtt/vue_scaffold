@@ -52,30 +52,38 @@
               ],
               [
                 "<uuid:6>",
-                "Sessions"
+                "Remembered devices"
               ],
               [
                 "<uuid:7>",
-                "Permissions"
+                "Sessions"
               ],
               [
                 "<uuid:8>",
-                "Memberships"
+                "Permissions"
               ],
               [
                 "<uuid:9>",
-                "Internationalization"
+                "Memberships"
               ],
               [
                 "<uuid:10>",
-                "Groups"
+                "Internationalization"
               ],
               [
                 "<uuid:11>",
-                "System"
+                "Sign-in methods"
               ],
               [
                 "<uuid:12>",
+                "Groups"
+              ],
+              [
+                "<uuid:13>",
+                "System"
+              ],
+              [
+                "<uuid:14>",
                 "Comments"
               ],
               [
@@ -83,39 +91,39 @@
                 "Audits"
               ],
               [
-                "<uuid:13>",
+                "<uuid:15>",
                 "Tasks"
               ],
               [
-                "<uuid:14>",
+                "<uuid:16>",
                 "Projects"
               ],
               [
-                "<uuid:15>",
+                "<uuid:17>",
                 "Translations"
               ],
               [
-                "<uuid:16>",
+                "<uuid:18>",
                 "Menus"
               ],
               [
-                "<uuid:17>",
+                "<uuid:19>",
                 "Languages"
               ],
               [
-                "<uuid:18>",
+                "<uuid:20>",
                 "Helps"
               ],
               [
-                "<uuid:19>",
+                "<uuid:21>",
                 "Configurations"
               ],
               [
-                "<uuid:20>",
+                "<uuid:22>",
                 "Download YAML file"
               ],
               [
-                "<uuid:21>",
+                "<uuid:23>",
                 "Clear Cache"
               ]
             ]
