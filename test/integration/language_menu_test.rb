@@ -70,4 +70,21 @@ class LanguageMenuTest < ScaffoldTestCase
     VueScaffold::Language.set_available_locales
     assert_nil language_menu('en')
   end
+
+  test 'a page with no locale in its path (vs_locale_in_path false): in the language chosen, never redirected' do
+    VueScaffold::Language.create!(code: 'vi', name: 'Tiếng Việt', english_name: 'Vietnamese', enabled: true)
+    VueScaffold::Language.set_available_locales
+    get '/app', headers: { 'Accept-Language' => 'vi' }
+    assert_equal [ 200, 'app vi' ], [ response.status, response.body ] # (the browser's)
+    get '/app', headers: { 'Accept-Language' => 'fr' }
+    assert_equal 'app en', response.body # (none available: the default)
+    get '/home', headers: { 'Accept-Language' => 'vi' }
+    assert_response :found # (an ordinary page: to /vi/home)
+    sign_in(data.member)
+    VueScaffold.keep_user_choice(data.member, 'locale', 'vi') # (its copy older than the sign-in's write: kept all the same)
+    get '/app', headers: { 'Accept-Language' => 'en' }
+    assert_equal [ 200, 'app vi' ], [ response.status, response.body ] # (the user's own)
+    VueScaffold.keep_user_choice(data.member, 'locale', '')
+    assert_nil data.member.reload.data.dig('preferences', 'locale')
+  end
 end

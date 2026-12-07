@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   get 'home', to: 'pages#home'
   get 'secret', to: 'pages#secret'
   post 'secret', to: 'pages#update'
+  get 'app', to: 'app_pages#show' # (no locale in its path: vs_locale_in_path)
   vue_scaffold do # at the root (config.mount_path '/'): the tests' paths are /en/projects, ...; the socket at /ws
     post 'projects/:id/import', to: 'projects#import'
     get 'projects/:id/brief', to: 'projects#brief'

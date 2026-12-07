@@ -5,6 +5,12 @@
 #   class ApplicationController < ActionController::Base
 #     include VueScaffold::RequestContext
 #   end
+#
+# Pages carry their language as the path's first segment (/vi/...): one
+# opened without it, in a language not the default, is sent there. A host's
+# own pages at fixed paths (an app at /) opt out with
+# `self.vs_locale_in_path = false`: shown in the language chosen (the user's,
+# else the browser's), never redirected.
 module VueScaffold::RequestContext
   extend ActiveSupport::Concern
 
@@ -14,6 +20,7 @@ module VueScaffold::RequestContext
     rescue_from(VueScaffold::WriteRefused) { head :forbidden }
     prepend_around_action :setup_session_and_thread_data
     prepend_before_action :set_locale
+    class_attribute :vs_locale_in_path, default: true
   end
 
   # Thread data read by the audit trail and authorization while one request
@@ -99,9 +106,10 @@ module VueScaffold::RequestContext
     end
     if available_locales.include?(locale)
       I18n.locale = locale
+      return unless vs_locale_in_path
       head(:found, location: localized_path(path_locale, locale)) if I18n.locale != I18n.default_locale && locale.to_s != params.delete(:locale) && !request.xhr?
-    elsif default_locale
-      I18n.locale = default_locale
+    elsif default_locale || !vs_locale_in_path
+      I18n.locale = default_locale || I18n.default_locale
     else
       head(:found, location: localized_path(path_locale, nil))
     end

@@ -659,19 +659,8 @@ module VueScaffold::Models::User
       respond(@json.merge('_locale_' => code), :ok)
     end
 
-    # Keeps a display choice ('theme', 'locale'; empty: none) in the user's
-    # preferences; an immutable user has none: in the session, for as long as
-    # it lasts (VueScaffold.user_choice).
-    def keep_choice(user, name, value)
-      if VueScaffold.preferences_user?(user)
-        data = (user.data || {}).deep_dup
-        preferences = (data['preferences'] ||= {})
-        value.empty? ? preferences.delete(name) : preferences[name] = value
-        VueScaffold.trusted_write { user.update_columns(data: data) } # (the platform's)
-      else
-        session["vs_#{name}"] = value.presence
-      end
-    end
+    # (VueScaffold.keep_user_choice: the user's preferences, or the session)
+    def keep_choice(user, name, value) = VueScaffold.keep_user_choice(user, name, value, session)
 
     # The person's own profile: GET shows it, PUT saves it (its own command,
     # never the Users screen's update: the record is always the person's,

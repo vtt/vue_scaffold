@@ -184,6 +184,27 @@ module VueScaffold
       user.is_a?(VueScaffold::User) && session ? session["vs_#{name}"].to_s : ''
     end
 
+    # Keeps a user's own choice of `name` ('theme', 'locale'; empty: none) in
+    # their preferences; an immutable user has none: in the session, for as
+    # long as it lasts. The host app's own pages may set them too (a language
+    # picker of their own); the value is the caller's to check.
+    def keep_user_choice(user, name, value, session = nil)
+      value = value.to_s
+      if preferences_user?(user)
+        # (as the row is now: a copy loaded earlier has an older lock_version,
+        # and update_columns on it would change nothing, silently)
+        row = user.class.unscoped.find(user.id)
+        data = (row.data || {}).deep_dup
+        preferences = (data['preferences'] ||= {})
+        value.empty? ? preferences.delete(name) : preferences[name] = value
+        VueScaffold.trusted_write { row.update_columns(data: data) } # (the platform's)
+        user.data = data
+        user.clear_attribute_changes([ :data ])
+      elsif session
+        session["vs_#{name}"] = value.presence
+      end
+    end
+
     # A user's own color theme (their preference, when still offered), or nil.
     def user_theme(user, session = nil)
       name = user_choice(user, 'theme', session)
