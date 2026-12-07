@@ -174,15 +174,21 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   #     user with a one-time password must give a code (412 without, 424
   #     wrong); enable_otp with a code from otp_secret turns one on.
   # A token guessed wrong lockout_attempts times stops working; a new one can
-  # be asked for after lockout_expiry.
+  # be asked for after lockout_expiry. Turned off, only a required password
+  # change (the token from signing in) is taken.
   def reset_password
     respond_to do |format|
       format.json do
-        # turned off (session_reset_password_enabled): neither a code is sent nor one taken
-        return render(json: { message: I18n.t('security.texts.reset_password_disabled') }, status: :forbidden) unless VueScaffold::Security.reset_password_enabled?
+        enabled = VueScaffold::Security.reset_password_enabled?
+        disabled = -> { render(json: { message: I18n.t('security.texts.reset_password_disabled') }, status: :forbidden) }
+        return disabled.call unless enabled || params.key?(:reset_password_token)
         authenticator = VueScaffold::Authenticator.new(self)
         return (head :too_many_requests) if authenticator.reset_throttled? # too many wrong logins and emails from here
         user = authenticator.reset_lookup(params[:login], params[:email])
+        # turned off (session_reset_password_enabled): no code is sent, and none
+        # taken, but the one a sign-in gave a user who must change their password
+        # (never emailed); an unknown user is told the same (nothing learned)
+        return disabled.call unless enabled || user&.force_password_change
         return (head :not_acceptable) if user.nil?
         outcome = if params.key?(:reset_password_token)
           authenticator.reset_password(user, token: params[:reset_password_token], password: params[:password], otp: params[:otp], enable_otp: params[:enable_otp])

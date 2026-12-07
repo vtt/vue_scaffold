@@ -51,6 +51,20 @@ class PasswordResetTest < ScaffoldTestCase
     assert_equal false, VueScaffold::Models::Configuration.client_settings['session_reset_password_enabled'] # the dialog hides its reset link
   end
 
+  test 'turned off: a password change required at sign-in still goes through (its token from signing in)' do
+    VueScaffold::Configuration.unscoped.find_by!(name: 'session_reset_password_enabled').update!(value: 'false')
+    user.update!(force_password_change: true)
+    assert_equal 200, login
+    token = JSON.parse(response.body)['reset_password_token']
+    ActionMailer::Base.deliveries.clear
+    assert_equal 403, reset # no code sent, even to this user
+    assert_empty ActionMailer::Base.deliveries
+    assert_equal 200, reset(reset_password_token: token, password: NEW_PASSWORD)
+    assert_not user.reload.force_password_change
+    assert_equal 200, login(password: NEW_PASSWORD)
+    assert_equal 403, reset(reset_password_token: 'anything', password: 'x' * 20) # no longer required: refused again
+  end
+
   test 'a reset: the token is emailed, checked, and sets a new password that signs the user in' do
     token = request_token
     assert_equal 200, reset(reset_password_token: token) # the dialog checks the token first
