@@ -258,4 +258,24 @@ class NotesTest < ScaffoldTestCase
     assert_empty VueScaffold::Comment.where(text: %w[child grandchild])
     assert_equal 3, VueScaffold::Audit.where(event: 'deleted', item_type: 'VueScaffold::Comment').count # each recoverable from the recycle bin
   end
+
+  test "a deleted user's notes stay, their name struck through; replies under them stay; still editable; a visitor's note: Anonymous" do
+    writer = user('writer')
+    note = VueScaffold.trusted_write { VueScaffold::Comment.create!(user: writer, commentable: project, text: 'Writer note') }
+    reply = VueScaffold.trusted_write { VueScaffold::Comment.create!(user: data.admin, commentable: note, text: 'A reply') }
+    VueScaffold.trusted_write { writer.destroy! }
+    note.reload
+    assert_nil note.user_id
+    assert_equal({ 'name' => 'Writer', 'login' => 'writer' }, note.data['author'])
+    assert VueScaffold::Comment.exists?(reply.id)
+    sign_in(data.admin)
+    cell = items(scaffold(:get, '/en/comments')).find { |i| i['id'] == note.id }['user']
+    assert_equal '<s title="Deleted user">Writer</s>', cell['html']
+    assert_equal false, cell['link']
+    VueScaffold.trusted_write { note.update!(text: 'Edited later') } # (no author needed once written)
+    visitor = VueScaffold::Comment.new(commentable: project, text: 'From a visitor')
+    visitor.save!(validate: false)
+    assert_equal 'Anonymous', items(scaffold(:get, '/en/comments')).find { |i| i['id'] == visitor.id }['user']['value']
+  end
 end
+

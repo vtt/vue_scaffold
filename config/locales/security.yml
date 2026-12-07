@@ -146,6 +146,7 @@ en:
       password_rules_3: "At least %{minimum} characters, with upper and lower case letters, digits and symbols"
       required: Required
       anonymous: "Anonymous"
+      deleted_author: "Deleted user"
       reset_api_token_warning: This will create and return a new API token. The old one will no longer work.
       reset_password: Reset your password
       reset_password_disabled: Password reset is turned off. Please ask an administrator.
@@ -312,6 +313,7 @@ vi:
       password_rules_3: "Ít nhất %{minimum} ký tự, có chữ hoa, chữ thường, chữ số và ký hiệu"
       required: Bắt buộc
       anonymous: "Ẩn danh"
+      deleted_author: "Người dùng đã bị xóa"
       reset_api_token_warning: Thao tác này sẽ tạo và trả về mã API mới. Mã cũ sẽ không còn dùng được.
       reset_password: Đặt lại mật khẩu
       reset_password_disabled: Chức năng đặt lại mật khẩu đã tắt. Vui lòng liên hệ quản trị viên.

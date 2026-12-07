@@ -71,7 +71,6 @@
             "enabled",
             "memberships",
             "permissions",
-            "comments",
             "notes",
             "audits",
             "updated_by",
@@ -229,18 +228,6 @@
               "multiple": true,
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
-            },
-            "css_class": "vs-center",
-            "sortable": false,
-            "options": {}
-          },
-          "comments": {
-            "label": "Comments",
-            "ui": "string",
-            "association": {
-              "multiple": true,
-              "route_path": "/en/comments",
-              "model": "VueScaffold::Comment"
             },
             "css_class": "vs-center",
             "sortable": false,

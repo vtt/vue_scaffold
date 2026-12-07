@@ -578,6 +578,7 @@ ja:
       password_too_short: パスワードが短すぎます（%{minimum} 文字以上）
       required: 必須
       anonymous: "匿名"
+      deleted_author: "削除されたユーザー"
       reset_api_token_warning: 新しい API トークンを発行して返します。古いトークンは使えなくなります。
       reset_password: パスワードのリセット
       reset_password_disabled: パスワードのリセットは無効になっています。管理者にお問い合わせください。

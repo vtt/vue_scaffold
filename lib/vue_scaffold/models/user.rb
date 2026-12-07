@@ -8,6 +8,8 @@ module VueScaffold::Models::User
   include VueScaffold::Commentable
   include VueScaffold::Serializable
 
+  LAZY_COLUMNS = %w[picture].freeze
+
   included do
     scaffold :private, :auditing, :commenting
 
@@ -31,7 +33,14 @@ module VueScaffold::Models::User
 
     has_many :my_audits, class_name: 'VueScaffold::Audit', inverse_of: :user
 
-    has_many :comments, inverse_of: :user, dependent: :destroy
+    # deleted: their comments stay (and other people's replies under them),
+    # their name kept on each (shown struck through), before the link goes
+    before_destroy(prepend: true) do
+      VueScaffold::Comment.unscoped.where(user_id: id).update_all(
+        [ "data = data || jsonb_build_object('author', jsonb_build_object('name', ?::text, 'login', ?::text))", name, login ]
+      )
+    end
+    has_many :comments, inverse_of: :user, dependent: :nullify
 
     has_many :memberships, inverse_of: :user, dependent: :destroy
 
@@ -77,6 +86,9 @@ module VueScaffold::Models::User
   NO_MEMBERSHIPS_SQL = 'NOT EXISTS (SELECT 1 FROM admin.memberships m WHERE m.user_id = users.id)'.freeze
 
   class_methods do
+    # The signed-in user as each request and socket command loads them: all
+    # but the picture (megabytes, served by its own URL; read on demand)
+    def signed_in = select(column_names - LAZY_COLUMNS)
     def current
       Thread.current[:current_user]
     end
@@ -136,7 +148,22 @@ module VueScaffold::Models::User
       end
     end
 
-    def authorized_for?(user, permission = 'read', options = {})
+    # a column left out by `signed_in`: loaded when read (one query), never an
+  # error on a record loaded without it
+  LAZY_COLUMNS.each do |column|
+    define_method(column) do
+      return super() if has_attribute?(column)
+      @lazy_columns ||= {}
+      @lazy_columns.fetch(column) { @lazy_columns[column] = self.class.unscoped.where(id: id).pick(column) }
+    end
+  end
+
+  def reload(*)
+    @lazy_columns = nil
+    super
+  end
+
+  def authorized_for?(user, permission = 'read', options = {})
       return false unless user.is_a?(VueScaffold::User)
       return false unless user.enabled
       user = user.simulated_user if user.simulated_user

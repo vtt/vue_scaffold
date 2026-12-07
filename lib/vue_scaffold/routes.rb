@@ -22,6 +22,8 @@ module VueScaffold::Routes
   def vue_scaffold(locale: LOCALE, cable: true, &block)
     mount ActionCable.server => VueScaffold.config.cable_path if cable
     scope '(:locale)', locale: locale do
+      own = VueScaffold::Routes.login_path
+      scope(own) { vue_scaffold_login_pages('') } if own # (config.login_path: the sign-in pages at the app's path)
       draw = lambda do
         vue_scaffold_routes
         yield if block
@@ -34,20 +36,7 @@ module VueScaffold::Routes
 
   def vue_scaffold_routes
     get '/', to: 'vue_scaffold/sessions#root', as: :vue_scaffold_root # the dashboard
-    # the sign-in pages (HTML) for the app's own pages (VueScaffold::Authentication)
-    get 'login', to: 'vue_scaffold/logins#new', as: :vue_scaffold_login
-    post 'login', to: 'vue_scaffold/logins#create'
-    get 'login/code', to: 'vue_scaffold/logins#code', as: :vue_scaffold_login_code
-    post 'login/code', to: 'vue_scaffold/logins#verify_code'
-    get 'login/password', to: 'vue_scaffold/logins#password', as: :vue_scaffold_login_password
-    post 'login/password', to: 'vue_scaffold/logins#update_password'
-    get 'login/reset', to: 'vue_scaffold/logins#reset', as: :vue_scaffold_login_reset
-    post 'login/reset', to: 'vue_scaffold/logins#send_reset'
-    get 'login/sso', to: 'vue_scaffold/logins#sso', as: :vue_scaffold_login_sso
-    get 'login/remember', to: 'vue_scaffold/logins#remember', as: :vue_scaffold_login_remember # "Stay signed in on this device?"
-    post 'login/remember', to: 'vue_scaffold/logins#trust'
-    delete 'login/remember', to: 'vue_scaffold/logins#forget' # (this browser no longer remembered; the session stays)
-    post 'login/resume', to: 'vue_scaffold/logins#resume', as: :vue_scaffold_login_resume # (the dialog: a remembered device first)
+    vue_scaffold_login_pages('login/') unless VueScaffold::Routes.login_path # (else at config.login_path)
     match 'logout', to: 'vue_scaffold/logins#destroy', via: %i[post delete], as: :vue_scaffold_logout
     resources :sessions, controller: 'vue_scaffold/sessions', only: %i[create destroy] do
       get 'sso', on: :collection
@@ -66,6 +55,33 @@ module VueScaffold::Routes
                     constraints: ->(request) { VueScaffold::Paths.resolve(request.path, 'GET')&.action == 'attachment' }
     match '*vs_path', to: 'vue_scaffold/attachments#change', via: %i[post put patch delete], format: false,
                       constraints: ->(request) { VueScaffold::Paths.resolve(request.path, request.request_method)&.action == 'attachment' }
+  end
+
+  # The sign-in pages (HTML) for the app's own pages (VueScaffold::Authentication),
+  # at `prefix` ('login/' under the mount path; '' inside config.login_path's scope)
+  def vue_scaffold_login_pages(prefix)
+    root = prefix.empty? ? '/' : prefix.chomp('/')
+    get root, to: 'vue_scaffold/logins#new', as: :vue_scaffold_login
+    post root, to: 'vue_scaffold/logins#create'
+    get "#{prefix}code", to: 'vue_scaffold/logins#code', as: :vue_scaffold_login_code
+    post "#{prefix}code", to: 'vue_scaffold/logins#verify_code'
+    get "#{prefix}password", to: 'vue_scaffold/logins#password', as: :vue_scaffold_login_password
+    post "#{prefix}password", to: 'vue_scaffold/logins#update_password'
+    get "#{prefix}reset", to: 'vue_scaffold/logins#reset', as: :vue_scaffold_login_reset
+    post "#{prefix}reset", to: 'vue_scaffold/logins#send_reset'
+    get "#{prefix}sso", to: 'vue_scaffold/logins#sso', as: :vue_scaffold_login_sso
+    get "#{prefix}remember", to: 'vue_scaffold/logins#remember', as: :vue_scaffold_login_remember # "Stay signed in on this device?"
+    post "#{prefix}remember", to: 'vue_scaffold/logins#trust'
+    delete "#{prefix}remember", to: 'vue_scaffold/logins#forget' # (this browser no longer remembered; the session stays)
+    post "#{prefix}resume", to: 'vue_scaffold/logins#resume', as: :vue_scaffold_login_resume # (the dialog: a remembered device first)
+  end
+
+  # config.login_path, normalized ('/login'), or nil: under the mount path
+  def self.login_path
+    path = VueScaffold.config.login_path.to_s.strip.chomp('/')
+    return nil if path.empty?
+    raise ArgumentError, "config.login_path must be a path of the site ('/login'), not #{path.inspect}" unless path.match?(%r{\A/[A-Za-z0-9_\-/]+\z}) && !path.include?('//')
+    path
   end
 
   def self.serialization_request?(request)

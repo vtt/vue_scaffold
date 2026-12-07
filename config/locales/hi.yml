@@ -578,6 +578,7 @@ hi:
       password_too_short: पासवर्ड बहुत छोटा है (कम से कम %{minimum} वर्ण)
       required: आवश्यक
       anonymous: "अनाम"
+      deleted_author: "हटाया गया उपयोगकर्ता"
       reset_api_token_warning: इससे एक नया API टोकन बनाकर लौटाया जाएगा। पुराना टोकन अब काम नहीं करेगा।
       reset_password: अपना पासवर्ड रीसेट करें
       reset_password_disabled: पासवर्ड रीसेट बंद है। कृपया किसी व्यवस्थापक से संपर्क करें।

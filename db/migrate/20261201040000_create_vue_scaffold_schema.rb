@@ -88,7 +88,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.boolean :enabled, null: false, default: true
       t.string :description
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -102,7 +102,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.boolean :enabled, null: false, default: true
       t.integer :role, null: false, default: 0
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -121,7 +121,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.boolean :permissible_descendants, null: false, default: false
       t.boolean :permissible_self, null: false, default: false
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -139,6 +139,11 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :sessions, :created_at, :updated_at
     indexes :sessions, :session_id, unique: true
     add_index table(:sessions), "(data ->> 'login')", name: 'index_sessions_on_data_login'
+    # a user's sessions (signing out everywhere, a new password, disabled:
+    # VueScaffold::User#end_sessions, the sockets dropped) and an account's
+    # (VueScaffold::Identity removed): looked up without scanning them all
+    add_index table(:sessions), "(data ->> 'user_id')", name: 'index_sessions_on_data_user_id'
+    add_index table(:sessions), "(data ->> 'vs_identity_id')", name: 'index_sessions_on_data_vs_identity_id', where: "data ? 'vs_identity_id'"
 
     # partitioned by month, with its indexes (VueScaffold::AuditPartitions)
     VueScaffold::AuditPartitions.create_table!(connection)
@@ -155,7 +160,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.timestamps null: false
     end
     indexes :comments, [ :commentable_type, :commentable_id ], :created_at, :parent_id, :updated_at, :user_id
-    references :comments, :user_id, :users
+    references :comments, :user_id, :users, on_delete: :nullify # (a deleted user's comments stay, and the replies under them)
     references :comments, :parent_id, :comments
 
     create(:configurations) do |t|
@@ -164,7 +169,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.string :value
       t.string :category, null: false, default: 'string' # boolean, integer, float, string or json
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -177,7 +182,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.string :english_name, null: false
       t.boolean :enabled, null: false, default: true
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -189,7 +194,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.string :key, null: false
       t.text :value
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -213,7 +218,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.integer :role
       t.integer :order, null: false, default: 0
       t.jsonb :data, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -234,7 +239,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.integer :order, null: false, default: 0
       t.jsonb :data, null: false, default: {}
       t.jsonb :i18n, null: false, default: {}
-      t.integer :lock_version, default: 0
+      t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
     end
@@ -272,7 +277,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     end
   end
 
-  def references(name, column, target)
-    add_foreign_key table(name), table(target), column: column, on_delete: :cascade
+  def references(name, column, target, on_delete: :cascade)
+    add_foreign_key table(name), table(target), column: column, on_delete: on_delete
   end
 end

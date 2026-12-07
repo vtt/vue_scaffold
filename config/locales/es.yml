@@ -578,6 +578,7 @@ es:
       password_too_short: Contraseña demasiado corta (mínimo %{minimum} caracteres)
       required: Obligatorio
       anonymous: "Anónimo"
+      deleted_author: "Usuario eliminado"
       reset_api_token_warning: Esto creará y devolverá un nuevo token de API. El anterior dejará de funcionar.
       reset_password: Restablecer su contraseña
       reset_password_disabled: El restablecimiento de contraseña está desactivado. Consulte a un administrador.

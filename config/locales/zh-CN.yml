@@ -578,6 +578,7 @@ zh-CN:
       password_too_short: 密码过短（至少 %{minimum} 个字符）
       required: 必填
       anonymous: "匿名"
+      deleted_author: "已删除的用户"
       reset_api_token_warning: 此操作将生成并返回新的 API 令牌，旧令牌将失效。
       reset_password: 重置密码
       reset_password_disabled: 密码重置功能已关闭。请联系管理员。

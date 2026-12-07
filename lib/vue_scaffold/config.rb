@@ -25,6 +25,14 @@ module VueScaffold
     # app/views/vue_scaffold/logins/), and where a sign-in goes when no page
     # sent it there (a path, or a proc called with the controller; '/' by default).
     attr_accessor :login_layout, :after_login_path
+    # Where the sign-in pages live: nil (the default) under the mount path
+    # (/admin/login, /admin/login/code, ...); a path of the app's own ('/login',
+    # '/sign-in') puts them there instead (/login, /login/code, /login/password,
+    # /login/reset, /login/sso, /login/remember), under the locale as the rest.
+    # Their route names stay (vue_scaffold_login_path, ...), so every link and
+    # redirect follows. Sign-out, the JSON endpoints and the single sign-on
+    # return address (/admin/sessions/authorize) stay under the mount path.
+    attr_accessor :login_path
     # The site's icon (browser tab, home screen): an image URL ('/icon.png' or
     # https://...). The site_icon setting overrides it; nil: none (browsers
     # ask for /favicon.ico). See vs_favicon_tags.

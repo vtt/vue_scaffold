@@ -209,6 +209,19 @@ end
   on the server); a password reset (the token emailed, then a new password);
   single sign-on, when set up (the whole page goes to the provider and back);
   and sign-out (`POST` or `DELETE /admin/logout`, `?return_to=` a path).
+- **Where they live:** `config.login_path`. By default (nil) the pages are
+  under the mount path, as above. A path of the app's own puts them there:
+
+  ```ruby
+  VueScaffold.config.login_path = '/login'   # /login, /login/code, /login/password, /login/reset, /login/remember, ...
+  ```
+
+  Their route names stay (`vue_scaffold_login_path`, ...), so the redirect
+  when not signed in, password-reset emails and every link follow. Sign-out
+  (`/admin/logout`), the JSON endpoints and the single sign-on return address
+  (`/admin/sessions/authorize`) stay under the mount path: providers keep the
+  address they were registered with. It must be a path of the site
+  (`ArgumentError` when the routes are drawn otherwise).
 - **After signing in** with no page to go back to: `config.after_login_path`
   (a path, or a proc called with the controller; `/` by default).
 - **The scaffold's screens are unchanged**: the gem's own controllers never

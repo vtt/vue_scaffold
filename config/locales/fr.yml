@@ -578,6 +578,7 @@ fr:
       password_too_short: Mot de passe trop court (%{minimum} caractères minimum)
       required: Obligatoire
       anonymous: "Anonyme"
+      deleted_author: "Utilisateur supprimé"
       reset_api_token_warning: Cette action va créer et renvoyer un nouveau jeton d'API. L'ancien ne fonctionnera plus.
       reset_password: Réinitialiser votre mot de passe
       reset_password_disabled: La réinitialisation du mot de passe est désactivée. Veuillez vous adresser à un administrateur.

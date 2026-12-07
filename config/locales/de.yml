@@ -578,6 +578,7 @@ de:
       password_too_short: Passwort zu kurz (mindestens %{minimum} Zeichen)
       required: Erforderlich
       anonymous: "Anonym"
+      deleted_author: "Gelöschter Benutzer"
       reset_api_token_warning: Dadurch wird ein neues API-Token erstellt und zurückgegeben. Das alte funktioniert dann nicht mehr.
       reset_password: Passwort zurücksetzen
       reset_password_disabled: Das Zurücksetzen von Passwörtern ist deaktiviert. Bitte wenden Sie sich an einen Administrator.

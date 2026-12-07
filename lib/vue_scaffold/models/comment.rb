@@ -15,7 +15,7 @@ module VueScaffold::Models::Comment
     belongs_to :commentable, polymorphic: true
 
     validates :commentable, presence: true
-    validates :user, presence: true, unless: :by_visitor? # a visitor's note has no author (where the Anonymous group may comment)
+    validates :user, presence: true, on: :create, unless: :by_visitor? # a visitor's note has no author (where the Anonymous group may comment); one whose author was deleted keeps none
 
     # the author: whoever is signed in (the user an admin simulates, when simulating)
     before_validation(on: :create) do
@@ -230,11 +230,19 @@ module VueScaffold::Models::Comment
   # List/show column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns
     # The author is part of a note: whoever signed in may read the note sees
-    # who wrote it (a visitor's note: no author; visitors: never an author,
-    # vs_visitor_hidden_columns); the link follows the user's own rules.
+    # who wrote it (visitors: never an author, vs_visitor_hidden_columns); the
+    # link follows the user's own rules. No author: a deleted user's name,
+    # struck through (kept on the note as they went: data['author']), or a
+    # visitor's note (Anonymous).
     def comment_user_column(record, config)
       author = record.user
-      { 'style' => nil, 'value' => author&.to_label, 'id' => author&.id, 'link' => author&.authorized_for?(@user) }
+      return { 'style' => nil, 'value' => author.to_label, 'id' => author.id, 'link' => author.authorized_for?(@user) } if author
+      gone = record.data.is_a?(Hash) && record.data['author'].is_a?(Hash) ? record.data['author']['name'].presence || record.data['author']['login'] : nil
+      if gone
+        title = I18n.t('security.texts.deleted_author', default: 'Deleted user')
+        return { 'style' => nil, 'value' => gone, 'sort_value' => gone, 'link' => false, 'html' => %(<s title="#{ERB::Util.h(title)}">#{ERB::Util.h(gone)}</s>) }
+      end
+      { 'style' => nil, 'value' => I18n.t('security.texts.anonymous', default: 'Anonymous'), 'link' => false }
     end
   end
 end

@@ -46,7 +46,7 @@ module VueScaffold::RequestContext
   end
 
   def current_user
-    @current_user ||= VueScaffold::User.find_by(id: session[:user_id], enabled: true) if session[:user_id]
+    @current_user ||= VueScaffold::User.signed_in.find_by(id: session[:user_id], enabled: true) if session[:user_id] # (not its picture)
     @current_user.simulated_user = VueScaffold::User.simulation_target(@current_user, session[:simulated_user_id]) if @current_user && session[:simulated_user_id] # (an admin no more: none)
     Thread.current[:current_user] = @vs_api_user || @current_user # (an API request runs as the token's user)
     @current_user

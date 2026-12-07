@@ -578,6 +578,7 @@ ko:
       password_too_short: 비밀번호가 너무 짧습니다(최소 %{minimum}자)
       required: 필수
       anonymous: "익명"
+      deleted_author: "삭제된 사용자"
       reset_api_token_warning: 새 API 토큰을 생성하여 반환합니다. 기존 토큰은 더 이상 사용할 수 없습니다.
       reset_password: 비밀번호 재설정
       reset_password_disabled: 비밀번호 재설정이 꺼져 있습니다. 관리자에게 문의하십시오.

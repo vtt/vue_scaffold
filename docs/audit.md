@@ -413,6 +413,10 @@ pop-out window, or under the row):
   top of its thread.
 - Deleting a comment deletes its replies, and both can be recovered from the
   recycle bin.
+- Deleting a user keeps the comments they wrote, and everyone's replies under
+  them: the author shows as their name struck through ("Deleted user" when
+  pointed at), kept on each comment as they went (`data['author']`;
+  `user_id` set to NULL). A visitor's note shows "Anonymous".
 
 Who may do what with a comment (site admins anything):
 
