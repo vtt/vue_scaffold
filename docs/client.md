@@ -104,9 +104,20 @@ its control `:id="field_id"` with the gem's input mixin
 
 ## Color themes
 
-The screens come in six color themes: **blue** (the default), **gold**,
+The screens come in seven themes: **blue** (the default), **gold**,
 **graphite** (charcoal, neutral), **forest** (deep green), **burgundy**
-(wine) and **dark**. Drop any from `config.themes` to stop offering it.
+(wine), **dark** and **clean**. Drop any from `config.themes` to stop
+offering it.
+
+**Clean** changes the look, not only the colors: flat white surfaces on a
+soft grey page, hairline borders, rounded corners, one blue accent, the
+system font, no gradients, stripes or background picture; lists as cards
+(each row its own card on phones), windows and menus as cards with plain
+headers. It turns dark when the device is set to dark
+(`prefers-color-scheme`). Its rules live in
+`frontend/stylesheets/_clean.scss`, all under `[data-vs-theme="clean"]`,
+with its own colors as `--vc-*` variables: an app's components can use
+them, and an app can retune them under that selector.
 
 **Dark** goes further than the others: besides the theme colors it turns the
 page, lists, panels, forms, dialogs, menus, the help, the editor and the

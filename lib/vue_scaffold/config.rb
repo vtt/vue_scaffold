@@ -174,7 +174,7 @@ module VueScaffold
       @allowed_origins = []
       @sync_menus = true
       @permissions = []
-      @themes = %w[blue gold graphite forest burgundy dark]
+      @themes = %w[blue gold graphite forest burgundy dark clean]
       @attachment_max_size = 10 * 1024 * 1024
       @attachment_cache_path = :default
       @attachment_cache_days = 90

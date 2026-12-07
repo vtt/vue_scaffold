@@ -212,7 +212,7 @@ de:
       session_reset_password_expiry: Minuten, die ein Code zum Zurücksetzen des Passworts gültig bleibt (5-120).
       session_timeout: Minuten ohne Aktivität, bevor ein Benutzer abgemeldet wird (5-480).
       session_trusted_device_days: "Tage, die ein gemerktes Gerät ohne Nutzung angemeldet bleibt („Auf diesem Gerät angemeldet bleiben?“ nach der Anmeldung); 0: nie angeboten."
-      site_theme: Farbschema für alle, die im Benutzermenü kein eigenes gewählt haben (blue, gold, graphite, forest, burgundy, dark oder eines, das die Anwendung hinzufügt). Geöffnete Seiten übernehmen eine Änderung sofort.
+      site_theme: Farbschema für alle, die im Benutzermenü kein eigenes gewählt haben (blue, gold, graphite, forest, burgundy, dark, clean oder eines, das die Anwendung hinzufügt). Geöffnete Seiten übernehmen eine Änderung sofort.
       site_title: 'Titel dieser Website: im Browser-Tab, auf den Anmeldeseiten sowie als Absendername und im Betreff ihrer E-Mails (leer: der Name der Anwendung).'
       site_icon: "Symbol dieser Website: im Browser-Tab und auf dem Startbildschirm, als Bildadresse (ein Pfad auf dieser Website wie /icon.png oder https://...). Leer: die Vorgabe der Anwendung. Am besten: ein SVG oder ein quadratisches PNG mit 180×180."
       site_logo: "Logo dieser Website: auf den Anmeldebildschirmen und links in der Navigationsleiste (führt zum Dashboard), als Bildadresse (ein Pfad auf dieser Website wie /logo.svg oder https://...). Leer: die Vorgabe der Anwendung; ohne Logo zeigen die Anmeldebildschirme ein Schloss und die Leiste kein Logo. Höchstens 220×64 angezeigt (verkleinert, nie beschnitten). Am besten: ein SVG oder ein PNG von etwa 440×128 und unter 100 KB (es wird mit jedem Anmeldebildschirm und jeder Seite geladen)."
@@ -416,6 +416,7 @@ de:
       forest: Wald
       gold: Gold
       graphite: Graphit
+      clean: Klar
       label: Farbschema
     texts:
       file_chosen: Wird gespeichert

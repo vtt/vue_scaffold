@@ -212,7 +212,7 @@ zh-CN:
       session_reset_password_expiry: 密码重置码的有效时长（分钟，5-120）。
       session_timeout: 用户无操作多少分钟后自动退出登录（5-480）。
       session_trusted_device_days: "记住的设备在未使用时保持登录的天数（登录后询问“在此设备上保持登录？”）；0：从不询问。"
-      site_theme: 未在用户菜单中自行选择主题的用户所使用的颜色主题（blue、gold、graphite、forest、burgundy、dark，或应用添加的主题）。已打开的页面会立即应用更改。
+      site_theme: 未在用户菜单中自行选择主题的用户所使用的颜色主题（blue、gold、graphite、forest、burgundy、dark、clean，或应用添加的主题）。已打开的页面会立即应用更改。
       site_title: 本站点的标题：用于浏览器标签页、登录页面，以及所发邮件的发件人名称和主题（留空：使用应用名称）。
       site_icon: "本站点的图标：用于浏览器标签页和主屏幕，填写图片地址（本站路径如 /icon.png，或 https://...）。留空：使用应用的默认图标。 建议：SVG，或 180×180 的正方形 PNG。"
       site_logo: "本站点的标志：显示在登录界面和导航栏左侧（点击进入仪表板），填写图片地址（本站路径如 /logo.svg，或 https://...）。留空：使用应用的默认标志；若都没有，登录界面显示锁形图标，导航栏不显示标志。 最大显示为 220×64（只缩小，不裁剪）。建议：SVG，或约 440×128、小于 100 KB 的 PNG（每个登录界面和页面都会加载）。"
@@ -416,6 +416,7 @@ zh-CN:
       forest: 森林绿
       gold: 金色
       graphite: 石墨灰
+      clean: 简洁
       label: 主题
     texts:
       file_chosen: 待保存

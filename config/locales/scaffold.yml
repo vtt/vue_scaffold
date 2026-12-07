@@ -170,6 +170,7 @@ en:
       forest: Forest
       gold: Gold
       graphite: Graphite
+      clean: Clean
       label: Theme
     texts:
       file_chosen: To be saved
@@ -386,6 +387,7 @@ vi:
       forest: Xanh lá
       gold: Vàng
       graphite: Xám than
+      clean: Tối giản
       label: Giao diện
     texts:
       file_chosen: Sẽ được lưu

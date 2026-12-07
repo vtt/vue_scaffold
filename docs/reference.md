@@ -26,7 +26,7 @@ VueScaffold.configure do |config|
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
-  config.themes = %w[blue gold graphite forest burgundy dark] # color themes users choose from (the default; see Color themes)
+  config.themes = %w[blue gold graphite forest burgundy dark clean] # color themes users choose from (the default; see Color themes)
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
@@ -103,7 +103,7 @@ VueScaffold::Configuration.find_by(name: 'session_timeout').typed_value
 | `site_logo` | the site's logo: on the sign-in screens (the client's dialog and the sign-in pages, in place of the lock) and at the left of the navbar, leading to the dashboard. The same addresses as `site_icon`. Empty (default): `config.logo`; with neither, the lock and no logo in the navbar. Open Vue pages follow a change at once (`VueScaffold.site_logo`). Like the icon, the image is never stored or resized: browsers scale it down, never crop it, to at most 220×64 px on the sign-in screens and about 10×1.6 rem in the navbar. It loads in full with every sign-in screen and page, so keep it light. Best: an SVG, or a PNG of about 440×128 (twice the size, for sharp phone screens) and under 100 KB |
 | `site_email`, `site_host` | sender address and host used in emails |
 | `panel_popout` | `true` (default): nested lists and forms open in pop-out windows (filling the screen on phones and tablets); `false`: in their row (see The Vue client) |
-| `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
+| `site_theme` | `blue` (default), `gold`, `graphite`, `forest`, `burgundy`, `dark`, `clean`, or a theme your app adds: the color theme for everyone who hasn't chosen their own (see Color themes) |
 | `audits_retention_months` | months of audit trail kept: `0` = unlimited (the default: the whole trail is kept); otherwise a month is removed whole once its last day is that many months past, its deletions gone from the recycle bin. Never lower than `config.audits_minimum_retention_months` (6): a lower value is refused, and the floor applies if raised later (see Partitioned by month) |
 | `serialization_chunk_limit` | the largest part of an export file, in MB (128): one record with its files must fit. Exports refuse a bigger record, naming it; imports refuse a longer part. An import uses 4-5 times this in memory while it reads a part |
 | `serialization_encryption_key` | the key every export is encrypted with, at least 32 characters (a random one is made at startup when empty; exports and imports are refused while it's shorter); an import needs the key the file was exported with (see Export and import) |

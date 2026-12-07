@@ -1,0 +1,463 @@
+/* Clean: a flat, quiet look (the mail client's): white surfaces on a soft
+   grey page, hairline borders, rounded corners, one accent color, no
+   gradients, stripes or text shadows; dark when the device is. Everything
+   is under [data-vs-theme="clean"] (html's attribute: higher than the
+   components' own rules), so the other themes are untouched. */
+
+html[data-vs-theme="clean"] {
+  --vc-bg: #f4f6fb;
+  --vc-surface: #ffffff;
+  --vc-surface-2: #f8f9fc;
+  --vc-hover: #f1f4fa;
+  --vc-line: #e3e7ef;
+  --vc-line-strong: #d3d9e4;
+  --vc-text: #1d2433;
+  --vc-muted: #6b7486;
+  --vc-accent: #2f6fed;
+  --vc-accent-soft: #e8efff;
+  --vc-input: #ffffff;
+  --vc-radius: 12px;
+  --vc-radius-sm: 8px;
+  --vc-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 4px 16px rgba(15, 23, 42, .05);
+  --vc-shadow-pop: 0 10px 32px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
+  /* the gem's theme variables, as the components read them */
+  --vs-theme-dark: var(--vc-surface);
+  --vs-theme: var(--vc-surface);
+  --vs-theme-accent: var(--vc-accent);
+  --vs-theme-button: var(--vc-accent);
+  --vs-theme-muted: var(--vc-muted);
+  --vs-theme-light: var(--vc-surface-2);
+  --vs-theme-light-hover: var(--vc-hover);
+  --vs-theme-border: var(--vc-line);
+  --vs-theme-page: var(--vc-bg);
+  --vs-theme-page-end: var(--vc-bg);
+  --vs-theme-link: var(--vc-accent);
+  --vs-theme-row: var(--vc-surface);
+  --vs-theme-row-marked: var(--vc-accent-soft);
+  --vs-theme-nested-odd: var(--vc-surface);
+  --vs-theme-nested-odd-marked: var(--vc-accent-soft);
+  --vs-theme-nested-even: var(--vc-surface);
+  --vs-theme-nested-even-marked: var(--vc-accent-soft);
+  --vs-theme-panel-odd: var(--vc-surface-2);
+  --vs-theme-panel-even: var(--vc-surface-2);
+  --vs-theme-menu-top: var(--vc-surface);
+  --vs-theme-menu-bottom: var(--vc-surface);
+  --vs-theme-menu-border: transparent;
+  --vs-theme-menu-hover: var(--vc-hover);
+  --vs-theme-on: var(--vc-text);
+  --vs-theme-on-shadow: none;
+  --vs-theme-on-hover: var(--vc-accent);
+  --vs-theme-phone-menu: var(--vc-surface);
+  --vs-theme-close: transparent;
+  --vs-theme-close-hover: var(--vc-hover);
+  --vs-list-top-background: var(--vc-bg);
+  --vs-background-image: none;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-vs-theme="clean"] {
+    --vc-bg: #0f131a;
+    --vc-surface: #171c25;
+    --vc-surface-2: #1c2230;
+    --vc-hover: #222a3a;
+    --vc-line: #283041;
+    --vc-line-strong: #343e52;
+    --vc-text: #e6e9f0;
+    --vc-muted: #96a0b3;
+    --vc-accent: #6c9bff;
+    --vc-accent-soft: #1f2b45;
+    --vc-input: #12161e;
+    --vc-shadow: none;
+    --vc-shadow-pop: 0 10px 32px rgba(0, 0, 0, .5);
+    --vs-theme-button: #3d6fd6;
+    color-scheme: dark;
+  }
+}
+
+/* the page: one soft color, the system font, no background picture */
+html[data-vs-theme="clean"],
+html[data-vs-theme="clean"] body {
+  background: var(--vc-bg);
+  color: var(--vc-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+html[data-vs-theme="clean"] .vs-background { display: none; }
+html[data-vs-theme="clean"] a { color: var(--vc-accent); }
+html[data-vs-theme="clean"] .title, html[data-vs-theme="clean"] .subtitle, html[data-vs-theme="clean"] .label,
+html[data-vs-theme="clean"] label, html[data-vs-theme="clean"] strong, html[data-vs-theme="clean"] .content,
+html[data-vs-theme="clean"] .content h1, html[data-vs-theme="clean"] .content h2, html[data-vs-theme="clean"] .content h3,
+html[data-vs-theme="clean"] .modal-card-title, html[data-vs-theme="clean"] .table,
+html[data-vs-theme="clean"] .dropdown-item, html[data-vs-theme="clean"] .menu-list a,
+html[data-vs-theme="clean"] pre, html[data-vs-theme="clean"] h1, html[data-vs-theme="clean"] h2, html[data-vs-theme="clean"] h3 {
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .vs-view > .vs-header > h2,
+html[data-vs-theme="clean"] .vs-view > .vs-list-top > .vs-header > h2 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+html[data-vs-theme="clean"] hr { background-color: var(--vc-line); }
+
+/* the navbar: a white bar under a hairline; dark text, the accent on hover */
+html[data-vs-theme="clean"] .vs-navbar {
+  background: var(--vc-surface);
+  border-bottom: 1px solid var(--vc-line);
+  box-shadow: none;
+  min-height: 3rem;
+}
+html[data-vs-theme="clean"] .vs-navbar-link,
+html[data-vs-theme="clean"] .vs-navbar-control,
+html[data-vs-theme="clean"] .vs-navbar-control:hover,
+html[data-vs-theme="clean"] .vs-navbar-control:focus {
+  color: var(--vc-text);
+  text-shadow: none;
+}
+html[data-vs-theme="clean"] .vs-navbar-link .icon,
+html[data-vs-theme="clean"] .vs-navbar-control .icon { color: var(--vc-muted); }
+html[data-vs-theme="clean"] .vs-navbar-burger:hover { background-color: var(--vc-hover); border-radius: var(--vc-radius-sm); }
+@media screen and (min-width: 769px) {
+  html[data-vs-theme="clean"] .vs-navbar-start > .vs-navbar-item > .vs-navbar-link,
+  html[data-vs-theme="clean"] .vs-navbar-end > .vs-navbar-item > .vs-navbar-link {
+    border-radius: var(--vc-radius-sm);
+    margin: 0.35rem 0.1rem;
+    padding: 0.4rem 0.7rem;
+  }
+  html[data-vs-theme="clean"] .vs-navbar-start > .vs-navbar-item > .vs-navbar-link:hover,
+  html[data-vs-theme="clean"] .vs-navbar-end > .vs-navbar-item > .vs-navbar-link:hover {
+    background: var(--vc-hover);
+    color: var(--vc-text);
+  }
+  /* its menus: cards */
+  html[data-vs-theme="clean"] .vs-navbar-group {
+    background: var(--vc-surface);
+    border: 1px solid var(--vc-line);
+    border-radius: var(--vc-radius);
+    box-shadow: var(--vc-shadow-pop);
+    margin-top: 2.9em;
+    padding: 6px;
+  }
+  html[data-vs-theme="clean"] .vs-navbar-group > .vs-navbar-item:not(:last-child) { border-bottom: 0; }
+  html[data-vs-theme="clean"] .vs-navbar-group .vs-navbar-link { border-radius: var(--vc-radius-sm); }
+  html[data-vs-theme="clean"] .vs-navbar-group .vs-navbar-link:hover { background: var(--vc-hover); color: var(--vc-text); }
+  html[data-vs-theme="clean"] .vs-navbar-start .vs-navbar-item-nesting .vs-navbar-item-nesting > a:after { border-left-color: var(--vc-muted); }
+}
+@media screen and (max-width: 768px) {
+  html[data-vs-theme="clean"] .vs-navbar-menu {
+    background-color: var(--vc-surface);
+    border: 0;
+    border-bottom: 1px solid var(--vc-line);
+    box-shadow: var(--vc-shadow-pop);
+  }
+  html[data-vs-theme="clean"] .vs-navbar-item { border-radius: var(--vc-radius-sm); }
+}
+
+/* lists: a white card, a light header row, hairlines between rows, no stripes */
+html[data-vs-theme="clean"] .vs-table-container > table {
+  background: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-collapse: separate;
+  border-radius: var(--vc-radius);
+  border-spacing: 0;
+  box-shadow: var(--vc-shadow);
+  overflow: hidden;
+}
+html[data-vs-theme="clean"] tr.vs-table-header > th,
+html[data-vs-theme="clean"] tr.vs-table-header th:first-child,
+html[data-vs-theme="clean"] tr.vs-table-header th:last-child {
+  background-color: var(--vc-surface-2);
+  border: 0;
+  border-bottom: 1px solid var(--vc-line);
+  color: var(--vc-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 10px;
+}
+html[data-vs-theme="clean"] th .vs-dimmed { color: var(--vc-line-strong); }
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr,
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr:nth-child(odd),
+html[data-vs-theme="clean"] .vs-even > .vs-table-container > table > tbody > tr:nth-child(odd),
+html[data-vs-theme="clean"] .vs-odd > .vs-table-container > table > tbody > tr:nth-child(odd) {
+  background-color: var(--vc-surface);
+}
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row:hover { background-color: var(--vc-hover); }
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-marked,
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd),
+html[data-vs-theme="clean"] .vs-even > .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd),
+html[data-vs-theme="clean"] .vs-odd > .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) {
+  background-color: var(--vc-accent-soft);
+}
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr > td,
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr > td:first-child {
+  border: 0;
+  border-bottom: 1px solid var(--vc-line);
+  color: var(--vc-text);
+  padding: 8px 10px;
+}
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr:last-child > td { border-bottom: 0; }
+html[data-vs-theme="clean"] .vs-empty td { background-color: var(--vc-surface); color: var(--vc-muted); }
+html[data-vs-theme="clean"] .vs-highlight { outline: 2px solid var(--vc-accent); outline-offset: -2px; }
+html[data-vs-theme="clean"] .vs-highlight-light { outline-color: var(--vc-line-strong); }
+html[data-vs-theme="clean"] .vs-actions-button,
+html[data-vs-theme="clean"] .vs-actions-button > i { color: var(--vc-muted); }
+/* nested lists and panels opened under a row: a soft inset, not colored bands */
+html[data-vs-theme="clean"] .vs-view .vs-even,
+html[data-vs-theme="clean"] .vs-view .vs-odd {
+  background-color: var(--vc-surface-2);
+}
+html[data-vs-theme="clean"] .vs-table-container .vs-table-container > table { box-shadow: none; }
+/* the close and pop-out buttons of nested lists and panels: quiet icons */
+html[data-vs-theme="clean"] .vs-close,
+html[data-vs-theme="clean"] .vs-popout {
+  background-color: transparent;
+  border-radius: var(--vc-radius-sm);
+  color: var(--vc-muted);
+}
+html[data-vs-theme="clean"] .vs-close:hover,
+html[data-vs-theme="clean"] .vs-popout:hover { background-color: var(--vc-hover); }
+html[data-vs-theme="clean"] .vs-close::before,
+html[data-vs-theme="clean"] .vs-close::after { background-color: var(--vc-muted); }
+
+/* controls: hairline borders, rounded, the accent's ring on focus */
+html[data-vs-theme="clean"] .input,
+html[data-vs-theme="clean"] .textarea,
+html[data-vs-theme="clean"] .select select {
+  background-color: var(--vc-input);
+  border-color: var(--vc-line);
+  border-radius: var(--vc-radius-sm);
+  box-shadow: none;
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .input:hover,
+html[data-vs-theme="clean"] .textarea:hover,
+html[data-vs-theme="clean"] .select select:hover { border-color: var(--vc-line-strong); }
+html[data-vs-theme="clean"] .input:focus,
+html[data-vs-theme="clean"] .textarea:focus,
+html[data-vs-theme="clean"] .select select:focus {
+  border-color: var(--vc-accent);
+  box-shadow: 0 0 0 3px var(--vc-accent-soft);
+}
+html[data-vs-theme="clean"] .input::placeholder,
+html[data-vs-theme="clean"] .textarea::placeholder { color: var(--vc-muted); }
+html[data-vs-theme="clean"] .input[readonly],
+html[data-vs-theme="clean"] .input[disabled],
+html[data-vs-theme="clean"] .select select:disabled {
+  background-color: var(--vc-surface-2) !important;
+  border-color: var(--vc-line) !important;
+  color: var(--vc-muted) !important;
+}
+html[data-vs-theme="clean"] .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--vc-muted); }
+html[data-vs-theme="clean"] .button {
+  border-radius: var(--vc-radius-sm);
+  box-shadow: none;
+}
+html[data-vs-theme="clean"] .button:not(.is-link):not(.is-info):not(.is-primary):not(.is-success):not(.is-danger):not(.is-warning) {
+  background-color: var(--vc-surface);
+  border-color: var(--vc-line);
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .button:not(.is-link):not(.is-info):not(.is-primary):not(.is-success):not(.is-danger):not(.is-warning):hover {
+  background-color: var(--vc-hover);
+  border-color: var(--vc-line-strong);
+}
+html[data-vs-theme="clean"] .button.is-link,
+html[data-vs-theme="clean"] .button.is-info { font-weight: 600; }
+html[data-vs-theme="clean"] .tabs ul { border-bottom-color: var(--vc-line); }
+html[data-vs-theme="clean"] .tabs a { border-bottom-color: var(--vc-line); color: var(--vc-muted); }
+html[data-vs-theme="clean"] .tabs li.is-active a { border-bottom-color: var(--vc-accent); color: var(--vc-accent); }
+html[data-vs-theme="clean"] .message-body,
+html[data-vs-theme="clean"] .notification { background-color: var(--vc-surface-2); color: var(--vc-text); border-radius: var(--vc-radius-sm); }
+html[data-vs-theme="clean"] .vs-pagination .button { color: var(--vc-muted); }
+
+/* the list's toolbar: search and pages as one family of controls; joined
+   groups rounded at their ends only */
+html[data-vs-theme="clean"] .vs-controls .button.is-small,
+html[data-vs-theme="clean"] .vs-controls .input.is-small,
+html[data-vs-theme="clean"] .vs-controls .select.is-small select,
+html[data-vs-theme="clean"] .vs-pagination .button.is-small,
+html[data-vs-theme="clean"] .vs-pagination .select.is-small select,
+html[data-vs-theme="clean"] .vs-mobile-bar .button.is-small,
+html[data-vs-theme="clean"] .vs-mobile-bar .select.is-small select {
+  font-size: 0.86rem;
+  height: 2.15rem;
+}
+html[data-vs-theme="clean"] .vs-controls .button.is-small,
+html[data-vs-theme="clean"] .vs-pagination .button.is-small { min-width: 2.15rem; color: var(--vc-muted); }
+html[data-vs-theme="clean"] .vs-pagination-bottom { margin-top: 0.6rem; }
+html[data-vs-theme="clean"] .vs-search-text .input { min-width: 16rem; }
+html[data-vs-theme="clean"] .vs-controls .icon.is-small { height: 2.15rem; color: var(--vc-muted); }
+html[data-vs-theme="clean"] .field.has-addons .control .button,
+html[data-vs-theme="clean"] .field.has-addons .control .input,
+html[data-vs-theme="clean"] .field.has-addons .control .select select { border-radius: 0; }
+html[data-vs-theme="clean"] .field.has-addons .control:first-child .button,
+html[data-vs-theme="clean"] .field.has-addons .control:first-child .input,
+html[data-vs-theme="clean"] .field.has-addons .control:first-child .select select {
+  border-bottom-left-radius: var(--vc-radius-sm);
+  border-top-left-radius: var(--vc-radius-sm);
+}
+html[data-vs-theme="clean"] .field.has-addons .control:last-child .button,
+html[data-vs-theme="clean"] .field.has-addons .control:last-child .input,
+html[data-vs-theme="clean"] .field.has-addons .control:last-child .select select {
+  border-bottom-right-radius: var(--vc-radius-sm);
+  border-top-right-radius: var(--vc-radius-sm);
+}
+html[data-vs-theme="clean"] .vs-pagination .select.disabled select,
+html[data-vs-theme="clean"] .vs-pagination .disabled.select select { background-color: var(--vc-surface) !important; color: var(--vc-muted) !important; opacity: 1 !important; }
+/* the page's own list: room at its edges (windows' and nested ones as they are) */
+html[data-vs-theme="clean"] .vs-view:not(.vs-view .vs-view):not(.vs-window .vs-view) { padding: 14px 18px; }
+html[data-vs-theme="clean"] .vs-view:not(.vs-view .vs-view):not(.vs-window .vs-view) .vs-list-top-pinned { margin: -14px -18px 0; padding: 14px 18px 8px; }
+html[data-vs-theme="clean"] .vs-header h2.title { margin-bottom: 0.5rem !important; }
+html[data-vs-theme="clean"] .vs-controls { margin-bottom: 0.6rem; }
+@media screen and (max-width: 768px) {
+  html[data-vs-theme="clean"] .vs-view:not(.vs-view .vs-view):not(.vs-window .vs-view) { padding: 10px 12px; }
+  html[data-vs-theme="clean"] .vs-view:not(.vs-view .vs-view):not(.vs-window .vs-view) .vs-list-top-pinned { margin: -10px -12px 0; padding: 10px 12px 6px; }
+  html[data-vs-theme="clean"] .vs-search-text .input { min-width: 0; }
+}
+
+/* windows: a card with a plain title row; its buttons quiet icons */
+html[data-vs-theme="clean"] .vs-window {
+  background-color: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius);
+  box-shadow: var(--vc-shadow-pop);
+}
+html[data-vs-theme="clean"] .vs-window-bar {
+  background: var(--vc-surface);
+  border-bottom: 1px solid var(--vc-line);
+  color: var(--vc-text);
+  font-weight: 600;
+  padding: 0.45rem 0.4rem 0.45rem 0.8rem;
+}
+html[data-vs-theme="clean"] .vs-window-button {
+  background: transparent;
+  border-radius: var(--vc-radius-sm);
+  color: var(--vc-muted);
+}
+html[data-vs-theme="clean"] .vs-window-button:hover:not(:disabled) { background: var(--vc-hover); color: var(--vc-text); }
+html[data-vs-theme="clean"] .vs-window-button.vs-window-close:hover { background: #d64545; color: #fff; }
+html[data-vs-theme="clean"] .vs-window-body .vs-panel-view .vs-buttons { background-color: var(--vc-surface); border-top: 1px solid var(--vc-line); }
+html[data-vs-theme="clean"] .vs-window-resize {
+  background: linear-gradient(135deg, transparent 50%, var(--vc-line-strong) 50%, var(--vc-line-strong) 60%, transparent 60%, transparent 70%, var(--vc-line-strong) 70%, var(--vc-line-strong) 80%, transparent 80%);
+}
+html[data-vs-theme="clean"] .vs-taskbar { background-color: var(--vc-surface); border-top: 1px solid var(--vc-line); gap: 6px; padding: 6px; }
+html[data-vs-theme="clean"] .vs-taskbar-item {
+  background-color: var(--vc-surface-2);
+  border: 1px solid var(--vc-line);
+  border-radius: 999px;
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .vs-taskbar-item:hover { background-color: var(--vc-hover); }
+
+/* menus (a row's, a list's): a card; sections by a small muted heading */
+html[data-vs-theme="clean"] .vs-contextmenu,
+html[data-vs-theme="clean"] .dropdown-content {
+  background-color: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius);
+  box-shadow: var(--vc-shadow-pop) !important;
+  overflow: hidden;
+  padding: 6px !important;
+}
+html[data-vs-theme="clean"] .vs-contextmenu-header {
+  background: transparent;
+  color: var(--vc-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 8px 10px 4px;
+  text-align: left;
+  text-transform: uppercase;
+}
+html[data-vs-theme="clean"] .vs-contextmenu a,
+html[data-vs-theme="clean"] .vs-contextmenu-hr { border-left: 0; }
+html[data-vs-theme="clean"] .vs-contextmenu a.dropdown-item {
+  border-radius: var(--vc-radius-sm);
+  color: var(--vc-text);
+  padding: 7px 10px;
+}
+html[data-vs-theme="clean"] .vs-contextmenu a.dropdown-item:hover { background-color: var(--vc-hover); }
+html[data-vs-theme="clean"] .vs-contextmenu a.dropdown-item .icon,
+html[data-vs-theme="clean"] .vs-contextmenu a.dropdown-item i { color: var(--vc-muted); }
+html[data-vs-theme="clean"] .vs-contextmenu-hr::before,
+html[data-vs-theme="clean"] .vs-contextmenu-hr::after { background: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-contextmenu-badge { background: var(--vc-accent-soft); color: var(--vc-accent); }
+
+/* dialogs */
+html[data-vs-theme="clean"] .modal-card { border-radius: var(--vc-radius); box-shadow: var(--vc-shadow-pop); }
+html[data-vs-theme="clean"] .modal-card-head,
+html[data-vs-theme="clean"] .modal-card-foot,
+html[data-vs-theme="clean"] .modal-card-body,
+html[data-vs-theme="clean"] .card,
+html[data-vs-theme="clean"] .box {
+  background-color: var(--vc-surface);
+  border-color: var(--vc-line);
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .modal-background { background-color: rgba(15, 23, 42, .45); }
+
+/* the status bar: a quiet strip */
+html[data-vs-theme="clean"] .vs-status {
+  background-color: var(--vc-surface);
+  border-top: 1px solid var(--vc-line);
+  color: var(--vc-muted);
+}
+html[data-vs-theme="clean"] .vs-status > a { border-color: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-status-history {
+  background-color: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius);
+  box-shadow: var(--vc-shadow-pop);
+}
+
+/* the dashboard */
+html[data-vs-theme="clean"] .vs-dashboard-widget {
+  background: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius);
+  box-shadow: var(--vc-shadow);
+}
+html[data-vs-theme="clean"] .vs-dashboard-values td:first-child,
+html[data-vs-theme="clean"] .vs-dashboard-table th { color: var(--vc-muted); }
+html[data-vs-theme="clean"] .vs-dashboard-table th { border-bottom-color: var(--vc-line); }
+
+/* the rich text editor */
+html[data-vs-theme="clean"] .vs-editor { border-color: var(--vc-line); border-radius: var(--vc-radius-sm); background: var(--vc-input); color: var(--vc-text); }
+html[data-vs-theme="clean"] .vs-editor-toolbar { background: var(--vc-surface-2); border-bottom-color: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-editor-toolbar button.is-active { background: var(--vc-accent-soft); color: var(--vc-accent); }
+html[data-vs-theme="clean"] .vs-editor-dropdown, html[data-vs-theme="clean"] .vs-editor-chars { background: var(--vc-surface); border-color: var(--vc-line); color: var(--vc-text); }
+
+/* help */
+html[data-vs-theme="clean"] .vs-help-container > aside { background-color: var(--vc-surface); border-color: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-help-aside li > a { color: var(--vc-text); border-bottom-color: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-help .active > a { background-color: var(--vc-accent-soft); color: var(--vc-accent); }
+
+/* phones: rows as separate cards on the page's grey */
+@media screen and (max-width: 768px) {
+  html[data-vs-theme="clean"] .vs-table-container > table {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row,
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row:nth-child(odd) {
+    background: var(--vc-surface);
+    border: 1px solid var(--vc-line) !important;
+    border-radius: var(--vc-radius);
+    box-shadow: var(--vc-shadow);
+  }
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row.vs-marked { background: var(--vc-accent-soft); border-color: var(--vc-accent) !important; }
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row > td { border-bottom: 0; padding: 4px 10px; }
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row > td[data-label]::before { color: var(--vc-muted); }
+  html[data-vs-theme="clean"] .vs-list-top-pinned { background: var(--vc-bg); box-shadow: 0 1px 0 var(--vc-line); }
+  html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row > td.vs-mark > input { background: var(--vc-surface); }
+}
+
+/* scrollbars: thin, on hover */
+html[data-vs-theme="clean"] div:hover::-webkit-scrollbar-thumb { background-color: var(--vc-line-strong); }
+
+/* dark: the status bar's green and red, and the no-picture placeholder, toned for it */
+@media (prefers-color-scheme: dark) {
+  html[data-vs-theme="clean"] .vs-status-message span[style*="green"] { color: #6fcf7f !important; }
+  html[data-vs-theme="clean"] .vs-status-message span[style*="red"] { color: #f08a8a !important; }
+  html[data-vs-theme="clean"] img.vs-no-image { opacity: 0.35; }
+}
