@@ -538,6 +538,19 @@ ja:
     status:
       added_user: ユーザー「%{user_label}」をグループ「%{group_label}」に追加しました
       api_token: ユーザー「%{login}」の API トークンを再発行しました
+    permission_names:
+      create: "作成"
+      read: "閲覧"
+      update: "更新"
+      delete: "削除"
+      recycle: "ごみ箱"
+      expunge: "完全に削除"
+      recover: "復元"
+      serialize: "エクスポート"
+      deserialize: "インポート"
+      comment: "コメント"
+      dashboard: "ダッシュボード"
+      help: "ヘルプ"
     texts:
       otp_mandatory_help: "このアカウントにはワンタイムパスワードが必要です。認証アプリでこの QR コードを読み取り、表示されたコードを入力してください。"
       password_rules_0: "%{minimum} 文字以上"

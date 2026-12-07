@@ -538,6 +538,19 @@ hi:
     status:
       added_user: उपयोगकर्ता '%{user_label}' को समूह '%{group_label}' में जोड़ा गया
       api_token: उपयोगकर्ता '%{login}' के लिए नया API टोकन बनाया गया
+    permission_names:
+      create: "बनाएँ"
+      read: "पढ़ें"
+      update: "बदलें"
+      delete: "हटाएँ"
+      recycle: "रीसायकल बिन"
+      expunge: "स्थायी रूप से हटाएँ"
+      recover: "पुनर्प्राप्त करें"
+      serialize: "निर्यात"
+      deserialize: "आयात"
+      comment: "टिप्पणी"
+      dashboard: "डैशबोर्ड"
+      help: "सहायता"
     texts:
       otp_mandatory_help: "आपके खाते को एक बार के पासवर्ड की आवश्यकता है: इस QR कोड को किसी ऑथेंटिकेटर ऐप से स्कैन करें, फिर ऐप में दिखाया गया कोड दर्ज करें।"
       password_rules_0: "कम से कम %{minimum} वर्ण"

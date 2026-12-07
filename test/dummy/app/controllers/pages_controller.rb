@@ -14,4 +14,8 @@ class PagesController < ApplicationController
   end
 
   def update = redirect_to('/secret', status: :see_other)
+
+  # who the page acts as: the person signed in (a site admin simulating
+  # someone: still the admin here, vs_simulation off)
+  def whoami = render(plain: (current_user.simulated_user || current_user).login)
 end

@@ -538,6 +538,19 @@ es:
     status:
       added_user: Usuario '%{user_label}' añadido al grupo '%{group_label}'
       api_token: Nuevo token de API creado para el usuario '%{login}'
+    permission_names:
+      create: "Crear"
+      read: "Leer"
+      update: "Modificar"
+      delete: "Eliminar"
+      recycle: "Papelera"
+      expunge: "Eliminar definitivamente"
+      recover: "Recuperar"
+      serialize: "Exportar"
+      deserialize: "Importar"
+      comment: "Comentar"
+      dashboard: "Panel"
+      help: "Ayuda"
     texts:
       otp_mandatory_help: "Su cuenta necesita una contraseña de un solo uso: escanee este código QR con una aplicación de autenticación y escriba el código que muestra."
       password_rules_0: "Al menos %{minimum} caracteres"

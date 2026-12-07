@@ -31,6 +31,7 @@
 # Rails is set up for X-Accel-Redirect (docs/files.md). Its SHA-256 is the
 # ETag: a browser that has the file gets 304.
 class VueScaffold::AttachmentsController < VueScaffold.config.parent_controller.constantize
+  self.vs_simulation = true # (the gem's screens: a site admin's Simulate user applies)
   include VueScaffold::Authentication
   include VueScaffold::OriginCheck # (whether or not the app's base controller has it; a token request skips it, below)
   allow_unauthenticated_access # permissions checked per model and record (public models are open)

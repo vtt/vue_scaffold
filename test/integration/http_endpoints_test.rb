@@ -60,4 +60,14 @@ class HttpEndpointsTest < ScaffoldTestCase
     assert_response :ok
     assert_match(/^:?en:$/, response.body)
   end
+
+  test "simulating a user: the gem's screens act as them; an app's own pages as the admin, unless they opt in (vs_simulation)" do
+    sign_in(data.admin)
+    assert_equal 200, scaffold(:get, "/en/users/#{data.member.id}/simulate").status
+    get '/whoami'
+    assert_equal data.admin.login, response.body
+    get '/whoami/simulating'
+    assert_equal data.member.login, response.body
+  end
 end
+

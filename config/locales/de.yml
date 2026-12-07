@@ -538,6 +538,19 @@ de:
     status:
       added_user: Benutzer '%{user_label}' zur Gruppe '%{group_label}' hinzugefügt
       api_token: Neues API-Token für Benutzer '%{login}' erstellt
+    permission_names:
+      create: "Erstellen"
+      read: "Lesen"
+      update: "Ändern"
+      delete: "Löschen"
+      recycle: "Papierkorb"
+      expunge: "Endgültig löschen"
+      recover: "Wiederherstellen"
+      serialize: "Exportieren"
+      deserialize: "Importieren"
+      comment: "Kommentieren"
+      dashboard: "Dashboard"
+      help: "Hilfe"
     texts:
       otp_mandatory_help: "Ihr Konto braucht ein Einmalpasswort: Scannen Sie diesen QR-Code mit einer Authenticator-App und geben Sie dann den angezeigten Code ein."
       password_rules_0: "Mindestens %{minimum} Zeichen"

@@ -72,18 +72,18 @@
                 "permissible_self"
               ],
               "select": {
-                "create": "create",
-                "read": "read",
-                "update": "update",
-                "delete": "delete",
-                "recycle": "recycle",
-                "expunge": "expunge",
-                "recover": "recover",
-                "serialize": "serialize",
-                "deserialize": "deserialize",
-                "comment": "comment",
-                "dashboard": "dashboard",
-                "help": "help"
+                "create": "Create",
+                "read": "Read",
+                "update": "Update",
+                "delete": "Delete",
+                "recycle": "Recycle bin",
+                "expunge": "Expunge",
+                "recover": "Recover",
+                "serialize": "Export",
+                "deserialize": "Import",
+                "comment": "Comment",
+                "dashboard": "Dashboard",
+                "help": "Help"
               },
               "placeholder": ""
             },
@@ -325,9 +325,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "create",
+            "value": "Create",
             "sort_value": "create",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> create</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
           },
           "item_type": {
             "style": null,
@@ -406,9 +406,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "delete",
+            "value": "Delete",
             "sort_value": "delete",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> delete</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Delete</span>"
           },
           "item_type": {
             "style": null,
@@ -487,9 +487,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "expunge",
+            "value": "Expunge",
             "sort_value": "expunge",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> expunge</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Expunge</span>"
           },
           "item_type": {
             "style": null,
@@ -568,9 +568,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "read",
+            "value": "Read",
             "sort_value": "read",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> read</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
           },
           "item_type": {
             "style": null,
@@ -649,9 +649,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "recover",
+            "value": "Recover",
             "sort_value": "recover",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recover</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recover</span>"
           },
           "item_type": {
             "style": null,
@@ -730,9 +730,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "recycle",
+            "value": "Recycle bin",
             "sort_value": "recycle",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> recycle</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recycle bin</span>"
           },
           "item_type": {
             "style": null,
@@ -811,9 +811,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "update",
+            "value": "Update",
             "sort_value": "update",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> update</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Update</span>"
           },
           "item_type": {
             "style": null,
@@ -892,9 +892,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "create",
+            "value": "Create",
             "sort_value": "create",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> create</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
           },
           "item_type": {
             "style": null,
@@ -973,9 +973,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "read",
+            "value": "Read",
             "sort_value": "read",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> read</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
           },
           "item_type": {
             "style": null,
@@ -1054,9 +1054,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "update",
+            "value": "Update",
             "sort_value": "update",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> update</span>"
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Update</span>"
           },
           "item_type": {
             "style": null,
@@ -1135,7 +1135,8 @@
           },
           "name": {
             "style": null,
-            "value": "comment"
+            "value": "Comment",
+            "sort_value": "comment"
           },
           "item_type": {
             "style": null,
@@ -1214,7 +1215,8 @@
           },
           "name": {
             "style": null,
-            "value": "create"
+            "value": "Create",
+            "sort_value": "create"
           },
           "item_type": {
             "style": null,
@@ -1293,7 +1295,8 @@
           },
           "name": {
             "style": null,
-            "value": "dashboard"
+            "value": "Dashboard",
+            "sort_value": "dashboard"
           },
           "item_type": {
             "style": null,
@@ -1369,7 +1372,8 @@
           },
           "name": {
             "style": null,
-            "value": "delete"
+            "value": "Delete",
+            "sort_value": "delete"
           },
           "item_type": {
             "style": null,
@@ -1448,7 +1452,8 @@
           },
           "name": {
             "style": null,
-            "value": "expunge"
+            "value": "Expunge",
+            "sort_value": "expunge"
           },
           "item_type": {
             "style": null,
@@ -1527,7 +1532,8 @@
           },
           "name": {
             "style": null,
-            "value": "help"
+            "value": "Help",
+            "sort_value": "help"
           },
           "item_type": {
             "style": null,
@@ -1603,7 +1609,8 @@
           },
           "name": {
             "style": null,
-            "value": "read"
+            "value": "Read",
+            "sort_value": "read"
           },
           "item_type": {
             "style": null,
@@ -1682,7 +1689,8 @@
           },
           "name": {
             "style": null,
-            "value": "recover"
+            "value": "Recover",
+            "sort_value": "recover"
           },
           "item_type": {
             "style": null,
@@ -1761,7 +1769,8 @@
           },
           "name": {
             "style": null,
-            "value": "recycle"
+            "value": "Recycle bin",
+            "sort_value": "recycle"
           },
           "item_type": {
             "style": null,
@@ -1840,7 +1849,8 @@
           },
           "name": {
             "style": null,
-            "value": "update"
+            "value": "Update",
+            "sort_value": "update"
           },
           "item_type": {
             "style": null,

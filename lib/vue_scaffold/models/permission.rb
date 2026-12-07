@@ -127,7 +127,7 @@ module VueScaffold::Models::Permission
             form_ui: :select,
             options: {
               dependencies: [ :permissible_self ],
-              select: VueScaffold::Models::Permission.names.to_h { |k| [ k, k ] }
+              select: VueScaffold::Models::Permission.names.to_h { |k| [ k, VueScaffold::Models::Permission.label(k) ] }
             }
           },
           permissible: { css_class: 'vs-tight', ui: 'checkbox-multiple' }
@@ -142,6 +142,11 @@ module VueScaffold::Models::Permission
   end
 
   NON_PERMISSIBLES = VueScaffold::NON_PERMISSIBLES
+
+  # A permission's name for people: security.permission_names.<name> (the
+  # built-in ones translated by the gem; an app translates its models' own,
+  # e.g. mail_read: Mail read), else the name humanized (mail_read: Mail read)
+  def self.label(name) = I18n.t(name.to_s, scope: 'security.permission_names', default: name.to_s.humanize)
 
   # site-wide permissions: given to a group with no model or record
   # (VueScaffold::User#site_permission?)
@@ -360,10 +365,11 @@ module VueScaffold::Models::Permission
     # stands out, saying so when pointed at
     def permission_name_column(record, config)
       group = record.exceeding_parent
-      return { style: nil, value: record.name } unless group
+      label = VueScaffold::Models::Permission.label(record.name)
+      return { style: nil, value: label, sort_value: record.name } unless group
       title = I18n.t('security.errors.exceeds_parent_group', group: group)
-      { style: 'color: #b86e00; font-weight: 600', value: record.name, sort_value: record.name,
-        html: %(<span title="#{ERB::Util.h(title)}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> #{ERB::Util.h(record.name)}</span>) }
+      { style: 'color: #b86e00; font-weight: 600', value: label, sort_value: record.name,
+        html: %(<span title="#{ERB::Util.h(title)}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> #{ERB::Util.h(label)}</span>) }
     end
 
     # the names offered: the global ones, and the chosen model's own (the
@@ -371,7 +377,7 @@ module VueScaffold::Models::Permission
     def permission_name_form_column(record, config)
       names = VueScaffold::Models::Permission.names_for(record.try(:item_type))
       names |= [ record.name ] if record.try(:name).present?
-      { 'ui' => 'select', 'options' => (config[:options] || {}).merge('select' => names.to_h { |n| [ n, n ] }), 'value' => record.try(:name) }
+      { 'ui' => 'select', 'options' => (config[:options] || {}).merge('select' => names.to_h { |n| [ n, VueScaffold::Models::Permission.label(n) ] }), 'value' => record.try(:name) }
     end
 
     def permission_group_form_column(record, config)

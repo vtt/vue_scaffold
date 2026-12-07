@@ -28,25 +28,25 @@
         {
           "column": "name",
           "label": "Name",
-          "value": "create",
+          "value": "Create",
           "ui": "string",
           "options": {
             "dependencies": [
               "permissible_self"
             ],
             "select": {
-              "create": "create",
-              "read": "read",
-              "update": "update",
-              "delete": "delete",
-              "recycle": "recycle",
-              "expunge": "expunge",
-              "recover": "recover",
-              "serialize": "serialize",
-              "deserialize": "deserialize",
-              "comment": "comment",
-              "dashboard": "dashboard",
-              "help": "help"
+              "create": "Create",
+              "read": "Read",
+              "update": "Update",
+              "delete": "Delete",
+              "recycle": "Recycle bin",
+              "expunge": "Expunge",
+              "recover": "Recover",
+              "serialize": "Export",
+              "deserialize": "Import",
+              "comment": "Comment",
+              "dashboard": "Dashboard",
+              "help": "Help"
             },
             "placeholder": "",
             "readonly": true

@@ -538,6 +538,19 @@ fr:
     status:
       added_user: Utilisateur '%{user_label}' ajouté au groupe '%{group_label}'
       api_token: Nouveau jeton d'API créé pour l'utilisateur '%{login}'
+    permission_names:
+      create: "Créer"
+      read: "Lire"
+      update: "Modifier"
+      delete: "Supprimer"
+      recycle: "Corbeille"
+      expunge: "Supprimer définitivement"
+      recover: "Restaurer"
+      serialize: "Exporter"
+      deserialize: "Importer"
+      comment: "Commenter"
+      dashboard: "Tableau de bord"
+      help: "Aide"
     texts:
       otp_mandatory_help: "Votre compte a besoin d'un mot de passe à usage unique : scannez ce code QR avec une application d'authentification, puis saisissez le code affiché."
       password_rules_0: "Au moins %{minimum} caractères"

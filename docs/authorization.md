@@ -371,6 +371,18 @@ A name is either global or a model's own:
   on any other model or with no model. Several models may declare the same
   name. A model declaring a global name stops the app at boot, naming it.
 
+The Permissions screen shows each name by its label: the translation
+`security.permission_names.<name>` (the gem translates its built-in ones),
+else the name humanized (`mail_read`: "Mail read"). Translate your own where
+humanizing falls short:
+
+```yaml
+en:
+  security:
+    permission_names:
+      mail_sendas: "Mail send-as"
+```
+
 Say projects can be archived, and only some people may do it:
 
 ```ruby
@@ -607,6 +619,19 @@ VueScaffold::Menu.find_by(name: 'maintenance.i18n.translations.download').update
 
 ### Simulating a user
 
-Admins can **Simulate user** (Users screen, Security menu) to see the app
-exactly as that user does. Logging out of the simulation returns to the
-admin's own session.
+Admins can **Simulate user** (Users screen, Security menu) to see the
+gem's screens exactly as that user does. Logging out of the simulation
+returns to the admin's own session.
+
+It applies to the gem's own screens and requests (the scaffold, its
+attachments and exports). Your app's own controllers see the admin,
+themselves, while they simulate: `current_user.simulated_user` stays nil
+and the rules judge the admin. A controller that should act as the
+simulated user opts in:
+
+```ruby
+class ReportsController < ApplicationController
+  include VueScaffold::Authentication
+  self.vs_simulation = true   # current_user.simulated_user: the user simulated
+end
+```

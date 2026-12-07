@@ -103,6 +103,19 @@ en:
     status:
       added_user: Added user '%{user_label}' to group '%{group_label}'
       api_token: Reset new API token for user '%{login}'
+    permission_names:
+      create: "Create"
+      read: "Read"
+      update: "Update"
+      delete: "Delete"
+      recycle: "Recycle bin"
+      expunge: "Expunge"
+      recover: "Recover"
+      serialize: "Export"
+      deserialize: "Import"
+      comment: "Comment"
+      dashboard: "Dashboard"
+      help: "Help"
     texts:
       sso_linked: "Single sign-on connected: you can now sign in with it"
       sso_taken: "That single sign-on account is already connected to another user"
@@ -270,6 +283,19 @@ vi:
     status:
       added_user: Đã thêm người dùng '%{user_label}' vào nhóm '%{group_label}'
       api_token: Đã tạo mã API mới cho người dùng '%{login}'
+    permission_names:
+      create: "Tạo"
+      read: "Xem"
+      update: "Sửa"
+      delete: "Xóa"
+      recycle: "Thùng rác"
+      expunge: "Xóa vĩnh viễn"
+      recover: "Khôi phục"
+      serialize: "Xuất"
+      deserialize: "Nhập"
+      comment: "Bình luận"
+      dashboard: "Bảng điều khiển"
+      help: "Trợ giúp"
     texts:
       sso_linked: "Đã kết nối đăng nhập một lần: giờ bạn có thể đăng nhập bằng nó"
       sso_taken: "Tài khoản đăng nhập một lần này đã được kết nối với người dùng khác"

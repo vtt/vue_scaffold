@@ -21,6 +21,11 @@ module VueScaffold::RequestContext
     prepend_around_action :setup_session_and_thread_data
     prepend_before_action :set_locale
     class_attribute :vs_locale_in_path, default: true
+    # A site admin's Simulate user acts on the gem's screens; a host's own
+    # controllers see the person signed in, themselves, unless they opt in
+    # (self.vs_simulation = true: current_user.simulated_user then set, and
+    # the rules judge as that user).
+    class_attribute :vs_simulation, default: false
   end
 
   # Thread data read by the audit trail and authorization while one request
@@ -54,7 +59,7 @@ module VueScaffold::RequestContext
 
   def current_user
     @current_user ||= VueScaffold::User.signed_in.find_by(id: session[:user_id], enabled: true) if session[:user_id] # (not its picture)
-    @current_user.simulated_user = VueScaffold::User.simulation_target(@current_user, session[:simulated_user_id]) if @current_user && session[:simulated_user_id] # (an admin no more: none)
+    @current_user.simulated_user = VueScaffold::User.simulation_target(@current_user, session[:simulated_user_id]) if @current_user && vs_simulation && session[:simulated_user_id] # (an admin no more: none)
     Thread.current[:current_user] = @vs_api_user || @current_user # (an API request runs as the token's user)
     @current_user
   end

@@ -2,6 +2,7 @@
 # (config.parent_controller), so request context, locale and CSRF settings
 # apply, and adds session checks and the scaffold adapter.
 class VueScaffold::ApplicationController < VueScaffold.config.parent_controller.constantize
+  self.vs_simulation = true # (the gem's screens: a site admin's Simulate user applies)
   include VueScaffold::Authentication
   include VueScaffold::OriginCheck # (whether or not the app's base controller has it: sign-in, logout)
   include VueScaffold::Controller

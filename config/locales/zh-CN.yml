@@ -538,6 +538,19 @@ zh-CN:
     status:
       added_user: 已将用户“%{user_label}”添加到群组“%{group_label}”
       api_token: 已为用户“%{login}”重置新的 API 令牌
+    permission_names:
+      create: "创建"
+      read: "查看"
+      update: "修改"
+      delete: "删除"
+      recycle: "回收站"
+      expunge: "永久删除"
+      recover: "恢复"
+      serialize: "导出"
+      deserialize: "导入"
+      comment: "评论"
+      dashboard: "仪表板"
+      help: "帮助"
     texts:
       otp_mandatory_help: "您的账户需要一次性密码：请用身份验证器应用扫描此二维码，然后输入应用显示的代码。"
       password_rules_0: "至少 %{minimum} 个字符"

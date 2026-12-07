@@ -122,7 +122,7 @@ class DelegationTest < ScaffoldTestCase
     within = rows.find { |r| r['id'] == VueScaffold::Permission.find_by!(group: support, item: @project).id }['name']
     assert_match(/Exceeds what the parent group &#39;Projects: Apollo&#39; holds/, beyond['html']) # (escaped)
     assert_match(/color/, beyond['style'])
-    assert_equal [ nil, 'read' ], within.values_at('style', 'value')
+    assert_equal [ nil, 'Read' ], within.values_at('style', 'value') # (its label: security.permission_names)
   end
 
   test 'members of a child group get what was granted to it' do
