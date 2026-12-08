@@ -173,13 +173,19 @@ module VueScaffold::Models::Session
   module ScaffoldActions
     # The dashboard at the root path: the widgets the user sees
     # (config.dashboard), or one of them (widget=<id>, to refresh it); or the
-    # status report with ?stat (config.status_report).
+    # status report with ?stat (config.status_report). Someone signed in
+    # without the dashboard permission: their profile.
     def action_root
       # the dashboard permission (site-wide): without it, no widgets and no status report
       allowed = !!VueScaffold.principal(@user).try(:site_permission?, 'dashboard') # (visitors: when granted to the Anonymous group)
       return halt(:forbidden) if params.key?('stat') && !allowed
       return respond(@json.merge('stats' => VueScaffold.config.status_report&.call(self, :text))) if params.key?('stat')
-      return respond(@json.merge('_dashboard_' => { 'widgets' => [] })) unless allowed
+      unless allowed
+        @json['_dashboard_'] = { 'widgets' => [] }
+        # someone signed in with no dashboard: their profile opened instead (not on a widget's refresh)
+        @json['_open_'] = VueScaffold::User.vs_collection_path('profile') if params['widget'].blank? && VueScaffold::User.profile_authorized_for?(@user)
+        return respond(@json)
+      end
       widgets = VueScaffold.config.dashboard&.payload(@user, id: params['widget'].presence) || []
       respond(@json.merge('_dashboard_' => { 'widgets' => widgets, 'widget' => params['widget'].presence }.compact))
     end

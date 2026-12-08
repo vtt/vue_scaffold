@@ -37,7 +37,8 @@ module VueScaffold::ClientPayload
     json['_navbar_'] = VueScaffold.cache_fetch("navbar", navbar_key, current_user.try(:login)) do
       profile_menu = if user.nil?
         # a visitor: the profile answers 401, which opens the login dialog
-        { label: I18n.t('security.actions.login'), icon: 'fa-sign-in-alt', enabled: true, display: 0, nohistory: true, url: VueScaffold::User.vs_collection_path('profile') }
+        # (login=1: once signed in, the page they're on again, not the profile: action_profile)
+        { label: I18n.t('security.actions.login'), icon: 'fa-sign-in-alt', enabled: true, display: 0, nohistory: true, url: "#{VueScaffold::User.vs_collection_path('profile')}?login=1" }
       else
         # an immutable user: its name, opening no profile (no access to its record)
         profile = VueScaffold::User.vs_collection_path('profile') unless user.immutable

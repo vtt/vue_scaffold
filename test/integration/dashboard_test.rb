@@ -58,6 +58,23 @@ class DashboardTest < ScaffoldTestCase
     assert_equal [ 'version' ], result['widgets'].map { |w| w['id'] }
   end
 
+  test 'signed in with no dashboard: their profile opened instead (never on a widget refresh); with it, no profile' do
+    sign_in(data.member)
+    root = scaffold(:get, '/en').body
+    assert_empty root['_dashboard_']['widgets']
+    assert_equal VueScaffold::User.vs_collection_path('profile', locale: :en), root['_open_']
+    assert_nil scaffold(:get, '/en', { widget: 'sizes' }).body['_open_']
+    grant_site('dashboard')
+    assert_nil scaffold(:get, '/en').body['_open_']
+  end
+
+  test "the navbar's Sign in (the profile, login=1): a visitor gets the login dialog; once signed in, the page they're on again" do
+    assert_equal 401, visit(:get, '/en/users/profile', { login: '1' }).status
+    sign_in(data.member)
+    assert_equal true, scaffold(:get, '/en/users/profile', { login: '1' }).body['_reload_']
+    assert scaffold(:get, '/en/users/profile').body['_dialog_']                    # (the profile itself, from the user menu)
+  end
+
   test "visitors: nothing without the Anonymous group's dashboard permission; with it, what is meant for them" do
     VueScaffold::Group.ensure_anonymous!
     assert_empty visit(:get, '/en').body['_dashboard_']['widgets']

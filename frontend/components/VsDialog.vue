@@ -39,7 +39,11 @@
           <div v-if="aside_buttons.length" class="vs-dialog-aside">
             <p v-if="data.aside_label" class="vs-dialog-aside-label">{{ data.aside_label }}</p>
             <div class="buttons">
-              <button v-for="(button,index) in aside_buttons" :key="'aside_' + index" :class="css_class(button)" class="button is-small" @click="click(button, $event)" :disabled="disabled(button)" v-html="safe_html(button.label)"></button>
+              <button v-for="(button,index) in aside_buttons" :key="'aside_' + index" :class="[ css_class(button), button.kind ? 'vs-aside-' + button.kind : '' ]" class="button vs-aside-button" @click="click(button, $event)" :disabled="disabled(button)">
+                <img v-if="aside_icon(button)" :src="aside_icon(button)" alt="" class="vs-aside-icon">
+                <span v-else-if="button.kind" class="vs-aside-icon vs-aside-glyph"><i :class="button.kind == 'sso-disconnect' ? 'fas fa-unlink' : 'fas fa-link'" aria-hidden="true"></i></span>
+                <span v-html="safe_html(button.label)"></span>
+              </button>
             </div>
           </div>
         </div>
@@ -115,6 +119,8 @@ import VsInput from './VsInput.vue'
       }
     },
     methods: {
+      // a button's icon: an image of this site (a path) or https, never another scheme
+      aside_icon: function(button) { const url = button.icon; return typeof url === 'string' && /^(\/(?![\/\\])|https:\/\/)/i.test(url) ? url : null; },
       safe_html: sanitizeHtml, // what v-html renders (sanitize.js)
       // what Tab moves between, inside the dialog
       focusables: function() {
@@ -296,4 +302,21 @@ import VsInput from './VsInput.vue'
 .vs-dialog .vs-dialog-aside-label { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem }
 .vs-dialog .vs-dialog-aside .buttons { flex-wrap: wrap; gap: 0.5rem }
 .vs-dialog .vs-dialog-aside .buttons .button { margin: 0; white-space: normal; height: auto; text-align: left }
+/* the aside's buttons (the profile's single sign-on): cards with the provider's icon, a soft shadow, lifted on hover */
+.vs-dialog .vs-dialog-aside .buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)) }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-button {
+  justify-content: flex-start; gap: 0.6em; padding: 0.6em 0.9em; border-radius: 10px; font-weight: 500; font-size: 0.875rem;
+  border: 1px solid var(--bulma-border-weak, #e5e7eb);
+  background: var(--bulma-scheme-main, #fff); color: var(--bulma-text-strong, #222);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.1);
+  transition: box-shadow 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-button:hover:not(:disabled) { box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12); transform: translateY(-1px) }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-button:focus-visible { outline: 2px solid var(--bulma-link, #485fc7); outline-offset: 2px }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-sso-connect { background: var(--bulma-link-light, #eff1fa); border-color: transparent; color: var(--bulma-link-dark, #3850b7) }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-sso-connect:hover:not(:disabled) { background: var(--bulma-link-light, #e5e9f8) }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-sso-disconnect { color: var(--bulma-danger-dark, #b4233a) }
+.vs-dialog .vs-dialog-aside .buttons .vs-aside-sso-disconnect:hover:not(:disabled) { background: var(--bulma-danger-light, #fdecee); border-color: transparent }
+.vs-dialog .vs-aside-icon { flex: none; width: 1.5em; height: 1.5em; object-fit: contain; border-radius: 6px; background: var(--bulma-scheme-main, #fff); padding: 2px }
+.vs-dialog .vs-aside-glyph { display: inline-flex; align-items: center; justify-content: center; font-size: 0.8em }
 </style>

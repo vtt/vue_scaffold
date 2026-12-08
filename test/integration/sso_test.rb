@@ -385,6 +385,7 @@ class SsoTest < ScaffoldTestCase
     sign_in(user)
     buttons = scaffold(:get, '/en/users/profile').body.dig('_dialog_', 'buttons')
     assert_equal "/en/login/sso?link=1&step=#{step_token}", buttons.find { |b| b['href'] }&.dig('href') # (the session's token: no cross-site start)
+    assert_equal 'sso-connect', buttons.find { |b| b['href'] }['kind']                     # (styled as a connect button, with its provider's icon when it has one)
     get '/en/login/sso', params: { link: 1, step: step_token }
     uri = URI(response.location)
     @authorize = Rack::Utils.parse_query(uri.query)

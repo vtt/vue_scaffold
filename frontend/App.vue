@@ -115,6 +115,8 @@
         }
         if (response.data['_i18n_']) Object.assign(this.$i18n.data, response.data['_i18n_']);
         if (response.data['_reload_']) location.reload();
+        // a page of this site the answer opens (the root, for someone with no dashboard: their profile)
+        if (typeof response.data['_open_'] === 'string') this.navigate({ url: response.data['_open_'], display: 0, nohistory: true });
         // an import queued: its progress shows until its result comes (import_signal)
         if (response.data['_import_']) this.imports[response.data['_import_'].id] = { percent: 0, records: 0 };
         return response;

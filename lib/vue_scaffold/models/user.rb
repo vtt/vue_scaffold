@@ -615,10 +615,11 @@ module VueScaffold::Models::User
         # (Confirm it's you first, unless signed in or confirmed in the last
         # 10 minutes; then back to the page it started from)
         { label: ERB::Util.h([ I18n.t('security.actions.sso_link'), name ].compact.join(': ')), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, link: 1, step: VueScaffold::Authenticator.step_token(session), **query),
-          confirm: urls.confirm_sessions_path(locale: I18n.locale), return_here: true }
+          confirm: urls.confirm_sessions_path(locale: I18n.locale), return_here: true, kind: 'sso-connect', icon: VueScaffold::SSO.icon(key) }.compact
       end
       disconnect = linked.select { |identity| identity.authorized_for?(@user, 'delete') }.map do |identity|
-        { label: ERB::Util.h("#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}"), request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id } }
+        { label: ERB::Util.h("#{I18n.t('security.actions.sso_unlink')}: #{identity.to_label}"), request: true, method: 'PUT', url: @model.vs_member_path('sso_unlink', id: user.id), params: { identity: identity.id },
+          kind: 'sso-disconnect', icon: VueScaffold::SSO.icon(identity.provider) }.compact
       end
       connect + disconnect
     end
@@ -667,6 +668,9 @@ module VueScaffold::Models::User
     # and the password changes here only, with the current one)
     def action_profile
       return halt(:unauthorized) unless @user # a visitor: the login dialog (the navbar's Sign in)
+      # signed in through the navbar's Sign in (retried once signed in): the
+      # page they're on, afresh (the dashboard, or the model its address names)
+      return respond(@json.merge('_reload_' => true), :ok) if @verb == 'GET' && params['login'].present?
       return halt(:forbidden) if @user.immutable # no access to its own record
       @record = VueScaffold::User.unscoped.find_by(id: @user.id) # (as stored: a socket's user is the one it connected with)
       return halt(:not_found) unless @record
