@@ -146,7 +146,12 @@ module VueScaffold::Models::Permission
   # A permission's name for people: security.permission_names.<name> (the
   # built-in ones translated by the gem; an app translates its models' own,
   # e.g. mail_read: Mail read), else the name humanized (mail_read: Mail read)
-  def self.label(name) = I18n.t(name.to_s, scope: 'security.permission_names', default: name.to_s.humanize)
+  # (in the current language, or the default one when it's no longer enabled:
+  # a config built after a language went never fails)
+  def self.label(name)
+    locale = I18n.locale_available?(I18n.locale) ? I18n.locale : I18n.default_locale
+    I18n.t(name.to_s, scope: 'security.permission_names', default: name.to_s.humanize, locale: locale)
+  end
 
   # site-wide permissions: given to a group with no model or record
   # (VueScaffold::User#site_permission?)

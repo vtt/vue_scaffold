@@ -5,7 +5,10 @@ require 'test_helper'
 # page in the one chosen: frontend/locales.js).
 class LanguageMenuTest < ScaffoldTestCase
   setup { @locales = I18n.available_locales }
-  teardown { I18n.available_locales = @locales }
+  teardown do
+    I18n.available_locales = @locales
+    I18n.locale = I18n.default_locale # (a request in a language now gone leaves it set: never for the next test)
+  end
 
   def language_menu(locale)
     VueScaffold.config.cache.clear
