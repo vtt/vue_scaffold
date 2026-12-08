@@ -412,7 +412,11 @@ module VueScaffold::Models::Group
         new_user_columns = new_user_config['create']['columns'] rescue []
         roles = VueScaffold::Membership.assignable_roles(@user, @record.id)
         components << { 'label' => VueScaffold::Membership.human_attribute_name(:role), 'column' => 'role', 'value' => nil , 'ui' => 'select', 'options' => { 'select' => VueScaffold::Membership::ROLES.slice(*roles).transform_values { |v| I18n.t(v) }, 'description' => I18n.t('security.texts.role_scope') }, 'validated' => true } if roles.any?
-        components << { 'label' => VueScaffold::User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => VueScaffold::User.authorized_query(@user).where(admin: false).where.not(id: VueScaffold::Membership.where(group_id: @record.id).select(:user_id)).reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
+        # the users who may be added, enabled ones only: a site admin, any of them;
+        # others never a site admin or an immutable user (the membership rules refuse them: never offered)
+        candidates = VueScaffold::User.authorized_query(@user).where(enabled: true).where.not(id: VueScaffold::Membership.where(group_id: @record.id).select(:user_id))
+        candidates = candidates.where(admin: false, immutable: false) unless VueScaffold.admin_user?(@user)
+        components << { 'label' => VueScaffold::User.model_name.human, 'column' => 'user', 'value' => (refresh_params['user_id']['value'] rescue '') , 'ui' => 'select', 'options' => { 'column' => 'user_id', 'dependencies' => new_user_columns, 'error' => nil, 'placeholder' => I18n.t('security.labels.new_user'), 'select' => candidates.reorder(:login).pluck(:id, :login).to_h }, 'validated' => true }
         groups = new_user_config['create']['groups']
         groups[0]['columns'].unshift('user')
         groups[1]['columns'].unshift('role')

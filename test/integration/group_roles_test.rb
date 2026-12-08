@@ -32,6 +32,27 @@ class GroupRolesTest < ScaffoldTestCase
     assert_equal [ 0, 1 ], offered_roles(scaffold(:get, "/en/groups/#{@team.id}/add_user"))
   end
 
+  test "Add user offers enabled users only: a site admin all of them, site admins among them; a manager neither site admins nor immutable users" do
+    root = VueScaffold::User.create!(login: 'root2', name: 'Root2', email: 'root2@example.org', password: GemData::PASSWORD, enabled: true, admin: true)
+    VueScaffold::User.create!(login: 'kiosk', name: 'Kiosk', email: 'kiosk@example.org', password: GemData::PASSWORD, enabled: true, immutable: true)
+    offered = ->(group) { scaffold(:get, "/en/groups/#{group.id}/add_user").body.dig('_panel_', 'components').find { |c| c['column'] == 'user' }.dig('options', 'select').values }
+    sign_in(data.admin)
+    assert_includes offered.(@team), 'root2'                                         # (a site admin: offered, and added)
+    assert_includes offered.(@team), 'kiosk'
+    @alice.update!(enabled: false)
+    assert_not_includes offered.(@team), 'alice'                                     # (disabled: offered to no one)
+    @alice.update!(enabled: true)
+    assert_equal 201, add_user(@team, { user_id: root.id }).status
+    assert_not_includes offered.(@team), 'root2'                                     # (in it now)
+    sign_in(@member)
+    assert_not_includes offered.(@sub), 'root2'                                      # (a manager: never a site admin)
+    assert_not_includes offered.(@sub), 'kiosk'
+    assert_includes offered.(@sub), 'alice'
+    VueScaffold::Membership.create!(group: @team, user: @alice, role: VueScaffold::Membership::MEMBER, enabled: true)
+    sign_in(@alice.reload)
+    assert_not_equal 200, scaffold(:get, "/en/groups/#{@team.id}/add_user").status        # (a plain member: no Add user)
+  end
+
   test 'a manager cannot make anyone an admin, nor touch admin memberships' do
     sign_in(@member)
     assert_no_difference -> { VueScaffold::User.count } do
