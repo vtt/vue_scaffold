@@ -208,6 +208,11 @@ module VueScaffold
             next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
             next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k) || @config['columns'][k]['search_sql'].blank?
             next unless column_readable?(k) # (a hidden column: never searched, it would reveal its values)
+            if (exists = children_search_condition(searched, k, v))
+              searched = exists
+              searching = true
+              next
+            end
             searched = search_joins(searched, k)
             enum = @model.defined_enums[k] if @model.respond_to?(:defined_enums)
             v = v.merge('value1' => enum[v['value1']].to_s) if enum&.key?(v['value1'].to_s) # an enum's key: the value stored
@@ -1350,6 +1355,37 @@ module VueScaffold
         operator = { 'eq' => '=', 'gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=' }[v['operator']]
         query.where("#{sql} #{operator} ?", search_value(ui, value1, upper: %w[gt lte].include?(v['operator'])))
       else query
+      end
+    end
+
+    # A has-many column's advanced search, as which of its children match:
+    # "any readable child matches" (EXISTS), its negations "no readable child
+    # matches" (NOT EXISTS), empty "no readable child". Its search_sql names
+    # the child's table, one child at a time: no join, so neither the list's
+    # rows repeat nor its children's text is put together for each of them,
+    # and an unreadable child never matches. Nil (joined as before): a
+    # through, polymorphic or scoped association, or one with search joins.
+    def children_search_condition(query, col, v)
+      return nil unless @config['columns'][col]['association'] && !@config['search']['joins'].key?(col)
+      assoc = @model.reflections[col]
+      return nil unless assoc && assoc.macro == :has_many && !assoc.through_reflection? && assoc.options[:as].nil? && assoc.scope.nil?
+      klass = assoc.klass
+      rows = if @user.try(:admin?) then klass.unscoped
+             elsif VueScaffold.unruled_model?(klass) || !klass.respond_to?(:authorized_query) then klass.none # (admins only: as association_guarded_sql)
+             else klass.authorized_query(@user, 'read')
+             end
+      quote = ->(name) { klass.connection.quote_column_name(name) }
+      rows = rows.unscope(:order, :select).select('1')
+                 .where("#{klass.quoted_table_name}.#{quote.(assoc.foreign_key)} = #{@model.quoted_table_name}.#{quote.(assoc.active_record_primary_key)}")
+      sql = @config['columns'][col]['search_sql']
+      ui = @config['columns'][col]['search_ui'].to_s
+      case v['operator']
+      when 'is_null' then query.where("NOT EXISTS (#{rows.to_sql})")
+      when 'is_not_null' then query.where("EXISTS (#{rows.to_sql})")
+      when 'not_contains', 'not_equals'
+        positive = v.merge('operator' => v['operator'] == 'not_contains' ? 'contains' : 'equals')
+        query.where("NOT EXISTS (#{search_condition(rows, sql, positive, ui).to_sql})")
+      else query.where("EXISTS (#{search_condition(rows, sql, v, ui).to_sql})")
       end
     end
 

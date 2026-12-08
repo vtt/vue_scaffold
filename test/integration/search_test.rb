@@ -75,6 +75,28 @@ class SearchTest < ScaffoldTestCase
     assert_equal 1, result.body.dig('_scaffold_', 'pagination', 'total')
   end
 
+  test 'a has-many association: any child matches; its negations none; empty, no child; a child the user may not read never matches' do
+    project = data[:project]
+    Task.create!(project: project, name: 'alpha')
+    bare = Project.create!(name: 'Bare')
+    search = ->(c) { ids('/en/projects', columns: { tasks: c }) }
+    assert_includes search.(condition('contains', 'alpha')), project.id
+    assert_not_includes search.(condition('not_contains', 'alpha')), project.id                   # (one matches: not "none")
+    assert_includes search.(condition('not_contains', 'alpha')), bare.id
+    assert_includes search.(condition('is_null')), bare.id
+    assert_not_includes search.(condition('is_null')), project.id
+    assert_includes search.(condition('is_not_null')), project.id
+    Task.create!(project: project, name: 'zebra-secret')
+    reader = VueScaffold::User.create!(login: 'peeker', name: 'Peeker', email: 'peeker@example.org', password: GemData::PASSWORD, enabled: true)
+    group = VueScaffold::Group.create!(name: 'Peekers')
+    VueScaffold::Membership.create!(user: reader, group: group, enabled: true)
+    VueScaffold::Permission.create!(group: group, item: project, name: 'read', permissible_self: true, permissible_descendants: false) # (the project, not its tasks)
+    VueScaffold::Permission.create!(group: group, item: data[:task], name: 'read', permissible_self: true, permissible_descendants: false) if data[:task].project_id == project.id
+    sign_in(reader.reload)
+    assert_empty search.(condition('contains', 'zebra'))                                          # (not readable: never a match)
+    assert_equal [ project.id ], search.(condition('not_contains', 'zebra'))
+  end
+
   test 'date-times: UTC values, the whole minute for "="' do
     task = data[:task]
     task.update_columns(due_at: Time.utc(2026, 5, 4, 3, 2, 41))
