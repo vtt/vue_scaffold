@@ -167,6 +167,10 @@ module VueScaffold::Models::Group
       record ? user.managing_group_ids(true).include?(record.id) : user.managing_group_ids.count > 0
     end
 
+    # Lists show top-level groups (those the person may read: a group
+    # manager's own at their top), the rest under Children; searching, every level.
+    def vs_list_scope(nesting:, params:, user: nil) = vs_tree_roots(nesting: nesting, params: params, user: user)
+
     def vs_config
       {
         menu: { name: 'security.groups', parent: 'security', i18n: 'activerecord.models.group,2', label: 'Groups', icon: 'fa-user-tag', order: 100 },
@@ -181,12 +185,13 @@ module VueScaffold::Models::Group
           columns: [ :parent, :name, :description, :enabled ]
         },
         list: {
-          columns: [ :name, :description, :enabled, :permissions, :memberships ]
+          columns: [ :name, :description, :enabled, :children, :permissions, :memberships ]
         },
         show: {
-          columns: [ :id, :parent, :name, :description, :enabled, :permissions, :memberships ]
+          columns: [ :id, :parent, :name, :description, :enabled, :children, :permissions, :memberships ]
         },
         columns: {
+          children: { show_nested_column: true }, # (deeper: a child's children, nested again)
           name: { css_class: 'vs-tight', sort_sql: 'name collate "C"' },
           memberships: { count_conditions: { enabled: true } }, # (counted: the enabled ones; the lists below show them all)
           permissions: { count_conditions: { enabled: true } }

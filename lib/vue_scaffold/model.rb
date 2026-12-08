@@ -230,7 +230,32 @@ module VueScaffold
       def vs_config = {}
 
       # Base query for the list action before authorization; nil means unscoped.
+      # (May also take user:, the person listing.)
       def vs_list_scope(nesting:, params:) = nil
+
+      # A tree's list (its parent its own model, by parent_id): its top rows
+      # for `user`, those with no parent or a parent they may not read (their
+      # own top: a group manager sees their groups, not an empty list); the
+      # rest open from Children. Searching, nested, or one row refreshed: every
+      # row (a search finds a match at any depth). Use it as vs_list_scope.
+      def vs_tree_roots(nesting:, params:, user: nil)
+        return nil unless nesting.nil? && !params.key?('id')
+        return nil if vs_searching?(params)
+        roots = unscoped.where(parent_id: nil)
+        return roots unless user && respond_to?(:authorized_query)
+        readable = authorized_query(user)
+        return roots if VueScaffold.denied_query?(readable)
+        roots.or(unscoped.where.not(parent_id: readable.unscope(:order, :select, :includes, :preload, :eager_load).select(primary_key)))
+      end
+
+      # a list request that searches (the client's _searching_: text or columns)
+      def vs_searching?(params)
+        searching = params['_searching_']
+        searching = (JSON.parse(searching) rescue {}) if searching.is_a?(String)
+        searching = searching.to_unsafe_h if searching.respond_to?(:to_unsafe_h)
+        return false unless searching.is_a?(Hash)
+        searching['text'].to_s.strip.present? || (searching['columns'].is_a?(Hash) && searching['columns'].values.any?(&:present?))
+      end
 
       # Whether a change also signals 'related' on the parent records (off for
       # records that describe their parent, like audit entries, which

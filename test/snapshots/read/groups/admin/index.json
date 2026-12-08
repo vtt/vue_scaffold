@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying groups 1-5 of 5",
+  "status_text": "Displaying groups 1-3 of 3",
   "body": {
     "_scaffold_": {
       "config": {
@@ -120,6 +120,7 @@
             "name",
             "description",
             "enabled",
+            "children",
             "permissions",
             "memberships",
             "notes",
@@ -129,6 +130,19 @@
           ]
         },
         "columns": {
+          "children": {
+            "show_nested_column": true,
+            "label": "Children",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/groups",
+              "model": "VueScaffold::Group"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
           "name": {
             "css_class": "vs-tight",
             "array": false,
@@ -264,6 +278,11 @@
             "style": null,
             "value": true
           },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
           "permissions": {
             "style": null,
             "value": 0,
@@ -322,6 +341,11 @@
             "style": null,
             "value": true
           },
+          "children": {
+            "style": null,
+            "value": 2,
+            "link": true
+          },
           "permissions": {
             "style": null,
             "value": 0,
@@ -370,122 +394,6 @@
           "id": "<uuid:3>",
           "name": {
             "style": "color: teal",
-            "value": "Projects: Apollo"
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissions": {
-            "style": null,
-            "value": 7,
-            "link": true
-          },
-          "memberships": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "add_user": true,
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:4>",
-          "name": {
-            "style": "color: teal",
-            "value": "Projects: Gemini"
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissions": {
-            "style": null,
-            "value": 7,
-            "link": true
-          },
-          "memberships": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "add_user": true,
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Gemini",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:5>",
-          "name": {
-            "style": "color: teal",
             "value": "Translation: English"
           },
           "description": {
@@ -495,6 +403,11 @@
           "enabled": {
             "style": null,
             "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
           },
           "permissions": {
             "style": null,
@@ -545,7 +458,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 5,
+        "total": 3,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

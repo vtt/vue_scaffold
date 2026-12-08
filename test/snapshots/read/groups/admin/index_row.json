@@ -16,6 +16,11 @@
         "style": null,
         "value": true
       },
+      "children": {
+        "style": null,
+        "value": 0,
+        "link": true
+      },
       "permissions": {
         "style": null,
         "value": 7,

@@ -94,6 +94,19 @@ class GroupRolesTest < ScaffoldTestCase
     assert_equal 403, add_user(@team, { user_id: @alice.id }).status
     assert_equal 403, add_membership(@team, @alice, VueScaffold::Membership::MEMBER).status
   end
+
+  test "the groups list: top-level rows the person may read (a manager's own at their top), the rest under Children; a search finds every level" do
+    groups = ->(params = {}) { items(scaffold(:get, '/en/groups', params)).map { |row| row['id'] } }
+    sign_in(data.admin)
+    assert_includes groups.call, @top.id
+    assert_not_includes groups.call, @team.id                                       # (under its parent: opened from Children)
+    assert_not_includes groups.call, @sub.id
+    assert_includes groups.call(_searching_: { columns: {}, text: 'support' }), @sub.id # (a search: any depth)
+    sign_in(@member)                                                                # (manages the team, can't read the top)
+    assert_includes groups.call, @team.id                                           # (their own, at their top)
+    assert_not_includes groups.call, @sub.id                                        # (under the team, which they read)
+    assert_not_includes groups.call, @top.id
+  end
 end
 
 # Group managers and admins edit the users of their groups (reset a password,
@@ -215,4 +228,5 @@ class UserRoleTest < ScaffoldTestCase
     assert_equal 200, scaffold(:get, "/en/helps/#{help.id}/fetch").status
     assert VueScaffold::Help.new(role: VueScaffold::Membership::ADMIN).accessible?(data.admin) # site admins see all
   end
+
 end

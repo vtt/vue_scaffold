@@ -67,6 +67,7 @@
             "name",
             "description",
             "enabled",
+            "children",
             "permissions",
             "memberships",
             "notes",
@@ -77,6 +78,19 @@
           ]
         },
         "columns": {
+          "children": {
+            "show_nested_column": true,
+            "label": "Children",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/groups",
+              "model": "VueScaffold::Group"
+            },
+            "css_class": "vs-center",
+            "sortable": false,
+            "options": {}
+          },
           "name": {
             "css_class": "vs-tight",
             "array": false,

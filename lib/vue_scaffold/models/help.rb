@@ -34,10 +34,9 @@ module VueScaffold::Models::Help
       items
     end
 
-    # Lists show top-level entries unless nested or refreshing one row.
-    def vs_list_scope(nesting:, params:)
-      unscoped.where(parent_id: nil) if nesting.nil? && !params.key?('id')
-    end
+    # Lists show top-level entries (those the person may read: VueScaffold::Model.vs_tree_roots)
+    # unless nested, searching or refreshing one row.
+    def vs_list_scope(nesting:, params:, user: nil) = vs_tree_roots(nesting: nesting, params: params, user: user)
 
     def vs_config
       {

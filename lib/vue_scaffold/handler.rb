@@ -162,7 +162,10 @@ module VueScaffold
 
     # list
     def action_index
-      @query ||= @model.vs_list_scope(nesting: @nesting, params: params) if @model.respond_to?(:vs_list_scope)
+      if @model.respond_to?(:vs_list_scope)
+        takes_user = @model.method(:vs_list_scope).parameters.any? { |type, name| name == :user || type == :keyrest } # (an app's own, older: without it)
+        @query ||= takes_user ? @model.vs_list_scope(nesting: @nesting, params: params, user: @user) : @model.vs_list_scope(nesting: @nesting, params: params)
+      end
       @query ||= @model.unscoped
       filter_list_config
       if @model.respond_to?(:authorized_query)

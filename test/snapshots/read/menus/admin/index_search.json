@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying menus 1-3 of 3",
+  "status_text": "Displaying menus 1-23 of 23",
   "body": {
     "_scaffold_": {
       "config": {
@@ -350,6 +350,168 @@
           "id": "<uuid:1>",
           "name": {
             "style": null,
+            "value": "work.projects"
+          },
+          "order": {
+            "style": null,
+            "value": 10
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Projects"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-folder"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "name": {
+            "style": null,
+            "value": "work.tasks"
+          },
+          "order": {
+            "style": null,
+            "value": 20
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Tasks"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-list-check"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Tasks",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:3>",
+          "name": {
+            "style": null,
             "value": "work"
           },
           "order": {
@@ -428,7 +590,1465 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:2>",
+          "id": "<uuid:4>",
+          "name": {
+            "style": null,
+            "value": "security.groups"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Groups"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-user-tag"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Groups",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "name": {
+            "style": null,
+            "value": "maintenance.audits"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Audits"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-feather"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Audits",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:6>",
+          "name": {
+            "style": null,
+            "value": "maintenance.i18n.languages"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Languages"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-flag"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Languages",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:7>",
+          "name": {
+            "style": null,
+            "value": "maintenance.system.configurations"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Configurations"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-cog"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Configurations",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:8>",
+          "name": {
+            "style": null,
+            "value": "maintenance.i18n.translations.download"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Download YAML file"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-download"
+          },
+          "display": {
+            "style": null,
+            "value": 2
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": false
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Download YAML file",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:9>",
+          "name": {
+            "style": null,
+            "value": "maintenance.system.configurations.clear_cache"
+          },
+          "order": {
+            "style": null,
+            "value": 100
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Clear Cache"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-broom"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": false
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Clear Cache",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:10>",
+          "name": {
+            "style": null,
+            "value": "security.users"
+          },
+          "order": {
+            "style": null,
+            "value": 200
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Users"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-users"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Users",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:11>",
+          "name": {
+            "style": null,
+            "value": "maintenance.comments"
+          },
+          "order": {
+            "style": null,
+            "value": 200
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Comments"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-comments"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Comments",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:12>",
+          "name": {
+            "style": null,
+            "value": "maintenance.i18n.translations"
+          },
+          "order": {
+            "style": null,
+            "value": 200
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Translations"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-font"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Translations",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:13>",
+          "name": {
+            "style": null,
+            "value": "maintenance.system.helps"
+          },
+          "order": {
+            "style": null,
+            "value": 200
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Helps"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-question-circle"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Helps",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:14>",
+          "name": {
+            "style": null,
+            "value": "security.memberships"
+          },
+          "order": {
+            "style": null,
+            "value": 300
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Memberships"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-user-check"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Memberships",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:15>",
+          "name": {
+            "style": null,
+            "value": "maintenance.i18n"
+          },
+          "order": {
+            "style": null,
+            "value": 300
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 2,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Internationalization"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-globe-americas"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Internationalization",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:16>",
+          "name": {
+            "style": null,
+            "value": "maintenance.system.menus"
+          },
+          "order": {
+            "style": null,
+            "value": 300
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Menus"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-map-signs"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Menus",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:17>",
+          "name": {
+            "style": null,
+            "value": "security.identities"
+          },
+          "order": {
+            "style": null,
+            "value": 350
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Sign-in methods"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-id-card"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Sign-in methods",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:18>",
+          "name": {
+            "style": null,
+            "value": "security.trusted_devices"
+          },
+          "order": {
+            "style": null,
+            "value": 360
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Remembered devices"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-laptop"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Remembered devices",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:19>",
+          "name": {
+            "style": null,
+            "value": "security.permissions"
+          },
+          "order": {
+            "style": null,
+            "value": 400
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Permissions"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-key"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Permissions",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:20>",
+          "name": {
+            "style": null,
+            "value": "maintenance.system"
+          },
+          "order": {
+            "style": null,
+            "value": 400
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 3,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "System"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-cogs"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "System",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:21>",
+          "name": {
+            "style": null,
+            "value": "security.sessions"
+          },
+          "order": {
+            "style": null,
+            "value": 500
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "label": {
+            "style": null,
+            "value": "Sessions"
+          },
+          "icon": {
+            "style": null,
+            "value": "fa-desktop"
+          },
+          "display": {
+            "style": null,
+            "value": 0
+          },
+          "access": {
+            "style": null,
+            "value": 0
+          },
+          "role": {
+            "style": null,
+            "value": null
+          },
+          "history": {
+            "style": null,
+            "value": true
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Sessions",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:22>",
           "name": {
             "style": null,
             "value": "security"
@@ -509,7 +2129,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:3>",
+          "id": "<uuid:23>",
           "name": {
             "style": null,
             "value": "maintenance"
@@ -594,7 +2214,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 3,
+        "total": 23,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

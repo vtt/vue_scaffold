@@ -120,6 +120,7 @@
             "name",
             "description",
             "enabled",
+            "children",
             "permissions",
             "memberships",
             "notes",
@@ -129,6 +130,19 @@
           ]
         },
         "columns": {
+          "children": {
+            "show_nested_column": true,
+            "label": "Children",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/groups",
+              "model": "VueScaffold::Group"
+            },
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
           "name": {
             "css_class": "vs-tight",
             "array": false,
@@ -264,6 +278,11 @@
             "style": null,
             "value": true
           },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
           "permissions": {
             "style": null,
             "value": 0,
@@ -321,6 +340,11 @@
           "enabled": {
             "style": null,
             "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 2,
+            "link": true
           },
           "permissions": {
             "style": null,
@@ -380,6 +404,11 @@
             "style": null,
             "value": true
           },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
           "permissions": {
             "style": null,
             "value": 7,
@@ -437,6 +466,11 @@
           "enabled": {
             "style": null,
             "value": true
+          },
+          "children": {
+            "style": null,
+            "value": 0,
+            "link": true
           },
           "permissions": {
             "style": null,

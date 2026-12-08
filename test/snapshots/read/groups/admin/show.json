@@ -55,6 +55,15 @@
           }
         },
         {
+          "column": "children",
+          "label": "Children",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
           "column": "permissions",
           "label": "Permissions",
           "value": 0,
