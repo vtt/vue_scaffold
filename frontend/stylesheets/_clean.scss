@@ -137,6 +137,13 @@ html[data-vs-theme="clean"] .vs-navbar-burger:hover { background-color: var(--vc
     padding: 6px;
   }
   html[data-vs-theme="clean"] .vs-navbar-group > .vs-navbar-item:not(:last-child) { border-bottom: 0; }
+  /* the space between a menu and what opened it: still the menu (the pointer crossing it keeps it open) */
+  html[data-vs-theme="clean"] .vs-navbar-group::before { content: ''; position: absolute; left: 0; right: 0; top: -0.9em; height: 0.9em; }
+  /* a submenu: beside its row, level with it (not pushed down as the top bar's menus are) */
+  html[data-vs-theme="clean"] .vs-navbar-start .vs-navbar-group .vs-navbar-group { margin-top: -7px; margin-left: calc(100% - 4px); }
+  html[data-vs-theme="clean"] .vs-navbar-end .vs-navbar-group .vs-navbar-group { margin-top: -7px; margin-left: calc(-100% + 4px); }
+  html[data-vs-theme="clean"] .vs-navbar-start .vs-navbar-group .vs-navbar-group::before { top: 0; bottom: 0; height: auto; left: -10px; right: auto; width: 10px; }
+  html[data-vs-theme="clean"] .vs-navbar-end .vs-navbar-group .vs-navbar-group::before { top: 0; bottom: 0; height: auto; right: -10px; left: auto; width: 10px; }
   html[data-vs-theme="clean"] .vs-navbar-group .vs-navbar-link { border-radius: var(--vc-radius-sm); }
   html[data-vs-theme="clean"] .vs-navbar-group .vs-navbar-link:hover { background: var(--vc-hover); color: var(--vc-text); }
   html[data-vs-theme="clean"] .vs-navbar-start .vs-navbar-item-nesting .vs-navbar-item-nesting > a:after { border-left-color: var(--vc-muted); }

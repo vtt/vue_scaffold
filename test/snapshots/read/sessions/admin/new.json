@@ -23,7 +23,7 @@
         {
           "batched": null,
           "column": "session_id",
-          "label": null,
+          "label": "Session",
           "value": null,
           "ui": "string",
           "options": {
