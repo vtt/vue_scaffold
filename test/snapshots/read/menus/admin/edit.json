@@ -35,98 +35,99 @@
             "column": "parent_id",
             "select": [
               [
+                "<uuid:1>",
+                "Audits"
+              ],
+              [
                 "<uuid:3>",
-                "Security"
+                "Clear Cache"
+              ],
+              [
+                "<uuid:4>",
+                "Comments"
+              ],
+              [
+                "<uuid:5>",
+                "Configurations"
+              ],
+              [
+                "<uuid:6>",
+                "Download YAML file"
+              ],
+              [
+                "<uuid:7>",
+                "Groups"
+              ],
+              [
+                "<uuid:8>",
+                "Helps"
+              ],
+              [
+                "<uuid:9>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:10>",
+                "Languages"
               ],
               [
                 "<uuid:2>",
                 "Maintenance"
               ],
               [
-                "<uuid:4>",
-                "Work"
-              ],
-              [
-                "<uuid:5>",
-                "Users"
-              ],
-              [
-                "<uuid:6>",
-                "Remembered devices"
-              ],
-              [
-                "<uuid:7>",
-                "Sessions"
-              ],
-              [
-                "<uuid:8>",
-                "Permissions"
-              ],
-              [
-                "<uuid:9>",
+                "<uuid:11>",
                 "Memberships"
               ],
               [
-                "<uuid:10>",
-                "Internationalization"
-              ],
-              [
-                "<uuid:11>",
-                "Sign-in methods"
-              ],
-              [
                 "<uuid:12>",
-                "Groups"
-              ],
-              [
-                "<uuid:13>",
-                "System"
-              ],
-              [
-                "<uuid:14>",
-                "Comments"
-              ],
-              [
-                "<uuid:1>",
-                "Audits"
-              ],
-              [
-                "<uuid:15>",
-                "Tasks"
-              ],
-              [
-                "<uuid:16>",
-                "Projects"
-              ],
-              [
-                "<uuid:17>",
-                "Translations"
-              ],
-              [
-                "<uuid:18>",
                 "Menus"
               ],
               [
+                "<uuid:13>",
+                "Permissions"
+              ],
+              [
+                "<uuid:14>",
+                "Projects"
+              ],
+              [
+                "<uuid:15>",
+                "Remembered devices"
+              ],
+              [
+                "<uuid:16>",
+                "Security"
+              ],
+              [
+                "<uuid:17>",
+                "Sessions"
+              ],
+              [
+                "<uuid:18>",
+                "Sign-in methods"
+              ],
+              [
                 "<uuid:19>",
-                "Languages"
+                "System"
               ],
               [
                 "<uuid:20>",
-                "Helps"
+                "Tasks"
               ],
               [
                 "<uuid:21>",
-                "Configurations"
+                "Translations"
               ],
               [
                 "<uuid:22>",
-                "Download YAML file"
+                "Users"
               ],
               [
                 "<uuid:23>",
-                "Clear Cache"
+                "Work"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

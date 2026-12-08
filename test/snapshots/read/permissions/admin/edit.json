@@ -141,6 +141,7 @@
                 "Gemini"
               ]
             ],
+            "sorted": true,
             "is_loading": false
           },
           "validated": true

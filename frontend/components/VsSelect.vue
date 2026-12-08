@@ -15,7 +15,9 @@
         </div>
       </div>
     </div>
-    <div :style="{ width: options.width || '100%' }" class="dropdown-menu">
+    <!-- the list: open, on the page itself (never clipped by a window or a panel that scrolls), placed at the field, below it, else above; closed, here (hidden) -->
+    <Teleport to="body" :disabled="!dropdown">
+    <div :style="dropdown ? menu_style : { display: 'none' }" class="vs-select vs-select-floating dropdown-menu" @mousedown="keep_focus">
       <div class="dropdown-content" ref="dropdown">
         <div v-if="show_search" class="vs-select-searchbox">
           <input v-model="search" @blur="blur('search', $event)" @focus="focus('search', $event)" @keyup="do_search" @keydown="key" :placeholder="$i18n.translate('scaffold', 'select.search', 'Search')"
@@ -28,6 +30,7 @@
         </div>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 
@@ -61,16 +64,31 @@
         selection_index: null,
         active: null, // the item the arrow keys are on
         list_id: 'vs-select-list-' + Math.random().toString(36).slice(2, 10),
+        place: null, // where the list is (the field's place on the screen): { left, width, top | bottom }
         items: []
       }
     },
     watch: {
+      // open: placed at the field, and kept there as the page or a window scrolls or resizes
+      dropdown: function(open) {
+        if (open) {
+          this.position();
+          window.addEventListener('scroll', this.position, true);
+          window.addEventListener('resize', this.position);
+        } else this.unlisten();
+      },
       options: function (value, newvalue) {
         if (this.options.ajax) this.ajax_load();
         else this.filter_options();
       }
     },
+    beforeUnmount: function() { this.unlisten(); },
     computed: {
+      menu_style: function() {
+        const p = this.place || {};
+        return { display: 'block', position: 'fixed', zIndex: 1000, left: (p.left || 0) + 'px', width: p.width + 'px',
+                 top: p.top != null ? p.top + 'px' : null, bottom: p.bottom != null ? p.bottom + 'px' : null, margin: 0, padding: 0 };
+      },
       is_loading: function() {
         return (this.ajax || this.options.is_loading ? true : false);
       },
@@ -118,6 +136,22 @@
       }
     },
     methods: {
+      // the list's place: under the field, or over it when there's more room above than the list needs below
+      position: function() {
+        const field = this.$refs.select;
+        if (!field) return;
+        const r = field.getBoundingClientRect();
+        const width = this.options.width && !String(this.options.width).endsWith('%') ? field.closest('.dropdown-trigger').getBoundingClientRect().width : r.width;
+        const below = window.innerHeight - r.bottom;
+        const needed = 300; // (about the search box and the list's 15rem)
+        this.place = (below < needed && r.top > below) ? { left: r.left, width: width, bottom: window.innerHeight - r.top } : { left: r.left, width: width, top: r.bottom };
+      },
+      // a press on the list (an item, its scrollbar) keeps the focus where it is (else the list closes), but in its search box
+      keep_focus: function(e) { if (e.target.tagName !== 'INPUT') e.preventDefault(); },
+      unlisten: function() {
+        window.removeEventListener('scroll', this.position, true);
+        window.removeEventListener('resize', this.position);
+      },
       ajax_load: function() {
         if (this.options.ajax) {
           this.selection_index = null;
@@ -201,7 +235,6 @@
         this.dropdown = !this.dropdown;
         if (!this.dropdown) return;
         this.$nextTick(() => {
-          this.$refs.dropdown.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' })
           if (this.show_search) this.$refs.search.focus();
           if (this.selection_index == null) {
             for (let i=0; i < this.sorted_items.length; i++) {

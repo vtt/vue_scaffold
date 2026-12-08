@@ -860,7 +860,8 @@ module VueScaffold
                 elsif select_model.columns_hash.key?('created_at')
                   select_query = select_query.reorder(:created_at, :id)
                 end
-                options['select'] = select_query.map {|r| [r.id, r.to_label]}
+                options['select'] = select_query.map { |r| [ r.id, r.to_label ] }.sort_by { |_, label| label.to_s.downcase } # (by what's shown: found by eye in a long list)
+                options['sorted'] = true
               end
             else
               options['select'] = []
@@ -876,9 +877,12 @@ module VueScaffold
               select_query = select_model.vs_select_scope(select_query) if select_model.respond_to?(:vs_select_scope) # (records the model never offers)
               # includes all non-polymorphic belongs_to associations for eager laoding
               select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
-              # without an order of its own, rows would come back in storage order
-              select_query = select_query.reorder(*[ (:created_at if select_model.columns_hash.key?('created_at')), select_model.primary_key.to_sym ].compact) if select_query.order_values.empty?
-              options['select'] = select_query.map {|r| [r[(assoc.options[:primary_key] || :id).to_s], r.to_label]}
+              # without an order of its own (vs_select_scope, a default scope): by
+              # what's shown, a to z (found by eye in a long list)
+              own_order = select_query.order_values.any?
+              options['select'] = select_query.map { |r| [ r[(assoc.options[:primary_key] || :id).to_s], r.to_label ] }
+              options['select'] = options['select'].sort_by { |_, label| label.to_s.downcase } unless own_order
+              options['sorted'] = true
             else
               options['select'] = {}
             end

@@ -35,97 +35,98 @@
             "select": [
               [
                 "<uuid:1>",
-                "Security"
-              ],
-              [
-                "<uuid:2>",
-                "Maintenance"
-              ],
-              [
-                "<uuid:3>",
-                "Work"
-              ],
-              [
-                "<uuid:4>",
-                "Users"
-              ],
-              [
-                "<uuid:5>",
-                "Remembered devices"
-              ],
-              [
-                "<uuid:6>",
-                "Sessions"
-              ],
-              [
-                "<uuid:7>",
-                "Permissions"
-              ],
-              [
-                "<uuid:8>",
-                "Memberships"
-              ],
-              [
-                "<uuid:9>",
-                "Internationalization"
-              ],
-              [
-                "<uuid:10>",
-                "Sign-in methods"
-              ],
-              [
-                "<uuid:11>",
-                "Groups"
-              ],
-              [
-                "<uuid:12>",
-                "System"
-              ],
-              [
-                "<uuid:13>",
-                "Comments"
-              ],
-              [
-                "<uuid:14>",
                 "Audits"
               ],
               [
-                "<uuid:15>",
-                "Tasks"
+                "<uuid:2>",
+                "Clear Cache"
               ],
               [
-                "<uuid:16>",
-                "Projects"
+                "<uuid:3>",
+                "Comments"
               ],
               [
-                "<uuid:17>",
-                "Translations"
-              ],
-              [
-                "<uuid:18>",
-                "Menus"
-              ],
-              [
-                "<uuid:19>",
-                "Languages"
-              ],
-              [
-                "<uuid:20>",
-                "Helps"
-              ],
-              [
-                "<uuid:21>",
+                "<uuid:4>",
                 "Configurations"
               ],
               [
-                "<uuid:22>",
+                "<uuid:5>",
                 "Download YAML file"
               ],
               [
+                "<uuid:6>",
+                "Groups"
+              ],
+              [
+                "<uuid:7>",
+                "Helps"
+              ],
+              [
+                "<uuid:8>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:9>",
+                "Languages"
+              ],
+              [
+                "<uuid:10>",
+                "Maintenance"
+              ],
+              [
+                "<uuid:11>",
+                "Memberships"
+              ],
+              [
+                "<uuid:12>",
+                "Menus"
+              ],
+              [
+                "<uuid:13>",
+                "Permissions"
+              ],
+              [
+                "<uuid:14>",
+                "Projects"
+              ],
+              [
+                "<uuid:15>",
+                "Remembered devices"
+              ],
+              [
+                "<uuid:16>",
+                "Security"
+              ],
+              [
+                "<uuid:17>",
+                "Sessions"
+              ],
+              [
+                "<uuid:18>",
+                "Sign-in methods"
+              ],
+              [
+                "<uuid:19>",
+                "System"
+              ],
+              [
+                "<uuid:20>",
+                "Tasks"
+              ],
+              [
+                "<uuid:21>",
+                "Translations"
+              ],
+              [
+                "<uuid:22>",
+                "Users"
+              ],
+              [
                 "<uuid:23>",
-                "Clear Cache"
+                "Work"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

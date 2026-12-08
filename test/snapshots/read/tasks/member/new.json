@@ -37,7 +37,8 @@
                 "<uuid:1>",
                 "Apollo"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

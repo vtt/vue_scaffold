@@ -42,7 +42,8 @@
                 "<uuid:3>",
                 "Gemini"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

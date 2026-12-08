@@ -131,3 +131,18 @@ describe('VsContextMenu from the keyboard', () => {
     w.unmount()
   })
 })
+
+describe('VsSelect inside a window that scrolls', () => {
+  it('opens its list on the page itself (fixed at the field, never clipped by the window); closed, back in place', async () => {
+    const w = field(VsInputSelect, { label: 'Status', value: null, options: { select: { a: 'Active', b: 'Blocked' } } })
+    const box = w.find('input[role="combobox"]')
+    await box.trigger('keydown', { key: 'Enter' })
+    const list = document.getElementById(box.attributes('aria-controls')).closest('.vs-select-floating')
+    expect(list.parentElement).toBe(document.body)
+    expect(list.style.position).toBe('fixed')
+    expect(list.style.display).toBe('block')
+    await box.trigger('keydown', { key: 'Escape' })
+    expect(w.element.contains(document.getElementById(box.attributes('aria-controls')))).toBe(true)
+    w.unmount()
+  })
+})

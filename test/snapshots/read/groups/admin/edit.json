@@ -35,10 +35,6 @@
             "column": "parent_id",
             "select": [
               [
-                "<uuid:3>",
-                "Translation: English"
-              ],
-              [
                 "<uuid:2>",
                 "Projects: Administrators"
               ],
@@ -47,10 +43,15 @@
                 "Projects: Apollo"
               ],
               [
-                "<uuid:4>",
+                "<uuid:3>",
                 "Projects: Gemini"
+              ],
+              [
+                "<uuid:4>",
+                "Translation: English"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

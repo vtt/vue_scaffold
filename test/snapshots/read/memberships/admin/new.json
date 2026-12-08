@@ -65,7 +65,8 @@
                 "<uuid:6>",
                 "Member"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },

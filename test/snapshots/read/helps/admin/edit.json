@@ -38,7 +38,8 @@
                 "<uuid:1>",
                 "Help"
               ]
-            ]
+            ],
+            "sorted": true
           },
           "validated": true
         },
