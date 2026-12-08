@@ -858,8 +858,8 @@ module VueScaffold
         config['show']['columns'] = config['show']['columns'] - show_audit_columns + show_audit_columns
         config['create']['columns'] = config['create']['columns'] - list_audit_columns
         config['update']['columns'] = config['update']['columns'] - list_audit_columns
-        config['columns']['updated_at']['css_class'] = 'vs-datetime'
-        config['columns']['updated_by'] = { 'css_class' => 'vs-center' }
+        config['columns']['updated_at']['css_class'] ||= 'vs-datetime' # (a model's own kept: a fitted list's vs-tight)
+        config['columns']['updated_by'] = { 'css_class' => 'vs-center' }.merge(config['columns']['updated_by'] || {})
         config['search']['columns'] = config['search']['columns'] - ['updated_at'] + ['updated_at']
         config['recycle'] = {}
         config
