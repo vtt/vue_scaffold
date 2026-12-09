@@ -16,6 +16,7 @@ VueScaffold.configure do |config|
   config.logger = Rails.logger
   config.ip2location = ->(ip) { 'City, Region (CC)' }      # nil when unknown (see IP locations)
   config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: '...', client_id: '...', client_secret: '...') # see Single sign-on; or several: { key => provider }
+  # or, unset: each server's own providers from config/sso.yml (config.sso_file); see Single sign-on
   config.sso_email_claim = 'email'              # the claim holding the account's email (or a list, first present)
   config.sso_link_email = nil                   # a users column to link accounts by email (:email): none by default
   config.sso_accept_unverified_email = false    # take an email without email_verified (single-tenant issuers only)

@@ -44,7 +44,13 @@ module VueScaffold
     # Single sign-on provider (VueScaffold::SSO): VueScaffold::SSO::OpenIDConnect
     # for any OpenID Connect provider, or an object with
     # authorize_url(request, attempt) and claims(code, request, attempt).
+    # nil (default): the providers of sso_file, when there is one.
     attr_accessor :sso
+    # Each server's own providers (each server's own issuer, client id and
+    # secret: a test provider on staging, the real one in production):
+    # a YAML file with ERB, not checked in (VueScaffold::SSO.load_file).
+    # Default config/sso.yml; none there: no single sign-on.
+    attr_accessor :sso_file
     # ->(claims, request) { user or nil }: who a single sign-on signs in
     # (default: the user with the claims' email; see sso_signup).
     attr_accessor :sso_user
@@ -175,6 +181,7 @@ module VueScaffold
       @logo = nil
       @after_login_path = nil
       @sso = nil
+      @sso_file = nil
       @sso_user = nil
       @sso_signup = false
       @sso_accept_unverified_email = false

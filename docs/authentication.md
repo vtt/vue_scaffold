@@ -383,6 +383,62 @@ them): trust one company's tenant for sign-up, not a public provider. A
 user may connect one account of each provider (a work and a personal one).
 Without `label:`, the link reads **Connect with single sign-on**.
 
+**Each server's own providers: `config/sso.yml`.** Servers usually differ:
+a provider's test instance on staging, the real one in production. Leave
+`config.sso` unset and give each server a `config/sso.yml` (not checked in;
+check in a `config/sso.yml.example`, and have the deploy link the file like
+`database.yml`). The gem reads it once, at the first use after boot (a
+change takes a restart). No file: no single sign-on. ERB is allowed, so
+secrets can stay in the credentials:
+
+```yaml
+vis:                                         # the provider's key
+  issuer: https://identity.example.org
+  client_id: <%= Rails.application.credentials.dig(:vis, :client_id) %>
+  client_secret: <%= Rails.application.credentials.dig(:vis, :client_secret) %>
+  scope: openid email                        # default: openid email profile
+  redirect_uri: https://%{host}/admin/sessions/authorize   # %{host}: the request's
+  label: sso.vis                             # a translation key, or the text itself
+  icon: /images/sso/vis.png
+  link_email: email                          # and signup, accept_unverified_email,
+                                             # email_claim: this server's defaults
+```
+
+The settings are `OpenIDConnect.new`'s. A key it doesn't know stops the
+app with the list of known ones, so a typo is caught rather than ignored.
+`config.sso_file` names another file; `config.sso`, when set, is used
+instead.
+
+**A frontend of your own, stricter than the defaults.** An app with its own
+client (not the gem's pages) can show only some providers, and behave more
+strictly for sign-ins started from it:
+
+```ruby
+class MailController < ApplicationController
+  include VueScaffold::Authentication
+  vs_sso providers: %w[vis], signup: false, link_email: false
+end
+```
+
+`signup`, `link_email` and `accept_unverified_email` take only `false`: a
+frontend never loosens the defaults, which stay what the whole site is open
+to (an account connected anywhere signs in everywhere). A provider this
+server's file hasn't is not shown. In that controller, `vs_sso_providers`
+gives the providers with sign-in links (back to the page signed in, or to
+`failure_to:` with `?sso_error=`), and `vs_sso_link_path(key)` where
+connecting an account starts. The links name the frontend; the gem keeps it
+with the attempt and reads its options from the controller, never from the
+request.
+
+**An empty user's account taken over.** With `config.sso_adopt_empty_users`,
+connecting an account that another, empty user holds (one a first sign-in
+made and nobody gave anything: no password, other account, membership,
+token, nor any row pointing at them) moves the account to the person
+connecting, and deletes the empty user. `config.sso_user_empty` adds the
+app's own check (`->(user) { ... }`, false keeps them), and
+`config.sso_user_empty_ignore` names tables whose rows are bookkeeping.
+Anything failing counts as not empty: a refusal, never a deletion.
+
 ### What happens when someone signs in
 
 1. The login dialog opens `/admin/sessions/sso` (under the mount path) in a

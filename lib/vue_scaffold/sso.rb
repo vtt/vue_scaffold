@@ -52,11 +52,57 @@ module VueScaffold::SSO
 
   DEFAULT_KEY = 'sso' # (config.sso a single provider)
 
-  # { key => provider }, in the order given
+  # { key => provider }, in the order given: config.sso, else sso_file's
   def providers
-    sso = VueScaffold.config.sso
+    sso = VueScaffold.config.sso || file_providers
     return {} if sso.nil?
     (sso.is_a?(Hash) ? sso : { DEFAULT_KEY => sso }).to_h { |key, provider| [ key.to_s, provider ] }
+  end
+
+  # ---- each server's own providers, from a file (config.sso_file) ----
+  #
+  #   vis:                                   # the provider's key (vs_sso, ?provider=)
+  #     issuer: https://identity.example.org
+  #     client_id: abc
+  #     client_secret: <%= Rails.application.credentials.dig(:vis, :client_secret) %>
+  #     scope: openid email                  # (default: openid email profile)
+  #     redirect_uri: https://%{host}/admin/sessions/authorize   # (default: this
+  #                                          #  request's host, the mount path's)
+  #     label: sso_providers.vis             # a translation key, or the text itself
+  #     icon: /images/sso/vis.png
+  #     signup: false                        # and accept_unverified_email,
+  #     link_email: email                    #  email_claim: this server's defaults
+  #
+  # Read once, at the first use after boot (a change: a restart, as for
+  # database.yml). A key it doesn't know raises (a typo, not a quiet gap).
+
+  FILE_KEYS = %w[issuer client_id client_secret scope redirect_uri token_auth params leeway label icon signup accept_unverified_email link_email email_claim].freeze
+
+  def file_providers
+    path = VueScaffold.config.sso_file || (Rails.root.join('config', 'sso.yml') if defined?(Rails.root) && Rails.root)
+    return nil unless path
+    @file_providers = nil unless @file_providers_path == path.to_s
+    @file_providers_path = path.to_s
+    @file_providers ||= File.exist?(path) ? load_file(path) : {}
+  end
+
+  # The providers a file describes: { key => VueScaffold::SSO::OpenIDConnect }
+  def load_file(path)
+    data = YAML.safe_load(ERB.new(File.read(path)).result, aliases: true) || {}
+    raise ArgumentError, "#{path}: a provider key and its settings, for each provider" unless data.is_a?(Hash)
+    data.to_h do |key, settings|
+      raise ArgumentError, "#{path}: #{key}: its settings (issuer, client_id, ...)" unless settings.is_a?(Hash)
+      unknown = settings.keys.map(&:to_s) - FILE_KEYS
+      raise ArgumentError, "#{path}: #{key}: #{unknown.join(', ')} unknown (#{FILE_KEYS.join(', ')})" if unknown.any?
+      options = settings.transform_keys(&:to_sym)
+      label = options[:label].to_s
+      options[:label] = label.match?(/\A[a-z0-9_]+(\.[a-z0-9_]+)+\z/) ? label.to_sym : label.presence # (a translation key, or the text)
+      options[:link_email] = options[:link_email].to_sym if options[:link_email].is_a?(String)
+      if (uri = options[:redirect_uri]).is_a?(String) && uri.include?('%{host}')
+        options[:redirect_uri] = ->(request) { uri.gsub('%{host}', request.host) }
+      end
+      [ key.to_s, OpenIDConnect.new(**options) ]
+    end
   end
 
   def enabled? = providers.any?
@@ -99,14 +145,11 @@ module VueScaffold::SSO
     klass.is_a?(Class) && klass < ActionController::Metal && klass.respond_to?(:vs_sso_options) ? klass.vs_sso_options : nil
   end
 
-  # the provider keys a frontend shows (nil options: all of them); one it
-  # names that config.sso hasn't raises (a typo, not a quiet gap)
+  # the provider keys a frontend shows (nil options: all of them), of those
+  # this server has (one it names that this server's file hasn't: not shown)
   def frontend_provider_keys(options)
     keys = options && options[:providers]
-    return providers.keys unless keys
-    unknown = keys - providers.keys
-    raise ArgumentError, "vs_sso providers: #{unknown.join(', ')} not in config.sso" if unknown.any?
-    keys
+    keys ? keys & providers.keys : providers.keys
   end
 
   # the block run with a frontend's options in force (nil: the defaults)

@@ -155,7 +155,7 @@ class SsoTest < ScaffoldTestCase
   test 'vs_sso only tightens the defaults' do
     assert_raises(ArgumentError) { Class.new(ActionController::Base) { include VueScaffold::Authentication; vs_sso signup: true } }
     assert_raises(ArgumentError) { Class.new(ActionController::Base) { include VueScaffold::Authentication; vs_sso link_email: :email } }
-    assert_raises(ArgumentError) { VueScaffold::SSO.frontend_provider_keys({ providers: %w[nope] }) }
+    assert_equal [], VueScaffold::SSO.frontend_provider_keys({ providers: %w[nope] }) # (one this server hasn't: not shown)
   end
 
   # ---- an empty user's account taken over (config.sso_adopt_empty_users) ----
@@ -216,6 +216,45 @@ class SsoTest < ScaffoldTestCase
     assert VueScaffold::SSO.empty_user?(empty.reload, identity)
     VueScaffold::User.unscoped.where(id: empty.id).update_all(password_digest: BCrypt::Password.create('x' * 12))
     assert_not VueScaffold::SSO.empty_user?(empty.reload, identity)
+  end
+
+  test "each server's own providers from a file (config.sso_file, ERB): read when config.sso isn't set; a key it doesn't know refused" do
+    saved = [ VueScaffold.config.sso, VueScaffold.config.sso_file ]
+    dir = Dir.mktmpdir
+    path = File.join(dir, 'sso.yml')
+    File.write(path, <<~YAML)
+      idp:
+        issuer: #{ISSUER}/
+        client_id: <%= 'from' + '-erb' %>
+        client_secret: s3cret
+        redirect_uri: https://%{host}/sessions/authorize
+        label: sso_providers.idp
+        link_email: email
+        signup: false
+      other:
+        issuer: https://other.example.test
+        client_id: c
+        label: The Other One
+    YAML
+    VueScaffold.config.sso = nil
+    VueScaffold.config.sso_file = path
+    assert_equal %w[idp other], VueScaffold::SSO.providers.keys
+    idp = VueScaffold::SSO.provider('idp')
+    assert_equal [ ISSUER, 'from-erb', :'sso_providers.idp', :email, false ], [ idp.issuer, idp.client_id, idp.label, idp.link_email, idp.signup ]
+    assert_equal 'https://mail.example.org/sessions/authorize', idp.redirect_uri(Struct.new(:host).new('mail.example.org'))
+    assert_equal 'The Other One', VueScaffold::SSO.name('other')
+    assert_equal false, VueScaffold::SSO.setting('idp', :signup)
+    VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret')
+    assert_equal [ VueScaffold::SSO::DEFAULT_KEY ], VueScaffold::SSO.providers.keys # (config.sso, when set, instead)
+    VueScaffold.config.sso = nil
+    File.write(path, "idp:\n  issuer: x\n  client_id: c\n  isuer: typo\n")
+    error = assert_raises(ArgumentError) { VueScaffold::SSO.load_file(path) }
+    assert_match 'isuer unknown', error.message
+    VueScaffold.config.sso_file = File.join(dir, 'none.yml')
+    assert_equal({}, VueScaffold::SSO.providers)                               # (no file: no single sign-on)
+  ensure
+    VueScaffold.config.sso, VueScaffold.config.sso_file = saved
+    FileUtils.rm_rf(dir) if dir
   end
 
   test 'without config.sso there is no single sign-on' do
