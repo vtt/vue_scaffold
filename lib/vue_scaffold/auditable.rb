@@ -212,7 +212,9 @@ module VueScaffold::Auditable
       VueScaffold.trusted_write do # (what the app declared goes with the authorized record, as Rails' own dependents)
         @audit_dependents.each do |how, target, assoc|
           case how
-          when :destroy then target.destroy!
+          when :destroy # (destroyed by its parent's association, as Rails' own dependents are: destroyed_by_association set, for the child's callbacks)
+            target.destroyed_by_association = assoc
+            target.destroy!
           when :delete_all then target.delete_all
           when :nullify then target.update_all({ assoc.foreign_key => nil }.merge(assoc.type ? { assoc.type => nil } : {}))
           end
@@ -266,7 +268,7 @@ module VueScaffold::Auditable
           end
         elsif !own && dependent != :database_cascade # (the database's: it deletes them)
           if dependent == :delete_all then @audit_dependents << [ :delete_all, record.association(assoc.name).scope, assoc ]
-          else (assoc.collection? ? record.public_send(assoc.name).to_a : [ record.public_send(assoc.name) ].compact).each { |child| @audit_dependents << [ :destroy, child ] }
+          else (assoc.collection? ? record.public_send(assoc.name).to_a : [ record.public_send(assoc.name) ].compact).each { |child| @audit_dependents << [ :destroy, child, assoc ] }
           end
         end
       end
