@@ -70,6 +70,10 @@
         var changed = (v != this.value);
         this.$emit('update:modelValue', v); this.$emit('input', v);
         if (!changed) return;
+        // the server's refusal of the value before (options.error, and
+        // options.input holding the field invalid): gone with a new value,
+        // or the field stays red and the form can't be sent again
+        if (this.options.error || this.options.input) { this.options.error = null; this.options.input = false; }
         if (Array.isArray(this.options.dependencies)) {
           var data = {};
           var components = {};
