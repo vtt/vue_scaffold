@@ -126,6 +126,8 @@ class SsoTest < ScaffoldTestCase
     link = JSON.parse(response.body).sole
     query = Rack::Utils.parse_query(URI(link['href']).query)
     assert_equal [ 'frontend_pages', '/frontend', '/frontend' ], query.values_at('frontend', 'return_to', 'failure_to')
+    get '/frontend', params: { failure_to: '/frontend' }
+    assert_equal [ '/frontend?in=1', '/frontend' ], Rack::Utils.parse_query(URI(JSON.parse(response.body).sole['href']).query).values_at('return_to', 'failure_to')
     start_page(frontend: 'frontend_pages', return_to: '/frontend', failure_to: '/frontend')
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code', frontend: 'nope' }, headers: { 'Accept' => 'text/html' } # (the callback's own params: never read)
     assert_redirected_to '/frontend?sso_error=unknown'                         # (the user's email matches, but this frontend never links by it)

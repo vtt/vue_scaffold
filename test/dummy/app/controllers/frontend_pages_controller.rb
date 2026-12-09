@@ -5,6 +5,6 @@ class FrontendPagesController < ApplicationController
   allow_unauthenticated_access only: :providers
   vs_sso link_email: false, signup: false
 
-  def providers = render(json: vs_sso_providers)
+  def providers = render(json: params[:failure_to] ? vs_sso_providers(return_to: '/frontend?in=1', failure_to: params[:failure_to]) : vs_sso_providers)
   def link = render(json: { path: vs_sso_link_path(params[:provider].presence || VueScaffold::SSO.providers.keys.first) })
 end

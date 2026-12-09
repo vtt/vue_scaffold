@@ -68,13 +68,14 @@ module VueScaffold::Authentication
   end
 
   # This frontend's providers: [{ key, label, icon, href }], each link a
-  # sign-in through the provider back to return_to (signed in) or there with
-  # ?sso_error= (not)
-  def vs_sso_providers(return_to: request.path)
+  # sign-in through the provider back to return_to (signed in) or to
+  # failure_to (return_to unless given) with ?sso_error= (not)
+  def vs_sso_providers(return_to: request.path, failure_to: return_to)
     back = VueScaffold::Authenticator.local_path(return_to)
+    failed = VueScaffold::Authenticator.local_path(failure_to)
     urls = Rails.application.routes.url_helpers
     self.class.vs_sso_provider_keys.map do |key|
-      query = { provider: key, frontend: (controller_path if vs_sso_options), return_to: back, failure_to: back }.compact
+      query = { provider: key, frontend: (controller_path if vs_sso_options), return_to: back, failure_to: failed }.compact
       { key: key, label: VueScaffold::SSO.label(key), icon: VueScaffold::SSO.icon(key), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, **query) }.compact
     end
   end
