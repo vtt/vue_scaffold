@@ -37,4 +37,22 @@ class ConfigCheckTest < ActiveSupport::TestCase
       assert_raises(ArgumentError) { Task.create!(project: Project.first || Project.create!(name: 'P'), name: 'x') }
     end
   end
+
+  test "a database not there yet, or not migrated yet (db:create, a new server's first migrate): not checked, the app boots; checked at the next boot" do
+    with_config(-> { raise ActiveRecord::NoDatabaseError, 'Database not found: probe' }) do
+      assert_nil VueScaffold::Model.check_configs!
+    end
+    undefined_table = begin
+      ActiveRecord::Base.connection.select_value('SELECT 1 FROM vs_no_such_table')
+    rescue ActiveRecord::StatementInvalid => e
+      e
+    end
+    with_config(-> { raise undefined_table }) do
+      assert_nil VueScaffold::Model.check_configs!
+    end
+    with_config(-> { raise ActiveRecord::StatementInvalid, 'a typo in its SQL' }) do                 # (any other database error: still stops it)
+      assert_raises(VueScaffold::ConfigError) { VueScaffold::Model.check_configs! }
+    end
+  end
 end
+

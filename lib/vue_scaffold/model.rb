@@ -35,16 +35,33 @@ module VueScaffold
     # stops the app at boot (and on each reload in development), naming the
     # model, rather than leaving it running on a config that isn't there
     # (no editor columns to sanitize, no secrets kept out of the trail, ...).
+    # A database not there yet (db:create, db:setup) or not migrated yet (a
+    # new server's first db:migrate): configs that read it can't be checked;
+    # skipped then, checked at the next boot that has one.
     def self.check_configs!
       VueScaffold::Paths.registry.each_value do |model|
         config = begin
           model.vs_config
         rescue StandardError, ScriptError => e
+          return database_not_ready(model, e) if database_not_ready?(e)
           raise VueScaffold::ConfigError, "#{model.name}.vs_config raised #{e.class}: #{e.message}"
         end
         raise VueScaffold::ConfigError, "#{model.name}.vs_config must return a Hash (it gave #{config.class})" unless config.nil? || config.is_a?(Hash)
       end
       VueScaffold::Models::Permission.check_model_permissions! # (a model's own permissions: never a global one)
+    rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished => e
+      database_not_ready(nil, e)
+    end
+
+    # an error that says the database isn't there, or its tables aren't yet
+    def self.database_not_ready?(error)
+      return true if error.is_a?(ActiveRecord::NoDatabaseError) || error.is_a?(ActiveRecord::ConnectionNotEstablished)
+      error.is_a?(ActiveRecord::StatementInvalid) && defined?(PG::UndefinedTable) && error.cause.is_a?(PG::UndefinedTable)
+    end
+
+    def self.database_not_ready(model, error)
+      Rails.logger&.warn("vue_scaffold: configs not checked (the database isn't ready: #{error.class}#{" in #{model.name}.vs_config" if model}); checked at the next boot")
+      nil
     end
 
     # A column and the names that are the same column to column rules: an
