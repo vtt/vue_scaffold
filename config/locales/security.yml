@@ -118,7 +118,7 @@ en:
       help: "Help"
     texts:
       sso_linked: "Single sign-on connected: you can now sign in with it"
-      sso_taken: "That single sign-on account is already connected to another user"
+      sso_taken: "That single sign-on account is already connected to another user: ask an administrator to disconnect it there"
       sso_exists: "You already have an account of that provider connected: disconnect it first"
       sso_reauthenticate: "To connect a sign-in method, confirm it's you first"
       new_password: "New password"
@@ -298,7 +298,7 @@ vi:
       help: "Trợ giúp"
     texts:
       sso_linked: "Đã kết nối đăng nhập một lần: giờ bạn có thể đăng nhập bằng nó"
-      sso_taken: "Tài khoản đăng nhập một lần này đã được kết nối với người dùng khác"
+      sso_taken: "Tài khoản đăng nhập một lần này đã được kết nối với người dùng khác: hãy nhờ quản trị viên ngắt kết nối ở đó"
       sso_exists: "Bạn đã kết nối một tài khoản của nhà cung cấp này: hãy ngắt kết nối nó trước"
       sso_reauthenticate: "Để kết nối một phương thức đăng nhập, hãy xác nhận đó là bạn trước"
       new_password: "Mật khẩu mới"

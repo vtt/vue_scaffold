@@ -35,6 +35,7 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     respond_to do |format|
       format.html do
         page = session.delete(:vs_sso_page) # (read before a sign-in starts a new session)
+        failure_to = session.delete(:vs_sso_failure_to)
         @result = sso_sign_in
         return render(layout: false) unless page
         if @result == 'ok'
@@ -47,6 +48,8 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
           redirect_to VueScaffold::Authenticator.new(self).after_sign_in_path, status: :see_other
         elsif %w[otp_required otp_setup].include?(@result) # the user's one-time password (or one to set up): the sign-in pages' code step
           redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_code_path(locale: I18n.locale), status: :see_other
+        elsif failure_to # (started from an app's own sign-in page: back there, saying why)
+          redirect_to "#{failure_to}#{failure_to.include?('?') ? '&' : '?'}sso_error=#{CGI.escape(@result.to_s)}", status: :see_other
         else
           flash[:alert] = I18n.t("security.texts.#{@result == 'disabled' ? 'login_disabled' : "sso_#{@result}"}")
           redirect_to Rails.application.routes.url_helpers.vue_scaffold_login_path(locale: I18n.locale), status: :see_other

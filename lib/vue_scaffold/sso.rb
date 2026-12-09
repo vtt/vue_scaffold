@@ -44,7 +44,7 @@ module VueScaffold::SSO
   # confirmation leaves nothing behind).
   # (at: when it started; a confirmation's sign-in at the provider must be
   # newer, auth_time)
-  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, :confirm, :at, keyword_init: true) do
+  Attempt = Struct.new(:state, :nonce, :code_verifier, :redirect_uri, :prompt, :provider, :link, :confirm, :frontend, :at, keyword_init: true) do
     def code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
   end
 
@@ -68,9 +68,54 @@ module VueScaffold::SSO
   # A provider's own setting (signup, accept_unverified_email, link_email,
   # email_claim), or config's sso_<name>
   def setting(key, name)
+    override = Thread.current[:vs_sso_frontend]&.dig(name.to_sym)
+    return override if !override.nil? && OVERRIDABLE.include?(name.to_sym) # (a frontend's own: VueScaffold::Authentication.vs_sso)
     provider = providers[key.to_s]
     own = provider.respond_to?(name) ? provider.public_send(name) : nil
     own.nil? ? VueScaffold.config.public_send("sso_#{name}") : own
+  end
+
+  # ---- frontends: an app's own pages with their own single sign-on
+  # behaviour (VueScaffold::Authentication.vs_sso). Their sign-ins go
+  # through the gem's routes, so the link names its frontend (its
+  # controller_path); the attempt keeps it; its options are read from the
+  # controller, never from the request. ----
+
+  # what a frontend may set, only ever to false: tighter than the defaults
+  OVERRIDABLE = %i[signup link_email accept_unverified_email].freeze
+
+  # controller_path => controller class name, of the controllers declaring vs_sso
+  def frontends = (@frontends ||= {})
+  def register_frontend(path, class_name) = frontends[path.to_s] = class_name.to_s
+
+  # A frontend's options ({ providers:, signup:, ... }), or nil: not a
+  # controller declaring vs_sso. Its name is looked up (a controller not
+  # loaded yet: one the routes know of), never turned into any constant.
+  def frontend(name)
+    name = name.to_s
+    return nil unless name.match?(%r{\A[a-z0-9_]+(/[a-z0-9_]+)*\z})
+    class_name = frontends[name] || ("#{name.camelize}Controller" if Rails.application.routes.routes.any? { |route| route.defaults[:controller] == name })
+    klass = class_name&.safe_constantize
+    klass.is_a?(Class) && klass < ActionController::Metal && klass.respond_to?(:vs_sso_options) ? klass.vs_sso_options : nil
+  end
+
+  # the provider keys a frontend shows (nil options: all of them); one it
+  # names that config.sso hasn't raises (a typo, not a quiet gap)
+  def frontend_provider_keys(options)
+    keys = options && options[:providers]
+    return providers.keys unless keys
+    unknown = keys - providers.keys
+    raise ArgumentError, "vs_sso providers: #{unknown.join(', ')} not in config.sso" if unknown.any?
+    keys
+  end
+
+  # the block run with a frontend's options in force (nil: the defaults)
+  def with_frontend(options)
+    before = Thread.current[:vs_sso_frontend]
+    Thread.current[:vs_sso_frontend] = options
+    yield
+  ensure
+    Thread.current[:vs_sso_frontend] = before
   end
 
   # The text of a provider's sign-in link: its label, else "Connect with
@@ -122,12 +167,12 @@ module VueScaffold::SSO
   # sessions/authorize under the mount path: https://<host>/admin/sessions/authorize
   def default_redirect_uri(request) = "#{request.base_url}#{VueScaffold.config.mount_path}/sessions/authorize"
 
-  def begin!(session, request, prompt: nil, provider: nil, link: nil, confirm: nil)
+  def begin!(session, request, prompt: nil, provider: nil, link: nil, confirm: nil, frontend: nil)
     key = key_for(provider)
     attempt = Attempt.new(state: SecureRandom.urlsafe_base64(32), nonce: SecureRandom.urlsafe_base64(32),
                           code_verifier: SecureRandom.urlsafe_base64(48), redirect_uri: redirect_uri(request, key),
                           prompt: (confirm ? 'login' : prompt.presence_in(PROMPTS)), provider: key, link: link&.to_s, confirm: confirm&.to_s,
-                          at: Time.now.to_i) # (confirming: always a fresh sign-in at the provider)
+                          frontend: frontend&.to_s, at: Time.now.to_i) # (confirming: always a fresh sign-in at the provider)
     session[SESSION_KEY] = attempt.to_h.transform_keys(&:to_s)
     attempt
   end
@@ -276,6 +321,83 @@ module VueScaffold::SSO
     VueScaffold::Audit.set(operator: nil, user_id: user.id, user_login: user.login)
     VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
     user
+  end
+
+  # ---- an empty user's account taken over (config.sso_adopt_empty_users) ----
+
+  # Whether the user holds nothing: no password, no other account, not an
+  # admin nor a kiosk user, no API token nor one-time password, no group
+  # membership, no row of any table pointing at them (the database's
+  # foreign keys to the users table, and every model's belongs_to a user;
+  # bookkeeping left out: their accounts, remembered devices, the audit
+  # trail, config.sso_user_empty_ignore), and config.sso_user_empty agreeing.
+  # Anything failing: not empty (a refusal, never a deletion).
+  def empty_user?(user, identity)
+    return false if user.password_digest.present? || user.admin? || user.immutable
+    return false if user.tokens.to_h.slice('api', 'otp').values.any?(&:present?)
+    return false if VueScaffold::Identity.where(user_id: user.id).where.not(id: identity.id).exists?
+    return false if VueScaffold::Membership.where(user_id: user.id).exists?
+    # (in a savepoint: a query refused there never spoils the transaction it runs in)
+    return false if VueScaffold::User.transaction(requires_new: true) { referenced?(user) }
+    hook = VueScaffold.config.sso_user_empty
+    hook.nil? || hook.call(user) == true
+  rescue StandardError => e
+    VueScaffold.config.logger&.error("vue_scaffold: whether user #{user.id} is empty: #{e.class}: #{e.message} (taken as not)")
+    false
+  end
+
+  # any row pointing at the user (but bookkeeping's)
+  def referenced?(user)
+    connection = VueScaffold::User.connection
+    regclass = ->(table) { connection.select_value("SELECT #{connection.quote(table)}::regclass::text") }
+    users = regclass.(VueScaffold::User.table_name)
+    references = connection.select_rows(<<~SQL)
+      SELECT c.conrelid::regclass::text, a.attname
+        FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+       WHERE c.contype = 'f' AND c.confrelid = #{connection.quote(users)}::regclass
+    SQL
+    Rails.application.eager_load! unless Rails.application.config.eager_load # (every model's belongs_to: rare, so loading them is fine)
+    ActiveRecord::Base.descendants.each do |model|
+      next if model.abstract_class? || model.name.nil? || !(model.table_exists? rescue false)
+      model.reflect_on_all_associations(:belongs_to).each do |association|
+        next if association.polymorphic?
+        klass = association.klass rescue nil
+        references << [ regclass.(model.table_name), association.foreign_key.to_s ] if klass && klass <= VueScaffold::User
+      end
+    end
+    ignored = ([ VueScaffold::Identity, VueScaffold::TrustedDevice, VueScaffold::Audit ].map(&:table_name) + Array(VueScaffold.config.sso_user_empty_ignore)).map { |table| regclass.(table) }
+    references.uniq.reject { |table, _| ignored.include?(table) }.any? do |table, column|
+      itself = table == users ? " AND #{connection.quote_column_name(VueScaffold::User.primary_key)} <> #{connection.quote(user.id)}" : ''
+      connection.select_value("SELECT 1 FROM #{connection.quote_table_name(table)} WHERE #{connection.quote_column_name(column)} = #{connection.quote(user.id)}#{itself} LIMIT 1").present?
+    end
+  end
+
+  # The account (identity) of an empty user moved to the user connecting it
+  # (they proved both: signed in here lately, and at the provider just now),
+  # the empty user deleted and signed out: true; false when it isn't to be
+  # (turned off, not empty, the user has another account of that provider)
+  def adopt!(identity, user, key, email)
+    return false unless VueScaffold.config.sso_adopt_empty_users
+    empty = identity.user
+    return false if empty.nil? || empty.id == user.id
+    return false if VueScaffold::Identity.where(user_id: user.id, issuer: identity.issuer).exists?
+    return false unless empty_user?(empty, identity)
+    VueScaffold.trusted_write do
+      VueScaffold::User.transaction(requires_new: true) do
+        identity.update!(user_id: user.id, provider: key_for(key), email: email.presence || identity.email, last_used_at: nil, last_used_ip: nil)
+        VueScaffold::Audit.set(message: 'sso_adopted')
+        VueScaffold::User.unscoped.find(empty.id).destroy! # (nothing of its own to go with it)
+      end
+    end
+    sessions = ActiveRecord::SessionStore::Session.where("data->>'user_id' = ?", empty.id.to_s)
+    VueScaffold::Cable.disconnect_sessions(sessions.pluck(:session_id))
+    sessions.delete_all
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_adopted')
+    VueScaffold::SecurityMailer.sign_in_method_notice(user, identity.to_label, added: true).deliver_later
+    true
+  rescue StandardError => e
+    VueScaffold.config.logger&.error("vue_scaffold: an empty user's account not taken over: #{e.class}: #{e.message}")
+    false
   end
 
   # Net::HTTP request: [status, body].

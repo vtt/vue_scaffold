@@ -117,6 +117,22 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     key = VueScaffold::SSO.key_for(params[:provider])
     return head(:not_found) unless VueScaffold::SSO.key?(key)
     remember_return_to
+    # a sign-in started from an app's own page (?failure_to=, a path of this
+    # site): back there with ?sso_error=<why> when it doesn't sign in
+    session[:vs_sso_failure_to] = VueScaffold::Authenticator.local_path(params[:failure_to]) if params[:link].blank? && params[:confirm].blank?
+    # an app's frontend (?frontend=, its controller_path: vs_sso): its own
+    # behaviour for this sign-in; one that isn't, or a provider it doesn't
+    # show: refused
+    frontend = params[:frontend].to_s.presence
+    if frontend
+      options = VueScaffold::SSO.frontend(frontend)
+      unless options && VueScaffold::SSO.frontend_provider_keys(options).include?(key)
+        back = session.delete(:vs_sso_failure_to)
+        return redirect_to("#{back}#{back.include?('?') ? '&' : '?'}sso_error=failed", status: :see_other) if back
+        flash[:alert] = I18n.t('security.texts.sso_failed')
+        return redirect_to(login_page, status: :see_other)
+      end
+    end
     link = confirm = nil
     if params[:link].present? || params[:confirm].present?
       # connecting the signed-in user's account (from the profile), or
@@ -136,7 +152,7 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
         return redirect_to(after_sign_in_path, status: :see_other)
       end
     end
-    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key, link: link, confirm: confirm)
+    attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key, link: link, confirm: confirm, frontend: (frontend unless link || confirm))
     session[:vs_sso_page] = true # back at /sessions/authorize: to the page, not the dialog's popup
     redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
@@ -255,15 +271,5 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
 
   # The QR code an authenticator app scans (the dialog's own otpauth link),
   # as inline SVG: made here, the secret never leaves the page
-  def vs_otp_qr_svg(login, secret)
-    label = ERB::Util.url_encode("#{request.host}:#{login}")
-    uri = "otpauth://totp/#{label}?secret=#{ERB::Util.url_encode(secret)}&issuer=#{ERB::Util.url_encode(request.host)}"
-    require 'rqrcode_core'
-    qr = RQRCodeCore::QRCode.new(uri, level: :m)
-    size = qr.modules.size
-    cells = qr.modules.each_with_index.flat_map do |row, y|
-      row.each_with_index.filter_map { |dark, x| "M#{x + 4},#{y + 4}h1v1h-1z" if dark }
-    end
-    %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{size + 8} #{size + 8}" width="200" height="200" role="img" aria-label="QR code" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="#{cells.join}"/></svg>).html_safe
-  end
+  def vs_otp_qr_svg(login, secret) = VueScaffold::Authenticator.otp_qr_svg(request.host, login, secret).html_safe
 end

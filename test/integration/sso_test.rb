@@ -107,6 +107,115 @@ class SsoTest < ScaffoldTestCase
     assert_equal 'failed', callback(state: 'another-state')
   end
 
+  test "started from an app's own sign-in (failure_to): back there with why when it doesn't sign in; signed in, to return_to" do
+    VueScaffold.config.sso_link_email = nil # (an account of no user here: unknown)
+    start_page(return_to: '/app', failure_to: '/app?x=1')
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_redirected_to '/app?x=1&sso_error=unknown'
+    assert_not signed_in?
+    VueScaffold.config.sso_link_email = :email
+    start_page(return_to: '/app', failure_to: 'https://elsewhere.example/') # (not a path of this site: ignored)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_redirected_to '/app'
+  end
+
+  # ---- an app's frontend with its own behaviour (vs_sso) ----
+
+  test "a frontend's sign-in: its links name it; its own behaviour applies (no linking by email); the defaults elsewhere" do
+    get '/frontend'
+    link = JSON.parse(response.body).sole
+    query = Rack::Utils.parse_query(URI(link['href']).query)
+    assert_equal [ 'frontend_pages', '/frontend', '/frontend' ], query.values_at('frontend', 'return_to', 'failure_to')
+    start_page(frontend: 'frontend_pages', return_to: '/frontend', failure_to: '/frontend')
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code', frontend: 'nope' }, headers: { 'Accept' => 'text/html' } # (the callback's own params: never read)
+    assert_redirected_to '/frontend?sso_error=unknown'                         # (the user's email matches, but this frontend never links by it)
+    assert_empty subjects(user)
+    start_page                                                                 # from the gem's pages: the defaults (linked by its email)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+    assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
+  end
+
+  test 'a frontend that is not one (unknown, or a controller not declaring vs_sso), or a provider it does not show: refused' do
+    %w[nope projects ../secret Kernel].each do |name|
+      get '/en/login/sso', params: { frontend: name, failure_to: '/frontend' }
+      assert_redirected_to '/frontend?sso_error=failed', name
+    end
+    VueScaffold.config.sso = { 'one' => VueScaffold.config.sso, 'two' => VueScaffold::SSO::OpenIDConnect.new(issuer: 'https://two.example.test', client_id: 'c', client_secret: 's') }
+    FrontendPagesController.vs_sso providers: %w[one], link_email: false, signup: false
+    get '/frontend'
+    assert_equal [ 'one' ], JSON.parse(response.body).map { |p| p['key'] }
+    get '/en/login/sso', params: { frontend: 'frontend_pages', provider: 'two', failure_to: '/frontend' }
+    assert_redirected_to '/frontend?sso_error=failed'
+  ensure
+    FrontendPagesController.vs_sso link_email: false, signup: false
+  end
+
+  test 'vs_sso only tightens the defaults' do
+    assert_raises(ArgumentError) { Class.new(ActionController::Base) { include VueScaffold::Authentication; vs_sso signup: true } }
+    assert_raises(ArgumentError) { Class.new(ActionController::Base) { include VueScaffold::Authentication; vs_sso link_email: :email } }
+    assert_raises(ArgumentError) { VueScaffold::SSO.frontend_provider_keys({ providers: %w[nope] }) }
+  end
+
+  # ---- an empty user's account taken over (config.sso_adopt_empty_users) ----
+
+  # a user made by a first sign-in (sso_signup): the account's, nothing else
+  def signed_up_user
+    VueScaffold.config.sso_link_email = nil
+    VueScaffold.config.sso_signup = true
+    @claims = { email: 'someone.new@example.org' }
+    start
+    assert_equal 'ok', callback
+    reset!
+    @claims = {}
+    VueScaffold::User.find_by!(login: 'someone.new')
+  end
+
+  def connect(as)
+    sign_in(as)
+    get '/en/login/sso', params: { link: 1, step: step_token }
+    @authorize = Rack::Utils.parse_query(URI(response.location).query)
+    get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
+  end
+
+  test "connecting an account an empty user holds: refused unless taken over is on; then the account moves and the empty user goes" do
+    saved = [ VueScaffold.config.sso_adopt_empty_users, VueScaffold.config.sso_user_empty ]
+    empty = signed_up_user
+    connect(user)
+    assert_match 'already connected to another user', flash[:alert]          # (off: as before)
+    assert VueScaffold::User.exists?(empty.id)
+    VueScaffold.config.sso_adopt_empty_users = true
+    VueScaffold.config.sso_user_empty = ->(_user) { false }                  # (the app's own check says no)
+    connect(user)
+    assert VueScaffold::User.exists?(empty.id)
+    VueScaffold.config.sso_user_empty = nil
+    connect(user)
+    assert_equal 'Single sign-on connected: you can now sign in with it', flash[:notice]
+    assert_not VueScaffold::User.exists?(empty.id)
+    assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
+    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'sso_adopted')
+    reset!
+    start
+    assert_equal 'ok', callback                                                # signs the person in now
+  ensure
+    VueScaffold.config.sso_adopt_empty_users, VueScaffold.config.sso_user_empty = saved
+  end
+
+  test 'a user holding anything is not empty: a password, a membership, a row pointing at them, another account' do
+    empty = signed_up_user
+    identity = empty.identities.sole
+    assert VueScaffold::SSO.empty_user?(empty, identity)
+    group = data.records.values.find { |r| r.is_a?(VueScaffold::Group) } || VueScaffold::Group.first
+    membership = VueScaffold.trusted_write { VueScaffold::Membership.create!(group: group, user: empty) }
+    assert_not VueScaffold::SSO.empty_user?(empty.reload, identity)
+    VueScaffold.trusted_write { membership.destroy! }
+    comment = VueScaffold.trusted_write { VueScaffold::Comment.create!(user: empty, commentable: data.member, text: 'hi') } # (a row pointing at them: the scan)
+    assert_not VueScaffold::SSO.empty_user?(empty.reload, identity)
+    VueScaffold::Comment.unscoped.where(id: comment.id).delete_all
+    assert VueScaffold::SSO.empty_user?(empty.reload, identity)
+    VueScaffold::User.unscoped.where(id: empty.id).update_all(password_digest: BCrypt::Password.create('x' * 12))
+    assert_not VueScaffold::SSO.empty_user?(empty.reload, identity)
+  end
+
   test 'without config.sso there is no single sign-on' do
     VueScaffold.config.sso = nil
     get '/en/projects'
@@ -402,7 +511,7 @@ class SsoTest < ScaffoldTestCase
     get '/en/login/sso', params: { link: 1, step: step_token }
     @authorize = Rack::Utils.parse_query(URI(response.location).query)
     get '/en/sessions/authorize', params: { state: @authorize['state'], code: 'the-code' }, headers: { 'Accept' => 'text/html' }
-    assert_equal 'That single sign-on account is already connected to another user', flash[:alert]
+    assert_equal 'That single sign-on account is already connected to another user: ask an administrator to disconnect it there', flash[:alert]
     assert_empty subjects(data.admin)
     assert_equal [ [ ISSUER, 'subject-1' ] ], subjects(user)
   end

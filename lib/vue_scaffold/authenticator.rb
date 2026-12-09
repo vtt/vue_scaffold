@@ -227,7 +227,11 @@ class VueScaffold::Authenticator
     end
     return sso_link(attempt.link, claims, attempt.provider) if attempt.link.present? # (connecting a signed-in user's account, not signing in)
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
-    user = VueScaffold::SSO.user_for(claims, @request, attempt.provider)
+    # started from an app's frontend (vs_sso): its options in force (one
+    # since gone: refused, never the defaults instead)
+    frontend = VueScaffold::SSO.frontend(attempt.frontend) if attempt.frontend.present?
+    return 'failed' if attempt.frontend.present? && frontend.nil?
+    user = VueScaffold::SSO.with_frontend(frontend) { VueScaffold::SSO.user_for(claims, @request, attempt.provider) }
     return 'unknown' unless user.is_a?(VueScaffold::User)
     return 'unknown' if user.immutable # (a kiosk user signs in with its password only, whatever an app's sso_user picks)
     return 'disabled' unless user.enabled
@@ -263,12 +267,18 @@ class VueScaffold::Authenticator
   # another user's; 'failed' otherwise. The user proves both: their own
   # sign-in here, and the provider's.
   # ('exists': the user has another account of that provider: disconnect it first)
+  # An account another user holds: 'taken', unless that user is empty and
+  # config.sso_adopt_empty_users: the account moves here (VueScaffold::SSO.adopt!)
   def sso_link(user_id, claims, key = nil)
     user = VueScaffold::User.find_by(id: user_id, enabled: true, immutable: false)
     account = VueScaffold::SSO.account(claims, key)
     return 'failed' unless user && account && session[:user_id].to_s == user.id.to_s
     found = VueScaffold::Identity.find_by(issuer: account[0], subject: account[1])
-    return (found.user_id == user.id ? 'linked' : 'taken') if found
+    if found
+      return 'linked' if found.user_id == user.id
+      VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+      return VueScaffold::SSO.adopt!(found, user, key, VueScaffold::SSO.email_from(claims, key)) ? 'linked' : 'taken'
+    end
     return 'exists' if user.identities.exists?(issuer: account[0])
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
     VueScaffold::SSO.link!(user, account[0], account[1], VueScaffold::SSO.key_for(key), VueScaffold::SSO.email_from(claims, key))
@@ -431,6 +441,90 @@ class VueScaffold::Authenticator
   end
 
   def confirmed! = session[:vs_confirmed_at] = Time.now.to_i
+
+  # ---- a signed-in user's own security, for an app's own screens (the
+  # profile dialog sets the password itself) ----
+
+  # A new password of the user's own: with the current one (a wrong one
+  # counts towards the lockout, as at sign-in; a user without one: signed
+  # in or confirmed in the last RECENT_SIGN_IN). :ok (their other sessions
+  # end, this one stays; they're told by email), :locked, :invalid (the
+  # current one), :reauthenticate, :mismatch, :same, or the rules' message
+  # (a String) for a new one they don't meet
+  def change_own_password(user, current:, password:, confirmation:)
+    return :locked if locked?(user)
+    if user.password_digest.present?
+      unless BCrypt::Password.new(user.password_digest).is_password?(current.to_s)
+        self.class.count_password_failure(VueScaffold::User.unscoped.find(user.id))
+        return locked?(user.reload) ? :locked : :invalid
+      end
+      return :same if BCrypt::Password.new(user.password_digest).is_password?(password.to_s)
+    elsif !recently_verified?
+      return :reauthenticate
+    end
+    return :mismatch unless password.to_s == confirmation.to_s
+    error = VueScaffold::Security.password_error(password.to_s)
+    return error if error
+    user.own_password_confirmed = true
+    user.password = password.to_s
+    user.password_confirmation = confirmation.to_s
+    user.counters['password_attempts'] = 0
+    return user.errors.full_messages.to_sentence.presence || :invalid unless VueScaffold.trusted_write { user.save }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'password_changed')
+    VueScaffold::SecurityMailer.password_update_notice(Time.now.utc.to_s, user.email, user.login, *notice_details).deliver_later
+    :ok
+  end
+
+  # The secret to turn one-time passwords on with, by choice (this
+  # session's own, as at sign-in); nil when the user has one already
+  def own_otp_secret(user) = user.tokens['otp'].to_s.empty? ? session_otp_secret(user) : nil
+
+  # A code from own_otp_secret turns it on (the user told by email): :ok,
+  # :invalid (counted as a wrong code), :already
+  def turn_on_own_otp(user, code)
+    return :already if user.tokens['otp'].to_s.length > 0
+    return :locked if locked?(user)
+    otp_enable(user, code.to_s, session_otp_secret(user)) ? :ok : :invalid
+  end
+
+  # A code from it turns the user's one-time password off (the user told by
+  # email; their remembered devices forgotten): :ok, :invalid, :off, or
+  # :required when the site asks one of them (session_mfa_required)
+  def turn_off_own_otp(user, code)
+    return :off if user.tokens['otp'].to_s.empty?
+    return :required if VueScaffold::Security.mfa_required?(user)
+    return :locked if locked?(user)
+    return :invalid unless otp_sign_in(user, code.to_s)
+    user.tokens.delete('otp')
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'otp_disabled')
+    VueScaffold::SecurityMailer.sign_in_method_notice(user, I18n.t('security.labels.one_time_password'), added: false).deliver_later
+    :ok
+  end
+
+  # The QR code an authenticator app scans for a secret, as inline SVG:
+  # made here, the secret never leaves the page
+  def self.otp_qr_svg(host, login, secret)
+    label = ERB::Util.url_encode("#{host}:#{login}")
+    uri = "otpauth://totp/#{label}?secret=#{ERB::Util.url_encode(secret)}&issuer=#{ERB::Util.url_encode(host)}"
+    require 'rqrcode_core'
+    qr = RQRCodeCore::QRCode.new(uri, level: :m)
+    size = qr.modules.size
+    cells = qr.modules.each_with_index.flat_map do |row, y|
+      row.each_with_index.filter_map { |dark, x| "M#{x + 4},#{y + 4}h1v1h-1z" if dark }
+    end
+    %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{size + 8} #{size + 8}" width="200" height="200" role="img" aria-label="QR code" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="#{cells.join}"/></svg>)
+  end
+
+  # Where connecting the user's account of a provider starts (the provider's
+  # own sign-in, then back to return_to), or nil until they've signed in or
+  # confirmed it's them in the last RECENT_SIGN_IN (Confirm it's you first)
+  def own_sso_link_path(key, return_to: nil)
+    return nil unless recently_verified? && VueScaffold::SSO.key?(key)
+    query = { link: 1, step: self.class.step_token(session), return_to: self.class.local_path(return_to) }.compact
+    query[:provider] = key unless key == VueScaffold::SSO::DEFAULT_KEY
+    Rails.application.routes.url_helpers.vue_scaffold_login_sso_path(locale: I18n.locale, **query)
+  end
 
   # A path the sign-in pages go back to that is theirs: connecting an
   # account, or confirming it's them first (/login/sso?...link= / confirm=)

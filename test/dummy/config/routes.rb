@@ -9,6 +9,8 @@ Rails.application.routes.draw do
   get 'secret', to: 'pages#secret'
   post 'secret', to: 'pages#update'
   get 'app', to: 'app_pages#show' # (no locale in its path: vs_locale_in_path)
+  get 'frontend', to: 'frontend_pages#providers' # (its own single sign-on: vs_sso)
+  get 'frontend/link', to: 'frontend_pages#link'
   get 'whoami', to: 'pages#whoami'
   get 'whoami/simulating', to: 'simulating_pages#whoami' # (vs_simulation: opted in)
   vue_scaffold do # at the root (config.mount_path '/'): the tests' paths are /en/projects, ...; the socket at /ws

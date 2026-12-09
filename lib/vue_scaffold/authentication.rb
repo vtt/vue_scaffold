@@ -19,6 +19,20 @@
 # a controller that includes VueScaffold::Controller (an app's scaffold HTTP
 # routes) checks each model's permissions itself (public models are open).
 #
+# A frontend of the app's own (a client of its own, not the gem's pages)
+# may show only some single sign-on providers, and behave more strictly than
+# config.sso's defaults for sign-ins started from it:
+#
+#   class MailController < ApplicationController
+#     vs_sso providers: %w[vis], signup: false, link_email: false
+#   end
+#
+# signup, link_email, accept_unverified_email: only false (a frontend never
+# loosens the defaults: they stay the loosest, what the whole site is open
+# to; an account connected anywhere signs in everywhere). vs_sso_providers
+# gives its providers with sign-in links (back to the page, signed in, or
+# with ?sso_error=), vs_sso_link_path(key) where connecting an account starts.
+#
 # For every request: a session expires after the configured idle timeout
 # (immutable users never expire), and a user forced to change their password
 # counts as signed out until they do. Response headers tell the Vue client
@@ -31,6 +45,7 @@ module VueScaffold::Authentication
     around_action :around_authentication
     before_action :require_authentication
     helper_method :signed_in? if respond_to?(:helper_method)
+    class_attribute :vs_sso_options, instance_writer: false, default: nil
   end
 
   class_methods do
@@ -38,7 +53,40 @@ module VueScaffold::Authentication
     def allow_unauthenticated_access(**options)
       skip_before_action :require_authentication, raise: false, **options
     end
+
+    # This frontend's single sign-on (see above)
+    def vs_sso(providers: nil, signup: nil, link_email: nil, accept_unverified_email: nil)
+      tighter = { signup: signup, link_email: link_email, accept_unverified_email: accept_unverified_email }.compact
+      loose = tighter.reject { |_, value| value == false }
+      raise ArgumentError, "vs_sso #{loose.keys.join(', ')}: only false (a frontend tightens config.sso's defaults, never loosens them)" if loose.any?
+      self.vs_sso_options = { providers: providers&.map(&:to_s) }.compact.merge(tighter).freeze
+      VueScaffold::SSO.register_frontend(controller_path, name)
+    end
+
+    # the provider keys this frontend shows
+    def vs_sso_provider_keys = VueScaffold::SSO.frontend_provider_keys(vs_sso_options)
   end
+
+  # This frontend's providers: [{ key, label, icon, href }], each link a
+  # sign-in through the provider back to return_to (signed in) or there with
+  # ?sso_error= (not)
+  def vs_sso_providers(return_to: request.path)
+    back = VueScaffold::Authenticator.local_path(return_to)
+    urls = Rails.application.routes.url_helpers
+    self.class.vs_sso_provider_keys.map do |key|
+      query = { provider: key, frontend: (controller_path if vs_sso_options), return_to: back, failure_to: back }.compact
+      { key: key, label: VueScaffold::SSO.label(key), icon: VueScaffold::SSO.icon(key), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, **query) }.compact
+    end
+  end
+
+  # Where connecting the signed-in user's account of a provider this
+  # frontend shows starts (back to return_to), or nil: not one it shows, or
+  # not signed in or confirmed lately (Authenticator#own_sso_link_path)
+  def vs_sso_link_path(key, return_to: request.path)
+    return nil unless self.class.vs_sso_provider_keys.include?(key.to_s)
+    VueScaffold::Authenticator.new(self).own_sso_link_path(key.to_s, return_to: return_to)
+  end
+  private :vs_sso_providers, :vs_sso_link_path # (the controller's own, never actions)
 
   def signed_in? = current_user.present?
 

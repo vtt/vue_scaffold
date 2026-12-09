@@ -68,6 +68,17 @@ module VueScaffold
     # nil (default): no automatic linking; users connect their account
     # themselves, from their profile.
     attr_accessor :sso_link_email
+    # Connecting an account held by an empty user (made by sso_signup and
+    # never given anything: VueScaffold::SSO.empty_user?): the account moves
+    # to the person connecting, the empty user is deleted. false (default):
+    # refused, "already connected to another user".
+    attr_accessor :sso_adopt_empty_users
+    # What else makes a user not empty, the app's own check:
+    # ->(user) { ... } false keeps them (nil: the gem's checks alone)
+    attr_accessor :sso_user_empty
+    # Tables whose rows pointing at a user are bookkeeping, not something
+    # they hold (e.g. %w[email.push_devices]): left out of the scan
+    attr_accessor :sso_user_empty_ignore
     # The dashboard at the root path (VueScaffold::Dashboard):
     #   config.dashboard do |d| d.values(...) { |user| ... } ... end
     attr_writer :dashboard
@@ -168,6 +179,9 @@ module VueScaffold
       @sso_signup = false
       @sso_accept_unverified_email = false
       @sso_link_email = nil
+      @sso_adopt_empty_users = false
+      @sso_user_empty = nil
+      @sso_user_empty_ignore = []
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil
