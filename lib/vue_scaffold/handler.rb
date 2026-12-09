@@ -1433,10 +1433,11 @@ module VueScaffold
              else klass.authorized_query(@user, 'read')
              end
       quote = ->(name) { klass.connection.quote_column_name(name) }
-      rows = rows.unscope(:order, :select).select('1')
-                 .where("#{klass.quoted_table_name}.#{quote.(assoc.foreign_key)} = #{@model.quoted_table_name}.#{quote.(assoc.active_record_primary_key)}")
       sql = @config['columns'][col]['search_sql']
       ui = @config['columns'][col]['search_ui'].to_s
+      return own_children_search_condition(query, assoc, rows.unscope(:order, :select), sql, ui, v) if klass.table_name == @model.table_name
+      rows = rows.unscope(:order, :select).select('1')
+                 .where("#{klass.quoted_table_name}.#{quote.(assoc.foreign_key)} = #{@model.quoted_table_name}.#{quote.(assoc.active_record_primary_key)}")
       case v['operator']
       when 'is_null' then query.where("NOT EXISTS (#{rows.to_sql})")
       when 'is_not_null' then query.where("EXISTS (#{rows.to_sql})")
@@ -1444,6 +1445,24 @@ module VueScaffold
         positive = v.merge('operator' => v['operator'] == 'not_contains' ? 'contains' : 'equals')
         query.where("NOT EXISTS (#{search_condition(rows, sql, positive, ui).to_sql})")
       else query.where("EXISTS (#{search_condition(rows, sql, v, ui).to_sql})")
+      end
+    end
+
+    # A tree's children (its own table: a correlated subquery would name
+    # the same table twice, the child the parent): the rows whose key is a
+    # matching child's parent, found apart (uncorrelated); search_sql names
+    # the child's table as itself (domains.name)
+    def own_children_search_condition(query, assoc, rows, sql, ui, v)
+      klass = assoc.klass
+      owner = "#{@model.quoted_table_name}.#{@model.connection.quote_column_name(assoc.active_record_primary_key)}"
+      parents = ->(scope) { scope.where.not(assoc.foreign_key => nil).select(klass.arel_table[assoc.foreign_key]).to_sql }
+      case v['operator']
+      when 'is_null' then query.where("#{owner} NOT IN (#{parents.(rows)})")
+      when 'is_not_null' then query.where("#{owner} IN (#{parents.(rows)})")
+      when 'not_contains', 'not_equals'
+        positive = v.merge('operator' => v['operator'] == 'not_contains' ? 'contains' : 'equals')
+        query.where("#{owner} NOT IN (#{parents.(search_condition(rows, sql, positive, ui))})")
+      else query.where("#{owner} IN (#{parents.(search_condition(rows, sql, v, ui))})")
       end
     end
 

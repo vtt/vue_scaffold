@@ -113,6 +113,27 @@ class SearchTest < ScaffoldTestCase
     assert_equal [ busy.id ], search.('contains', 'fence')                              # (by their names, as before)
   end
 
+  test "a tree's children (its own table) searched by their names: the parent of a match, never the match itself" do
+    declared = VueScaffold::Group.vs_config.deep_stringify_keys.deep_merge('columns' => { 'children' => { 'search_sql' => 'groups.name' } }, 'search' => { 'optional_columns' => [ 'children' ] })
+    VueScaffold::Group.singleton_class.alias_method(:original_vs_config, :vs_config)
+    VueScaffold::Group.define_singleton_method(:vs_config) { declared }
+    VueScaffold::Model.clear_configs
+    parent = VueScaffold::Group.create!(name: 'Mail: parent.example')
+    VueScaffold::Group.create!(name: 'Mail: delaware.example', parent: parent)
+    lonely = VueScaffold::Group.create!(name: 'Mail: lonely.example')
+    search = ->(op, value = '') { ids(VueScaffold::Group.vs_collection_path(locale: 'en'), columns: { children: condition(op, value) }) }
+    assert_equal [ parent.id ], search.('contains', 'delaware')
+    assert_not_includes search.('not_contains', 'delaware'), parent.id
+    assert_includes search.('not_contains', 'delaware'), lonely.id
+    assert_includes search.('is_not_null'), parent.id
+    assert_not_includes search.('is_not_null'), lonely.id
+    assert_includes search.('is_null'), lonely.id
+  ensure
+    VueScaffold::Group.singleton_class.alias_method(:vs_config, :original_vs_config)
+    VueScaffold::Group.singleton_class.remove_method(:original_vs_config)
+    VueScaffold::Model.clear_configs
+  end
+
   test 'date-times: UTC values, the whole minute for "="' do
     task = data[:task]
     task.update_columns(due_at: Time.utc(2026, 5, 4, 3, 2, 41))
