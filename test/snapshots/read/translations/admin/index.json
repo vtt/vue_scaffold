@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 680",
+  "status_text": "Displaying translations 1-25 of 688",
   "body": {
     "_scaffold_": {
       "config": {
@@ -72,6 +72,8 @@
               "route_path": "/en/permissions",
               "model": "VueScaffold::Permission"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": true,
             "options": {}
@@ -84,6 +86,8 @@
               "route_path": "/en/comments",
               "model": "VueScaffold::Comment"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": true,
             "options": {}
@@ -96,6 +100,8 @@
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": true,
             "options": {}
@@ -1540,7 +1546,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 680,
+        "total": 688,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

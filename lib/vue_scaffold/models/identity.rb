@@ -30,6 +30,14 @@ module VueScaffold::Models::Identity
   end
 
   class_methods do
+    # The Provider column searched as shown: a configured provider's name, its
+    # key, or the issuer (whose host an unconfigured one shows)
+    def provider_search_sql
+      names = VueScaffold::SSO.providers.keys.filter_map { |key| (name = VueScaffold::SSO.name(key)) && [ key.to_s, name ] }
+      cases = names.map { |key, name| "WHEN #{VueScaffold.sql_text(key, connection)} THEN #{VueScaffold.sql_text(name, connection)}" }.join(' ')
+      "concat_ws(' ', identities.provider, #{cases.empty? ? 'NULL' : "CASE identities.provider #{cases} END"}, identities.issuer)"
+    end
+
     # Site admins: everyone's. A user: their own, to read and remove (the
     # record rule keeps their last way in). Nobody makes or changes one
     # here: single sign-on does.
@@ -66,7 +74,7 @@ module VueScaffold::Models::Identity
         list: { columns: [ :user, :provider, :email, :subject, :last_used_at, :created_at ] },
         search: { text: [ :email, :subject, :provider, :issuer ] },
         show: { columns: [ :user, :provider, :issuer, :subject, :email, :last_used_at, :last_used_ip, :created_at ] },
-        columns: { provider: { sort_sql: 'provider' } },
+        columns: { provider: { sort_sql: 'provider', search_sql: provider_search_sql } }, # (searched as shown: its name, key or issuer)
         sorting: { created_at: :asc }
       }
     end

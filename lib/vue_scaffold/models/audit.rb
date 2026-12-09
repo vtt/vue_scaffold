@@ -144,6 +144,23 @@ module VueScaffold::Models::Audit
       ids = ids + nested_children_ids(ids, item_type, event)
     end
 
+    # The Data column searched as shown: the model's name (this language's),
+    # or its class (the scaffolded models; another: its class only)
+    def audit_data_search_sql
+      names = VueScaffold::Paths.registry.values.filter_map { |model| [ model.name, model.model_name.human ] rescue nil }
+      return 'audits.item_type' if names.empty?
+      quote = ->(text) { VueScaffold.sql_text(text, connection) }
+      "concat_ws(' ', audits.item_type, CASE audits.item_type #{names.map { |klass, label| "WHEN #{quote.(klass)} THEN #{quote.(label)}" }.join(' ')} END)"
+    end
+
+    # The Operator column searched as shown (operator_name): its operator,
+    # else a visitor's (an address) or the system's
+    def audit_operator_search_sql
+      anonymous = VueScaffold.sql_text(I18n.t('security.texts.anonymous', default: 'Anonymous'), connection)
+      system = VueScaffold.sql_text(I18n.t('audit.texts.system'), connection)
+      "COALESCE(NULLIF(audits.operator, ''), CASE WHEN audits.ip_address IS NOT NULL THEN #{anonymous} ELSE #{system} END)"
+    end
+
     # Who an entry names: its operator; with none, a visitor (the Anonymous
     # group: a request's address, nobody's login) or the system (no request:
     # a job, a task)
@@ -280,7 +297,8 @@ module VueScaffold::Models::Audit
             search_ui: :select
           },
           children: { css_class: '', search_sql: 'audits.message', show_nested_column: true },
-          data: { ui: :string, css_class: 'vs-center', search_sql: 'audits.item_type', sort_sql: 'audits.item_type' } # (its hook shows the model's name)
+          data: { ui: :string, css_class: 'vs-center', search_sql: audit_data_search_sql, sort_sql: 'audits.item_type' }, # (its hook shows the model's name: searched by it, or the class)
+          operator: { search_sql: audit_operator_search_sql } # (as shown: none, a visitor's or the system's)
         },
         includes: [ :children ],
         search: { text: [ :operator, :event, :message, :item_type ]  },

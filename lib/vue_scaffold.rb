@@ -307,6 +307,16 @@ module VueScaffold
       address = address.native
       address.loopback? ? nil : address.to_s
     end
+    # A text as an SQL string literal that stays one inside a condition with
+    # placeholders: its question marks as chr(63) (Rails takes any ? in a
+    # where's SQL for a value to bind, quoted or not). For search_sql built
+    # from names and translations: quoted here, standard SQL (never the
+    # connection's: configs are built at boot, before a database may exist).
+    def sql_text(text, _connection = nil)
+      parts = text.to_s.split('?', -1).map { |part| "'#{part.gsub("'", "''")}'" }
+      parts.size == 1 ? parts.first : "(#{parts.join(' || chr(63) || ')})"
+    end
+
     def debug(message) = config.logger&.debug(message)
   end
 end

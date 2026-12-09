@@ -389,6 +389,14 @@ ko:
       lte: "<="
       no_file: 파일 없음
       not_contains: 포함하지 않음
+      count_eq: "개수 ="
+      count_gt: "개수 >"
+      count_gte: "개수 >="
+      count_lt: "개수 <"
+      count_lte: "개수 <="
+      count_between: "개수 범위"
+      count_none: "없음"
+      count_any: "있음"
       not_equals: 일치하지 않음
       not_has_item: 항목 없음
       range_contains: 포함

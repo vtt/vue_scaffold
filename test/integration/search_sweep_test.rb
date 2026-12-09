@@ -3,8 +3,9 @@ require 'test_helper'
 # offers for it (and the text search), runs without an error.
 class SearchSweepTest < ScaffoldTestCase
   OPS = { 'checkbox' => %w[equals not_equals], 'select' => %w[equals not_equals], 'number' => %w[between eq gt gte lt lte],
-          'date' => %w[between eq gt lt], 'datetime' => %w[between eq gt lt], 'time' => %w[between eq gt], 'duration' => %w[between eq gt] }.freeze
-  VALUES = { 'checkbox' => 'true', 'number' => '1', 'date' => '2026-01-01', 'datetime' => '2026-01-01T00:00', 'time' => '12:00', 'duration' => '60' }.freeze
+          'date' => %w[between eq gt lt], 'datetime' => %w[between eq gt lt], 'time' => %w[between eq gt], 'duration' => %w[between eq gt],
+          'count' => %w[between eq gt gte lt lte contains not_contains begins_with ends_with equals] }.freeze
+  VALUES = { 'checkbox' => 'true', 'number' => '1', 'count' => '1', 'date' => '2026-01-01', 'datetime' => '2026-01-01T00:00', 'time' => '12:00', 'duration' => '60' }.freeze
 
   test 'every search column and operator runs' do
     sign_in(data.admin)

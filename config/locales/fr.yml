@@ -389,6 +389,14 @@ fr:
       lte: "<="
       no_file: Aucun fichier
       not_contains: Ne contient pas
+      count_eq: "Nombre ="
+      count_gt: "Nombre >"
+      count_gte: "Nombre >="
+      count_lt: "Nombre <"
+      count_lte: "Nombre <="
+      count_between: "Nombre entre"
+      count_none: "Aucun"
+      count_any: "Au moins un"
       not_equals: Différent de
       not_has_item: Ne contient aucun élément
       range_contains: Contient

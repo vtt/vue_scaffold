@@ -389,6 +389,14 @@ zh-CN:
       lte: "<="
       no_file: 无文件
       not_contains: 不包含
+      count_eq: "数量 ="
+      count_gt: "数量 >"
+      count_gte: "数量 >="
+      count_lt: "数量 <"
+      count_lte: "数量 <="
+      count_between: "数量介于"
+      count_none: "无"
+      count_any: "有"
       not_equals: 不等于
       not_has_item: 不包含项
       range_contains: 包含

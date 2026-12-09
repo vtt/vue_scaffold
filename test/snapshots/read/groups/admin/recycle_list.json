@@ -87,6 +87,8 @@
               "route_path": "/en/groups",
               "model": "VueScaffold::Group"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": false,
             "options": {}
@@ -111,6 +113,8 @@
               "route_path": "/en/memberships",
               "model": "VueScaffold::Membership"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": false,
             "options": {}
@@ -123,6 +127,8 @@
               "route_path": "/en/permissions",
               "model": "VueScaffold::Permission"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": false,
             "options": {}
@@ -166,6 +172,8 @@
               "route_path": "/en/comments",
               "model": "VueScaffold::Comment"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": false,
             "options": {}
@@ -178,6 +186,8 @@
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": false,
             "options": {}

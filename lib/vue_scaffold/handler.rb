@@ -206,8 +206,15 @@ module VueScaffold
           @searching['columns'].each do |k,v|
             next unless v.is_a?(Hash)
             next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
-            next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k) || @config['columns'][k]['search_sql'].blank?
+            next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k)
+            next if @config['columns'][k]['search_sql'].blank? && @config['columns'][k]['search_ui'].to_s != 'count' # (a count: none needed)
             next unless column_readable?(k) # (a hidden column: never searched, it would reveal its values)
+            if (counted = children_count_condition(searched, k, v))
+              searched = counted
+              searching = true
+              next
+            end
+            next if @config['columns'][k]['search_sql'].blank? # (a count-only column's text operators: nothing to match)
             if (exists = children_search_condition(searched, k, v))
               searched = exists
               searching = true
@@ -1359,6 +1366,53 @@ module VueScaffold
         operator = { 'eq' => '=', 'gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=' }[v['operator']]
         query.where("#{sql} #{operator} ?", search_value(ui, value1, upper: %w[gt lte].include?(v['operator'])))
       else query
+      end
+    end
+
+    # A has-many column shown as a count, searched as one (search_ui: count,
+    # its default; number: by how many only): how many of its children the
+    # user may read, compared as a number (=, >, >=, <, <=, between; none,
+    # any); count's text operators: by their names (its search_sql) instead. Plain, polymorphic (as:) or
+    # through one has-many to a belongs_to (Users' Licenses, through their
+    # links). Nil otherwise (as text, or as before).
+    COUNT_OPERATORS = %w[between eq gt gte lt lte is_null is_not_null].freeze
+
+    def children_count_condition(query, col, v)
+      ui = @config['columns'][col]['search_ui'].to_s
+      return nil unless @config['columns'][col]['association'] && %w[number count].include?(ui)
+      return nil if ui == 'count' && !COUNT_OPERATORS.include?(v['operator'].to_s) # (their names: as text)
+      sql = children_count_sql(@model.reflections[col]) or return nil
+      case v['operator']
+      when 'is_null' then query.where("(#{sql}) = 0")
+      when 'is_not_null' then query.where("(#{sql}) > 0")
+      else search_condition(query, sql, v, 'number')
+      end
+    end
+
+    # the count's SQL (correlated to the listed row), or nil (an association it can't count)
+    def children_count_sql(assoc)
+      return nil unless assoc && assoc.macro == :has_many && assoc.scope.nil?
+      klass = assoc.klass
+      readable = if @user.try(:admin?) then nil
+                 elsif VueScaffold.unruled_model?(klass) || !klass.respond_to?(:authorized_query) then return '0' # (admins only)
+                 else klass.authorized_query(@user, 'read').unscope(:order, :select).select(klass.primary_key).to_sql
+                 end
+      quote = ->(name) { @model.connection.quote_column_name(name) }
+      owner = "#{@model.quoted_table_name}.#{quote.(@model.primary_key)}"
+      if assoc.through_reflection?
+        through = assoc.through_reflection
+        source = assoc.source_reflection
+        return nil unless through.macro == :has_many && !through.through_reflection? && through.options[:as].nil? && through.scope.nil? && source.macro == :belongs_to && !source.polymorphic?
+        t = "#{through.klass.quoted_table_name} vs_through"
+        where = "vs_through.#{quote.(through.foreign_key)} = #{owner}"
+        where += " AND vs_through.#{quote.(source.foreign_key)} IN (#{readable})" if readable
+        "(SELECT count(*) FROM #{t} WHERE #{where})"
+      else
+        where = "vs_child.#{quote.(assoc.foreign_key)} = #{owner}"
+        where += " AND vs_child.#{quote.(assoc.type)} = #{@model.connection.quote(@model.polymorphic_name)}" if assoc.options[:as]
+        where += " AND vs_child.#{quote.(klass.primary_key)} IN (#{readable})" if readable
+        scope = klass.unscoped.where_clause.empty? ? '' : " AND vs_child.#{quote.(klass.primary_key)} IN (#{klass.unscoped.select(klass.primary_key).to_sql})"
+        "(SELECT count(*) FROM #{klass.quoted_table_name} vs_child WHERE #{where}#{scope})"
       end
     end
 

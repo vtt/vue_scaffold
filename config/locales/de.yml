@@ -389,6 +389,14 @@ de:
       lte: "<="
       no_file: Keine Datei
       not_contains: Enthält nicht
+      count_eq: "Anzahl ="
+      count_gt: "Anzahl >"
+      count_gte: "Anzahl >="
+      count_lt: "Anzahl <"
+      count_lte: "Anzahl <="
+      count_between: "Anzahl zwischen"
+      count_none: "Keine"
+      count_any: "Mindestens eine"
       not_equals: Ungleich
       not_has_item: Hat kein Element
       range_contains: Enthält

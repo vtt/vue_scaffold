@@ -601,6 +601,9 @@ module VueScaffold
             }
             config['columns'][assoc.name.to_s]['association']['polymorphic'] = true if assoc.options[:polymorphic]
             if assoc.macro == :has_many
+              # searched by how many (a number), and by their names where its search_sql says them (Handler#children_count_condition)
+              config['columns'][assoc.name.to_s]['search_ui'] ||= :count
+              config['columns'][assoc.name.to_s]['search_names'] = config['columns'][assoc.name.to_s]['search_sql'].present?
               config['columns'][assoc.name.to_s]['css_class'] ||= 'vs-center'
               config['columns'][assoc.name.to_s]['sortable'] = true unless config['columns'][assoc.name.to_s].key?('sortable')
             else

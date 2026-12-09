@@ -85,6 +85,8 @@
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
             },
+            "search_ui": "count",
+            "search_names": true,
             "sortable": true,
             "options": {}
           },

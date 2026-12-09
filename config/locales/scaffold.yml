@@ -143,6 +143,14 @@ en:
       lte: "<="
       no_file: No file
       not_contains: Not contains
+      count_eq: "Count ="
+      count_gt: "Count >"
+      count_gte: "Count >="
+      count_lt: "Count <"
+      count_lte: "Count <="
+      count_between: "Count between"
+      count_none: "None"
+      count_any: "Any"
       not_equals: Not equals
       not_has_item: Has no item
       range_contains: Contains
@@ -360,6 +368,14 @@ vi:
       lte: "<="
       no_file: Không có tệp
       not_contains: Không chứa
+      count_eq: "Số lượng ="
+      count_gt: "Số lượng >"
+      count_gte: "Số lượng >="
+      count_lt: "Số lượng <"
+      count_lte: "Số lượng <="
+      count_between: "Số lượng trong khoảng"
+      count_none: "Không có"
+      count_any: "Có"
       not_equals: Không bằng
       not_has_item: Không có phần tử
       range_contains: Chứa

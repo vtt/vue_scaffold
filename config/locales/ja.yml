@@ -389,6 +389,14 @@ ja:
       lte: "<="
       no_file: ファイルなし
       not_contains: を含まない
+      count_eq: "件数 ="
+      count_gt: "件数 >"
+      count_gte: "件数 >="
+      count_lt: "件数 <"
+      count_lte: "件数 <="
+      count_between: "件数の範囲"
+      count_none: "なし"
+      count_any: "あり"
       not_equals: と等しくない
       not_has_item: 項目を含まない
       range_contains: を含む

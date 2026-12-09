@@ -1322,6 +1322,7 @@
           if ([ 'file_type_is', 'file_type_is_not' ].includes(operator)) return 'select';
           return 'none';
         }
+        if (column.search_ui == 'count') return [ 'between', 'eq', 'gt', 'gte', 'lt', 'lte' ].includes(operator) ? 'number' : 'text'; // (how many; or their names)
         if (column.search_ui == 'range') return typed[options.range_of] || 'number';
         if (column.search_ui == 'array') return [ 'has_item', 'not_has_item' ].includes(operator) ? (typed[options.array_of] || 'text') : 'text';
         return column.search_ui;
@@ -1346,6 +1347,24 @@
           operators.push({ value: 'file_size_gt', label: t('file_size_gt', 'Larger than') });
           operators.push({ value: 'file_size_lt', label: t('file_size_lt', 'Smaller than') });
           operators.push({ value: 'file_size_between', label: t('file_size_between', 'Size between') });
+          return operators;
+        } else if (ui == 'count') { // a to-many column: how many (a number), and their names when it has them (text)
+          const t = (key, fallback) => this.$i18n.translate('scaffold', 'search.' + key, fallback);
+          operators.push({ value: 'eq', label: t('count_eq', 'Count =') });
+          operators.push({ value: 'gt', label: t('count_gt', 'Count >') });
+          operators.push({ value: 'gte', label: t('count_gte', 'Count >=') });
+          operators.push({ value: 'lt', label: t('count_lt', 'Count <') });
+          operators.push({ value: 'lte', label: t('count_lte', 'Count <=') });
+          operators.push({ value: 'between', label: t('count_between', 'Count between') });
+          if (this.scaffold.config.columns[col].search_names) {
+            operators.push({ value: 'contains', label: t('contains', 'Contains') });
+            operators.push({ value: 'not_contains', label: t('not_contains', 'Not contains') });
+            operators.push({ value: 'begins_with', label: t('begins_with', 'Begins with') });
+            operators.push({ value: 'ends_with', label: t('ends_with', 'Ends with') });
+            operators.push({ value: 'equals', label: t('equals', 'Equals') });
+          }
+          operators.push({ value: 'is_null', label: t('count_none', 'None') });
+          operators.push({ value: 'is_not_null', label: t('count_any', 'Any') });
           return operators;
         } else if (ui == 'range') { // a value in it, a span it overlaps
           operators.push({ value: 'range_contains', label: this.$i18n.translate('scaffold', 'search.range_contains', 'Contains') });
@@ -1383,9 +1402,9 @@
         return this.scaffold.config.columns[col].search_ui == 'file' && this.search_kind(col) == 'number';
       },
       // another operator of a file column searches something else (a name, a
-      // size, a type): its values start over
+      // size, a type), of a to-many one a count or names: its values start over
       search_operator_changed: function(col) {
-        if (this.scaffold.config.columns[col].search_ui != 'file') return;
+        if ([ 'file', 'count' ].indexOf(this.scaffold.config.columns[col].search_ui) < 0) return;
         const condition = this.searching.columns[col];
         condition.value1 = '';
         condition.value2 = '';

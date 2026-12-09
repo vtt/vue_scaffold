@@ -58,6 +58,8 @@
               "route_path": "/en/comments",
               "model": "VueScaffold::Comment"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": true,
             "options": {}
@@ -70,6 +72,8 @@
               "route_path": "/en/audits",
               "model": "VueScaffold::Audit"
             },
+            "search_ui": "count",
+            "search_names": false,
             "css_class": "vs-center",
             "sortable": true,
             "options": {}

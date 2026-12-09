@@ -97,6 +97,22 @@ class SearchTest < ScaffoldTestCase
     assert_equal [ project.id ], search.(condition('not_contains', 'zebra'))
   end
 
+  test 'a has-many column: searched by how many (a number; none, any) and by their names (its search_sql), both' do
+    assert_equal [ 'count', true ], Project.vs_normalized_config['columns']['tasks'].values_at('search_ui', 'search_names').then { |ui, names| [ ui.to_s, names ] }
+    bare = Project.create!(name: 'Bare')
+    busy = Project.create!(name: 'Busy')
+    Task.create!(project: busy, name: 'paint the fence')
+    Task.create!(project: busy, name: 'mow')
+    search = ->(op, value = '') { ids('/en/projects', columns: { tasks: condition(op, value) }) }
+    assert_includes search.('eq', '0'), bare.id
+    assert_not_includes search.('eq', '0'), busy.id
+    assert_includes search.('gte', '2'), busy.id
+    assert_not_includes search.('gt', '2'), busy.id
+    assert_includes search.('is_null'), bare.id                                         # (none)
+    assert_not_includes search.('is_not_null'), bare.id                                 # (any)
+    assert_equal [ busy.id ], search.('contains', 'fence')                              # (by their names, as before)
+  end
+
   test 'date-times: UTC values, the whole minute for "="' do
     task = data[:task]
     task.update_columns(due_at: Time.utc(2026, 5, 4, 3, 2, 41))

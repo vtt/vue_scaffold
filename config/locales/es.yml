@@ -389,6 +389,14 @@ es:
       lte: "<="
       no_file: Sin archivo
       not_contains: No contiene
+      count_eq: "Cantidad ="
+      count_gt: "Cantidad >"
+      count_gte: "Cantidad >="
+      count_lt: "Cantidad <"
+      count_lte: "Cantidad <="
+      count_between: "Cantidad entre"
+      count_none: "Ninguno"
+      count_any: "Alguno"
       not_equals: Distinto de
       not_has_item: No contiene elementos
       range_contains: Contiene

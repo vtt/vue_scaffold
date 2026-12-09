@@ -389,6 +389,14 @@ hi:
       lte: "<="
       no_file: कोई फ़ाइल नहीं
       not_contains: शामिल नहीं है
+      count_eq: "संख्या ="
+      count_gt: "संख्या >"
+      count_gte: "संख्या >="
+      count_lt: "संख्या <"
+      count_lte: "संख्या <="
+      count_between: "संख्या के बीच"
+      count_none: "कोई नहीं"
+      count_any: "कोई भी"
       not_equals: बराबर नहीं
       not_has_item: कोई आइटम नहीं
       range_contains: शामिल है
