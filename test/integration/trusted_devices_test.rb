@@ -194,7 +194,7 @@ class TrustedDevicesTest < ScaffoldTestCase
     setting('session_trusted_device_days', 30)
     mine = VueScaffold.trusted_write { VueScaffold::TrustedDevice.create!(user: member, token_digest: 'a' * 64, name: 'Firefox on Linux', last_used_at: Time.now, last_used_ip: '192.0.2.10') }
     theirs = VueScaffold.trusted_write { VueScaffold::TrustedDevice.create!(user: data.admin, token_digest: 'b' * 64, name: 'Safari on iPhone', last_used_at: Time.now, last_used_ip: '198.51.100.7') }
-    assert_equal 'security', VueScaffold::TrustedDevice.vs_config.dig(:menu, :parent)
+    assert_equal 'security.sessions', VueScaffold::TrustedDevice.vs_config.dig(:menu, :parent)
     as(data.admin)
     assert_equal [ mine.id, theirs.id ].sort, items(scaffold(:get, '/en/trusted_devices')).map { |item| item['id'] }.sort
     assert_equal [ theirs.id ], items(scaffold(:get, '/en/trusted_devices', { _searching_: { text: 'iphone' }.to_json })).map { |item| item['id'] }

@@ -208,7 +208,7 @@ class SsoHardeningTest < ScaffoldTestCase
     mate = user_named('mate')
     theirs = VueScaffold::Identity.create!(user: mate, issuer: ISSUER, subject: 'mate-sub', provider: 'corp', email: 'mate@corp.example')
     mine = VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'member-sub', provider: 'corp')
-    assert_equal 'security', VueScaffold::Identity.vs_config.dig(:menu, :parent)
+    assert_equal 'security.sessions', VueScaffold::Identity.vs_config.dig(:menu, :parent)
     as(data.admin)
     all = scaffold(:get, '/en/identities')
     assert_equal 200, all.status

@@ -109,7 +109,7 @@ module VueScaffold::Models::TrustedDevice
     # remove; a user sees their own, as on their profile), and in a user's
     def vs_config
       {
-        menu: { name: 'security.trusted_devices', parent: 'security', i18n: 'activerecord.models.trusted_device,2', label: 'Remembered devices', icon: 'fa-laptop', order: 360 },
+        menu: { name: 'security.trusted_devices', parent: 'security.sessions', i18n: 'activerecord.models.trusted_device,2', label: 'Remembered devices', icon: 'fa-laptop', order: 200 },
         actions: { create: false, update: false },
         list: { columns: [ :user, :name, :last_used_at, :last_used_ip, :created_at ] },
         search: { text: [ :name, :last_used_ip, :created_ip ] },

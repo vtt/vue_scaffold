@@ -61,7 +61,7 @@ module VueScaffold::Models::Identity
     # remove; a user sees their own, as on their profile), and in a user's
     def vs_config
       {
-        menu: { name: 'security.identities', parent: 'security', i18n: 'activerecord.models.identity,2', label: 'Sign-in methods', icon: 'fa-id-card', order: 350 },
+        menu: { name: 'security.identities', parent: 'security.sessions', i18n: 'activerecord.models.identity,2', label: 'Sign-in methods', icon: 'fa-id-card', order: 100 },
         actions: { create: false, update: false },
         list: { columns: [ :user, :provider, :email, :subject, :last_used_at, :created_at ] },
         search: { text: [ :email, :subject, :provider, :issuer ] },
