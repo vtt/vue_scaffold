@@ -144,13 +144,13 @@ module VueScaffold::Models::Audit
       ids = ids + nested_children_ids(ids, item_type, event)
     end
 
-    # The Data column searched as shown: the model's name (this language's),
-    # or its class (the scaffolded models; another: its class only)
-    def audit_data_search_sql
+    # The Data column as shown: the model's name (this language's; the
+    # scaffolded models), else its class
+    def audit_data_label_sql
       names = VueScaffold::Paths.registry.values.filter_map { |model| [ model.name, model.model_name.human ] rescue nil }
       return 'audits.item_type' if names.empty?
       quote = ->(text) { VueScaffold.sql_text(text, connection) }
-      "concat_ws(' ', audits.item_type, CASE audits.item_type #{names.map { |klass, label| "WHEN #{quote.(klass)} THEN #{quote.(label)}" }.join(' ')} END)"
+      "(CASE audits.item_type #{names.map { |klass, label| "WHEN #{quote.(klass)} THEN #{quote.(label)}" }.join(' ')} ELSE audits.item_type END)"
     end
 
     # The Operator column searched as shown (operator_name): its operator,
@@ -297,8 +297,8 @@ module VueScaffold::Models::Audit
             search_ui: :select
           },
           children: { css_class: '', search_sql: 'audits.message', show_nested_column: true },
-          data: { ui: :string, css_class: 'vs-center', search_sql: audit_data_search_sql, sort_sql: 'audits.item_type' }, # (its hook shows the model's name: searched by it, or the class)
-          operator: { search_sql: audit_operator_search_sql } # (as shown: none, a visitor's or the system's)
+          data: { ui: :string, css_class: 'vs-center', search_sql: "concat_ws(' ', audits.item_type, #{audit_data_label_sql})", sort_sql: audit_data_label_sql }, # (its hook shows the model's name: searched by it, or the class; sorted by it)
+          operator: { search_sql: audit_operator_search_sql, sort_sql: audit_operator_search_sql } # (as shown: none, a visitor's or the system's)
         },
         includes: [ :children ],
         search: { text: [ :operator, :event, :message, :item_type ]  },

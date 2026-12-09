@@ -64,14 +64,16 @@ module VueScaffold::Models::Membership
         # cannot read memberships of immutable users
         # operator can read all memberships within managing role group scopes
         # operator can read active memberships within group scopes
-        self.unscoped.joins(:user).where("users.immutable = false AND (group_id in (?) OR (memberships.enabled = true AND group_id in (?)))", user.managing_group_ids(true), user.group_ids(true))
+        # (users by a subquery, never a join: another join of users, e.g. a sort's count, would rename it)
+        self.unscoped.where(user_id: VueScaffold::User.unscoped.where(immutable: false).select(:id))
+            .where('memberships.group_id IN (?) OR (memberships.enabled = true AND memberships.group_id IN (?))', user.managing_group_ids(true), user.group_ids(true))
       when 'update', 'delete'
         # operator cannot update/delete memberships of admin users
         # operator cannot update/delete memberships of immutable users
         # group managers and admins update/delete memberships in their groups and subgroups;
         # admin memberships only where the operator is a group admin
         if user.managing_group_ids.count > 0
-          self.unscoped.joins(:user).where('users.immutable': false, 'users.admin': false, group_id: user.managing_group_ids(true))
+          self.unscoped.where(user_id: VueScaffold::User.unscoped.where(immutable: false, admin: false).select(:id), group_id: user.managing_group_ids(true))
               .where('memberships.role < ? OR memberships.group_id IN (?)', ADMIN, user.administered_group_ids(true).presence || [ nil ])
         else
           # operator can delete own active memberships

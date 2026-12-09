@@ -115,7 +115,7 @@ module VueScaffold::Models::Session
         },
         columns: {
           ip_address: { css_class: 'vs-center', search_sql: "data ->> 'ip_address'", sort_sql: "data ->> 'ip_address'" },
-          login: { search_sql: "data ->> 'login'", sort_sql: "(data ->> 'login') is null" },
+          login: { search_sql: "data ->> 'login'", sort_sql: "data ->> 'login'" },
           url: { search_sql: "data ->> 'url'", sort_sql: "data ->> 'url'" },
           client: { search_sql: "data ->> 'client'", sort_sql: "data ->> 'client'" }
         },

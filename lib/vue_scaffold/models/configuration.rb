@@ -268,20 +268,23 @@ module VueScaffold::Models::Configuration
           category: { css_class: 'vs-tight', form_ui: :select, search_ui: :select,
                       options: { select: CATEGORIES.to_h { |c| [ c, :"configuration.categories.#{c}" ] }, dependencies: [ :value ] } },
           value: { form_ui: :text },
-          description: { search_sql: description_search_sql } # (searched as shown: in this language)
+          description: { search_sql: description_search_sql, sort_sql: description_shown_sql } # (searched and sorted as shown: in this language)
         }
       }
     end
 
-    # The Description column searched as people read it (describe: a
-    # translation key in this language), or as stored
-    def description_search_sql
+    # The Description column as people read it (describe: a translation key
+    # in this language), else as stored
+    def description_shown_sql
       shown = (VueScaffold::Configuration.unscoped.pluck(:name, :description) rescue []).filter_map do |name, text|
         described = VueScaffold::Models::Configuration.describe(text, name)
         described.present? && described != text ? "WHEN #{VueScaffold.sql_text(name, connection)} THEN #{VueScaffold.sql_text(described, connection)}" : nil
       end
-      shown.empty? ? 'configurations.description' : "concat_ws(' ', configurations.description, CASE configurations.name #{shown.join(' ')} END)"
+      shown.empty? ? 'configurations.description' : "(CASE configurations.name #{shown.join(' ')} ELSE configurations.description END)"
     end
+
+    # searched as read, or as stored
+    def description_search_sql = "concat_ws(' ', configurations.description, #{description_shown_sql})"
   end
 
   def to_label
