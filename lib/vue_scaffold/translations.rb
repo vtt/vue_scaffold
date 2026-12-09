@@ -45,7 +45,12 @@ module VueScaffold::Translations
     CACHE[locale.to_sym] ||= {}
     return if key.to_s.length == 0 || CACHE[locale.to_sym].key?(key.to_sym)
     CACHE[locale.to_sym][key.to_sym] = nil
-    VueScaffold::TranslationsJob.perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(options))
+    # recorded once (every process finds the same keys missing: one job for
+    # them all, the shared cache says so), a minute on (a scheduled job: in
+    # time order with the others, never ahead of them all as a job for now is)
+    if Rails.cache.write("vue_scaffold/missing_translation/#{I18n.default_locale}/#{key}", true, unless_exist: true, expires_in: 1.day)
+      VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(options))
+    end
     if options['default'].is_a?(Array)
       # Work on a copy: options['default'] is the caller's array, and Rails 7.1+
       # ends it with a sentinel it needs back to humanize missing labels.
