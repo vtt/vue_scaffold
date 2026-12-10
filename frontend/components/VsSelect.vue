@@ -27,6 +27,8 @@
           <a :class="{ 'vs-select-selected': (item.value == value), 'is-active': index == active }" v-for="(item,index) in sorted_items" @mousedown="select(item.value, index)" class="dropdown-item" :key="'item_' + index" :ref="'item_' + index"
              role="option" :id="list_id + '-' + index" :aria-selected="item.value == value ? 'true' : 'false'">{{ item.label }}</a>
           <span v-if="items.length == 0" class="dropdown-item">{{ $i18n.translate('scaffold', 'select.empty', 'No items found') }}</span>
+          <!-- more than were sent (remote): the next page, added below (also by the arrow keys and Enter) -->
+          <a v-if="has_more" @mousedown.prevent="show_more" :class="{ 'is-active': active == sorted_items.length }" :id="list_id + '-more'" class="dropdown-item vs-select-more" role="button" :aria-busy="options.searching ? 'true' : null">{{ more_text }}</a>
         </div>
       </div>
     </div>
@@ -36,12 +38,16 @@
 
 <script>
   export default {
-    emits: ['blur', 'input', 'validation'],
+    // search: its search box's text, for the server to answer (options.remote:
+    // more records than it was sent, VsInputSelect asks for those matching)
+    // more: its Show more pressed (the next page of the search: VsInputSelect)
+    emits: ['blur', 'input', 'more', 'search', 'validation'],
     // field_id, labelled_by, described_by: what ties it to its form field's label and help (VsInputSelect)
     props: ['disabled', 'options', 'value', 'field_id', 'labelled_by', 'described_by'],
     created: function() {
       this.do_search = this.$util.debounce(() => {
         if (this.options.ajax) this.ajax_load();
+        else if (this.options.remote) this.$emit('search', this.search);
         else this.filter_options();
       }, 500);
       if (this.options.ajax) this.ajax_load();
@@ -80,6 +86,10 @@
       options: function (value, newvalue) {
         if (this.options.ajax) this.ajax_load();
         else this.filter_options();
+      },
+      // the server's answer to a search (remote): its records
+      'options.select': function() {
+        if (!this.options.ajax) this.filter_options();
       }
     },
     beforeUnmount: function() { this.unlisten(); },
@@ -90,7 +100,17 @@
                  top: p.top != null ? p.top + 'px' : null, bottom: p.bottom != null ? p.bottom + 'px' : null, margin: 0, padding: 0 };
       },
       is_loading: function() {
-        return (this.ajax || this.options.is_loading ? true : false);
+        return (this.ajax || this.options.is_loading || this.options.searching ? true : false);
+      },
+      has_more: function() {
+        return !!(this.options.remote && (this.options.more === true || this.options.more > 0));
+      },
+      more_text: function() {
+        const more = this.options.more;
+        const page = this.options.page_size || 100;
+        const count = more === true ? page : Math.min(page, more);
+        if (more === true) return this.$i18n.translate('scaffold', 'select.more_unknown', 'Show %{count} more').replace('%{count}', count); // (how many left: unknown)
+        return this.$i18n.translate('scaffold', 'select.more', 'Show %{count} more (%{left} left)').replace('%{count}', count).replace('%{left}', more);
       },
       selection_label: function() {
         if (this.ajax) return this.$i18n.translate('scaffold', 'texts.loading', 'loading...');
@@ -104,7 +124,7 @@
         return this.options.required != true;
       },
       show_search: function() {
-        if (this.options.ajax) return true;
+        if (this.options.ajax || this.options.remote) return true;
         if (!this.options.select) return false;
         if (Object.keys(this.options.select).length < 10) return false;
         return (this.options.allow_search != false);
@@ -179,7 +199,8 @@
         this.selection_index = null;
         if (this.options.select) {
           let items = Array.isArray(this.options.select) ? this.options.select.map(opt => { return { value: opt[0], label: opt[1] } }) : Object.keys(this.options.select).map(k => { return { value: k, label: this.options.select[k] } });
-          this.items = items.filter(item => item.label.toLowerCase().indexOf(this.search.toLowerCase()) >= 0);
+          // remote: the server's matches (found by more than what's shown), as they came
+          this.items = this.options.remote ? items : items.filter(item => String(item.label).toLowerCase().indexOf(this.search.toLowerCase()) >= 0);
         } else this.items = [];
       },
       blur: function(target, e) {
@@ -196,7 +217,8 @@
       // the keyboard: Enter, Space or Alt+Down open it; the arrows move; Enter
       // picks; Escape closes; Home and End go to the first and last item
       key: function(e) {
-        const count = this.sorted_items.length;
+        const items = this.sorted_items.length;
+        const count = items + (this.has_more ? 1 : 0); // (Show more: a row past the last)
         if (!this.dropdown) {
           if (e.key == 'Enter' || (e.key == ' ' && e.target === this.$refs.select) || e.key == 'ArrowDown' || e.key == 'ArrowUp') {
             e.preventDefault();
@@ -209,7 +231,7 @@
           e.preventDefault();
           if (count == 0) return;
           this.active = Math.min(count - 1, Math.max(0, index));
-          this.$nextTick(() => { const el = this.$refs['item_' + this.active]; if (el && el[0]) el[0].scrollIntoView({ block: 'nearest' }); });
+          this.$nextTick(() => { const el = this.active == items ? document.getElementById(this.list_id + '-more') : (this.$refs['item_' + this.active] || [])[0]; if (el) el.scrollIntoView({ block: 'nearest' }); });
         };
         if (e.key == 'ArrowDown') go(this.active == null ? 0 : this.active + 1);
         else if (e.key == 'ArrowUp') go(this.active == null ? count - 1 : this.active - 1);
@@ -217,6 +239,7 @@
         else if (e.key == 'End' && e.target === this.$refs.select) go(count - 1);
         else if (e.key == 'Enter') {
           e.preventDefault();
+          if (this.active == items && this.has_more) return this.show_more(); // (stays open: the next page comes below)
           if (this.active != null && this.sorted_items[this.active]) this.select(this.sorted_items[this.active].value, this.active);
           this.$refs.select.focus();
         } else if (e.key == 'Escape') {
@@ -224,6 +247,11 @@
           this.dropdown = false;
           this.$refs.select.focus();
         } else if (e.key == 'Tab') this.dropdown = false;
+      },
+      // the next page of what's searched (none typed: of all), added below
+      show_more: function() {
+        if (this.options.searching) return;
+        this.$emit('more', this.search);
       },
       select: function(value, index) {
         this.selection_index = index;
@@ -266,6 +294,10 @@
 }
 .vs-select-items > a {
   padding: 0.2rem 0.5rem;
+}
+.vs-select-more {
+  font-style: italic;
+  opacity: 0.7;
 }
 .vs-select-items > a:hover {
   background-color: #ccc;

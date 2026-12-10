@@ -344,6 +344,9 @@ zh-CN:
         uuid: 不是 UUID（例如 0195f3a2-6b1c-7d4e-8f90-123456789abc）
       file_upload_not_plain_text: 上传的文件不是有效的文本文件
       file_upload_not_utf8: 上传的文件必须兼容 UTF-8 编码
+      upload: "上传失败"
+      upload_too_large: "文件超出服务器允许的大小（上传限制）。"
+      upload_failed: "服务器拒绝了该文件"
       not_found: 未找到
       json: 不是有效的 JSON
       not_saved: 未保存
@@ -352,6 +355,8 @@ zh-CN:
       update: 更新错误
     select:
       empty: 未找到任何项
+      more: "再显示 %{count} 项（剩余 %{left} 项）"
+      more_unknown: "再显示 %{count} 项"
       placeholder: "- 请选择 -"
       search: 搜索
     search:
@@ -468,6 +473,7 @@ zh-CN:
       record_deleted: "“%{label}”已被删除：为此记录打开的内容已关闭。"
       record_deleted_title: 记录已删除
       importing: "正在导入"
+      exporting: "正在导出"
     view:
       pagination: 第 %{page} 页（%{start}-%{stop}/%{total}）
   security:
@@ -636,6 +642,10 @@ zh-CN:
     model_mismatch: 此文件包含的记录不属于%{model}类型
     nothing_changed: 导入因此问题而中止；未导入任何内容，数据库未发生更改。
     import_started: "导入已开始：进度显示在页面底部"
+    export_started: "导出已开始：进度显示在页面底部；完成后自动下载"
+    export_refused: "您已无权导出这些记录"
+    export_ready: "导出完成"
+    export_ready_text: "已导出 %{records} 条记录。"
     truncated: "文件不完整：它在最后一部分之前就结束了（复制或下载时被截断），因此未导入任何内容。请从源重新导出，或使用完整的副本"
     tampered: "此文件在导出后已被更改或损坏（第 %{part} 部分不匹配）：它不是原始导出的文件，因此未导入任何内容。请从源重新导出，或使用未被改动的副本"
     too_large: "%{record} 太大，无法导出（%{size} MB；上限为 %{limit} MB，即 serialization_chunk_limit 设置），因此导出已停止"

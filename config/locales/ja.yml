@@ -344,6 +344,9 @@ ja:
         uuid: UUID ではありません（例：0195f3a2-6b1c-7d4e-8f90-123456789abc）
       file_upload_not_plain_text: アップロードされたファイルは有効なテキストファイルではありません
       file_upload_not_utf8: アップロードするファイルは UTF-8 互換のエンコーディングである必要があります
+      upload: "アップロードに失敗しました"
+      upload_too_large: "ファイルがサーバーの上限 (アップロード上限) を超えています。"
+      upload_failed: "サーバーがファイルを拒否しました"
       not_found: 見つかりません
       json: 有効な JSON ではありません
       not_saved: 保存されていません
@@ -352,6 +355,8 @@ ja:
       update: 更新エラー
     select:
       empty: 項目が見つかりません
+      more: "さらに %{count} 件表示 (残り %{left} 件)"
+      more_unknown: "さらに %{count} 件表示"
       placeholder: "- 選択 -"
       search: 検索
     search:
@@ -468,6 +473,7 @@ ja:
       record_deleted: "「%{label}」は削除されました。このレコードについて開いていた画面は閉じられました。"
       record_deleted_title: レコードが削除されました
       importing: "インポート中"
+      exporting: "エクスポート中"
     view:
       pagination: "%{page} ページ（%{start}-%{stop}/%{total}）"
   security:
@@ -636,6 +642,10 @@ ja:
     model_mismatch: このファイルには %{model} 以外の種類のレコードが含まれています
     nothing_changed: この問題によりインポートを中止しました。何もインポートされておらず、データベースは変更されていません。
     import_started: "インポートを開始しました: 進行状況はページ下部に表示されます"
+    export_started: "エクスポートを開始しました: 進行状況はページ下部に表示され、完了するとダウンロードされます"
+    export_refused: "これらのレコードをエクスポートする権限がなくなりました"
+    export_ready: "エクスポート完了"
+    export_ready_text: "%{records} 件のレコードをエクスポートしました。"
     truncated: "ファイルが不完全です。最後の部分の前で終わっています（コピーやダウンロード中に途切れた可能性があります）。何もインポートされませんでした。元のデータから再度エクスポートするか、完全なコピーを使用してください"
     tampered: "このファイルはエクスポート後に変更または破損しています（パート %{part} が一致しません）。作成時のエクスポートではないため、何もインポートされませんでした。元のデータから再度エクスポートするか、変更されていないコピーを使用してください"
     too_large: "%{record} は大きすぎてエクスポートできません（%{size} MB、上限は %{limit} MB、serialization_chunk_limit の設定）。エクスポートを停止しました"

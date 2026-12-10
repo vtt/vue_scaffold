@@ -26,6 +26,7 @@ describe('VsInput dependent fields', () => {
     expect(request.url).toBe('/en/comments/new')
     expect(request.params._nesting_).toEqual({ parent: 'VueScaffold::User', parent_id: 'u1', association: 'comments' })
     expect(request.params._refresh_).toBeDefined()
+    expect(JSON.parse(request.params._only_)).toEqual([ 'commentable' ]) // (those fields alone, not the whole form)
     await flushPromises()
     expect(record.options).toMatchObject({ select: [ [ 'p1', 'Apollo' ] ], is_loading: false })
   })

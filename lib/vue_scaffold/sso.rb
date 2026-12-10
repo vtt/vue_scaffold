@@ -72,11 +72,12 @@ module VueScaffold::SSO
   #     icon: /images/sso/vis.png
   #     signup: false                        # and accept_unverified_email,
   #     link_email: email                    #  email_claim: this server's defaults
+  #     keep_claims: [oid]                   # claims kept on the account (its data)
   #
   # Read once, at the first use after boot (a change: a restart, as for
   # database.yml). A key it doesn't know raises (a typo, not a quiet gap).
 
-  FILE_KEYS = %w[issuer client_id client_secret scope redirect_uri token_auth params leeway label icon signup accept_unverified_email link_email email_claim].freeze
+  FILE_KEYS = %w[issuer client_id client_secret scope redirect_uri token_auth params leeway label icon signup accept_unverified_email link_email email_claim keep_claims].freeze
 
   def file_providers
     path = VueScaffold.config.sso_file || (Rails.root.join('config', 'sso.yml') if defined?(Rails.root) && Rails.root)
@@ -336,6 +337,19 @@ module VueScaffold::SSO
     nil
   end
 
+  # The provider's keep_claims (e.g. Entra ID's oid: its directory's id for
+  # the person) kept on the account they sign in or connect with, in its
+  # data's "claims": an app finds the account by them (refreshed each time)
+  def keep_claims!(claims, key = nil)
+    provider = providers[key_for(key).to_s]
+    names = provider.respond_to?(:keep_claims) ? Array(provider.keep_claims) : []
+    return if names.empty?
+    identity = identity_for(claims, key) or return
+    kept = claims.to_h.transform_keys(&:to_s).slice(*names).transform_values(&:to_s)
+    return if identity.data.to_h['claims'] == kept
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { identity.update_columns(data: identity.data.to_h.merge('claims' => kept)) } }
+  end
+
   # Records an identity for the user (the account linked): config key and
   # email kept for display; audited, and the user emailed
   def link!(user, issuer, subject, key, email)
@@ -479,16 +493,17 @@ module VueScaffold::SSO
     # accept_unverified_email, link_email, email_claim: this provider's own
     # (nil: config.sso_<name>). icon: an image URL shown beside the label
     # (e.g. '/images/sso/google.svg').
-    attr_reader :label, :icon, :signup, :accept_unverified_email, :link_email, :email_claim
+    attr_reader :label, :icon, :signup, :accept_unverified_email, :link_email, :email_claim, :keep_claims
 
     def initialize(issuer:, client_id:, client_secret: nil, scope: 'openid email profile', redirect_uri: nil,
-                   token_auth: nil, params: {}, leeway: 60, label: nil, icon: nil, signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil)
+                   token_auth: nil, params: {}, leeway: 60, label: nil, icon: nil, signup: nil, accept_unverified_email: nil, link_email: nil, email_claim: nil, keep_claims: nil)
       @label = label
       @icon = icon
       @signup = signup
       @accept_unverified_email = accept_unverified_email
       @link_email = link_email
       @email_claim = email_claim
+      @keep_claims = Array(keep_claims).map(&:to_s) # (kept on the account at each sign-in: VueScaffold::SSO.keep_claims!)
       @issuer = issuer.to_s.chomp('/')
       @client_id = client_id
       @client_secret = client_secret

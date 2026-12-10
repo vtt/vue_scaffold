@@ -14,16 +14,30 @@ module VueScaffold
     # socket.
     module Serialization
       # one row, or the marked rows
+      # (_background_, as the screens ask: made by a job, downloaded when
+      # ready; else streamed as it is written, the request held till the end)
       def action_serialize
         ids = @record ? [ @record.id ] : Array(params['_batch_']).filter_map { |mark| mark['id'] if mark.respond_to?(:[]) }
         return halt(:not_found) if ids.empty?
+        return serialization_queue({ 'ids' => ids.map(&:to_s) }, @record&.to_label) if params['_background_'].present?
         serialization_download(@model.unscoped.where(id: ids), @record&.to_label)
       end
 
       # every record of the list (under the parent row, in a nested list)
       def action_serialize_all
+        return serialization_queue({ 'all' => true }, @nesting_parent_record&.to_label) if params['_background_'].present?
         scope = @nesting_parent_association ? @nesting_parent_record.public_send(@nesting_parent_association.name).unscope(:order) : @model.unscoped
         serialization_download(scope, @nesting_parent_record&.to_label)
+      end
+
+      # an export made in the background, once ready: its file, for whoever
+      # asked for it (their browser opens the link its notice gives)
+      def action_serialize_download
+        token = params['_export_'].to_s
+        return halt(:not_found) unless import_owner
+        path = VueScaffold::Serialization::Exports.find(token, owner: import_owner, model: @model)
+        return halt(:not_found) unless path
+        respond({ '_file_' => { 'path' => path.to_s, 'filename' => VueScaffold::Serialization::Exports.meta(token).to_h['filename'] || "#{token}.vsdump" } }, :ok)
       end
 
       def action_deserialize = serialization_import(overwrite: false)
@@ -33,9 +47,33 @@ module VueScaffold
 
       # the file, streamed by the controller (stream: called with something
       # taking lines, <<) once the key is known to be usable
+      # the export's file name: the model's path, the row (or parent row), when
+      def serialization_filename(label) = "#{[ @model.vs_path.tr('/', '-'), label.to_s.parameterize.presence, Time.now.strftime('%Y%m%d-%H%M%S') ].compact.join('-')}.vsdump"
+
+      # The export, queued (VueScaffold::ExportJob): its progress and its
+      # link come to the user's socket (a visitor: their session's stream);
+      # which records: { 'ids' => [...] } or { 'all' => true } (under the
+      # parent row of the nesting, in a nested list)
+      def serialization_queue(which, label)
+        VueScaffold::Serialization.encryption_key # (none, or too short: refused now, not in the job)
+        return halt(:unauthorized) unless import_owner # (no user, no session: nobody to give it to)
+        exports = VueScaffold::Serialization::Exports
+        token = exports.create(owner: import_owner, model: @model, filename: serialization_filename(label))
+        recipient = @current_user || @user || import_owner
+        VueScaffold::Serialization::Pending.write_status(token, recipient, 'kind' => 'export', 'state' => 'queued', 'records' => 0, 'label' => VueScaffold.human_model_name(@model, count: 2))
+        nesting = { 'parent' => @nesting_parent_model&.name, 'parent_id' => @nesting_parent_record&.id, 'association' => @nesting_parent_association&.name&.to_s } if @nesting_parent_record
+        VueScaffold::ExportJob.perform_later(token, which.merge('user_id' => @user&.id&.to_s, 'current_user_id' => (@current_user || @user)&.id&.to_s, 'visitor' => (import_owner unless @user),
+                                                               'model' => @model.name, 'action' => @action, 'locale' => I18n.locale.to_s, 'nesting' => nesting))
+        @status = I18n.t('serialization.export_started')
+        respond(@json.merge('_export_' => { 'id' => token }), :ok)
+      rescue VueScaffold::Serialization::Error => e
+        @json['_message_'] = { 'css_class' => 'is-danger', 'label' => I18n.t('serialization.export_failure'), 'text' => "<p>#{ERB::Util.h(e.message)}</p>" }
+        respond(@json, :unprocessable_entity)
+      end
+
       def serialization_download(scope, label = nil)
         VueScaffold::Serialization.encryption_key # (none, or too short: refused before anything is sent)
-        name = [ @model.vs_path.tr('/', '-'), label.to_s.parameterize.presence, Time.now.strftime('%Y%m%d-%H%M%S') ].compact.join('-')
+        name = serialization_filename(label).delete_suffix('.vsdump')
         exporter = VueScaffold::Serialization::Exporter.new(@user)
         model = @model
         recipient = @current_user || @user
@@ -94,7 +132,7 @@ module VueScaffold
         nesting = { 'parent' => @nesting_parent_model&.name, 'parent_id' => @nesting_parent_record&.id, 'association' => @nesting_parent_association&.name&.to_s } if @nesting_parent_record
         VueScaffold::Serialization::Pending.queued!(token)
         recipient = @current_user || @user || import_owner # (a visitor: their session)
-        VueScaffold::Serialization::Pending.write_status(token, recipient, 'state' => 'queued', 'percent' => 0, 'records' => 0)
+        VueScaffold::Serialization::Pending.write_status(token, recipient, 'state' => 'queued', 'percent' => 0, 'records' => 0, 'label' => VueScaffold.human_model_name(@model, count: 2))
         VueScaffold::ImportJob.perform_later(token, { 'user_id' => @user&.id&.to_s, 'current_user_id' => (@current_user || @user)&.id&.to_s, 'visitor' => (import_owner unless @user), 'model' => @model.name,
                                                        'overwrite' => overwrite, 'locale' => I18n.locale.to_s, 'ip' => VueScaffold::Audit.data[:ip_address].to_s, 'nesting' => nesting })
         @status = I18n.t('serialization.import_started')

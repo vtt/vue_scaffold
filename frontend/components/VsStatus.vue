@@ -12,12 +12,14 @@
     </div>
     <table>
       <tr>
-        <td class="vs-status-timestamp">{{ status.timestamp.toLocaleTimeString() }}</td>
+        <td class="vs-status-timestamp">{{ status.timestamp ? status.timestamp.toLocaleTimeString() : '' }}</td>
         <td class="vs-status-user">{{ status.user }}</td>
         <td class="vs-status-message"><span :title="status.detail" :style="{ color: (status.success ? 'green' : 'red') }">{{ status.message }}</span></td>
-        <td class="vs-status-latency">{{ status.latency }} ms</td>
+        <td class="vs-status-latency"><template v-if="status.timestamp">{{ status.latency }} ms</template></td>
       </tr>
     </table>
+    <!-- what runs in the background (App: imports, exports), before the history button -->
+    <slot></slot>
     <a :style="{ cursor: status.history.length > 0 ? 'pointer' : 'default' }" :disabled="status.history.length == 0" @click="history_visible = !history_visible"><i class="fas fa-ellipsis-v"></i></a>
   </div>
 </template>
@@ -67,6 +69,19 @@
   flex: 1 1;
   min-width: 0;
   width: 100%;
+}
+.vs-status-job {
+  align-items: center;
+  border-left: 1px solid #ccc;
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+}
+.vs-status-job .progress {
+  height: 0.4rem;
+  margin: 0;
+  width: 4rem;
 }
 .vs-status-history {
   background-color: #fefefe;

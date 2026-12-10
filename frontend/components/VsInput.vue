@@ -87,7 +87,8 @@
             }
           }
           // the form's own parameters too (the nesting it was opened in)
-          let params = Object.assign({}, this.container.refresh_params, { '_refresh_': data });
+          // (those fields alone: the rest of the form is never rebuilt for them)
+          let params = Object.assign({}, this.container.refresh_params, { '_refresh_': data, '_only_': JSON.stringify(dependencies) });
           if (this.container.batch) params['_batch_'] = true;
           this.$axios({
             url: this.container.path,

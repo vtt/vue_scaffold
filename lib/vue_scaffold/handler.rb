@@ -249,7 +249,9 @@ module VueScaffold
         # query should be constrained by search and authorization from here
         # get count before applying sorting
         VueScaffold.debug "sql = #{@query.to_sql}"
-        @count = @query.distinct.count
+        requested = (JSON.parse(params['_pagination_']) rescue {})
+        requested = {} unless requested.is_a?(Hash)
+        @count, @count_estimated = list_count(@query, requested['page'].to_s.to_i, list_page_size(requested['size']))
         # checking for user sort parameters
         @sorting = JSON.parse(params['_sorting_']) rescue {}
         @sorting = {} unless @sorting.is_a?(Hash)
@@ -314,6 +316,7 @@ module VueScaffold
         @pagination['page'] = pagination_page
         @pagination['size'] = pagination_size
         @pagination['total'] = @count
+        @pagination['estimated'] = true if @count_estimated # (at least that many: the last page unknown)
         @pagination['text'] = I18n.t('scaffold.view.pagination')
         @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
       end
@@ -321,6 +324,7 @@ module VueScaffold
       @query = VueScaffold::Attachments.list_select(@query, @model, VueScaffold::Attachments.columns(@model).keys)
       @records = @query.to_a
       @query_ids = @records.map(&:id)
+      list_preload(@records)
       items = []
       @records.each do |record|
         item = get_list_column_values(record)
@@ -352,7 +356,7 @@ module VueScaffold
       elsif params.key?('_select_') # ajax select
         @json['items'] = items
       else
-        @status = I18n.t('scaffold.status.listing', label: VueScaffold.human_model_name(@model, count: @count).downcase, start: pagination_start, stop: pagination_stop, total: @count)
+        @status = I18n.t('scaffold.status.listing', label: VueScaffold.human_model_name(@model, count: @count).downcase, start: pagination_start, stop: pagination_stop, total: count_text)
         @json.merge!({
           '_scaffold_': {
             config: @list_config,
@@ -448,8 +452,8 @@ module VueScaffold
       opt = {}
       refresh_values('create').each do |k, v|
         record.send("#{k}=", v['value']) if v.key?('value')
-        opt[:offset] = v['offset'] if v.key?('offset')
-        opt[:search] = v['search'] if v.key?('search')
+        (opt[:offset] ||= {})[k.to_s] = v['offset'] if v.key?('offset')
+        (opt[:search] ||= {})[k.to_s] = v['search'] if v.key?('search')
       end
       @status = I18n.t('scaffold.status.creating', label: @model.model_name.human.downcase)
       @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, components: get_form_components(record, 'create', opt), label: "#{I18n.t('scaffold.actions.create')} (#{@model.model_name.human})", groups: @config['create']['groups'] }
@@ -487,8 +491,13 @@ module VueScaffold
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: @record.id), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        refresh_values('update').each { |k, v| @record.send("#{k}=", v['value']) if v.key?('value') }
-        components = get_form_components(@record, 'update')
+        opt = {}
+        refresh_values('update').each do |k, v|
+          @record.send("#{k}=", v['value']) if v.key?('value')
+          (opt[:search] ||= {})[k.to_s] = v['search'] if v.key?('search')
+          (opt[:offset] ||= {})[k.to_s] = v['offset'] if v.key?('offset')
+        end
+        components = get_form_components(@record, 'update', opt)
         @status = I18n.t('scaffold.status.editting', label: "#{@model.model_name.human.downcase} '#{@record.to_label}'")
         @json['_panel_'] = { id: @record.id, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human})", components: components, groups: @config['update']['groups'] }
         @json['_panel_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
@@ -497,9 +506,12 @@ module VueScaffold
           { label: I18n.t('scaffold.buttons.update'), method: 'PUT', url: @model.vs_member_path(id: 0), primary: true },
           { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
         ]
-        @batch_values = refresh_values('batch').to_h { |k, v| [ k, v['value'] ] }
+        refreshed = refresh_values('batch')
+        @batch_values = refreshed.to_h { |k, v| [ k, v['value'] ] }
+        batch_search = refreshed.select { |_, v| v.key?('search') }.to_h { |k, v| [ k.to_s, v['search'] ] }
+        batch_offset = refreshed.select { |_, v| v.key?('offset') }.to_h { |k, v| [ k.to_s, v['offset'] ] }
         @status = "#{I18n.t('scaffold.batch.label')}: #{I18n.t('scaffold.status.editting', label: @model.model_name.human.downcase)}"
-        @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true), groups: @config['update']['groups'], batch: true }
+        @json['_panel_'] = { id: nil, model: @model.name, path: @path, refresh_params: form_refresh_params, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@model.model_name.human}) - #{I18n.t('scaffold.batch.label')}", components: get_form_components(nil, 'update', batch: true, search: batch_search, offset: batch_offset), groups: @config['update']['groups'], batch: true }
       end
       respond(@json, :ok)
     end
@@ -797,11 +809,23 @@ module VueScaffold
       components
     end
 
+    # The columns a create or update form shows, and its save takes: the
+    # model's vs_form_columns(action, columns, record:, nesting:) when it has
+    # one (e.g. another name of a record, made or edited in its parent's
+    # nested list: its name alone), else its config's
+    def action_columns(action, record)
+      columns = @config.dig(action, 'columns') || []
+      return columns unless %w[create update].include?(action.to_s) && @model.respond_to?(:vs_form_columns)
+      Array(@model.vs_form_columns(action.to_s, columns.map(&:to_s), record: record, nesting: @nesting)).map(&:to_s)
+    end
+
     def get_form_components(record, action, opt = {})
       components = []
-      columns = @config[action]['columns'] rescue []
+      columns = action_columns(action, record)
       columns = (@config['batch']['columns'] rescue []) if opt[:batch]
+      only = form_only
       columns.each do |col|
+        next if only && !only.include?(col) # (a refresh of some fields: those alone)
         next if @model.respond_to?(:authorized_column_for?) && (@model.columns_hash.key?(col) || VueScaffold::Model.column_aliases(@model, col).size > 1) &&
                 VueScaffold::Model.column_aliases(@model, col).any? { |name| !@model.authorized_column_for?(@user, action, name) || (record && !record.authorized_column_for?(@user, action, name)) } # (an association: its foreign key's rule too)
         ui = @config['columns'][col]['form_ui']
@@ -838,37 +862,35 @@ module VueScaffold
             end
             poly_column = @model.reflections[col].foreign_type
             poly_type = record ? record[poly_column] : @batch_values&.dig(poly_column)
+            # offered: the scaffolded models (an app's internal ones, with no
+            # screen of their own, never), and the type a saved record has
+            # whatever it is (kept, not emptied; never one a form sends)
+            saved_type = record&.persisted? ? record.attribute_in_database(poly_column) : nil
+            offered = assoc_names.select { |name| name.safe_constantize.respond_to?(:vs_config) || name == saved_type }
             poly_options = {
               required: options['required'] || !@model.columns_hash[poly_column].null,
               error: nil,
               input: false,
               column: poly_column,
               dependencies: [ col ] + Array(options['dependencies']).map(&:to_s), # (what follows the record follows its type too)
-              select: assoc_names.sort.map { |m| [m, m] }
+              select: offered.sort.map { |m| [m, m] }
             }
             # only a type the form offers; its records only where the user
             # may list them (admins: all; others, visitors included: by the
             # model's rules, none for a model with no rules)
-            select_model = poly_type.safe_constantize if poly_type && assoc_names.include?(poly_type)
+            select_model = poly_type.safe_constantize if poly_type && offered.include?(poly_type)
             if select_model && !VueScaffold.admin_user?(@user)
               select_model = nil if VueScaffold.unruled_model?(select_model) || !select_model.respond_to?(:authorized_query)
             end
             components << { 'batched' => opt[:batch] ? '' : nil, 'column' => poly_column, 'label' => @model.human_attribute_name(poly_column) || poly_column.humanize, 'value' => poly_type, 'ui' => 'select', 'options' => poly_options, 'validated' => true }
             if select_model
               if select_model.respond_to?(:to_label)
-                options['select'] = select_model.to_label(@user)
-                options['sorted'] = true
+                value = record ? record[options['column']] : @batch_values&.dig(options['column'])
+                options.merge!(select_labelled(select_model, value: value, search: select_search(opt, options['column']), offset: select_offset(opt, options['column'])))
               else
                 select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
-                # includes all non-polymorphic belongs_to associations for eager laoding
-                select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
-                if select_model.columns_hash.key?('updated_at')
-                  select_query = select_query.reorder(:updated_at, :created_at, :id)
-                elsif select_model.columns_hash.key?('created_at')
-                  select_query = select_query.reorder(:created_at, :id)
-                end
-                options['select'] = select_query.map { |r| [ r.id, r.to_label ] }.sort_by { |_, label| label.to_s.downcase } # (by what's shown: found by eye in a long list)
-                options['sorted'] = true
+                value = record ? record[options['column']] : @batch_values&.dig(options['column'])
+                options.merge!(select_records(select_model, select_query.unscope(:order), value: value, search: select_search(opt, options['column']), offset: select_offset(opt, options['column'])))
               end
             else
               options['select'] = []
@@ -882,14 +904,8 @@ module VueScaffold
             if select_model
               select_query = select_model.respond_to?(:authorized_query) ? select_model.authorized_query(@user) : select_model.unscoped
               select_query = select_model.vs_select_scope(select_query) if select_model.respond_to?(:vs_select_scope) # (records the model never offers)
-              # includes all non-polymorphic belongs_to associations for eager laoding
-              select_query = select_query.includes(select_model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.name.to_s if !assoc.options.key?(:polymorphic) }.compact)
-              # without an order of its own (vs_select_scope, a default scope): by
-              # what's shown, a to z (found by eye in a long list)
-              own_order = select_query.order_values.any?
-              options['select'] = select_query.map { |r| [ r[(assoc.options[:primary_key] || :id).to_s], r.to_label ] }
-              options['select'] = options['select'].sort_by { |_, label| label.to_s.downcase } unless own_order
-              options['sorted'] = true
+              value = record ? (record[options['column']] rescue nil) : @batch_values&.dig(options['column'])
+              options.merge!(select_records(select_model, select_query, value: value, search: select_search(opt, options['column']), offset: select_offset(opt, options['column']), key: (assoc.options[:primary_key] || select_model.primary_key).to_s))
             else
               options['select'] = {}
             end
@@ -1175,7 +1191,7 @@ module VueScaffold
       permission = action == 'create' ? 'create' : 'update'
       collections = @model.reflect_on_all_associations.reject { |a| a.macro == :belongs_to }.flat_map { |a| [ a.name.to_s, "#{a.name.to_s.singularize}_ids" ] }
       maintained = [ @model.primary_key, 'created_at', 'updated_at', 'lock_version', VueScaffold::Auditable::COLUMN ]
-      fields = (@config.dig(action, 'columns') || []).flat_map do |col|
+      fields = action_columns(action, action == 'update' ? @record : nil).flat_map do |col|
         assoc = @model.reflections[col.to_s]
         next [] if assoc && assoc.macro != :belongs_to
         assoc ? [ assoc.foreign_key.to_s, (assoc.foreign_type.to_s if assoc.foreign_type) ].compact : [ col.to_s ]
@@ -1189,6 +1205,164 @@ module VueScaffold
 
     # A form refresh's values (`_refresh_`: field => { value: }), only for
     # the form's own fields; files never (a refresh does not carry them).
+    # A form's select of records (an association's, a polymorphic one's):
+    # { 'select' => [[id, label], ...], 'sorted' => true }, all of them by
+    # label, a to z (found by eye), or by the order of the query's own
+    # (vs_select_scope). More than config.select_limit: a page of that many,
+    # those matching its search box's text (`search`: the model's
+    # vs_select_search; none, all, by vs_select_order) from `offset` (its
+    # Show more), the current one (`value`) always on the first, with
+    # 'remote' (the server searches and pages), 'more' (how many more
+    # match), 'next_offset' (where the next page starts) and 'page_size'.
+    # Never their files (nor any binary column): a label needs none; the
+    # records they link to preloaded.
+    def select_records(model, query, value:, search:, offset: 0, key: model.primary_key)
+      limit = VueScaffold.config.select_limit.to_i
+      own_order = query.order_values.any?
+      total = limit.positive? ? query.unscope(:order, :select, :includes, :preload, :eager_load).count : 0
+      remote = limit.positive? && (total > limit || search.present? || offset.positive?)
+      unless remote
+        rows = select_labels(model, query, key)
+        return { 'select' => own_order ? rows : rows.sort_by { |_, label| label.to_s.downcase }, 'sorted' => true }
+      end
+      found = search.present? ? (model.respond_to?(:vs_select_search) ? model.vs_select_search(query, search) : VueScaffold::Model.select_search(model, query, search)) : query
+      found = found.reorder(model.respond_to?(:vs_select_order) ? model.vs_select_order : VueScaffold::Model.select_order(model), model.arel_table[model.primary_key].asc) unless own_order
+      rows = select_labels(model, found.offset(offset).limit(limit), key) # (in the page's order: a page goes after the last)
+      matched = search.present? ? found.unscope(:order, :select, :includes, :preload, :eager_load).count : total
+      next_offset = offset + rows.size
+      if offset.zero? && value.present? && rows.none? { |id, _| id.to_s == value.to_s }
+        rows = select_labels(model, query.unscope(:order).where(key => value).limit(1), key) + rows # (the current one, wherever it is: first)
+      end
+      { 'select' => rows, 'sorted' => true, 'remote' => true, 'more' => [ matched - next_offset, 0 ].max, 'next_offset' => next_offset, 'page_size' => limit }
+    end
+
+    # A polymorphic select's records from a model that labels its own (its
+    # class method to_label(user, filter, offset, count): [[id, label], ...],
+    # in its order): as select_records, but how many more unknown ('more':
+    # true, there are), the model never asked to count them
+    def select_labelled(model, value:, search:, offset: 0)
+      limit = VueScaffold.config.select_limit.to_i
+      return { 'select' => model.to_label(@user), 'sorted' => true } unless limit.positive?
+      rows = model.to_label(@user, search, offset.positive? ? offset : nil, limit + 1).to_a
+      return { 'select' => rows, 'sorted' => true } if rows.size <= limit && search.nil? && offset.zero?
+      more = rows.size > limit
+      rows = rows.first(limit)
+      next_offset = offset + rows.size
+      if offset.zero? && value.present? && rows.none? { |id, _| id.to_s == value.to_s }
+        current = (model.respond_to?(:authorized_query) ? model.authorized_query(@user) : model.unscoped).find_by(model.primary_key => value) # (the current one, wherever it is: first)
+        rows = [ [ current.id, current.to_label ] ] + rows if current
+      end
+      { 'select' => rows, 'sorted' => true, 'remote' => true, 'more' => more, 'next_offset' => next_offset, 'page_size' => limit }
+    end
+
+    # [[key, label], ...]: their columns but files and binary ones; the
+    # records they link to (belongs_to, two levels: a forward's alias's
+    # domain) preloaded, those too without them (one query a link, not one a
+    # record); a label that needs what was left out (or a link to a model
+    # gone): all of it, as it is
+    def select_labels(model, query, key)
+      lean = query.select_values.empty? ? query.select(select_columns(model, keep: key).map { |column| model.arel_table[column] }) : query
+      records = lean.to_a
+      select_preload(records, model, 2)
+      records.map { |record| [ record[key], record.to_label ] }
+    rescue ActiveModel::MissingAttributeError, NameError => e
+      raise if e.is_a?(NoMethodError) && !e.is_a?(ActiveModel::MissingAttributeError)
+      query.includes(model.reflect_on_all_associations(:belongs_to).reject(&:polymorphic?).map(&:name)).map { |record| [ record[key], record.to_label ] }
+    end
+
+    # a model's columns a label may use: all but its files and binary ones
+    def select_columns(model, keep: nil)
+      skipped = VueScaffold::Attachments.columns(model).keys + model.columns.select { |column| column.type == :binary }.map(&:name)
+      model.column_names - (skipped - [ keep.to_s ])
+    end
+
+    # the records `records` link to, `depth` levels (a polymorphic link: its
+    # own level alone, its records of several kinds)
+    def select_preload(records, model, depth)
+      return if records.empty? || depth <= 0
+      model.reflect_on_all_associations(:belongs_to).each do |link|
+        if link.polymorphic?
+          ActiveRecord::Associations::Preloader.new(records: records, associations: link.name).call
+          next
+        end
+        parent = link.klass
+        keys = [ parent.primary_key, link.options[:primary_key] ].compact.map(&:to_s)
+        columns = (select_columns(parent) | keys).map { |column| parent.arel_table[column] }
+        ActiveRecord::Associations::Preloader.new(records: records, associations: link.name, scope: parent.unscope(:order).select(columns)).call
+        select_preload(records.filter_map { |record| record.association(link.name).target }.uniq, parent, depth - 1)
+      end
+    end
+
+    # the text a select's search box sent (a refresh with search: its column's)
+    def select_search(opt, column)
+      search = opt[:search]
+      search.is_a?(Hash) ? search[column.to_s].to_s.strip.presence : nil
+    end
+
+    # A list's count ("1-25 of N"), [count, estimated]: exact while there
+    # are no more than config.list_count_limit rows from the page asked for
+    # on (counting stops there: a table of millions counted on every page,
+    # sort or search otherwise); more, at least that many (estimated). The
+    # last page asked for (page < 1), or a page past the end: counted exactly.
+    def list_count(query, page, size)
+      cap = VueScaffold.config.list_count_limit.to_i
+      return [ query.distinct.count, false ] if cap <= 0 || page < 1
+      model = query.model
+      key = "#{model.quoted_table_name}.#{model.connection.quote_column_name(model.primary_key)}"
+      start = (page - 1) * size
+      rows = query.unscope(:select, :order, :includes, :preload, :eager_load, :limit, :offset).select(Arel.sql(key)).distinct.offset(start).limit(cap + 1)
+      found = model.connection.select_value("SELECT count(*) FROM (#{rows.to_sql}) vs_counted").to_i
+      return [ query.distinct.count, false ] if found.zero? && start.positive? # (past the end: where it ends)
+      found > cap ? [ start + cap, true ] : [ start + found, false ]
+    end
+
+    # the count as the status line says it (estimated: "10,025+")
+    def count_text = @count_estimated ? "#{@count}+" : @count
+
+    # a list's page size: the one asked for (1 to 100), else the user's
+    # preference, the session's, 25
+    def list_page_size(asked)
+      size = asked.to_s.to_i
+      return size if size.positive? && size <= 100
+      (@user.try(:data).try(:[], 'preferences').try(:[], 'page_size') || session['page_size'] || 25).to_i
+    end
+
+    # A list page's linked records (its belongs_to columns), for their cells:
+    # polymorphic ones and the model's own (never eager-loaded with the
+    # query), and the records their labels name in turn (a group's tenant):
+    # one query a link, not one a row. A link to a model gone: left to load
+    # as it is.
+    def list_preload(records)
+      return if records.empty?
+      columns = @list_config.dig('list', 'columns') || []
+      links = columns.filter_map { |col| (link = @model.reflect_on_association(col.to_s)) && link.macro == :belongs_to ? link : nil }
+      links.each do |link|
+        ActiveRecord::Associations::Preloader.new(records: records, associations: link.name).call
+        records.filter_map { |record| record.association(link.name).target }.uniq.group_by(&:class).each do |klass, linked|
+          names = klass.reflect_on_all_associations(:belongs_to).map(&:name)
+          ActiveRecord::Associations::Preloader.new(records: linked, associations: names).call if names.any?
+        end
+      rescue NameError, ActiveRecord::ActiveRecordError => e
+        raise if e.is_a?(NoMethodError)
+        VueScaffold.debug "list preload of #{link.name}: #{e.class}"
+      end
+    end
+
+    # where a select's next page starts (its Show more: the offset it sent)
+    def select_offset(opt, column)
+      offset = opt[:offset]
+      offset.is_a?(Hash) ? [ offset[column.to_s].to_i, 0 ].max : 0
+    end
+
+    # A refresh of some of a form's fields (a select searched, a field
+    # following another): their columns (_only_), nil for all
+    def form_only
+      return @form_only if defined?(@form_only)
+      only = params['_only_']
+      only = (JSON.parse(only) rescue nil) if only.is_a?(String)
+      @form_only = only.is_a?(Array) ? only.map(&:to_s) : nil
+    end
+
     def refresh_values(action)
       return {} unless params['_refresh_']
       hash = params['_refresh_'].is_a?(String) ? (JSON.parse(params['_refresh_']) rescue {}) : params['_refresh_'].to_unsafe_h rescue {}

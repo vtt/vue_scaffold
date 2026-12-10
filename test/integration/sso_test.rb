@@ -257,6 +257,19 @@ class SsoTest < ScaffoldTestCase
     FileUtils.rm_rf(dir) if dir
   end
 
+  test "a provider's keep_claims kept on the account it signs in with (an app finds the account by them), refreshed each time" do
+    VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret', keep_claims: %w[oid])
+    @claims = { oid: 'directory-id-1', tid: 'not-kept' }
+    start
+    assert_equal 'ok', callback
+    assert_equal({ 'oid' => 'directory-id-1' }, VueScaffold::Identity.find_by!(subject: 'subject-1').data['claims'])
+    reset!
+    @claims = { oid: 'directory-id-2' }
+    start
+    assert_equal 'ok', callback
+    assert_equal 'directory-id-2', VueScaffold::Identity.find_by!(subject: 'subject-1').data.dig('claims', 'oid')
+  end
+
   test 'without config.sso there is no single sign-on' do
     VueScaffold.config.sso = nil
     get '/en/projects'

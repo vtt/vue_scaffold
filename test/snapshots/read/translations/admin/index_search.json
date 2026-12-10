@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-25 of 681",
+  "status_text": "Displaying translations 1-25 of 691",
   "body": {
     "_scaffold_": {
       "config": {
@@ -200,6 +200,7 @@
             "type": "member",
             "batch": true,
             "download": true,
+            "background": true,
             "icon": "fa-file-export",
             "icon_batch": "fa-file-export",
             "label": "Export",
@@ -211,6 +212,7 @@
           "serialize_all": {
             "type": "collection",
             "download": true,
+            "background": true,
             "icon": "fa-file-export",
             "label": "Export all",
             "order": 900,
@@ -1546,7 +1548,7 @@
       "pagination": {
         "page": 1,
         "size": 25,
-        "total": 681,
+        "total": 691,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

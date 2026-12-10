@@ -402,7 +402,13 @@ vis:                                         # the provider's key
   icon: /images/sso/vis.png
   link_email: email                          # and signup, accept_unverified_email,
                                              # email_claim: this server's defaults
+  keep_claims: [oid]                         # claims kept on the connected account
 ```
+
+`keep_claims` keeps the named claims on the account a person signs in or
+connects with (its `data["claims"]`, refreshed at each sign-in), for the
+app to find the account by them: Entra ID's `oid` is the person's id in
+its directory (Microsoft Graph's user id).
 
 The settings are `OpenIDConnect.new`'s. A key it doesn't know stops the
 app with the list of known ones, so a typo is caught rather than ignored.

@@ -312,8 +312,17 @@ module VueScaffold::Models::Permission
   # The parent group's name when this enabled grant reaches further than the
   # parent's permissions do (a site admin's grant; group managers' are
   # refused), else nil
-  def exceeding_parent
+  # (page: what a list's page has looked up for all its rows already, a
+  # Hash: :parents, group id => [parent id, parent name]; :sources, [parent
+  # id, name] => the parent's enabled permissions of that name)
+  def exceeding_parent(page = nil)
     return nil unless enabled
+    if page
+      parent_id, parent_name = page[:parents][group_id]
+      return nil if parent_id.nil?
+      source = page[:sources][[ parent_id, name ]]
+      return VueScaffold::Delegation.covered?(self, parent_id, source: source) ? nil : parent_name
+    end
     parent_id = VueScaffold::Group.unscoped.where(id: group_id).pick(:parent_id)
     return nil if parent_id.nil? || VueScaffold::Delegation.covered?(self, parent_id)
     VueScaffold::Group.unscoped.where(id: parent_id).pick(:name)
@@ -369,7 +378,17 @@ module VueScaffold::Models::Permission
     # List: a grant beyond what the parent group holds (a site admin's)
     # stands out, saying so when pointed at
     def permission_name_column(record, config)
-      group = record.exceeding_parent
+      # the page's groups' parents, in one query; each parent's grants of a
+      # name once (record.exceeding_parent asked row by row: a query or two each)
+      @permission_page ||= begin
+        rows = @records || [ record ]
+        parent_ids = VueScaffold::Group.unscoped.where(id: rows.map(&:group_id).uniq).where.not(parent_id: nil).pluck(:id, :parent_id).to_h
+        names = VueScaffold::Group.unscoped.where(id: parent_ids.values.uniq).pluck(:id, :name).to_h
+        sources = VueScaffold::Permission.unscoped.where(enabled: true, group_id: parent_ids.values.uniq, name: rows.map(&:name).uniq).group_by { |p| [ p.group_id, p.name ] }
+        sources.default_proc = ->(hash, key) { hash[key] = [] } # (a parent without grants of that name: none)
+        { parents: parent_ids.transform_values { |parent_id| [ parent_id, names[parent_id] ] }, sources: sources } # (a group without a parent: none)
+      end
+      group = record.exceeding_parent(@permission_page)
       label = VueScaffold::Models::Permission.label(record.name)
       return { style: nil, value: label, sort_value: record.name } unless group
       title = I18n.t('security.errors.exceeds_parent_group', group: group)

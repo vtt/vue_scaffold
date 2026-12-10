@@ -300,7 +300,6 @@ module VueScaffold::Models::Audit
           data: { ui: :string, css_class: 'vs-center', search_sql: "concat_ws(' ', audits.item_type, #{audit_data_label_sql})", sort_sql: audit_data_label_sql }, # (its hook shows the model's name: searched by it, or the class; sorted by it)
           operator: { search_sql: audit_operator_search_sql, sort_sql: audit_operator_search_sql } # (as shown: none, a visitor's or the system's)
         },
-        includes: [ :children ],
         search: { text: [ :operator, :event, :message, :item_type ]  },
         sorting: { created_at: :desc }
       }
@@ -361,7 +360,10 @@ module VueScaffold::Models::Audit
 
     def audit_children_column(record, config)
       output = { style: nil, value: '' }
-      if record.children.any?
+      # any below it: the page's count (one query for all its rows; a cascade's
+      # thousands never loaded to say so), else asked
+      counted = @count_maps.is_a?(Hash) && @count_maps['children'].is_a?(Hash) ? @count_maps['children'][record.id].to_i.positive? : record.children.exists?
+      if counted
         output[:link] = "#{I18n.t('audit.messages.more')} &#8628;"
       elsif record.message
         output[:html] = %(<span class="vs-tooltip-target" title="#{record.message.humanize(capitalize: false)}">#{VueScaffold::Audit.message_text(record)}</span>)

@@ -35,16 +35,18 @@ class VueScaffold::ScaffoldChannel < ActionCable::Channel::Base
     # the user's imports (connected again, another browser): running ones,
     # and results not seen yet
     VueScaffold::Serialization::Pending.statuses(import_owner).each do |status|
-      transmit(status.except('user').merge('type' => 'import'))
+      transmit(status.except('user', 'kind').merge('type' => status['kind'] == 'export' ? 'export' : 'import')) # (and exports: VueScaffold::ExportJob)
     end
   end
 
   # An import's result seen in one of the user's browsers: gone, and the
   # others drop it too.
+  # (an export's too: downloaded in one browser, the others drop it)
   def import_seen(data)
     owner = import_owner
-    return unless VueScaffold::Serialization::Pending.seen!(data['id'].to_s, owner)
-    message = { type: 'import', id: data['id'].to_s, state: 'seen' }
+    status = VueScaffold::Serialization::Pending.seen!(data['id'].to_s, owner)
+    return unless status
+    message = { type: status['kind'] == 'export' ? 'export' : 'import', id: data['id'].to_s, state: 'seen' }
     owner.is_a?(String) ? ActionCable.server.broadcast(VueScaffold::Live.visitor_stream(owner), message) : VueScaffold::ScaffoldChannel.broadcast_to(owner, message)
   end
 

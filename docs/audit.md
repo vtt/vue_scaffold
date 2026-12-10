@@ -595,6 +595,23 @@ restart stops it, and the whole import rolls back). An app with its own job
 workers sets `nil` to use its adapter (Solid Queue, Sidekiq, ...); its
 workers must then reach the gem's file cache directory, where uploads wait.
 
+**Exports from a screen run in the background too.** Export (a row, the
+marked rows, or the whole list) asks with `_background_`: the request
+queues the export (`VueScaffold::ExportJob`) and answers at once with its
+id; the page shows its progress at the bottom, and when the file is ready
+the browser that asked downloads it (`serialize_download`, its id; for that
+person or visitor session only, within an hour). The person's other
+browsers (or this one, reloaded) offer its link instead, until it's
+downloaded or the notice is closed. The job checks the export again when it
+runs (the person still enabled, still holding `serialize`, the parent row of
+a nested export still readable); each record, as any export, by its own
+`serialize`. Nothing holds a web request meanwhile, and no proxy can cut a
+long one off halfway. It runs on `config.export_queue_adapter` (as imports:
+`:async` by default; `nil`, the app's job workers, which must reach the
+gem's file cache directory, where the file is written). Without
+`_background_` (a script, a link opened directly) the export streams as it
+is written, as before.
+
 **The format** (version 1, `.vsdump`) is lines: a readable header, then
 chunks, each deflated, encrypted and signed with the file's id and its
 number. The header names the screen it came from (`model`), a random id

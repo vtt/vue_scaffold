@@ -14,13 +14,18 @@
     <vs-help v-if="$i18n.locale && help.opened" @close="help.visible=false" :visible="help.visible"></vs-help>
     <vs-dialog v-if="dialog.visible" :data="dialog" @close="dialog.visible = false"></vs-dialog>
     <div class="vs-statusbar">
-      <!-- imports running in the background (their progress comes over the socket) -->
-      <div v-for="(job, id) in imports" :key="'import_' + id" class="vs-import notification is-info is-light" role="status">
-        <span>{{ $i18n.translate('scaffold', 'texts.importing', 'Importing') }}: {{ job.percent }}%<template v-if="job.records"> ({{ job.records }})</template></span>
-        <progress class="progress is-small is-info" :value="job.percent" max="100">{{ job.percent }}%</progress>
-      </div>
       <div id="vs-taskbar" class="vs-taskbar"></div>
-      <vs-status v-if="status.timestamp" :status="status"></vs-status>
+      <vs-status v-if="status.timestamp || Object.keys(imports).length || Object.keys(exports).length" :status="status">
+        <!-- imports and exports running in the background (their progress comes over the socket): at the status line's right end -->
+        <span v-for="(job, id) in imports" :key="'import_' + id" class="vs-import vs-status-job" role="status">
+          <i class="fas fa-file-import" aria-hidden="true"></i> {{ job_text('importing', 'Importing', job) + ' ' + job.percent + '%' + (job.records ? ' (' + job.records.toLocaleString() + ')' : '') }}
+          <progress class="progress is-small is-info" :value="job.percent" max="100">{{ job.percent }}%</progress>
+        </span>
+        <span v-for="(job, id) in exports" :key="'export_' + id" class="vs-export vs-status-job" role="status">
+          <i class="fas fa-file-export" aria-hidden="true"></i> {{ job_text('exporting', 'Exporting', job) + (job.records ? ': ' + job.records.toLocaleString() : '') }}
+          <progress class="progress is-small is-info" max="100"></progress>
+        </span>
+      </vs-status>
     </div>
     <div class="vs-background"></div>
   </div>
@@ -54,6 +59,7 @@
         // a client setting changed (Configurations): applies at once
         if (e.detail.type === 'settings') Object.assign(this.$util.shared.settings, e.detail.settings);
         if (e.detail.type === 'import') this.import_signal(e.detail);
+        if (e.detail.type === 'export') this.export_signal(e.detail);
         // a message for this user (an export cut short: why)
         if (e.detail.type === 'notice' && e.detail.message) this.$dialog.alert(e.detail.message.label, e.detail.message.text, e.detail.message.css_class);
       });
@@ -119,6 +125,14 @@
         if (typeof response.data['_open_'] === 'string') this.navigate({ url: response.data['_open_'], display: 0, nohistory: true });
         // an import queued: its progress shows until its result comes (import_signal)
         if (response.data['_import_']) this.imports[response.data['_import_'].id] = { percent: 0, records: 0 };
+        // an export queued here: its file downloads here when it's ready (export_signal)
+        if (response.data['_export_']) {
+          const id = response.data['_export_'].id;
+          this.asked_exports[id] = true;
+          this.keep_asked_exports();
+          const early = this.early_exports[id]; // (done before this answer came: a small export)
+          if (early) { delete this.early_exports[id]; this.export_signal(early); } else this.exports[id] = { records: 0 };
+        }
         return response;
       }, (error) => {
         if (!error.response) return Promise.reject(error); // no answer (connection, or a client error): pass it on as it is
@@ -139,6 +153,9 @@
         },
         scaffold: {},
         imports: {}, // id => { percent, records }: imports running in the background
+        exports: {}, // id => { records }: exports being made in the background
+        asked_exports: (() => { try { return Object.fromEntries(JSON.parse(sessionStorage.getItem('vs-asked-exports') || '[]').map((id) => [ id, true ])); } catch (e) { return {}; } })(), // ids of the exports this tab asked for (downloaded here when ready; kept over a reload)
+        early_exports: {}, // id => its result, come before the answer to the request that asked for it
         screen: {
           width: 0,
           height: 0
@@ -173,9 +190,61 @@
     methods: {
       // An import's progress and result, sent to this user's socket by the
       // background job (VueScaffold::ImportJob)
+      // An export's progress and result (VueScaffold::ExportJob): ready, the
+      // browser that asked downloads it at once (and the others drop it: seen);
+      // another of the person's browsers (or this one reloaded) offers its link
+      // "Exporting Email domains: 232,000": what runs, and on what
+      job_text: function(key, fallback, job) {
+        const text = this.$i18n.translate('scaffold', 'texts.' + key, fallback);
+        return job.label ? text + ' ' + job.label : text;
+      },
+      // the exports this tab asked for, kept for the tab (reloaded while one
+      // runs: still downloaded here when it's ready)
+      keep_asked_exports: function() {
+        try { sessionStorage.setItem('vs-asked-exports', JSON.stringify(Object.keys(this.asked_exports))); } catch (e) {}
+      },
+      export_signal: function(signal) {
+        const dialog = this.dialog;
+        if (signal.state === 'queued' || signal.state === 'running') {
+          this.exports[signal.id] = { records: signal.records || 0, label: signal.label };
+          return;
+        }
+        delete this.exports[signal.id];
+        if (signal.state === 'seen') { // (downloaded, or its notice closed, in another browser: dropped here too)
+          delete this.early_exports[signal.id];
+          if (dialog.visible && dialog.import_id === signal.id) { dialog.import_id = null; dialog.visible = false; }
+          return;
+        }
+        if (dialog.visible && dialog.import_id === signal.id) return; // (shown already: sent again on a reconnect)
+        const asked = this.asked_exports[signal.id];
+        if (!asked && !signal.replayed) {
+          // perhaps this browser's, its request's answer still on the way: a
+          // moment's wait for it (claimed then: downloaded), else its link
+          if (this.early_exports[signal.id]) return;
+          this.early_exports[signal.id] = signal;
+          setTimeout(() => {
+            const waiting = this.early_exports[signal.id];
+            if (!waiting) return;
+            delete this.early_exports[signal.id];
+            this.export_signal(Object.assign({}, waiting, { replayed: true }));
+          }, 2000);
+          return;
+        }
+        delete this.asked_exports[signal.id];
+        this.keep_asked_exports();
+        if (signal.ok && signal.url && asked) {
+          window.location.assign(signal.url);
+          if (this.$transport && this.$transport.signal) this.$transport.signal('import_seen', { id: signal.id });
+          return;
+        }
+        if (signal.message) {
+          this.$dialog.alert(signal.message.label, signal.message.text, signal.message.css_class);
+          dialog.import_id = signal.id; // closing it: seen, in every browser of the person
+        }
+      },
       import_signal: function(signal) {
         if (signal.state === 'queued' || signal.state === 'running') {
-          this.imports[signal.id] = { percent: signal.percent || 0, records: signal.records || 0 };
+          this.imports[signal.id] = { percent: signal.percent || 0, records: signal.records || 0, label: signal.label };
           return;
         }
         delete this.imports[signal.id];
@@ -251,15 +320,6 @@
   .vs-statusbar {
     display: flex;
     flex-direction: column; /* minimized windows: a line above the status */
-  }
-  .vs-import {
-    margin: 0 0.5rem 0.25rem auto !important;
-    padding: 0.4rem 0.75rem;
-    min-width: 16rem;
-    font-size: 0.85rem;
-  }
-  .vs-import .progress {
-    margin-top: 0.25rem;
   }
   .vs-background {
     background-image: var(--vs-background-image, none);

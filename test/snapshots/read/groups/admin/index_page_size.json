@@ -76,6 +76,7 @@
             "type": "member",
             "batch": true,
             "download": true,
+            "background": true,
             "icon": "fa-file-export",
             "icon_batch": "fa-file-export",
             "label": "Export",
@@ -87,6 +88,7 @@
           "serialize_all": {
             "type": "collection",
             "download": true,
+            "background": true,
             "icon": "fa-file-export",
             "label": "Export all",
             "order": 900,

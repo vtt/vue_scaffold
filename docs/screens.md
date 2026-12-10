@@ -274,11 +274,42 @@ Two rules make everything below work:
 ### `belongs_to`: a select in forms, a link in lists
 
 **In forms**, `belongs_to :project` becomes a **select** listing the projects
-the user may read (`Project.authorized_query(user)`), oldest first, each
+the user may read (`Project.authorized_query(user)`), a to z by label, each
 labelled by `to_label`. It's required unless the association is
 `optional: true`. The value saved is the foreign key (`project_id`), so put
 the association name (`:project`), not the column (`:project_id`), in
 `create.columns`.
+
+**Many records: searched on the server.** A select sends at most
+`config.select_limit` records (default 100). With more, it sends the first
+of them (by `vs_select_order`), the current value always among them, and
+a **Show 100 more** row (how many are left) that adds the next page below;
+its search box asks the server for the records matching what's typed (Show
+more then pages through those): the form's own refresh, for that field
+alone (`_only_`, with the field's `search` and `offset`), so the same rules
+and scope apply. Fewer: all of them, filtered
+in the browser as before. Three class methods shape the search, each with a
+default:
+
+| Method | Default |
+| --- | --- |
+| `vs_select_search(query, text)` | each word of `text` in one of `vs_select_search_columns` (`ILIKE`), or the whole id |
+| `vs_select_search_columns` | the text columns, none secret (password, digest, token, secret, key, encrypted) nor a file |
+| `vs_select_order` | by `name` (or `title`, `label`, `display_name`, `login`, `email`, `mail`, `address`, `subject`), else by id |
+
+Override `vs_select_search` when the label is made of more than its own
+columns (an address, its name and its domain's):
+
+```ruby
+def self.vs_select_search(query, text)
+  query.joins(:domain).where("mailboxes.name || '@' || domains.name ILIKE ?", "%#{sanitize_sql_like(text.strip)}%")
+end
+```
+
+A select's records never load their files or any binary column (a label
+needs none: a model whose `to_label` does gets all of it), and their
+`belongs_to` links are preloaded, polymorphic ones too: one query each, not
+one a record.
 
 **In lists**, the cell shows the parent's `to_label`. It's a link when the
 user may read that parent; clicking it opens the parent's Properties without
@@ -399,7 +430,9 @@ In forms, this becomes two selects:
 - the **record** of that type, refreshed when the type changes.
 
 The record select uses the type's class method `to_label(user)` when it
-exists (return `[[id, label], ...]`), otherwise the records the user may read.
+exists (return `[[id, label], ...]`), otherwise the records the user may read,
+limited and searched as any select of records (see
+[`belongs_to`](#belongs_to-a-select-in-forms-a-link-in-lists)).
 In lists, the link opens the right model's screen. On the other side,
 `has_many :attachments, as: :record` counts and nests like any `has_many`.
 

@@ -14,13 +14,13 @@ import { createGlobals } from '../../frontend/globals'
 vi.mock('../../frontend/components/VsEditor.vue', () => ({ default: { name: 'vs-editor', render: () => null } }))
 vi.mock('../../frontend/components/inputs/VsInputOTP.vue', () => ({ default: { name: 'vs-input-otp', render: () => null } }))
 
-function setup({ answer, settingsMeta } = {}) {
+function setup({ answer, settingsMeta, slots = false } = {}) {
   document.head.innerHTML = settingsMeta ? `<meta name="vs-settings" content='${settingsMeta}'>` : ''
   const globals = createGlobals()
   const adapter = vi.fn(answer || ((config) => Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config })))
   globals.$http = axios.create({ adapter })
   globals.$transport = { signal: vi.fn() } // (messages to the channel: an import's result seen)
-  const wrapper = shallowMount(App, { global: { config: { globalProperties: globals } } })
+  const wrapper = shallowMount(App, { global: { config: { globalProperties: globals }, renderStubDefaultSlot: slots } }) // (slots: what goes in a stubbed component, the status line's jobs)
   return { wrapper, globals, adapter }
 }
 
@@ -179,13 +179,14 @@ describe('App: notices over the socket', () => {
 
 describe('App: imports in the background', () => {
   it('shows an import from its queuing to its result, sent over the socket', async () => {
-    const { wrapper, globals } = setup({ answer: ok({ _import_: { id: 'job1' } }) })
+    const { wrapper, globals } = setup({ answer: ok({ _import_: { id: 'job1' } }), slots: true })
     await globals.$http({ url: '/en/projects/deserialize', method: 'POST' })
     await nextTick()
     expect(wrapper.find('.vs-import').text()).toContain('0%')                                   // queued
+    expect(wrapper.find('vs-status-stub .vs-import').exists()).toBe(true)                       // (in the status line, at its end)
     window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id: 'job1', state: 'running', percent: 42, records: 4200 } }))
     await nextTick()
-    expect(wrapper.find('.vs-import').text()).toContain('42% (4200)')
+    expect(wrapper.find('.vs-import').text()).toContain('42% (4,200)')
     expect(wrapper.find('.vs-import progress').attributes('value')).toBe('42')
     window.dispatchEvent(new CustomEvent('vs:signal', { detail: { type: 'import', id: 'job1', state: 'done', ok: true, message: { label: 'Import finished', text: '<ul><li>Tasks</li></ul>', css_class: 'is-success' } } }))
     await nextTick()

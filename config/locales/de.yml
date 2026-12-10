@@ -344,6 +344,9 @@ de:
         uuid: Keine UUID (z. B. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: Die hochgeladene Datei ist keine gültige Textdatei
       file_upload_not_utf8: Die hochgeladene Datei muss UTF-8-kompatibel kodiert sein
+      upload: "Hochladen fehlgeschlagen"
+      upload_too_large: "Die Datei ist größer, als der Server annimmt (sein Upload-Limit)."
+      upload_failed: "Der Server hat die Datei abgelehnt"
       not_found: NICHT GEFUNDEN
       json: Kein gültiges JSON
       not_saved: Nicht gespeichert
@@ -352,6 +355,8 @@ de:
       update: AKTUALISIERUNGSFEHLER
     select:
       empty: Keine Einträge gefunden
+      more: "%{count} weitere anzeigen (noch %{left})"
+      more_unknown: "%{count} weitere anzeigen"
       placeholder: "- auswählen -"
       search: Suchen
     search:
@@ -468,6 +473,7 @@ de:
       record_deleted: "„%{label}“ wurde gelöscht: Was für diesen Datensatz geöffnet war, wurde geschlossen."
       record_deleted_title: Datensatz gelöscht
       importing: "Import läuft"
+      exporting: "Exportieren"
     view:
       pagination: Seite %{page} (%{start}-%{stop}/%{total})
   security:
@@ -636,6 +642,10 @@ de:
     model_mismatch: Diese Datei enthält Datensätze einer anderen Art als %{model}
     nothing_changed: Der Import wurde bei diesem Problem abgebrochen; es wurde nichts importiert, die Datenbank ist unverändert.
     import_started: "Import gestartet: der Fortschritt erscheint unten auf der Seite"
+    export_started: "Export gestartet: der Fortschritt erscheint unten auf der Seite; die Datei wird geladen, sobald sie fertig ist"
+    export_refused: "Sie dürfen diese Datensätze nicht mehr exportieren"
+    export_ready: "Export fertig"
+    export_ready_text: "%{records} Datensätze exportiert."
     truncated: "Die Datei ist unvollständig: Sie endet vor ihrem letzten Teil (beim Kopieren oder Herunterladen abgeschnitten), daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine vollständige Kopie"
     tampered: "Diese Datei wurde seit dem Export verändert oder beschädigt (Teil %{part} passt nicht): Sie ist nicht mehr der ursprüngliche Export, daher wurde nichts importiert. Exportieren Sie sie erneut aus der Quelle oder verwenden Sie eine unveränderte Kopie"
     too_large: "%{record} ist zu groß für den Export (%{size} MB; die Grenze ist %{limit} MB, die Einstellung serialization_chunk_limit), daher wurde der Export abgebrochen"

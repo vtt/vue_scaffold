@@ -7,6 +7,9 @@ Configuration, platform models, rake tasks, testing your app and troubleshooting
 ```ruby
 VueScaffold.configure do |config|
   config.layout = 'scaffold'                    # layout of the page shell (default 'application')
+  config.select_limit = 100                     # a form's select of records: at most this many sent, the rest searched on the server
+  config.list_count_limit = 10_000              # a list's "1-25 of N": counted no further than this past the page ("of 10,025+"); nil: always exactly
+  config.export_queue_adapter = :async          # where exports from a screen run (ExportJob); nil: the app's job adapter
   config.favicon = '/icon.png'                  # the site's icon (a path here or an http(s) address); the site_icon setting overrides it; nil: none
   config.logo = '/logo.svg'                     # the site's logo (sign-in screens, navbar); the site_logo setting overrides it; nil: none
   config.parent_controller = 'ApplicationController'
@@ -47,6 +50,7 @@ end
 | `vs_list_scope(nesting:, params:, user: nil)` | base query for the list, before authorization (`user:` optional: the person listing) |
 | `vs_tree_roots(nesting:, params:, user:)` | for a tree (`parent_id`), as `vs_list_scope`: top rows only (no parent, or one the person may not read), every row when searching or nested |
 | `vs_live_parents?` | `false` to stop `related` signals to parents |
+| `vs_select_search(query, text)`, `vs_select_search_columns`, `vs_select_order` | a form's select of this model's records past `config.select_limit`: what its search finds and in what order (see [`belongs_to`](screens.md#belongs_to-a-select-in-forms-a-link-in-lists)) |
 | `<action>_authorized_for?(user, record = nil, options = {})` | authorization per action |
 | `to_label(user)` | `[[id, label], ...]` for a polymorphic select of this model (see [Polymorphic associations](screens.md#polymorphic-associations)) |
 

@@ -95,8 +95,13 @@ module VueScaffold
             @query = @query.where("concat(#{search_text_sql.join(",'#{@config['search']['delimiter'] || ' '}',")}) ILIKE ?", "%#{@searching['text']}%") if search_text_sql.count > 0
           end
           # query should be constrained by search and authorization from here
-          # get count before applying sorting
-          @count = @query.distinct.count
+          # get count before applying sorting (at most config.list_count_limit
+          # past the page asked for: list_count)
+          requested = (JSON.parse(params['_pagination_']) rescue {})
+          requested = {} unless requested.is_a?(Hash)
+          size = requested['size'].to_s.to_i
+          size = ((VueScaffold.preferences_user?(@user) ? @user.data['preferences'].try(:[], 'page_size') : session['page_size']) || 25).to_i if size < 1 || size > 100
+          @count, @count_estimated = list_count(@query, requested['page'].to_s.to_i, size)
           # checking for user sort parameters
           @sorting = JSON.parse(params['_sorting_']) rescue {}
           @sorting = {} unless @sorting.is_a?(Hash)
@@ -140,9 +145,10 @@ module VueScaffold
           @pagination['page'] = pagination_page
           @pagination['size'] = pagination_size
           @pagination['total'] = @count
+          @pagination['estimated'] = true if @count_estimated # (at least that many)
           @pagination['text'] = I18n.t('scaffold.view.pagination')
           @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
-          @status = I18n.t('scaffold.status.listing', label: "#{I18n.t('scaffold.texts.recyclebin')} (#{VueScaffold.human_model_name(@model, count: @count)})".downcase, start: pagination_start, stop: pagination_stop, total: @count)
+          @status = I18n.t('scaffold.status.listing', label: "#{I18n.t('scaffold.texts.recyclebin')} (#{VueScaffold.human_model_name(@model, count: @count)})".downcase, start: pagination_start, stop: pagination_stop, total: count_text)
           items = []
           page = @query.to_a
           @count_maps = recycle_counts(@config['list']['columns'], page.map(&:id), page.map(&:item_id))
@@ -476,7 +482,7 @@ module VueScaffold
             map[col] = counts.each_with_object(Hash.new(0)) { |(through_id, n), sum| sum[through[through_id]] += n }
           else
             deleted = VueScaffold::Audit.unscoped.where(event: 'deleted', item_type: assoc.klass.name, parent_id: audit_ids)
-            (count_conditions(col) || {}).each { |column, value| deleted = deleted.where("audits.data -> 'attributes' ->> ? = ?", column.to_s, value.to_s) } # (as they were deleted)
+            (count_conditions(col) || {}).each { |column, value| deleted = value.nil? ? deleted.where("audits.data -> 'attributes' ->> ? IS NULL", column.to_s) : deleted.where("audits.data -> 'attributes' ->> ? = ?", column.to_s, value.to_s) } # (as they were deleted; nil: none)
             map[col] = deleted.group(:parent_id).count(:id)
           end
         end

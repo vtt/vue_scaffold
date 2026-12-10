@@ -344,6 +344,9 @@ fr:
         uuid: N'est pas un UUID (p. ex. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: Le fichier envoyé n'est pas un fichier texte valide
       file_upload_not_utf8: Le fichier envoyé doit être compatible avec l'encodage UTF-8
+      upload: "Échec de l'envoi"
+      upload_too_large: "Le fichier dépasse la taille acceptée par le serveur (sa limite d'envoi)."
+      upload_failed: "Le serveur a refusé le fichier"
       not_found: INTROUVABLE
       json: JSON non valide
       not_saved: Non enregistré
@@ -352,6 +355,8 @@ fr:
       update: ERREUR DE MISE À JOUR
     select:
       empty: Aucun élément trouvé
+      more: "Afficher %{count} de plus (%{left} restants)"
+      more_unknown: "Afficher %{count} de plus"
       placeholder: "- choisir -"
       search: Rechercher
     search:
@@ -468,6 +473,7 @@ fr:
       record_deleted: "« %{label} » a été supprimé : ce qui était ouvert pour cet enregistrement a été fermé."
       record_deleted_title: Enregistrement supprimé
       importing: "Import en cours"
+      exporting: "Export en cours"
     view:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
   security:
@@ -636,6 +642,10 @@ fr:
     model_mismatch: Ce fichier contient des enregistrements d'un autre type que %{model}
     nothing_changed: L'import s'est arrêté sur ce problème ; rien n'a été importé, la base de données est inchangée.
     import_started: "Import lancé : sa progression s'affiche en bas de la page"
+    export_started: "Export lancé : sa progression s'affiche en bas de la page ; le fichier se télécharge quand il est prêt"
+    export_refused: "Vous ne pouvez plus exporter ces enregistrements"
+    export_ready: "Export prêt"
+    export_ready_text: "%{records} enregistrements exportés."
     truncated: "Le fichier est incomplet : il se termine avant sa dernière partie (tronqué lors d'une copie ou d'un téléchargement), donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie complète"
     tampered: "Ce fichier a été modifié ou endommagé depuis l'export (la partie %{part} ne correspond pas) : ce n'est plus l'export d'origine, donc rien n'a été importé. Exportez-le à nouveau depuis la source ou utilisez une copie intacte"
     too_large: "%{record} est trop volumineux pour être exporté (%{size} Mo ; la limite est de %{limit} Mo, le paramètre serialization_chunk_limit), donc l'export a été arrêté"

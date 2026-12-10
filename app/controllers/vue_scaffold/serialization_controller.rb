@@ -4,6 +4,8 @@
 #
 #   GET  /projects/:id/serialize        a row (id 0 with _batch_[]: the marked rows)
 #   GET  /projects/serialize_all        the list (under _nesting_'s parent)
+#        (both with _background_: queued, VueScaffold::ExportJob; its id back)
+#   GET  /projects/serialize_download   an export made in the background (_export_: its id)
 #   POST /projects/deserialize          import, keeping existing records
 #   POST /projects/deserialize_overwrite  import, overwriting them
 #
@@ -25,8 +27,12 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
                                        verb: request.request_method, user: user, current_user: current_user)
     result = handler.prepare || handler.perform(target.action)
     download = result.json.is_a?(Hash) && result.json['_download_']
+    file = result.json.is_a?(Hash) && result.json['_file_']
     if download
       stream_download(download)
+    elsif file # (an export made in the background, ready)
+      headers['Cache-Control'] = 'no-cache, no-store'
+      send_file file['path'], filename: file['filename'], type: 'application/octet-stream', disposition: 'attachment'
     elsif result.json
       render json: result.json, status: result.status
     else

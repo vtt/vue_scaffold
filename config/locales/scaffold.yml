@@ -98,6 +98,9 @@ en:
         uuid: Not a UUID (e.g. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: Uploaded file is not a valid text file
       file_upload_not_utf8: Uploaded file must be UTF-8 encoding compatible
+      upload: "Upload failed"
+      upload_too_large: "The file is larger than the server accepts (its upload limit)."
+      upload_failed: "The server refused the file"
       not_found: NOT FOUND
       json: Not valid JSON
       not_saved: Not saved
@@ -106,6 +109,8 @@ en:
       update: UPDATE ERROR
     select:
       empty: No items found
+      more: "Show %{count} more (%{left} left)"
+      more_unknown: "Show %{count} more"
       placeholder: "- select -"
       search: Search
     search:
@@ -200,6 +205,7 @@ en:
       record_deleted: "'%{label}' was deleted: what was open for it has been closed."
       record_deleted_title: "Record deleted"
       importing: "Importing"
+      exporting: "Exporting"
       advanced_search: Advanced search
       confirmation: Confirmation
       error: Error
@@ -323,6 +329,9 @@ vi:
         uuid: Không phải UUID (ví dụ 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: Tệp tải lên không phải tệp văn bản hợp lệ
       file_upload_not_utf8: Tệp tải lên phải tương thích mã hóa UTF-8
+      upload: "Tải lên không thành công"
+      upload_too_large: "Tệp lớn hơn mức máy chủ cho phép (giới hạn tải lên)."
+      upload_failed: "Máy chủ từ chối tệp"
       not_found: KHÔNG TÌM THẤY
       json: JSON không hợp lệ
       not_saved: Chưa được lưu
@@ -331,6 +340,8 @@ vi:
       update: LỖI CẬP NHẬT
     select:
       empty: Không tìm thấy mục nào
+      more: "Xem thêm %{count} (còn %{left})"
+      more_unknown: "Xem thêm %{count}"
       placeholder: "- chọn -"
       search: Tìm kiếm
     search:
@@ -425,6 +436,7 @@ vi:
       record_deleted: "'%{label}' đã bị xóa: những gì đang mở cho bản ghi này đã được đóng lại."
       record_deleted_title: "Bản ghi đã bị xóa"
       importing: "Đang nhập"
+      exporting: "Đang xuất"
       advanced_search: Tìm kiếm nâng cao
       confirmation: Xác nhận
       error: Lỗi

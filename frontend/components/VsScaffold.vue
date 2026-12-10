@@ -47,7 +47,7 @@
               <button class="button is-small fas fa-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(scaffold.pagination.page + 1, $event)"></button>
             </div>
             <div class="control">
-              <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
+              <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.estimated || scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
             </div>
             <div v-if="$util.shared.screen.width > 550" class="control">
               <div class="select is-small">
@@ -296,7 +296,7 @@
             <button class="button is-small fas fa-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(scaffold.pagination.page + 1, $event)"></button>
           </div>
           <div class="control">
-            <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
+            <button class="button is-small fas fa-fast-forward" :disabled="scaffold.pagination.estimated || scaffold.pagination.total / scaffold.pagination.size <= scaffold.pagination.page" @click="goto(-1, $event)"></button>
           </div>
           <div class="control">
             <div class="select is-small">
@@ -646,7 +646,7 @@
           var stop = (i + 1) * this.scaffold.pagination.size;
           if (start > this.scaffold.pagination.total) start = this.scaffold.pagination.total;
           if (stop > this.scaffold.pagination.total) stop = this.scaffold.pagination.total;
-          options.push({ text: this.scaffold.pagination.text.replace('%{page}', i + 1).replace('%{start}', start).replace('%{stop}', stop).replace('%{total}', this.scaffold.pagination.total), value: i + 1 });
+          options.push({ text: this.scaffold.pagination.text.replace('%{page}', i + 1).replace('%{start}', start).replace('%{stop}', stop).replace('%{total}', this.scaffold.pagination.total + (this.scaffold.pagination.estimated ? '+' : '')), value: i + 1 }); // (estimated: at least that many)
         }
         return options;
       },
@@ -1135,6 +1135,18 @@
         const params = { '_nesting_': this.scaffold.nesting };
         if (type == 'batch') params['_batch_'] = marks;
         const url = action.url.replace(':id', (type != 'batch' && row) ? row.id : 0);
+        if (action.background) {
+          // made in the background (an export): its progress at the bottom of
+          // the page, the file downloaded when it's ready (App.vue, export_signal)
+          params['_background_'] = 1;
+          this.$http.get(url, { params: params }).then((response) => {
+            if (response.data && response.data['_message_']) this.$dialog.alert(response.data['_message_'].label, response.data['_message_'].text, response.data['_message_'].css_class);
+          }).catch((error) => {
+            const message = error && error.response && error.response.data && error.response.data['_message_'];
+            if (message) this.$dialog.alert(message.label, message.text, message.css_class);
+          });
+          return;
+        }
         const query = legacyParamsSerializer(params);
         window.location.assign(url + (query ? '?' + query : ''));
       },

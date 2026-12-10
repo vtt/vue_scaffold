@@ -642,4 +642,14 @@ class SerializationTest < ScaffoldTestCase
   ensure
     VueScaffold.define_singleton_method(:unruled_model?, original)
   end
+  test 'a round trip is exact: times to the microsecond; overwriting from an unchanged file writes nothing (no updates, no audits)' do
+    project = data[:project]
+    project.update_columns(created_at: Time.utc(2019, 9, 10, 11, 21, 29, 58_635), updated_at: Time.utc(2019, 9, 10, 11, 21, 29, 58_635))
+    file = VueScaffold::Serialization::Exporter.new(data.admin).export(Project, Project.unscoped.where(id: project.id))
+    audits = VueScaffold::Audit.unscoped.count
+    result = VueScaffold::Serialization::Importer.new(data.admin, overwrite: true).import(Project, file)
+    assert result.ok?, result.errors.inspect
+    assert_equal 58_635, project.reload.created_at.usec
+    assert_equal audits, VueScaffold::Audit.unscoped.count                      # (nothing changed: nothing written)
+  end
 end

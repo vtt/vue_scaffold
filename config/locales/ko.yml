@@ -344,6 +344,9 @@ ko:
         uuid: 'UUID가 아닙니다(예: 0195f3a2-6b1c-7d4e-8f90-123456789abc)'
       file_upload_not_plain_text: 업로드한 파일이 올바른 텍스트 파일이 아닙니다
       file_upload_not_utf8: 업로드한 파일은 UTF-8 인코딩과 호환되어야 합니다
+      upload: "업로드 실패"
+      upload_too_large: "파일이 서버가 허용하는 크기(업로드 한도)보다 큽니다."
+      upload_failed: "서버가 파일을 거부했습니다"
       not_found: 찾을 수 없음
       json: 올바른 JSON이 아닙니다
       not_saved: 저장되지 않음
@@ -352,6 +355,8 @@ ko:
       update: 업데이트 오류
     select:
       empty: 항목이 없습니다
+      more: "%{count}개 더 보기 (%{left}개 남음)"
+      more_unknown: "%{count}개 더 보기"
       placeholder: "- 선택 -"
       search: 검색
     search:
@@ -468,6 +473,7 @@ ko:
       record_deleted: "'%{label}'이(가) 삭제되었습니다. 이 레코드에 대해 열려 있던 항목을 닫았습니다."
       record_deleted_title: 레코드가 삭제됨
       importing: "가져오는 중"
+      exporting: "내보내는 중"
     view:
       pagination: "%{page}페이지 (%{start}-%{stop}/%{total})"
   security:
@@ -636,6 +642,10 @@ ko:
     model_mismatch: 이 파일에는 %{model}이(가) 아닌 다른 종류의 레코드가 들어 있습니다
     nothing_changed: 이 문제로 가져오기가 중단되었습니다. 아무것도 가져오지 않았으며 데이터베이스는 변경되지 않았습니다.
     import_started: "가져오기를 시작했습니다: 진행 상황은 페이지 아래쪽에 표시됩니다"
+    export_started: "내보내기를 시작했습니다: 진행 상황은 페이지 하단에 표시되며 완료되면 다운로드됩니다"
+    export_refused: "더 이상 이 레코드를 내보낼 수 없습니다"
+    export_ready: "내보내기 완료"
+    export_ready_text: "레코드 %{records}개를 내보냈습니다."
     truncated: "파일이 불완전합니다. 마지막 부분 전에 끝납니다(복사나 다운로드 중 잘림). 아무것도 가져오지 않았습니다. 원본에서 다시 내보내거나 완전한 사본을 사용하십시오"
     tampered: "이 파일은 내보낸 후 변경되었거나 손상되었습니다(파트 %{part}이(가) 일치하지 않음). 원래 내보낸 파일이 아니므로 아무것도 가져오지 않았습니다. 원본에서 다시 내보내거나 변경되지 않은 사본을 사용하십시오"
     too_large: "%{record}은(는) 너무 커서 내보낼 수 없습니다(%{size} MB, 한도는 %{limit} MB, serialization_chunk_limit 설정). 내보내기를 중단했습니다"

@@ -43,13 +43,11 @@ module VueScaffold::Models::Comment
         options[:descendants] ||= []
         options[:descendants] << self.name
         threads = self.unscoped.none
-        self.unscoped.distinct.pluck(:commentable_type).each do |commentable_type|
-          next if commentable_type == self.name # replies: reached from their thread below
-          klass = commentable_type.safe_constantize
-          next if klass.nil? || options[:descendants].include?(commentable_type)
+        commentable_models.each do |klass| # (replies: reached from their thread below)
+          next if options[:descendants].include?(klass.polymorphic_name)
           roots = readable_roots_sql(klass, user, options)
           # attribute key: a 'comments.' hash key makes Rails alias joined admin.comments and breaks merges
-          threads = threads.or(self.unscoped.where(commentable_type: commentable_type).where(roots)) if roots
+          threads = threads.or(self.unscoped.where(commentable_type: klass.polymorphic_name).where(roots)) if roots
         end
         next threads if VueScaffold.denied_query?(threads) && user.is_a?(VueScaffold::Anonymous) # (a visitor with none: recognizably so, no Comments menu; signed in: an empty list)
         notes = with_replies(threads)
@@ -59,27 +57,96 @@ module VueScaffold::Models::Comment
       end
     end
 
-    # SQL on comments.commentable_id: the records of `klass` whose notes the
-    # user reads (nil: none)
-    def readable_roots_sql(klass, user, options = {})
+    # The models notes go on (Commentable; the notes themselves: replies,
+    # apart), from the code: never a scan of every note for their types
+    def commentable_models
+      ActiveRecord::Base.descendants.filter_map do |model|
+        next if model.abstract_class? || model.name.nil? || !model.include?(VueScaffold::Commentable) || model.polymorphic_name == self.polymorphic_name
+        klass = model.polymorphic_name.safe_constantize
+        klass if klass && (model.name.safe_constantize.equal?(model)) && (klass.table_exists? rescue false) # (a class reloaded away, or one whose table is gone: none)
+      end.uniq
+    end
+
+    # SQL on comments.commentable_id (or `column`): the records of `klass`
+    # whose notes the user reads (nil: none). within: of those records alone
+    # (their ids: a page's, the rest never worked out). text: the column a
+    # text one (a deleted note's, in its audit), the ids compared as text.
+    def readable_roots_sql(klass, user, options = {}, column: 'comments.commentable_id', within: nil, text: false)
       return nil unless klass.respond_to?(:authorized_query) && klass.include?(VueScaffold::Commentable) && !VueScaffold.unruled_model?(klass) # (the record rule's notes_taken?)
-      key = klass.primary_key
       conditions = [ 'read' ]
       conditions << 'comment' if VueScaffold.comment_permission(klass) == 'comment' # a permissible model: notes need "comment"
       parts = conditions.map do |permission|
         query = klass.authorized_query(user, permission, options)
         return nil if VueScaffold.denied_query?(query)
-        "comments.commentable_id IN (#{query.unscope(:order).select(key).to_sql})"
+        query = query.where(klass.primary_key => within) if within
+        "#{column} IN (#{ids_sql(klass, query, text)})"
       end
       parts.join(' AND ')
     end
 
-    # Deleted notes in the recycle bin: those the user may still delete (the
-    # same rules: instance authorized_for? with recycle, recover, expunge)
+    # the notes on these records of `klass` the user reads (the Notes count
+    # of a list's page, or of a record shown: records the user reads):
+    # theirs alone worked out, never every note readable. The replies to
+    # notes listed: all of them (a reply is read as its note is)
+    def readable_on(klass, ids, user)
+      user = VueScaffold.principal(user)
+      return none unless VueScaffold.principal?(user)
+      user = user.simulated_user if user.simulated_user
+      return none unless user.enabled
+      notes = unscoped.where(commentable_type: klass.polymorphic_name, commentable_id: ids)
+      return notes if user.admin?
+      return notes if klass.polymorphic_name == polymorphic_name
+      roots = readable_roots_sql(klass, user, within: ids)
+      roots ? notes.where(roots) : none
+    end
+
+    # Deleted notes in the recycle bin: those the user may still recycle,
+    # recover or expunge (or, 'read', read: the audit trail), by the same
+    # rules as a live note (instance authorized_for?), in SQL: its record's
+    # notes readable (a reply: its note, still there, readable), and to
+    # delete, its author, or whoever may delete the record its thread is on,
+    # or a thread on their own user record
     def recycle_scope(user, audits, permission = 'recycle')
       return audits if VueScaffold.admin_user?(user)
-      ids = audits.to_a.select { |audit| new((audit.data['attributes'] || {}).slice(*column_names)).authorized_for?(user, permission) }.map(&:id)
-      ids.empty? ? audits.none : audits.where(id: ids) # (none: no readable note gives no audits access)
+      user = VueScaffold.principal(user)
+      return audits.none unless VueScaffold.principal?(user) && user.enabled
+      effective = user.simulated_user || user
+      return audits if effective.admin?
+      attribute = ->(column) { "(audits.data -> 'attributes' ->> #{connection.quote(column)})" }
+      type, id = attribute.('commentable_type'), attribute.('commentable_id')
+      on = ->(klass, sql) { "(#{type} = #{connection.quote(klass.polymorphic_name)} AND #{sql})" }
+      reply_of = ->(notes) { VueScaffold.denied_query?(notes) ? nil : on.(self, "#{id} IN (#{ids_sql(self, notes, true)})") }
+      models = commentable_models
+      readable = models.filter_map { |klass| (sql = readable_roots_sql(klass, user, column: id, text: true)) && on.(klass, sql) }
+      readable << reply_of.(authorized_query(user, 'read'))
+      readable.compact!
+      return audits.none if readable.empty?
+      audits = audits.where(readable.join(' OR '))
+      return audits if permission.to_s == 'read'
+      allowed = []
+      allowed << "#{attribute.('user_id')} = #{connection.quote(effective.id.to_s)}" if effective.id # (its author; a visitor: nobody's)
+      deletable = unscoped.none
+      models.each do |klass|
+        records = klass.respond_to?(:authorized_query) ? klass.authorized_query(user, 'delete') : nil
+        next if records.nil? || VueScaffold.denied_query?(records)
+        allowed << on.(klass, "#{id} IN (#{ids_sql(klass, records, true)})")
+        deletable = deletable.or(unscoped.where(commentable_type: klass.polymorphic_name).where("comments.commentable_id IN (#{ids_sql(klass, records, false)})"))
+      end
+      if effective.id
+        own = VueScaffold::User.polymorphic_name
+        allowed << "(#{type} = #{connection.quote(own)} AND #{id} = #{connection.quote(effective.id.to_s)})" # (on their own user record)
+        deletable = deletable.or(unscoped.where(commentable_type: own, commentable_id: effective.id))
+      end
+      allowed << reply_of.(with_replies(deletable)) unless VueScaffold.denied_query?(deletable)
+      allowed.compact!
+      allowed.empty? ? audits.none : audits.where(allowed.join(' OR '))
+    end
+
+    # the ids of a query of `klass`'s records, as SQL (as text: to compare
+    # with an audit's)
+    def ids_sql(klass, query, text)
+      key = "#{klass.quoted_table_name}.#{klass.connection.quote_column_name(klass.primary_key)}"
+      query.unscope(:order, :select, :includes, :preload, :eager_load).select(Arel.sql(text ? "CAST(#{key} AS text)" : key)).to_sql
     end
 
     # A visitor fills in a note's text and what it is about (never its

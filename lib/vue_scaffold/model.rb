@@ -67,6 +67,36 @@ module VueScaffold
     # A column and the names that are the same column to column rules: an
     # association's foreign key (and type), a foreign key's association.
     # ['project'] -> ['project', 'project_id']; ['project_id'] -> ['project_id', 'project']
+    # A select's search, order and searched columns (the defaults of a
+    # model's vs_select_search, vs_select_order, vs_select_search_columns;
+    # for any model, one without `scaffold` too)
+    def self.select_search(model, query, text)
+      words = text.to_s.split.first(5)
+      return query if words.empty?
+      columns = model.respond_to?(:vs_select_search_columns) ? model.vs_select_search_columns : select_search_columns(model)
+      quote = ->(column) { "#{model.quoted_table_name}.#{model.connection.quote_column_name(column)}" }
+      words.reduce(query) do |found, word|
+        matches = columns.map { |column| "#{quote.(column)}::text ILIKE :like" }
+        matches << "#{quote.(model.primary_key)}::text = :word" if model.primary_key
+        found.where(matches.join(' OR '), like: "%#{model.sanitize_sql_like(word)}%", word: word)
+      end
+    end
+
+    def self.select_search_columns(model)
+      files = VueScaffold::Attachments.columns(model).keys
+      encrypted = model.respond_to?(:encrypted_attributes) ? Array(model.encrypted_attributes).map(&:to_s) : []
+      model.columns.filter_map do |column|
+        next unless %i[string text citext].include?(column.type)
+        next if files.include?(column.name) || encrypted.include?(column.name) || column.name.match?(/password|digest|token|secret|otp|salt|key\z/)
+        column.name
+      end
+    end
+
+    def self.select_order(model)
+      column = %w[name title label display_name login email mail address subject].find { |name| model.column_names.include?(name) } || model.primary_key
+      model.arel_table[column].asc
+    end
+
     def self.column_aliases(model, col)
       col = col.to_s
       return [ col ] unless model.respond_to?(:reflect_on_all_associations)
@@ -106,7 +136,7 @@ module VueScaffold
 
     # Export and import of models that include VueScaffold::Serializable
     # (files: served over HTTP; VueScaffold::SerializationController).
-    SERIALIZATION_ACTIONS = %w[serialize serialize_all deserialize deserialize_overwrite].freeze
+    SERIALIZATION_ACTIONS = %w[serialize serialize_all serialize_download deserialize deserialize_overwrite].freeze # (serialize_download: an export made in the background, ExportJob)
 
     # Maps a controller/route action name to its scaffold action.
     # Column types left out of default forms and lists: their values are
@@ -249,6 +279,26 @@ module VueScaffold
       # Base query for the list action before authorization; nil means unscoped.
       # (May also take user:, the person listing.)
       def vs_list_scope(nesting:, params:) = nil
+
+      # A form's select of this model's records, when there are more than
+      # config.select_limit (its search box asks the server): those matching
+      # `text`, each of its words in one of vs_select_search_columns (or the
+      # whole id). Override for a label made of other things (an address:
+      # its name and its domain's).
+      def vs_select_search(query, text) = VueScaffold::Model.select_search(self, query, text)
+
+      # What a select's search looks in: the text columns, none secret (a
+      # password's, a token's, an encrypted one) nor a file
+      def vs_select_search_columns = VueScaffold::Model.select_search_columns(self)
+
+      # A searched select's order (the first of them sent): by its name, or
+      # what serves as one, else by id
+      def vs_select_order = VueScaffold::Model.select_order(self)
+
+      # The columns a create or update form shows and its save takes
+      # (action 'create' or 'update'; columns: its config's; record: the one
+      # edited, nil on create; nesting: the nested list it's in, or nil)
+      def vs_form_columns(_action, columns, record:, nesting:) = columns
 
       # A tree's list (its parent its own model, by parent_id): its top rows
       # for `user`, those with no parent or a parent they may not read (their
@@ -801,8 +851,8 @@ module VueScaffold
           # export and import (backup and restore) for Serializable models
           if model.vs_serializable?
             {
-              'serialize' => { 'type' => 'member', 'batch' => true, 'download' => true, 'icon' => 'fa-file-export', 'icon_batch' => 'fa-file-export', 'label' => I18n.t('serialization.export'), 'order' => 900 },
-              'serialize_all' => { 'type' => 'collection', 'download' => true, 'icon' => 'fa-file-export', 'label' => I18n.t('serialization.export_all'), 'order' => 900 },
+              'serialize' => { 'type' => 'member', 'batch' => true, 'download' => true, 'background' => true, 'icon' => 'fa-file-export', 'icon_batch' => 'fa-file-export', 'label' => I18n.t('serialization.export'), 'order' => 900 },
+              'serialize_all' => { 'type' => 'collection', 'download' => true, 'background' => true, 'icon' => 'fa-file-export', 'label' => I18n.t('serialization.export_all'), 'order' => 900 },
               'deserialize' => { 'type' => 'collection', 'upload' => true, 'icon' => 'fa-file-import', 'label' => I18n.t('serialization.import_new'), 'order' => 910 },
               'deserialize_overwrite' => { 'type' => 'collection', 'upload' => true, 'icon' => 'fa-file-import', 'label' => I18n.t('serialization.import_overwrite'), 'order' => 911 }
             }.each do |name, defaults|

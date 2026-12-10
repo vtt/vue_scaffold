@@ -47,6 +47,7 @@ class VueScaffold::ImportJob < ActiveJob::Base
     path = pending.find(token, user: owner, model: model)
     return notify(recipient, token, 'done', message: failure([ I18n.t('serialization.upload_gone') ])) unless path
     I18n.with_locale(options['locale'].presence || I18n.default_locale) do
+      @label = VueScaffold.human_model_name(model, count: 2) # (what's imported, beside its progress)
       parent, association = nesting(options['nesting'])
       unless allowed?(current_user, user, model, parent, association, options['nesting'])
         pending.delete(token)
@@ -104,6 +105,7 @@ class VueScaffold::ImportJob < ActiveJob::Base
   # to every browser of the person signed in, and kept for the ones that
   # connect later (Serialization::Pending.statuses: until its result is seen)
   def notify(recipient, token, state, **data)
+    data = { label: @label }.compact.merge(data)
     VueScaffold::Serialization::Pending.write_status(token, recipient, { state: state }.merge(data))
     message = { type: 'import', id: token, state: state }.merge(data)
     if recipient.is_a?(String) # a visitor's session

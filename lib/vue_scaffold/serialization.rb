@@ -203,8 +203,10 @@ module VueScaffold::Serialization
   end
 
   class Exporter
-    def initialize(user)
+    # progress: called as chunks are written, with the records so far
+    def initialize(user, progress: nil)
       @user = user
+      @progress = progress
     end
 
     # The file, line by line (yields each with its newline), as it reads the
@@ -221,10 +223,12 @@ module VueScaffold::Serialization
       @index = 0
       @records = 0
       @references = {}
+      @plans = {}
+      @chunk_bytes = VueScaffold::Serialization.chunk_bytes # (a setting: read once, not for each record)
       @out.({ 'format' => FORMAT, 'version' => VERSION, 'model' => model.name, 'file' => @file_id, 'salt' => salt, 'check' => VueScaffold::Serialization.key_check(@key, @file_id),
               'exported_at' => Time.now.utc.iso8601, 'exported_by' => @user.try(:login), 'compression' => 'deflate' }.to_json)
       chunk('schema' => schema(model))
-      each_record(authorized(model, scope)) { |record| emit(record, nil, []) }
+      each_batch(authorized(model, scope)) { |records| emit_batch(records, nil, []) }
       flush
       chunk('end' => { 'chunks' => @index - 1, 'records' => @records })
     end
@@ -250,17 +254,27 @@ module VueScaffold::Serialization
       chunk(%({"records":[#{@buffer.join(',')}]})) do |line| # (each record's JSON, made once)
         limit = VueScaffold::Serialization.chunk_limit
         if line.bytesize > limit # (only a record that is too big alone gets here: a chunk of its own)
-          raise Error, I18n.t('serialization.too_large', record: @buffer_labels.first, size: (line.bytesize / 1_048_576.0).ceil, limit: limit / 1_048_576)
+          raise Error, I18n.t('serialization.too_large', record: label_of(*@buffer_labels.first), size: (line.bytesize / 1_048_576.0).ceil, limit: limit / 1_048_576)
         end
       end
       @buffer = []
       @buffer_labels = []
       @buffer_bytes = 0
+      @progress&.call(@records)
     end
 
-    def each_record(scope, &block)
-      return scope.each(&block) if scope.is_a?(Array)
-      scope.find_each(batch_size: CHUNK_SIZE, &block)
+    # the records of a scope, a batch at a time (an Array: rules of its own,
+    # already read)
+    def each_batch(scope, &block)
+      return scope.each_slice(CHUNK_SIZE, &block) if scope.is_a?(Array)
+      scope.find_in_batches(batch_size: CHUNK_SIZE, &block)
+    end
+
+    # what a too-large record is called in the error (worked out then only:
+    # a label can read other records, a query or two each)
+    def label_of(klass, id)
+      record = klass.unscoped.find_by(klass.primary_key => id)
+      "#{klass.model_name.human} '#{record.try(:to_label) || id}'"
     end
 
     # the columns and associations of every model the tree may hold
@@ -275,29 +289,67 @@ module VueScaffold::Serialization
       result
     end
 
-    # a record, then its tree (each record once on its own branch: a cycle stops)
-    def emit(record, parent, path)
-      here = [ record.class.name, record.id ]
-      return if path.include?(here)
+    # Records side by side (siblings, a batch of them), each then its tree
+    # (each record once on its own branch: a cycle stops). Which of them
+    # have children is asked for them all, one query an association (never
+    # one a record: a list's thousands of subscribers, each without notes),
+    # and only those with some read theirs.
+    def emit_batch(records, parent, path)
+      return if records.empty?
+      with_children = {}
+      records.group_by(&:class).each do |model, group|
+        plan(model)[:children].each do |assoc|
+          keys = group.map { |record| record[assoc.active_record_primary_key] }.compact.uniq
+          with_children[[ model, assoc.name ]] = keys.empty? ? Set.new : children_of(model, assoc, keys).distinct.pluck(assoc.foreign_key).to_set
+        end
+      end
+      records.each do |record|
+        here = [ record.class.name, record.id ]
+        next if path.include?(here)
+        write(record, parent)
+        model = record.class
+        plan(model)[:children].each do |assoc|
+          key = record[assoc.active_record_primary_key]
+          next unless with_children[[ model, assoc.name ]]&.include?(key)
+          link = { 'model' => model.name, 'id' => record.id, 'association' => assoc.name.to_s }
+          children_of(model, assoc, key).find_in_batches(batch_size: CHUNK_SIZE) { |children| emit_batch(children, link, path + [ here ]) } # the whole tree (the root was authorized)
+        end
+      end
+    end
+
+    # What an export does with a model's records, worked out once a model
+    # (never for each record): the columns left out, its file columns and
+    # binary ones, the associations its tree follows, its belongs_to
+    def plan(model)
+      @plans[model] ||= {
+        skip: VueScaffold::Serialization.skip_columns(model),
+        files: VueScaffold::Attachments.columns(model).keys,
+        binary: model.columns.select { |column| column.type == :binary }.map(&:name).to_set,
+        data: model.column_names.include?(VueScaffold::Auditable::COLUMN),
+        children: VueScaffold::Serialization.child_associations(model).select { |assoc| child_model_allowed?(assoc.klass) },
+        links: model.reflect_on_all_associations(:belongs_to)
+      }
+    end
+
+    # a record's (or records') children through a has_many
+    def children_of(model, assoc, keys)
+      scope = assoc.klass.unscoped.where(assoc.foreign_key => keys)
+      assoc.type ? scope.where(assoc.type => model.polymorphic_name) : scope
+    end
+
+    # a record into the file (its chunk written when full)
+    def write(record, parent)
       entry = record_hash(record)
       entry['_model'] = record.class.name
       entry['_parent'] = parent if parent
       json = entry.to_json
-      bytes = VueScaffold::Serialization.chunk_bytes
+      bytes = @chunk_bytes
       flush if @buffer.any? && @buffer_bytes + json.bytesize > bytes # (a big record: a chunk of its own)
       @buffer << json
-      @buffer_labels << "#{record.class.model_name.human} '#{record.try(:to_label) || record.id}'"
+      @buffer_labels << [ record.class, record.id ] # (its label: only if it's too big, label_of)
       @buffer_bytes += json.bytesize
       @records += 1
       flush if @buffer.size >= CHUNK_SIZE || @buffer_bytes >= bytes
-      model = record.class
-      VueScaffold::Serialization.child_associations(model).each do |assoc|
-        next unless child_model_allowed?(assoc.klass)
-        scope = assoc.klass.unscoped.where(assoc.foreign_key => record[assoc.active_record_primary_key])
-        scope = scope.where(assoc.type => model.polymorphic_name) if assoc.type
-        link = { 'model' => model.name, 'id' => record.id, 'association' => assoc.name.to_s }
-        each_record(scope) { |child| emit(child, link, path + [ here ]) } # the whole tree (the root was authorized)
-      end
     end
 
     # the models outside the permission framework (VueScaffold::
@@ -330,19 +382,29 @@ module VueScaffold::Serialization
     def reference(target_class, id)
       @references.clear if @references.size > 10_000
       @references[[ target_class.name, id ]] ||= begin
-        target = target_class.unscoped.find_by(target_class.primary_key => id)
+        columns = ([ target_class.primary_key ] + VueScaffold::Serialization.unique_indexes(target_class).flatten).uniq & target_class.column_names # (its key's columns alone: never its files)
+        target = target_class.unscoped.select(columns).find_by(target_class.primary_key => id)
         { '_ref_' => target_class.name, 'id' => id, 'key' => VueScaffold::Serialization.unique_key(target) }.compact
       end
     end
 
     def record_hash(record)
       model = record.class
-      skip = VueScaffold::Serialization.skip_columns(model)
-      hash = record.attributes.except(*skip).to_h { |column, value| [ column, VueScaffold::Attachments.json_value(model, column, value) ] }
+      plan = plan(model)
+      skip = plan[:skip]
+      binary = plan[:binary]
+      hash = {}
+      record.attributes.each do |column, value|
+        next if skip.include?(column)
+        hash[column] = if value.is_a?(Range) || (value.is_a?(String) && binary.include?(column)) then VueScaffold::Attachments.json_value(model, column, value) # (a range as text, bytes in base64)
+                       elsif value.respond_to?(:iso8601) && !value.is_a?(Date) then value.iso8601(6) # (to the microsecond, as stored: JSON's default, milliseconds, would change every time restored)
+                       else value
+                       end
+      end
       # its files' names, types and sizes (only those of __vs_data__)
-      files = VueScaffold::Attachments.meta_of(record.try(:[], VueScaffold::Auditable::COLUMN), VueScaffold::Attachments.columns(model).keys & hash.keys) if record.has_attribute?(VueScaffold::Auditable::COLUMN)
+      files = VueScaffold::Attachments.meta_of(record[VueScaffold::Auditable::COLUMN], plan[:files] & hash.keys) if plan[:data] && record.has_attribute?(VueScaffold::Auditable::COLUMN)
       hash[VueScaffold::Auditable::COLUMN] = { VueScaffold::Attachments::META => files } if files.present?
-      model.reflect_on_all_associations(:belongs_to).each do |assoc|
+      plan[:links].each do |assoc|
         fk = assoc.foreign_key.to_s
         next if hash[fk].nil? || skip.include?(fk)
         target_class = assoc.polymorphic? ? record[assoc.foreign_type].to_s.safe_constantize : (assoc.klass rescue nil)
@@ -405,6 +467,9 @@ module VueScaffold::Serialization
       @errors = []
       @remapped = {}  # [model name, id in the file] => id here, when they differ
       @parents = {}   # [model name, id here, column] => a parent's key column (associations on another primary key)
+      @found = {}     # [model name, id] => a reference's target is here (resolve)
+      @present = {}   # model name => ids of the chunk's records already here (prefetch_existing)
+      @loaded = {}    # [model name, id] => the chunk's records already here, read whole (overwriting)
       @link = {}
       if parent && association
         @link[association.foreign_key.to_s] = parent[association.active_record_primary_key]
@@ -511,8 +576,31 @@ module VueScaffold::Serialization
           raise Error, I18n.t('serialization.tampered', part: @index + 1) unless read_line(VueScaffold::Serialization.chunk_limit).nil? # (nothing after the end)
           break
         end
-        Array(payload['records']).each { |entry| import_entry(entry); records += 1 }
+        entries = Array(payload['records'])
+        prefetch_existing(entries)
+        entries.each { |entry| import_entry(entry); records += 1 }
         @progress&.call(@size.to_i > 0 && @io.respond_to?(:pos) ? [ @io.pos.to_f / @size, 1.0 ].min : 0.0, records)
+      end
+    end
+
+    # Which of a chunk's records are here already, by id: one query a model
+    # for the chunk (existing: never one a record)
+    # (overwriting: read whole, for the chunk at once)
+    def prefetch_existing(entries)
+      @present = {}
+      @loaded = {}
+      entries.group_by { |entry| entry.is_a?(Hash) ? entry['_model'].to_s : nil }.each do |name, group|
+        model = name.to_s.safe_constantize
+        next unless model.is_a?(Class) && model < ActiveRecord::Base
+        ids = group.filter_map { |entry| entry[model.primary_key] }.reject { |id| id.is_a?(Hash) || id.is_a?(Array) }.uniq
+        next @present[model.name] = Set.new if ids.empty?
+        if @overwrite
+          found = model.unscoped.where(model.primary_key => ids).to_a
+          found.each { |record| @loaded[[ model.name, record.id.to_s ]] = record }
+          @present[model.name] = found.to_set { |record| record.id.to_s }
+        else
+          @present[model.name] = model.unscoped.where(model.primary_key => ids).pluck(model.primary_key).to_set { |id| id.to_s }
+        end
       end
     end
 
@@ -559,7 +647,7 @@ module VueScaffold::Serialization
     def import_record(model, entry, link, root: false)
       attributes = VueScaffold::Attachments.restore_attributes(model, entry.except(*ENTRY_KEYS))
       file_id = attributes[model.primary_key]
-      record = existing(model, attributes)
+      record = existing(model, attributes, whole: @overwrite || root)
       # authorization first, whatever happens next (skipped, updated or
       # created): a root that exists must be one the user may deserialize,
       # since its tree lands under it either way
@@ -593,13 +681,23 @@ module VueScaffold::Serialization
         @counts[model.name][new_record ? :created : :updated] += 1
       end
       @remapped[[ model.name, file_id.to_s ]] = record.id if file_id && record.id.to_s != file_id.to_s
+      (@present[model.name] ||= Set.new) << record.id.to_s # (here now: the same id later in the chunk finds it)
     end
 
+    Present = Struct.new(:id) # a record here, by its id (skipped: nothing of it read)
+
     # The record this one is in the database already: same id, else same
-    # unique columns.
-    def existing(model, attributes)
-      found = model.unscoped.find_by(model.primary_key => attributes[model.primary_key]) if attributes[model.primary_key]
-      return found if found
+    # unique columns. By id: known from the chunk's lookup (prefetch_existing),
+    # read only when it's needed whole (overwritten, or a root's grants
+    # checked), else just its id.
+    def existing(model, attributes, whole: true)
+      id = attributes[model.primary_key]
+      if id && (present = @present[model.name])
+        return whole ? (@loaded.delete([ model.name, id.to_s ]) || model.unscoped.find_by(model.primary_key => id)) : Present.new(id) if present.include?(id.to_s)
+      elsif id
+        found = model.unscoped.find_by(model.primary_key => id)
+        return found if found
+      end
       VueScaffold::Serialization.unique_indexes(model).each do |columns|
         next if columns.any? { |c| !attributes.key?(c) || attributes[c].nil? || attributes[c].is_a?(Hash) }
         found = model.unscoped.find_by(columns.to_h { |c| [ c, attributes[c] ] })
@@ -625,7 +723,8 @@ module VueScaffold::Serialization
       if target
         mapped = @remapped[[ target.name, id.to_s ]]
         return mapped if mapped
-        return id if target.unscoped.exists?(target.primary_key => id)
+        @found.clear if @found.size > 10_000
+        return id if @found[[ target.name, id.to_s ]] ||= target.unscoped.exists?(target.primary_key => id) # (each target asked once: a list's subscribers name it once)
         key = reference['key']
         if key.is_a?(Hash) && key.any? && VueScaffold::Serialization.unique_indexes(target).any? { |columns| columns.sort == key.keys.map(&:to_s).sort }
           found = target.unscoped.find_by(key)
@@ -663,6 +762,72 @@ module VueScaffold::Serialization
       @counts.each_key do |name|
         model = name.safe_constantize
         model.connection.reset_pk_sequence!(model.table_name) if model && model.columns_hash[model.primary_key]&.type == :integer
+      end
+    end
+  end
+
+  # Exports made in the background (VueScaffold::ExportJob): the file is
+  # written here, then downloaded by whoever asked for it (a user, or a
+  # visitor's session), as long as it's kept (READY_TTL); in the gem's file
+  # cache directory (share it between the app's servers and its job
+  # workers), else the app's tmp/. Its progress and result: Pending's
+  # statuses (kind export), sent to the owner's browsers.
+  module Exports
+    QUEUED_TTL = 86_400 # a job not done within a day: gone
+    READY_TTL = 3600 # a finished export: downloaded within an hour
+    TOKEN = /\A\h{32}\z/ # (as Pending::TOKEN)
+
+    module_function
+
+    def dir
+      base = VueScaffold::Attachments.cache_dir || Rails.root.join('tmp', 'cache')
+      base.join('exports').tap { |path| FileUtils.mkdir_p(path) }
+    end
+
+    def path(token) = dir.join("#{token}.vsdump")
+    def part_path(token) = dir.join("#{token}.vsdump.part")
+    def meta(token) = (JSON.parse(File.read(dir.join("#{token}.meta"))) rescue nil)
+    def write_meta(token, values) = File.write(dir.join("#{token}.meta"), meta(token).to_h.merge(values).to_json)
+
+    # a new export, for its owner and model: its token
+    def create(owner:, model:, filename:)
+      key = Pending.owner_key(owner) or raise ArgumentError, 'an export needs an owner (a user, or a visitor session)'
+      sweep
+      token = SecureRandom.hex(16)
+      File.write(dir.join("#{token}.meta"), { 'user' => key, 'model' => model.name, 'filename' => filename, 'queued_at' => Time.now.to_i }.to_json)
+      token
+    end
+
+    # written whole: ready to download
+    def ready!(token)
+      File.rename(part_path(token), path(token))
+      write_meta(token, 'ready_at' => Time.now.to_i)
+    end
+
+    # the finished file, for its owner and model only (nil: someone else's,
+    # not ready, gone or expired)
+    def find(token, owner:, model:)
+      return nil unless token.to_s.match?(TOKEN)
+      meta = meta(token)
+      return nil unless Pending.owned?(meta, owner) && meta['model'] == model.name && meta['ready_at']
+      return nil unless File.exist?(path(token)) && meta['ready_at'].to_i >= Time.now.to_i - READY_TTL
+      path(token)
+    end
+
+    def delete(token)
+      return unless token.to_s.match?(TOKEN)
+      [ "#{token}.vsdump", "#{token}.vsdump.part", "#{token}.meta" ].each { |name| File.delete(dir.join(name)) rescue nil }
+    end
+
+    # (finished ones past READY_TTL, unfinished ones past QUEUED_TTL)
+    def sweep
+      Dir.glob(dir.join('*.meta')).each do |file|
+        token = File.basename(file, '.meta')
+        meta = meta(token).to_h
+        expired = meta['ready_at'] ? meta['ready_at'].to_i < Time.now.to_i - READY_TTL : File.mtime(file) < Time.now - QUEUED_TTL
+        delete(token) if expired
+      rescue SystemCallError
+        nil
       end
     end
   end
@@ -770,12 +935,13 @@ module VueScaffold::Serialization
     end
 
     # its result seen (in one of the owner's browsers): gone
+    # (the status it was: its kind, import or export)
     def seen!(token, user)
       return false unless token.to_s.match?(TOKEN)
       status = JSON.parse(File.read(status_path(token))) rescue nil
       return false unless owned?(status, user)
       File.delete(status_path(token))
-      true
+      status
     rescue SystemCallError
       false
     end

@@ -19,6 +19,14 @@ module VueScaffold
     attr_accessor :parent_controller, :parent_mailer
     # Layout for scaffold pages (the HTML shell that boots the Vue client).
     attr_accessor :layout
+    # A form's select of records (an association, a polymorphic one's
+    # records): at most this many sent; more than that, the rest found by
+    # its search box (asking the server: docs/forms.md, Selects). Default 100.
+    attr_accessor :select_limit
+    # A list's "1-25 of N": counted no further than this many rows past the
+    # page shown ("of 10,025+": the last page counted when asked for). Nil
+    # or 0: always exactly. Default 10,000.
+    attr_accessor :list_count_limit
     # The sign-in pages (VueScaffold::LoginsController, for the app's own pages
     # that include VueScaffold::Authentication): their layout ('vue_scaffold/login',
     # a page of its own, by default; the app's views override its pages at
@@ -137,6 +145,10 @@ module VueScaffold
     # (Solid Queue, Sidekiq, ...; its workers must reach the file cache
     # directory, attachment_cache_path, where uploads wait).
     attr_accessor :import_queue_adapter
+    # Where exports run (Export from a screen: written in the background,
+    # downloaded when ready; VueScaffold::ExportJob): as import_queue_adapter
+    # (:async by default; nil: the app's own adapter, its job workers).
+    attr_accessor :export_queue_adapter
     # A top-level name for VueScaffold::User in the app's code, e.g. 'User'
     # (docs/authentication.md: Integrating an app with existing users). Set when code is ready (the gem's
     # to_prepare, and each configure after it), again after every reload.
@@ -176,6 +188,8 @@ module VueScaffold
       @parent_controller = 'ApplicationController'
       @parent_mailer = 'ActionMailer::Base'
       @layout = 'application'
+      @select_limit = 100
+      @list_count_limit = 10_000
       @login_layout = 'vue_scaffold/login'
       @favicon = nil
       @logo = nil
@@ -201,6 +215,7 @@ module VueScaffold
       @attachment_cache_days = 90
       @audits_minimum_retention_months = 6
       @import_queue_adapter = :async
+      @export_queue_adapter = :async
       @mount_path = '/admin'
       @cable_path = nil
     end

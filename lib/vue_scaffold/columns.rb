@@ -5,8 +5,7 @@ module VueScaffold
     # (opening them nested under the row) when there are some, or when the
     # user may add one (permission "comment" on the record).
     def notes_column(record, config)
-      @notes_counts ||= VueScaffold::Comment.authorized_query(@user).where(commentable_type: @model.polymorphic_name, commentable_id: @query_ids || [ record.id ])
-                                 .group(:commentable_id).count
+      @notes_counts ||= VueScaffold::Comment.readable_on(@model, @query_ids || [ record.id ], @user).group(:commentable_id).count # (the page's alone: never every note readable)
       count = @notes_counts[record.id] || 0
       # adding one: the model's note permission (comment; update for the gem's
       # users, groups, memberships and permissions: VueScaffold.comment_permission)

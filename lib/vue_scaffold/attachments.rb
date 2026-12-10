@@ -153,10 +153,13 @@ module VueScaffold::Attachments
 
   # Whether the model may have file columns, from its schema and vs_config
   # alone (asked while its config is being built: never from that config).
+  # (once a request: asked for every row's actions)
   def any?(model)
-    return true if model.columns_hash.values.any? { |c| c.type == :binary && !c.array }
-    declared = (model.vs_config || {}).deep_stringify_keys['columns'] || {}
-    declared.values.any? { |c| c.is_a?(Hash) && c['form_ui'].to_s == 'file' }
+    VueScaffold.request_cache('attachments_any', model.name) do
+      next true if model.columns_hash.values.any? { |c| c.type == :binary && !c.array }
+      declared = (model.vs_config || {}).deep_stringify_keys['columns'] || {}
+      declared.values.any? { |c| c.is_a?(Hash) && c['form_ui'].to_s == 'file' }
+    end
   rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid
     false
   end

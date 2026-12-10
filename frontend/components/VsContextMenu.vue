@@ -108,6 +108,19 @@
           menu.focus();
         });
       },
+      // an upload refused or failed: said why (never nothing: a file too big
+      // for the server, 413, refused by a proxy before the app sees it)
+      upload_failed: function(error) {
+        const response = error && error.response;
+        if (!response) return;
+        this.$emit('close');
+        const t = (key, fallback) => this.$i18n.translate('scaffold', key, fallback);
+        const message = response.data && response.data['_message_'];
+        if (message) return this.$dialog.alert(message.label, message.text, message.css_class || 'is-danger');
+        if (response.status == 413) return this.$dialog.alert(t('errors.upload', 'Upload failed'), t('errors.upload_too_large', 'The file is larger than the server accepts (its upload limit).'), 'is-danger');
+        if (response.status == 401 || response.status == 403) return; // (said already: the login dialog, or a refusal)
+        this.$dialog.alert(t('errors.upload', 'Upload failed'), `${t('errors.upload_failed', 'The server refused the file')} (${response.status})`, 'is-danger');
+      },
       fileupload: function(item, e) {
         const form = (extra) => {
           const form_data = new FormData();
@@ -147,7 +160,7 @@
             if (ask.upload) send(form({ _upload_: ask.upload, _cancel_: '1' })).catch(() => {}); // the server drops the file
             if (Array.isArray(reason) && reason[1]) reason[1]();
           });
-        }).catch((error) => {}).finally(() => { e.target.value = ''; });
+        }).catch((error) => this.upload_failed(error)).finally(() => { e.target.value = ''; });
       },
       // An action with preview: true is first asked what it would do (the
       // same request with _preview_, which changes nothing); the confirm

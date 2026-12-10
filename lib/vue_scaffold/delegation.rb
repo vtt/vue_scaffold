@@ -26,9 +26,11 @@ module VueScaffold::Delegation
 
   # Whether `permission` (unsaved or saved) fits under the enabled permissions
   # of group `parent_id`.
-  def covered?(permission, parent_id)
+  # source: the parent's enabled permissions of that name, when the caller
+  # has them already (a list's page: once a parent and name, not each row)
+  def covered?(permission, parent_id, source: nil)
     return true if parent_id.nil? || deny?(permission)
-    source = VueScaffold::Permission.unscoped.where(enabled: true, group_id: parent_id, name: permission.name).to_a
+    source ||= VueScaffold::Permission.unscoped.where(enabled: true, group_id: parent_id, name: permission.name).to_a
     klass = permission.item_type.to_s.safe_constantize
     return exact_match?(permission, source) unless permissible_model?(klass)
     model_wide = source.select { |p| p.item_type == klass.name && p.item_id.nil? }

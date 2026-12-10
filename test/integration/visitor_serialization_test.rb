@@ -45,6 +45,7 @@ class VisitorSerializationTest < ScaffoldTestCase
     visit!
     get "/en/projects/#{project.id}/serialize"
     assert_response :ok
+    project.update_columns(name: 'Renamed since the export')                     # (the import: a change to write back)
     token = queue(@file)
     assert token
     key = session_key
@@ -56,6 +57,7 @@ class VisitorSerializationTest < ScaffoldTestCase
     assert_empty VueScaffold::Serialization::Pending.statuses(nil)
     audit = VueScaffold::Audit.unscoped.where(item_type: 'Project', item_id: project.id).order(:created_at).last
     assert audit
+    assert_equal 'Apollo', project.reload.name                                    # (overwritten from the file)
     assert_nil audit.operator                                                     # a visitor's write: nobody's, the address only
     assert audit.ip_address.present?
   end

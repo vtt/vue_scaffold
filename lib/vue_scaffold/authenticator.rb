@@ -225,13 +225,18 @@ class VueScaffold::Authenticator
       return 'stale' unless VueScaffold::SSO.fresh_sign_in?(claims, attempt)
       return sso_confirm(attempt.confirm, claims, attempt.provider)
     end
-    return sso_link(attempt.link, claims, attempt.provider) if attempt.link.present? # (connecting a signed-in user's account, not signing in)
+    if attempt.link.present? # (connecting a signed-in user's account, not signing in)
+      result = sso_link(attempt.link, claims, attempt.provider)
+      VueScaffold::SSO.keep_claims!(claims, attempt.provider) if result == 'linked'
+      return result
+    end
     VueScaffold::Audit.set(ip_address: ip, operator: nil)
     # started from an app's frontend (vs_sso): its options in force (one
     # since gone: refused, never the defaults instead)
     frontend = VueScaffold::SSO.frontend(attempt.frontend) if attempt.frontend.present?
     return 'failed' if attempt.frontend.present? && frontend.nil?
     user = VueScaffold::SSO.with_frontend(frontend) { VueScaffold::SSO.user_for(claims, @request, attempt.provider) }
+    VueScaffold::SSO.keep_claims!(claims, attempt.provider) if user.is_a?(VueScaffold::User) # (the account it signed in with)
     return 'unknown' unless user.is_a?(VueScaffold::User)
     return 'unknown' if user.immutable # (a kiosk user signs in with its password only, whatever an app's sso_user picks)
     return 'disabled' unless user.enabled

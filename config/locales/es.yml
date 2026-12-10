@@ -344,6 +344,9 @@ es:
         uuid: No es un UUID (p. ej. 0195f3a2-6b1c-7d4e-8f90-123456789abc)
       file_upload_not_plain_text: El archivo subido no es un archivo de texto válido
       file_upload_not_utf8: El archivo subido debe ser compatible con la codificación UTF-8
+      upload: "Error al subir"
+      upload_too_large: "El archivo es más grande de lo que acepta el servidor (su límite de subida)."
+      upload_failed: "El servidor rechazó el archivo"
       not_found: NO ENCONTRADO
       json: JSON no válido
       not_saved: No guardado
@@ -352,6 +355,8 @@ es:
       update: ERROR AL ACTUALIZAR
     select:
       empty: No se encontraron elementos
+      more: "Mostrar %{count} más (quedan %{left})"
+      more_unknown: "Mostrar %{count} más"
       placeholder: "- seleccionar -"
       search: Buscar
     search:
@@ -468,6 +473,7 @@ es:
       record_deleted: "«%{label}» se ha eliminado: lo que estaba abierto para este registro se ha cerrado."
       record_deleted_title: Registro eliminado
       importing: "Importando"
+      exporting: "Exportando"
     view:
       pagination: Página %{page} (%{start}-%{stop}/%{total})
   security:
@@ -636,6 +642,10 @@ es:
     model_mismatch: Este archivo contiene registros de un tipo distinto de %{model}
     nothing_changed: La importación se detuvo en este problema; no se importó nada y la base de datos no ha cambiado.
     import_started: "Importación iniciada: su progreso aparece al pie de la página"
+    export_started: "Exportación iniciada: su progreso aparece al pie de la página; el archivo se descarga cuando está listo"
+    export_refused: "Ya no puede exportar estos registros"
+    export_ready: "Exportación lista"
+    export_ready_text: "%{records} registros exportados."
     truncated: "El archivo está incompleto: termina antes de su última parte (cortado al copiarlo o descargarlo), así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia completa"
     tampered: "Este archivo se modificó o dañó después de exportarse (la parte %{part} no coincide): ya no es la exportación original, así que no se importó nada. Vuelva a exportarlo desde el origen o use una copia intacta"
     too_large: "%{record} es demasiado grande para exportarse (%{size} MB; el límite es %{limit} MB, el ajuste serialization_chunk_limit), así que la exportación se detuvo"
