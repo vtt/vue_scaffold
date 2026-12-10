@@ -65,7 +65,7 @@ module VueScaffold
         VueScaffold::ExportJob.perform_later(token, which.merge('user_id' => @user&.id&.to_s, 'current_user_id' => (@current_user || @user)&.id&.to_s, 'visitor' => (import_owner unless @user),
                                                                'model' => @model.name, 'action' => @action, 'locale' => I18n.locale.to_s, 'nesting' => nesting))
         @status = I18n.t('serialization.export_started')
-        respond(@json.merge('_export_' => { 'id' => token }), :ok)
+        respond(@json.merge('_export_' => { 'id' => token, 'label' => VueScaffold.human_model_name(@model, count: 2) }), :ok) # (what it exports: shown beside its progress at once)
       rescue VueScaffold::Serialization::Error => e
         @json['_message_'] = { 'css_class' => 'is-danger', 'label' => I18n.t('serialization.export_failure'), 'text' => "<p>#{ERB::Util.h(e.message)}</p>" }
         respond(@json, :unprocessable_entity)
@@ -136,7 +136,7 @@ module VueScaffold
         VueScaffold::ImportJob.perform_later(token, { 'user_id' => @user&.id&.to_s, 'current_user_id' => (@current_user || @user)&.id&.to_s, 'visitor' => (import_owner unless @user), 'model' => @model.name,
                                                        'overwrite' => overwrite, 'locale' => I18n.locale.to_s, 'ip' => VueScaffold::Audit.data[:ip_address].to_s, 'nesting' => nesting })
         @status = I18n.t('serialization.import_started')
-        respond(@json.merge('_import_' => { 'id' => token }), :ok)
+        respond(@json.merge('_import_' => { 'id' => token, 'label' => VueScaffold.human_model_name(@model, count: 2) }), :ok)
       end
 
       # the confirmation the client shows before importing a file whose

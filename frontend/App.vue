@@ -124,14 +124,14 @@
         // a page of this site the answer opens (the root, for someone with no dashboard: their profile)
         if (typeof response.data['_open_'] === 'string') this.navigate({ url: response.data['_open_'], display: 0, nohistory: true });
         // an import queued: its progress shows until its result comes (import_signal)
-        if (response.data['_import_']) this.imports[response.data['_import_'].id] = { percent: 0, records: 0 };
+        if (response.data['_import_']) { const id = response.data['_import_'].id; this.imports[id] = Object.assign({ percent: 0, records: 0, label: response.data['_import_'].label }, this.imports[id]); } // (its progress come first: kept)
         // an export queued here: its file downloads here when it's ready (export_signal)
         if (response.data['_export_']) {
           const id = response.data['_export_'].id;
           this.asked_exports[id] = true;
           this.keep_asked_exports();
           const early = this.early_exports[id]; // (done before this answer came: a small export)
-          if (early) { delete this.early_exports[id]; this.export_signal(early); } else this.exports[id] = { records: 0 };
+          if (early) { delete this.early_exports[id]; this.export_signal(early); } else this.exports[id] = Object.assign({ records: 0, label: response.data['_export_'].label }, this.exports[id]); // (its progress come first: kept, with what it exports)
         }
         return response;
       }, (error) => {

@@ -462,7 +462,11 @@ Anything failing counts as not empty: a refusal, never a deletion.
    issuer, audience (your client ID), expiry and nonce. Unsigned and
    HMAC-signed tokens are refused.
 5. A user is found for the token's claims (see below), signed in, and the
-   sign-in is written to the audit trail. The popup tells the login dialog,
+   sign-in is written to the audit trail ("Login via single sign-on
+   (<provider>)"; a user made by it, "New user via single sign-on
+   (<provider>)"): the provider's label as it is then, in the site's
+   default language, kept in the entry's meta (`provider`, with its key
+   `provider_key`), so the entry reads the same if the label changes later. The popup tells the login dialog,
    which carries on where the user was.
 
 When something goes wrong the dialog says so: the account is disabled, no

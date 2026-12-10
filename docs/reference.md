@@ -50,6 +50,9 @@ end
 | `vs_list_scope(nesting:, params:, user: nil)` | base query for the list, before authorization (`user:` optional: the person listing) |
 | `vs_tree_roots(nesting:, params:, user:)` | for a tree (`parent_id`), as `vs_list_scope`: top rows only (no parent, or one the person may not read), every row when searching or nested |
 | `vs_live_parents?` | `false` to stop `related` signals to parents |
+| `vs_untracked_columns` | an audited model's bookkeeping columns a job writes over and over (a sync's `synced_at`): a save changing only these writes them, but makes no audit entry and leaves `updated_at` alone; with another change, the entry leaves them out (default none) |
+| `vs_audit_item_types` | an audited model whose rows change class (one table, a class per kind): every class name its rows may have been recorded as (default: its own name), so a record's **Audits** stay whole without an entry being rewritten (see [Audit trail](audit.md#audit-trail-and-recycle-bin)) |
+| `recycle_recover_detached` | model names whose entries a recovery of this model leaves out (in their own bin): the gem's users, their memberships |
 | `vs_select_search(query, text)`, `vs_select_search_columns`, `vs_select_order` | a form's select of this model's records past `config.select_limit`: what its search finds and in what order (see [`belongs_to`](screens.md#belongs_to-a-select-in-forms-a-link-in-lists)) |
 | `<action>_authorized_for?(user, record = nil, options = {})` | authorization per action |
 | `to_label(user)` | `[[id, label], ...]` for a polymorphic select of this model (see [Polymorphic associations](screens.md#polymorphic-associations)) |

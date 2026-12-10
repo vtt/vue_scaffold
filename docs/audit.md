@@ -38,7 +38,9 @@ Audits screen lists the top one; its **More** opens the rest). Recovering or
 expunging it adds a `recovered` or `expunged` entry of its own, by whoever
 did it, from where and when, with the same tree of the records that came
 back (or went): a user recovered without its memberships (they stay in
-their own bin) has none under it. Each of these entries points to the
+their own bin) has none under it, and the memberships' entries, still
+under the user's deletion as written, are marked `detached` in their meta
+so their bin lists them. Each of these entries points to the
 deletion it closed: its details show the record as it was deleted, and when
 and by whom. The deletion is only marked out of the recycle bin. With the
 deletion gone (removed with its month by the audit retention, below), a
@@ -46,6 +48,17 @@ recovered record's entry shows the record as it is now, and an expunged
 one's the record's label, kept for that. Expunging erases nothing: the
 deleted record's last values stay in the trail until the retention removes
 them. Audit entries have one time, `created_at`.
+
+An entry's own fields (its record, event, data, message, parent, operator,
+place and time) never change once written. What the gem adds later goes in
+its `meta`, beside them: a deletion's `recycled` and `detached` marks. A
+message's values go in `meta` when the entry is written and are shown as
+they were then (single sign-on's entries name the provider: its label at
+that moment, below). A record whose row changes class (one table with a
+class per kind, an account becoming a shared mailbox) keeps its entries
+under the class it had when each was written: the model names every class
+its rows may have had (`vs_audit_item_types`), and its **Audits**, their
+count, and who may read them take them all.
 
 Deleting a record does what its associations declare, at every level, as
 Rails would:
@@ -116,6 +129,21 @@ actions: { archive: { type: 'member', confirm: true, preview: true } }
 Only the record itself goes back, not the records below it: restoring a
 project leaves its tasks as they are now.
 
+### Bookkeeping columns: not tracked
+
+A column a job rewrites on every run (a sync's `synced_at`) would fill the
+trail with entries that say nothing and keep moving the record's
+`updated_at`. Name such columns:
+
+```ruby
+def self.vs_untracked_columns = %w[synced_at]
+```
+
+A save that changes only these writes them, makes no audit entry, and
+leaves `updated_at` as it was: a sync that found nothing new leaves no
+trace. A save that changes anything else is recorded and timed as usual,
+and its entry leaves the untracked columns out.
+
 ### Secrets: kept out of the trail
 
 Columns that hold secrets (password digests, API tokens, keys in links) are
@@ -169,7 +197,14 @@ In code:
 VueScaffold::Audit.disable { Project.create!(name: 'Imported') }   # no audit entry
 VueScaffold::Audit.nesting { parent.save!; child.save! }           # child entries nest under the parent's
 VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'reset_api_token')
+VueScaffold::Audit.generate(event: :security, item_type: 'Project', item_id: project.id, message: 'moved', meta: { 'month' => '2026-12' })
+VueScaffold::Audit.set(message: 'imported', message_meta: { 'entries' => 12 })  # the next entry's message, and its values
 ```
+
+A message is a translation key under `audit.messages` (shown in the
+reader's language); its `%{...}` values come from the entry's `meta`, as
+written (`month`, `entries`, `months`, `provider`): write them as they
+should read, never something looked up again when the entry is shown.
 
 **Partitioned by month.** `admin.audits` is range-partitioned on `id`, so it
 can grow to many millions of rows, and old months can be removed at once
@@ -579,7 +614,7 @@ times smaller than its records' JSON.
 **Imports run in the background.** Once the file is uploaded (and the
 schema question answered), the request authorizes queuing the import, and
 the import runs as a job (`VueScaffold::ImportJob`); the page shows its
-progress at the bottom, and its result when it's done, in every browser
+progress in the status bar's corner, and its result when it's done, in every browser
 where the person is signed in. Its state is kept next to the upload, so a
 browser that reconnects (or opens later) shows it too, until its result is
 seen: closing the result in one browser drops it from the others (unseen
@@ -595,10 +630,16 @@ restart stops it, and the whole import rolls back). An app with its own job
 workers sets `nil` to use its adapter (Solid Queue, Sidekiq, ...); its
 workers must then reach the gem's file cache directory, where uploads wait.
 
+**Behind a proxy, allow big uploads.** An export file can be large, and a
+proxy's own limit on a request's body refuses it before Rails sees it
+(nginx's `client_max_body_size` is 1 MB by default): the page then says
+the file is too large (`413`). Raise it for the app, e.g.
+`client_max_body_size 512m;` in nginx's server block.
+
 **Exports from a screen run in the background too.** Export (a row, the
 marked rows, or the whole list) asks with `_background_`: the request
 queues the export (`VueScaffold::ExportJob`) and answers at once with its
-id; the page shows its progress at the bottom, and when the file is ready
+id; the page shows its progress in the status bar's corner, and when the file is ready
 the browser that asked downloads it (`serialize_download`, its id; for that
 person or visitor session only, within an hour). The person's other
 browsers (or this one, reloaded) offer its link instead, until it's

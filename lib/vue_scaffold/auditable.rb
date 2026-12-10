@@ -15,6 +15,12 @@ module VueScaffold::Auditable
     # every class a row has been, so its history stays whole without an
     # entry ever being rewritten (an audit says what the record was then)
     def vs_audit_item_types = [ name ]
+
+    # Columns whose changes alone are nothing to record: bookkeeping a job
+    # writes over and over (a sync's synced_at). A save changing only these
+    # writes them, but makes no audit entry and leaves updated_at as it is;
+    # with another change, the entry leaves them out.
+    def vs_untracked_columns = []
   end
 
   included do
@@ -111,12 +117,28 @@ module VueScaffold::Auditable
 
   def vs_audit_changes
     secrets = vs_audit_secrets
-    changes.to_h do |column, values|
+    untracked = self.class.vs_untracked_columns.map(&:to_s)
+    changes.except(*untracked).to_h do |column, values|
       secrets.include?(column) ? [ column, [ SECRET, SECRET ] ] : [ column, values.map { |v| vs_audit_value_of(column, v) } ]
     end
   end
 
+  # the changes worth recording: all but the untracked columns' (and the
+  # timestamps they'd have moved)
+  def vs_tracked_changes
+    untracked = self.class.vs_untracked_columns.map(&:to_s)
+    untracked.empty? ? changes : changes.except(*untracked, *self.class.timestamp_attributes_for_update_in_model)
+  end
+
   private
+
+  # (Rails' own: updated_at moved by a save) not when only untracked columns
+  # change: a sync that found nothing new leaves the record's time alone
+  def should_record_timestamps?
+    untracked = self.class.vs_untracked_columns.map(&:to_s)
+    return super if untracked.empty? || new_record?
+    super && (changes_to_save.keys - untracked).any?
+  end
 
   # a value as the trail keeps it: JSON-safe (bytea, ranges), and the
   # files' public link secrets left out of __vs_data__
@@ -147,6 +169,7 @@ module VueScaffold::Auditable
 
   def audit_update
     return unless self.changed?
+    return yield if vs_tracked_changes.empty? # (only bookkeeping: written, never recorded)
     unless VueScaffold::Audit.data[:disabled]
       restoring = VueScaffold::Audit.data[:restoring]
       restored_from = restoring[:audit_id] if restoring && restoring[:item] == [ self.class.name, self.id ]
