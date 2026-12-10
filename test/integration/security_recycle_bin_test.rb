@@ -119,7 +119,8 @@ class SecurityRecycleBinTest < ScaffoldTestCase
     assert_empty VueScaffold::Membership.where(user_id: agent.id) # back in no group
     # its membership stays deleted, now in the memberships' recycle bin (the manager's group: theirs to recover)
     entry = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::Membership', item_id: membership.id, event: 'deleted')
-    assert_equal [ 'deleted', nil ], [ entry.event, entry.parent_id ]
+    assert_equal [ "deleted", VueScaffold::Audit.unscoped.find_by!(item_type: "VueScaffold::User", item_id: agent.id, event: "deleted").id, "true" ],
+                 [ entry.event, entry.parent_id, entry.meta['detached'] ] # (still under the user's entry, as written: marked left out, in meta)
     assert_includes listed('/en/memberships'), entry.id
     assert_equal 200, recover('/en/memberships', entry).status
     assert VueScaffold::Membership.exists?(membership.id)

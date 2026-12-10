@@ -65,12 +65,12 @@ module VueScaffold::Models::Audit
           readable = model.authorized_query(user, 'read')
           unless VueScaffold.denied_query?(readable)
             ids = readable.unscope(:order).select(Arel.sql("#{model.quoted_table_name}.#{model.connection.quote_column_name(model.primary_key)}"))
-            query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{ids.to_sql})"))
+            query = query.or(self.unscoped.where(item_type: model.vs_audit_item_types).where("audits.item_id IN (#{ids.to_sql})")) # (what it was recorded as before, too)
           end
           if deleted_history_placeable?(model)
             # (a deletion since recovered: the record's own rules again)
             deleted = model.recycle_scope(user, self.unscoped.where(item_type: model.name, event: 'deleted').where("(audits.meta ->> 'recycled') IS DISTINCT FROM 'recovered'"), 'read')
-            query = query.or(self.unscoped.where(item_type: model.name).where("audits.item_id IN (#{deleted.select(:item_id).to_sql})")) unless VueScaffold.denied_query?(deleted)
+            query = query.or(self.unscoped.where(item_type: model.vs_audit_item_types).where("audits.item_id IN (#{deleted.select(:item_id).to_sql})")) unless VueScaffold.denied_query?(deleted)
           end
           query
         end
@@ -118,6 +118,7 @@ module VueScaffold::Models::Audit
 
     def generate(event:, item_type:, item_id:, parent_id: nil, object_data: nil, meta: nil, message: nil, operator: nil, api: nil, ip_address: nil, location: nil, timestamp: nil, persisted: true)
       api ||= self.data[:api]
+      meta = (self.data[:message_meta] || {}).merge(meta || {}) if message.nil? && self.data[:message] && self.data[:message_meta] # (the message's values with it: Audit.set(message:, message_meta:))
       message ||= self.data[:message]
       operator ||= (self.data[:operator] || self.data[:user_login])
       ip_address ||= self.data[:ip_address]
@@ -132,6 +133,7 @@ module VueScaffold::Models::Audit
       audit.meta = meta if meta
       VueScaffold.trusted_write { audit.save! } if persisted # the trail, written by the platform
       self.data[:message] = nil
+      self.data[:message_meta] = nil
       self.data[:last] = audit
     end
 
@@ -184,12 +186,16 @@ module VueScaffold::Models::Audit
 
     # An entry's message, translated, with the values it names (kept in its
     # meta: a retention removal's month, entries and months), escaped
-    MESSAGE_VALUES = %w[month entries months].freeze
+    MESSAGE_VALUES = %w[month entries months provider].freeze
 
+    # its message in words, with its values (meta's, as written then: never
+    # looked up again, an audit doesn't change; provider: a single sign-on
+    # provider's name, VueScaffold::SSO.audit_name; none, an older entry: "SSO")
     def message_text(record)
       values = (record.meta.is_a?(Hash) ? record.meta.slice(*MESSAGE_VALUES) : {}).to_h do |key, value|
         [ key.to_sym, ERB::Util.h(value.is_a?(Integer) ? ActiveSupport::NumberHelper.number_to_delimited(value) : value.to_s) ]
       end
+      values[:provider] ||= 'SSO'
       I18n.t(record.message, scope: [ :audit, :messages ], default: record.message.humanize, **values)
     end
 

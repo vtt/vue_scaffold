@@ -158,6 +158,25 @@ class SsoTest < ScaffoldTestCase
     assert_equal [], VueScaffold::SSO.frontend_provider_keys({ providers: %w[nope] }) # (one this server hasn't: not shown)
   end
 
+  test "the audit says which provider signed someone in, or made them: its name as it was then, fixed (none named: SSO; an older entry: SSO)" do
+    VueScaffold.config.sso_signup = true
+    VueScaffold.config.sso_link_email = nil
+    @claims = { email: 'someone.new@example.org' }
+    start
+    assert_equal 'ok', callback
+    made = VueScaffold::User.find_by!(login: 'someone.new')
+    login = VueScaffold::Audit.unscoped.find_by!(item_id: made.id, message: 'login_sso')
+    created = VueScaffold::Audit.unscoped.find_by!(item_id: made.id, message: 'new_user_sso')
+    assert_equal [ { 'provider' => 'SSO', 'provider_key' => 'sso' } ] * 2, [ login.meta, created.meta ]
+    assert_equal 'Login via single sign-on (SSO)', VueScaffold::Audit.message_text(login)
+    VueScaffold.config.sso = { 'corp' => VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret', label: 'Corp ID') }
+    assert_equal({ 'provider' => 'Corp ID', 'provider_key' => 'corp' }, VueScaffold::SSO.audit_meta('corp'))
+    assert_equal 'Login via single sign-on (SSO)', VueScaffold::Audit.message_text(login)      # (written then: unchanged by another provider, or label, now)
+    login.update_columns(meta: nil)
+    assert_equal 'Login via single sign-on (SSO)', VueScaffold::Audit.message_text(login)      # (an older entry)
+    assert_nil VueScaffold::Audit.data[:message_meta]                                           # (used, then cleared with its message)
+  end
+
   # ---- an empty user's account taken over (config.sso_adopt_empty_users) ----
 
   # a user made by a first sign-in (sso_signup): the account's, nothing else
@@ -469,7 +488,7 @@ class SsoTest < ScaffoldTestCase
     post '/en/sessions/sso_code', params: { otp: ROTP::TOTP.new(secret).now }, as: :json
     assert_response :ok
     assert signed_in?
-    assert VueScaffold::Audit.unscoped.exists?(item_id: user.id, message: 'login_sso')
+    assert_equal 'sso', VueScaffold::Audit.unscoped.find_by!(item_id: user.id, message: 'login_sso').meta['provider_key'] # (the provider, through the code step too)
     reset!
     @claims = { amr: %w[pwd mfa] }                                             # the provider's own second factor
     start

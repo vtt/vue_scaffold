@@ -92,7 +92,7 @@ class RecycleBinTest < ScaffoldTestCase
     top = VueScaffold::Audit.unscoped.find_by!(event: 'recovered', item_id: agent.id, parent_id: nil)
     assert_not_includes VueScaffold::Audit.unscoped.where(parent_id: top.id).pluck(:item_type), 'VueScaffold::Membership'
     left = VueScaffold::Audit.unscoped.find_by!(event: 'deleted', item_id: membership.id)
-    assert_equal [ nil, nil ], [ left.parent_id, left.meta.to_h['recycled'] ]
+    assert_equal [ deleted.id, nil, 'true' ], [ left.parent_id, left.meta.to_h['recycled'], left.meta.to_h['detached'] ] # (its entry as written, under the user's; left out: marked in meta)
     assert_includes items(scaffold(:get, '/en/memberships/recycle_list')).map { |i| i['id'] }, left.id
   end
 

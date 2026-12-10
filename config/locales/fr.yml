@@ -163,11 +163,11 @@ fr:
       locked_one_time_password: 'Trop d''échecs de mot de passe à usage unique : bloqué temporairement'
       locked_password: 'Trop de mots de passe incorrects : bloqué temporairement'
       login_success: Connexion réussie
-      login_sso: Connexion par authentification unique (SSO)
+      login_sso: Connexion par authentification unique (%{provider})
       login_device: "Connexion depuis un appareil mémorisé"
       device_remembered: "Session conservée sur un appareil"
       more: "...plus"
-      new_user_sso: Nouvel utilisateur par authentification unique (SSO)
+      new_user_sso: Nouvel utilisateur par authentification unique (%{provider})
       reset_failed: Échec de la tentative de réinitialisation du mot de passe
       reset_locked: 'Trop d''échecs de réinitialisation du mot de passe : bloqué temporairement'
       reset_api_token: Jeton d'API réinitialisé

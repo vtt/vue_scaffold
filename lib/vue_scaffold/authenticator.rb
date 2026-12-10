@@ -99,7 +99,7 @@ class VueScaffold::Authenticator
     pending = session.delete(:vs_pending_login)
     return signed_in(user) unless sso
     @sso_identity = VueScaffold::Identity.find_by(id: pending['identity']) if pending.is_a?(Hash) && pending['identity'] # (the account it signed in with)
-    sso_signed_in(user)
+    sso_signed_in(user, pending.is_a?(Hash) ? pending['provider'] : nil)
     Outcome.new(status: :ok, user: user)
   end
 
@@ -247,12 +247,12 @@ class VueScaffold::Authenticator
       # unless the provider asked for a second factor itself: the sign-in
       # waits for the code
       renew! # a half sign-in: never in a session someone else may hold the id of
-      session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true,
+      session[:vs_pending_login] = { 'user_id' => user.id, 'at' => Time.now.to_i, 'sso' => true, 'provider' => attempt.provider,
                                      'identity' => VueScaffold::SSO.identity_for(claims, attempt.provider)&.id }
       return setup ? 'otp_setup' : 'otp_required'
     end
     @sso_identity = VueScaffold::SSO.identity_for(claims, attempt.provider) # (an app's sso_user may pick a user without one)
-    sso_signed_in(user)
+    sso_signed_in(user, attempt.provider)
     'ok'
   end
 
@@ -293,7 +293,8 @@ class VueScaffold::Authenticator
 
   # A single sign-on that checked out (and its code, when one was asked):
   # the session, and what the user record keeps of it
-  def sso_signed_in(user)
+  # (provider: its key; the audit: "Login via single sign-on (<its name>)", the name as it is now)
+  def sso_signed_in(user, provider = nil)
     identity = @sso_identity
     start_session!(user, 'sso')
     if identity # (its sessions end when it is removed; when it was last used, from where)
@@ -306,7 +307,8 @@ class VueScaffold::Authenticator
     user.counters['sso'] = user.counters['sso'].to_i + 1
     VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
-    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso')
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_sso',
+                                meta: VueScaffold::SSO.audit_meta(provider)) # (its name written then: fixed)
   end
 
   # The user whose password, or single sign-on, checked out moments before,

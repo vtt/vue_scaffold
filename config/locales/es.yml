@@ -163,11 +163,11 @@ es:
       locked_one_time_password: 'Demasiadas contraseñas de un solo uso incorrectas: bloqueado temporalmente'
       locked_password: 'Demasiadas contraseñas incorrectas: bloqueado temporalmente'
       login_success: Inicio de sesión correcto
-      login_sso: Inicio de sesión mediante inicio de sesión único (SSO)
+      login_sso: Inicio de sesión mediante inicio de sesión único (%{provider})
       login_device: "Inicio de sesión desde un dispositivo recordado"
       device_remembered: "Sesión mantenida en un dispositivo"
       more: "...más"
-      new_user_sso: Nuevo usuario mediante inicio de sesión único (SSO)
+      new_user_sso: Nuevo usuario mediante inicio de sesión único (%{provider})
       reset_failed: Intento fallido de restablecer la contraseña
       reset_locked: 'Demasiados intentos fallidos de restablecer la contraseña: bloqueado temporalmente'
       reset_api_token: Token de API restablecido

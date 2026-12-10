@@ -163,11 +163,11 @@ ko:
       locked_one_time_password: '일회용 비밀번호 실패 횟수 초과: 일시적으로 잠겼습니다'
       locked_password: '비밀번호 실패 횟수 초과: 일시적으로 잠겼습니다'
       login_success: 로그인 성공
-      login_sso: SSO(통합 로그인)로 로그인
+      login_sso: SSO(통합 로그인)로 로그인 (%{provider})
       login_device: "기억된 기기에서 로그인"
       device_remembered: "기기에서 로그인 상태 유지"
       more: "...더 보기"
-      new_user_sso: SSO(통합 로그인)로 생성된 새 사용자
+      new_user_sso: SSO(통합 로그인)로 생성된 새 사용자 (%{provider})
       reset_failed: 비밀번호 재설정 시도 실패
       reset_locked: '비밀번호 재설정 실패 횟수 초과: 일시적으로 잠겼습니다'
       reset_api_token: API 토큰 재발급 성공

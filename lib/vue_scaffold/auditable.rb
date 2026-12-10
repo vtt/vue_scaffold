@@ -9,9 +9,21 @@ module VueScaffold::Auditable
 
   COLUMN = '__vs_data__'
 
+  class_methods do
+    # The item types a record's history is recorded under: its class's name;
+    # a model whose rows change class (one table, a class per kind) names
+    # every class a row has been, so its history stays whole without an
+    # entry ever being rewritten (an audit says what the record was then)
+    def vs_audit_item_types = [ name ]
+  end
+
   included do
     cattr_accessor :audit_config
-    has_many :audits, as: :item, class_name: 'VueScaffold::Audit', inverse_of: :item, primary_key: (VueScaffold::Auditable.column?(self, 'uuid') ? :uuid : :id)
+    # its history: the entries of its item types (vs_audit_item_types: its
+    # own name, or the names its rows have been recorded under)
+    audited = self
+    has_many :audits, -> { unscope(where: :item_type).where(item_type: audited.vs_audit_item_types) }, as: :item, class_name: 'VueScaffold::Audit', inverse_of: :item,
+                                                                                                         primary_key: (VueScaffold::Auditable.column?(self, 'uuid') ? :uuid : :id)
     around_create :audit_create
     around_update :audit_update
     before_destroy :audit_destroy, prepend: true

@@ -163,11 +163,11 @@ ja:
       locked_one_time_password: ワンタイムパスワードの失敗が多すぎます：一時的にロックされました
       locked_password: パスワードの失敗が多すぎます：一時的にロックされました
       login_success: ログイン成功
-      login_sso: シングルサインオン（SSO）でログイン
+      login_sso: シングルサインオン（%{provider}）でログイン
       login_device: "記憶されたデバイスからサインイン"
       device_remembered: "デバイスでサインインしたままにした"
       more: "...その他"
-      new_user_sso: シングルサインオン（SSO）による新規ユーザー
+      new_user_sso: シングルサインオン（%{provider}）による新規ユーザー
       reset_failed: パスワードのリセットに失敗
       reset_locked: パスワードリセットの失敗が多すぎます：一時的にロックされました
       reset_api_token: API トークンを再発行しました

@@ -163,11 +163,11 @@ de:
       locked_one_time_password: 'Zu viele falsche Einmalpasswörter: vorübergehend gesperrt'
       locked_password: 'Zu viele falsche Passwörter: vorübergehend gesperrt'
       login_success: Anmeldung erfolgreich
-      login_sso: Anmeldung über Single Sign-On
+      login_sso: Anmeldung über Single Sign-On (%{provider})
       login_device: "Anmeldung über ein gemerktes Gerät"
       device_remembered: "Angemeldet bleiben auf einem Gerät"
       more: "...mehr"
-      new_user_sso: Neuer Benutzer über Single Sign-On
+      new_user_sso: Neuer Benutzer über Single Sign-On (%{provider})
       reset_failed: Fehlgeschlagener Versuch, das Passwort zurückzusetzen
       reset_locked: 'Zu viele fehlgeschlagene Versuche, das Passwort zurückzusetzen: vorübergehend gesperrt'
       reset_api_token: API-Token erfolgreich neu erstellt

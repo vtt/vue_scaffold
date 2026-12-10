@@ -162,6 +162,16 @@ module VueScaffold::SSO
     Thread.current[:vs_sso_frontend] = before
   end
 
+  # What an audit says of a provider ({ provider: its name, provider_key: its
+  # key }): its label as it is when written, in the site's default language
+  # (fixed: the audit never changes when the label does); the one provider,
+  # unnamed: "SSO"
+  def audit_meta(key)
+    key = key_for(key)
+    name = I18n.with_locale(I18n.default_locale) { name(key) } || (key == DEFAULT_KEY ? 'SSO' : key)
+    { 'provider' => name, 'provider_key' => key }
+  end
+
   # The text of a provider's sign-in link: its label, else "Connect with
   # single sign-on"
   def label(key) = name(key) || I18n.t('security.texts.sso_connect')
@@ -320,7 +330,7 @@ module VueScaffold::SSO
     linked = email && link_by_email(email, issuer, subject, key)
     return linked unless linked.nil?
     return nil unless setting(key, :signup) && email
-    VueScaffold::Audit.set(operator: nil, message: 'new_user_sso')
+    VueScaffold::Audit.set(operator: nil, message: 'new_user_sso', message_meta: audit_meta(key)) # ("New user via single sign-on (<its name>)")
     login = email.split('@').first
     10.times do |retry_count|
       candidate = retry_count.zero? ? login : "#{login}_#{retry_count}"

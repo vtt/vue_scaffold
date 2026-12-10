@@ -335,7 +335,8 @@ module VueScaffold
       # nested) that the user may see under `permission` (none recovered or
       # expunged since: recycle_close).
       def recycled_audits(permission)
-        query = VueScaffold::Audit.unscoped.where(item_type: @model.name, event: 'deleted', parent_id: nil).where("(audits.meta ->> 'recycled') IS NULL")
+        query = VueScaffold::Audit.unscoped.where(item_type: @model.name, event: 'deleted').where("(audits.meta ->> 'recycled') IS NULL")
+                                   .where("audits.parent_id IS NULL OR (audits.meta ->> 'detached') = 'true'") # (top-level: or left out of its parent's recovery)
         query = query.where("(data -> 'attributes' ->> '#{@nesting_parent_association.foreign_key}') = ?", @nesting_parent_id) if @nesting_parent_association
         @model.recycle_scope(@user, query, permission)
       end
@@ -404,7 +405,9 @@ module VueScaffold
           label, @recover_conflict = @recover_conflict, nil
           return { error: I18n.t('errors.messages.taken'), label: label }
         end
-        VueScaffold::Audit.unscoped.where(id: detached.map(&:id)).update_all(parent_id: nil) if detached.any? # (now top-level: their bin lists them)
+        # (left out: their bin lists them on their own now, marked so in
+        # meta; the entries themselves, under their parent's, unchanged)
+        VueScaffold::Audit.unscoped.where(id: detached.map(&:id)).update_all("meta = COALESCE(meta, '{}'::jsonb) || '{\"detached\": \"true\"}'::jsonb") if detached.any?
         { records: records, audit_ids: entries.map(&:id) }
       rescue ActiveRecord::InvalidForeignKey
         { error: I18n.t('audit.texts.recover_missing_parent') }
@@ -467,7 +470,7 @@ module VueScaffold
         columns.map(&:to_s).each do |col|
           next unless @config.dig('columns', col, 'association', 'multiple')
           if col == 'audits'
-            map[col] = VueScaffold::Audit.unscoped.where(item_type: @model.name, item_id: record_ids).group(:item_id).count(:id)
+            map[col] = VueScaffold::Audit.unscoped.where(item_type: @model.vs_audit_item_types, item_id: record_ids).group(:item_id).count(:id)
             next
           end
           if (counts = model_recycle_count(col, audit_ids)).is_a?(Hash)
