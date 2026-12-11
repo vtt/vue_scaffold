@@ -103,6 +103,53 @@ class TrustedDevicesTest < ScaffoldTestCase
     assert_equal 'secret member', response.body                                                  # (a session again: not asked)
   end
 
+  test 'the audit says which device: its browser, system and kind as sent then, fixed; its name the same' do
+    setting('session_trusted_device_days', 30)
+    phone = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.39 Mobile Safari/537.36'
+    get '/secret', headers: { 'User-Agent' => phone }
+    post '/en/login', params: { login: member.login, password: GemData::PASSWORD }, headers: { 'User-Agent' => phone }
+    follow_redirect!(headers: { 'User-Agent' => phone })
+    post '/en/login/remember', params: { remember: '1' }, headers: { 'User-Agent' => phone }
+    device = VueScaffold::TrustedDevice.sole
+    assert_equal 'Chrome 131 on Android 14 (phone)', device.name
+    remembered = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'device_remembered')
+    assert_equal 'Stayed signed in on a device (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(remembered)
+    lose_session
+    get '/secret', headers: { 'User-Agent' => phone }
+    used = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'login_device')
+    assert_equal({ 'device' => 'Chrome 131 on Android 14 (phone)', 'browser' => 'Chrome 131', 'system' => 'Android 14', 'kind' => 'phone', 'user_agent' => phone, 'device_id' => device.id }, used.meta)
+    assert_equal 'A remembered device signed in (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(used)
+    used.update_columns(meta: nil)
+    assert_equal 'A remembered device signed in (an unknown device)', VueScaffold::Audit.message_text(used)   # (an older entry)
+  end
+
+  test 'a User-Agent described: browser and version, system and version, kind' do
+    {
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' => 'Safari 17 on iOS 17.5 (phone)',
+      'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1' => 'Chrome 130 on iPadOS 17 (tablet)',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0' => 'Edge 131 on Windows (computer)',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0' => 'Firefox 133 on macOS (computer)',
+      'Mozilla/5.0 (Linux; Android 13; SM-X700) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Safari/537.36' => 'Samsung Internet 25 on Android 13 (tablet)',
+      'curl/8.5.0' => 'curl/8.5.0', '' => 'an unknown device'
+    }.each { |agent, label| assert_equal label, VueScaffold::UserAgent.describe(agent)['label'], agent }
+  end
+
+  test "client hints better the User-Agent's guess: Windows 11 apart from 10, the brand, the model; a desktop's User-Agent on a touch screen is a phone or tablet" do
+    edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0'
+    brands = [ { 'brand' => 'Not A;Brand', 'version' => '99' }, { 'brand' => 'Chromium', 'version' => '158.0.1' }, { 'brand' => 'Microsoft Edge', 'version' => '158.0.1' } ]
+    label = ->(agent, hints) { VueScaffold::UserAgent.describe(agent, hints)['label'] }
+    assert_equal 'Edge 158 on Windows 11 (computer)', label.(edge, { 'platform' => 'Windows', 'platformVersion' => '15.0.0', 'fullVersionList' => brands })
+    assert_equal 'Edge 158 on Windows 10 (computer)', label.(edge, { 'platform' => 'Windows', 'platformVersion' => '10.0.0', 'fullVersionList' => brands })
+    brave = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'
+    brave_brands = [ { 'brand' => 'Brave', 'version' => '158' }, { 'brand' => 'Chromium', 'version' => '158' }, { 'brand' => 'Not A;Brand', 'version' => '24' } ]
+    assert_equal 'Brave 158 on Android 14 · Pixel 8 (phone)', label.(brave, { 'platform' => 'Android', 'platformVersion' => '14.0.0', 'model' => 'Pixel 8', 'mobile' => true, 'brands' => brave_brands })
+    assert_equal 'Brave 158 on Android (phone)', label.(brave, { 'platform' => 'Linux', 'mobile' => false, 'touch' => true, 'small' => true, 'brands' => brave_brands }) # (hiding its platform: its touch screen tells)
+    assert_equal 'Brave 158 on Linux (computer)', label.(brave, { 'platform' => 'Linux', 'touch' => false, 'brands' => brave_brands })
+    assert_equal 'Chrome 158 on macOS 14.5 (computer)', label.('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
+                                                             { 'platform' => 'macOS', 'platformVersion' => '14.5.0', 'brands' => [ { 'brand' => 'Google Chrome', 'version' => '158' } ] })
+    assert_equal 'Edge 158 on Windows (computer)', label.(edge, {})                                       # (none: the User-Agent's)
+  end
+
   test "the dialog's resume: 204 with a remembered device, 401 without" do
     setting('session_trusted_device_days', 30)
     origin = { 'Origin' => 'http://www.example.com' } # (the dialog's fetch, from the site's own page)

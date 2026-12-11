@@ -78,6 +78,9 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   change an admin forced), a user can turn on one-time passwords. They scan
   the QR code with an authenticator app and type a code from it, which proves
   the app is set up before it's required. The secret is made on the server.
+  The app files it under the site's title (`site_title`), with the
+  environment added outside production ("Postgrid (staging)",
+  `VueScaffold.otp_issuer`), so a staging account never looks like the real one.
   From then on, logging in asks for a code after the password. Each code
   works once, and wrong codes count towards the lockout. A password reset
   also asks for a code, so access to the user's email alone isn't enough,
@@ -269,14 +272,19 @@ password, single sign-on, a password reset), the user is asked once
 
 - **Yes:** the browser gets a random token in an HttpOnly, SameSite=Lax cookie
   (`vs_device`; Secure over HTTPS) that the page's scripts can't read; the
-  server keeps only its SHA-256, with the device's name (its browser and
-  system), where it was remembered from, and when and where it was last used
+  server keeps only its SHA-256, with the device's name (its browser,
+  system and kind, as its User-Agent says: "Chrome 131 on Android 14
+  (phone)", `VueScaffold::UserAgent`), where it was remembered from, and when and where it was last used
   (`VueScaffold::TrustedDevice`, `admin.trusted_devices`).
 - **Not now:** nothing is kept; the question comes back at the next sign-in.
 
 A request with no session (or one timed out) and a valid token gets a new
 session, with no password or code (`VueScaffold::Authentication`; the
-session's `auth` is `device`), recorded as *A remembered device signed in*.
+session's `auth` is `device`), recorded as *A remembered device signed in
+(Chrome 131 on Android 14 (phone))*. That entry, like *Stayed signed in on
+a device (…)*, keeps the device as its browser described it then, in the
+site's default language: `meta` holds `device` (that text), `browser`,
+`system`, `kind`, the `user_agent` as sent, and the `device_id`.
 The login dialog, its socket's session over, tries this first
 (`POST /login/resume`, the `vs-session-resume` meta tag) and only asks when
 there is no remembered device.
@@ -298,6 +306,76 @@ Immutable (kiosk) users are never asked; a locked user, or one who must
 change their password, never resumes with a device. A remembered device
 skips the one-time password: that is what remembering it means, so the
 page warns to choose it only on a device that is the user's own.
+
+## Passkeys
+
+A passkey (WebAuthn) signs a person in with their device's own check
+(fingerprint, face or PIN) instead of a password and code. The device keeps
+the private key; the server keeps the credential's id, its public key and
+signature counter, and the device it was made on (`VueScaffold::Passkey`,
+`admin.passkeys`). Nothing to configure: the site is the relying party (its
+host the passkey's id, its origin the only one accepted, `site_title` the
+name the device shows), with the `webauthn` gem.
+
+**Signing in.** The sign-in pages, the login dialog and an app's own screen
+show **Sign in with a passkey** where the browser can use passkeys, and the
+pages' login field offers them in its autofill (`autocomplete="username
+webauthn"`). Every ceremony requires the device's own check (user
+verification), so a passkey is two factors by itself: signing in with one
+asks no one-time code, even for a user who has one or must
+(`session_mfa_required`); a password sign-in still asks it. A disabled or
+locked user is refused; a kiosk (immutable) user signs in with a password
+only. The trail records *Signed in with a passkey (Chrome 131 on Android 14
+(phone))*: the device as its browser describes it then, fixed (`meta`:
+`device`, `browser`, `system`, `kind`, `user_agent`, plus `passkey`, the
+passkey's own name, and `passkey_id`).
+
+**Adding one.** A signed-in user adds their own, once they've confirmed it's
+them (signed in or confirmed in the last 10 minutes: `POST /sessions/confirm`
+otherwise): the profile's **Add a passkey**, or an app's screen. Each is
+named after the device it was made on; the user is emailed, and the trail
+records *Passkey added (…)*. A device asked again for one it has says so.
+The device's name comes from the browser's client hints where it gives them
+(Chrome, Edge, Brave: Windows 11 apart from 10, macOS's version, the model,
+the real brand), else from its User-Agent (`VueScaffold::UserAgent.describe(agent, hints)`;
+the browser side's `deviceHints()` sends them with each passkey request). A
+phone that sends a desktop's User-Agent (Brave, or Desktop site) is told by
+its touch screen. Names are for people to read, never a security check.
+
+**Confirming it's them.** Wherever a sensitive change asks *Confirm it's
+you* (adding a passkey, connecting an account, a first password), a user
+with a passkey can confirm with it, instead of their password or a
+provider's sign-in: their own passkeys only, confirmed for the same 10
+minutes (`POST /sessions/passkey_confirm_options`, then
+`POST /sessions/passkey_confirm { credential }`: 200 `{ confirmed: true }`,
+403 refused, 423 locked; `passkeyConfirm()` in the browser).
+
+**A password not remembered.** Changing one's password asks the current
+one, or, left empty, *Confirm it's you* another way: a passkey, or a
+connected account's provider (offered to users with a password too, for
+this). Confirmed in the last 10 minutes, the new password needs no current
+one.
+
+**Removing one.** The profile lists a user's passkeys (each its device and
+when it was added), each removable there; Security › Passkeys lists them
+too (site admins: everyone's) to remove; the user is emailed, the trail records *Passkey
+removed (…)*. Removing a user removes their passkeys.
+
+**Endpoints** (JSON, under the mount path), for an app's own screens; the
+ceremony in the browser is the gem's `frontend/passkeys.js`
+(`import { passkeySignIn, passkeyRegister, passkeysSupported, passkeyAutofill } from 'vue_scaffold/passkeys.js'`):
+
+| Request | Answer |
+| --- | --- |
+| `POST /sessions/passkey_options` | the options for `navigator.credentials.get` |
+| `POST /sessions/passkey { credential }` | 200 signed in `{ login, name, redirect }`; 403 refused (unknown, forged, expired), 406 disabled, 423 locked |
+| `POST /sessions/passkey_register_options` | the options for `navigator.credentials.create`; 401 `{ confirm: true }` to confirm first; 403 nobody signed in, a simulation, a kiosk user |
+| `POST /sessions/passkey_register { credential }` | 200 `{ passkeys }`; 401 confirm first; 422 `{ error }` refused |
+| `POST /sessions/passkey_confirm_options` | the options for confirming it's them (their own passkeys); 404 none |
+| `POST /sessions/passkey_confirm { credential }` | 200 `{ confirmed: true }`; 403 refused, 423 locked |
+
+Passkeys need HTTPS (browsers allow `http://localhost` only) and belong to
+the host they were made on: a site moved to another host needs new ones.
 
 ## Single sign-on
 

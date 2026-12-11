@@ -8,6 +8,9 @@ en:
       trusted_device:
         one: "Remembered device"
         other: "Remembered devices"
+      passkey:
+        one: "Passkey"
+        other: "Passkeys"
       identity:
         one: "Sign-in method"
         other: "Sign-in methods"
@@ -30,6 +33,10 @@ en:
   security:
     actions:
       sso_link: "Connect single sign-on"
+      passkey_sign_in: "Sign in with a passkey"
+      passkey_add: "Add a passkey"
+      passkey_confirm: "Confirm with a passkey"
+      passkey_remove: "Remove passkey"
       sso_unlink: "Disconnect single sign-on"
       add_user: Add user
       login: Sign in
@@ -53,6 +60,7 @@ en:
       new_password_confirmation: New password confirmation
       new_user: "- New User -"
       one_time_password: One time password
+      passkey: "Passkey"
       password: Password
       reset_password_token: Reset password token
     mailers:
@@ -139,6 +147,15 @@ en:
       sso_not_yours: "That account isn't connected to you: nothing changed"
       sso_stale: "The provider didn't ask you to sign in again: nothing changed. Try again."
       sso_unlinked: "Single sign-on disconnected"
+      passkey_exists: "This passkey is already added."
+      current_password_or_confirm: "Enter your current password, or leave it empty to confirm it's you with a passkey or a sign-in instead."
+      current_password_forgotten: "Don't remember it? Leave it empty: you'll confirm it's you with a passkey or a sign-in."
+      passkey_added: "Passkey added. You can now sign in with it."
+      passkey_removed: "Passkey removed."
+      passkey_failed: "The passkey couldn't be added. Please try again."
+      passkey_refused: "That passkey didn't sign you in."
+      passkey_unsupported: "This browser can't use passkeys."
+      passkey_hint: "Sign in with your fingerprint, face or device PIN instead of a password and code."
       exceeds_parent_notice: "Saved, but it grants more than the parent group '%{group}' holds, which only site admins can do. Managers and admins of the groups above can join this group and use it. Check that this is intended."
       exceeds_parent_title: "Beyond the parent group"
       role_scope: "Managers and admins can edit the users of their groups and subgroups, including resetting their passwords, which lets them sign in as those users and use every permission those users have from other groups. Admins also create subgroups and grant their permissions. Give these roles only to people trusted with that."
@@ -188,6 +205,9 @@ vi:
       trusted_device:
         one: "Thiết bị đã ghi nhớ"
         other: "Thiết bị đã ghi nhớ"
+      passkey:
+        one: "Khóa truy cập"
+        other: "Khóa truy cập"
       identity:
         one: "Phương thức đăng nhập"
         other: "Phương thức đăng nhập"
@@ -210,6 +230,10 @@ vi:
   security:
     actions:
       sso_link: "Kết nối đăng nhập một lần"
+      passkey_sign_in: "Đăng nhập bằng khóa truy cập"
+      passkey_add: "Thêm khóa truy cập"
+      passkey_confirm: "Xác nhận bằng khóa truy cập"
+      passkey_remove: "Gỡ khóa truy cập"
       sso_unlink: "Ngắt kết nối đăng nhập một lần"
       add_user: Thêm người dùng
       login: Đăng nhập
@@ -233,6 +257,7 @@ vi:
       new_password_confirmation: Xác nhận mật khẩu mới
       new_user: "- Người dùng mới -"
       one_time_password: Mã OTP
+      passkey: "Khóa truy cập"
       password: Mật khẩu
       reset_password_token: Mã đặt lại mật khẩu
     mailers:
@@ -319,6 +344,15 @@ vi:
       sso_not_yours: "Tài khoản đó không được kết nối với bạn: không có gì thay đổi"
       sso_stale: "Nhà cung cấp không yêu cầu bạn đăng nhập lại: không có gì thay đổi. Hãy thử lại."
       sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
+      passkey_exists: "Khóa truy cập này đã được thêm."
+      current_password_or_confirm: "Nhập mật khẩu hiện tại, hoặc để trống để xác nhận đó là bạn bằng khóa truy cập hoặc đăng nhập."
+      current_password_forgotten: "Không nhớ? Hãy để trống: bạn sẽ xác nhận bằng khóa truy cập hoặc đăng nhập."
+      passkey_added: "Đã thêm khóa truy cập. Giờ bạn có thể đăng nhập bằng nó."
+      passkey_removed: "Đã gỡ khóa truy cập."
+      passkey_failed: "Không thêm được khóa truy cập. Vui lòng thử lại."
+      passkey_refused: "Khóa truy cập đó không đăng nhập được."
+      passkey_unsupported: "Trình duyệt này không dùng được khóa truy cập."
+      passkey_hint: "Đăng nhập bằng vân tay, khuôn mặt hoặc mã PIN của thiết bị thay cho mật khẩu và mã."
       exceeds_parent_notice: "Đã lưu, nhưng quyền này vượt quá quyền mà nhóm cha '%{group}' có, điều chỉ quản trị viên trang mới làm được. Quản lý và quản trị viên của các nhóm cấp trên có thể tham gia nhóm này và dùng quyền đó. Hãy kiểm tra xem đó có đúng là điều bạn muốn."
       exceeds_parent_title: "Vượt quá nhóm cha"
       role_scope: Quản lý và quản trị viên có thể sửa người dùng trong nhóm và nhóm con của họ, kể cả đặt lại mật khẩu, nghĩa là họ có thể đăng nhập như những người dùng đó và dùng mọi quyền mà những người dùng đó có từ các nhóm khác. Quản trị viên còn tạo nhóm con và cấp quyền cho chúng. Chỉ giao các vai trò này cho người đáng tin cậy.

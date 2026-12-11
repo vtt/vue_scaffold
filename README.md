@@ -12,8 +12,9 @@ a complete screen for it:
 - **Forms:** create, edit and show forms built from your column types. Batch
   edit and batch delete work on the rows a user marks.
 - **Authentication:** the gem's users and their sessions, password login
-  with lockout, password reset by email, one-time passwords (TOTP), single
-  sign-on with any OpenID Connect provider, and API tokens for an app's API.
+  with lockout, password reset by email, one-time passwords (TOTP), passkeys
+  (WebAuthn), single sign-on with any OpenID Connect provider, and API tokens
+  for an app's API.
 - **Authorization:** groups, memberships and permissions, per model or per
   record, inherited down your `belongs_to` chains. Group managers manage
   memberships; group admins also delegate permissions to child groups.
@@ -46,7 +47,7 @@ The rest of the documentation, in [docs/](docs/):
 - [Screens: model configuration](docs/screens.md): What a model's `vs_config` sets up: which columns appear where, actions, form groups, column options, column hooks and associations.
 - [Column types](docs/column-types.md): The input, output and search of each column type, the limits the schema gives, and what the database's own rules turn into.
 - [Files](docs/files.md): Files kept in a record's own row (`bytea`, or `text` in base64): forms, lists, downloads, the HTTP API, public links.
-- [Authentication](docs/authentication.md): Sessions, password reset, API tokens, single sign-on, and apps that already have users.
+- [Authentication](docs/authentication.md): Sessions, password reset, API tokens, passkeys, single sign-on, and apps that already have users.
 - [Authorization](docs/authorization.md): Groups, memberships and permissions; visitors (the Anonymous group); private and mixed models; delegation.
 - [Audit trail, comments, export and import](docs/audit.md): The audit trail and recycle bin, IP locations, comments on records, and export/import.
 - [Actions, menus and the dashboard](docs/actions.md): Custom actions (with a worked example), actions that stay on HTTP, menus and the dashboard.

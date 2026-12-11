@@ -20,6 +20,9 @@
               <p :id="title_id + '-confirm-help'" class="help is-danger">{{ confirming.error }}</p>
             </div>
             <p v-else-if="confirming.error" class="help is-danger">{{ confirming.error }}</p>
+            <div v-if="confirming.passkey && passkeys_here" class="buttons vs-dialog-confirm-providers">
+              <button @click="confirm_passkey" type="button" class="button vs-confirm-passkey"><span class="icon"><i class="fas fa-key" aria-hidden="true"></i></span><span>{{ confirming.passkey.label }}</span></button>
+            </div>
             <div v-if="confirming.providers && confirming.providers.length" class="buttons vs-dialog-confirm-providers">
               <a v-for="(provider, index) in confirming.providers" :key="'provider_' + index" :href="local_href(provider.href)" class="button">
                 <img v-if="provider.icon" :src="provider.icon" class="vs-dialog-confirm-icon" alt="">
@@ -38,10 +41,11 @@
           </template>
           <div v-if="aside_buttons.length" class="vs-dialog-aside">
             <p v-if="data.aside_label" class="vs-dialog-aside-label">{{ data.aside_label }}</p>
+            <p v-if="passkey_message" class="vs-dialog-aside-message" :class="passkey_message.ok ? 'has-text-success' : 'has-text-danger'" role="status">{{ passkey_message.text }}</p>
             <div class="buttons">
               <button v-for="(button,index) in aside_buttons" :key="'aside_' + index" :class="[ css_class(button), button.kind ? 'vs-aside-' + button.kind : '' ]" class="button vs-aside-button" @click="click(button, $event)" :disabled="disabled(button)">
                 <img v-if="aside_icon(button)" :src="aside_icon(button)" alt="" class="vs-aside-icon">
-                <span v-else-if="button.kind" class="vs-aside-icon vs-aside-glyph"><i :class="button.kind == 'sso-disconnect' ? 'fas fa-unlink' : 'fas fa-link'" aria-hidden="true"></i></span>
+                <span v-else-if="button.kind" class="vs-aside-icon vs-aside-glyph"><i :class="{ 'sso-disconnect': 'fas fa-unlink', 'passkey-add': 'fas fa-key', 'passkey-remove': 'fas fa-trash-alt' }[button.kind] || 'fas fa-link'" aria-hidden="true"></i></span>
                 <span v-html="safe_html(button.label)"></span>
               </button>
             </div>
@@ -82,6 +86,7 @@
 
 <script>
   import { sanitizeHtml, isLocalPath } from '../sanitize'
+  import { passkeysSupported, passkeyRegister, passkeyConfirm } from '../passkeys.js'
 import VsInput from './VsInput.vue'
   export default {
     emits: ['close'],
@@ -96,6 +101,8 @@ import VsInput from './VsInput.vue'
     },
     data: function () {
       return {
+        passkeys_here: passkeysSupported(), // (a passkey to confirm with: where the browser can use them)
+        passkey_message: null, // (adding a passkey: how it went, under the sign-in methods)
         title_id: 'vs-dialog-title-' + Math.random().toString(36).slice(2, 10),
         returning: null, // where the focus was: it goes back there on closing
         confirming: null // the Confirm it's you step, while it shows (confirm_identity)
@@ -186,13 +193,45 @@ import VsInput from './VsInput.vue'
           this.$nextTick(() => { if (this.$refs.confirm_input) this.$refs.confirm_input.focus(); });
         });
       },
+      // one of their passkeys instead (their device's check): confirmed, on as with the password
+      confirm_passkey: async function() {
+        const confirming = this.confirming;
+        if (!confirming || !confirming.passkey) return;
+        confirming.error = null;
+        const result = await passkeyConfirm({ optionsUrl: confirming.passkey.options, confirmUrl: confirming.passkey.confirm });
+        if (this.confirming !== confirming) return; // (cancelled meanwhile)
+        if (result.status == 200) { this.confirming = null; confirming.resolve(true); }
+        else if (result.status) confirming.error = (result.data && result.data.error) || this.$i18n.translate('scaffold', 'errors.unauthorized', 'Not allowed');
+      },
       confirm_cancel: function() {
         const confirming = this.confirming;
         this.confirming = null;
         if (confirming) confirming.resolve(false);
       },
+      // Add a passkey (button.passkey: its urls and words): Confirm it's you
+      // when the server asks, then the device's own ceremony; added: closed,
+      // saying so
+      add_passkey: async function(button) {
+        const words = button.passkey;
+        if (!passkeysSupported()) { this.notify(words.unsupported, 'is-warning'); return; }
+        let result = await passkeyRegister({ optionsUrl: words.options, registerUrl: words.register });
+        if (result.status == 401 && button.confirm) {
+          if (!(await this.confirm_identity(button.confirm, isLocalPath(button.return_to) ? button.return_to : this.here()))) return;
+          result = await passkeyRegister({ optionsUrl: words.options, registerUrl: words.register });
+        }
+        if (!result.status) return; // (cancelled on the device: the profile as it was)
+        this.passkey_message = result.status == 200 ? { text: words.added, ok: true } : { text: (result.data && result.data.error) || words.failed, ok: false };
+        // added: the profile again, in this dialog (its passkeys with the new one); the Passkeys screen behind it reloaded too
+        if (result.status == 200 && isLocalPath(button.return_to)) {
+          this.$http({ method: 'GET', url: button.return_to }).catch(() => {});
+          if (/\/passkeys\/?$/.test(window.location.pathname)) window.location.reload();
+        }
+      },
+      // (no passkeys in this browser: said in the dialog itself, never another one over it)
+      notify: function(text) { this.passkey_message = { text: text, ok: false }; },
       click: function(button, e) {
-        if (button.href && button.confirm) { // a page that needs Confirm it's you first (connecting single sign-on)
+        if (button.passkey) this.add_passkey(button);
+        else if (button.href && button.confirm) { // a page that needs Confirm it's you first (connecting single sign-on)
           const href = this.button_href(button);
           if (href) this.confirm_identity(button.confirm, href).then((confirmed) => { if (confirmed) window.location.assign(href); });
         }
@@ -300,6 +339,7 @@ import VsInput from './VsInput.vue'
 .vs-dialog .vs-dialog-confirm-icon { width: 1.1rem; height: 1.1rem; object-fit: contain }
 .vs-dialog .vs-dialog-aside { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--bulma-border-weak, #ededed) }
 .vs-dialog .vs-dialog-aside-label { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem }
+.vs-dialog .vs-dialog-aside-message { font-size: 0.875rem; margin-bottom: 0.5rem }
 .vs-dialog .vs-dialog-aside .buttons { flex-wrap: wrap; gap: 0.5rem }
 .vs-dialog .vs-dialog-aside .buttons .button { margin: 0; white-space: normal; height: auto; text-align: left }
 /* the aside's buttons (the profile's single sign-on): cards with the provider's icon, a soft shadow, lifted on hover */

@@ -5,6 +5,7 @@ module VueScaffold
     autoload :User, 'vue_scaffold/models/user'
     autoload :Identity, 'vue_scaffold/models/identity'
     autoload :TrustedDevice, 'vue_scaffold/models/trusted_device'
+    autoload :Passkey, 'vue_scaffold/models/passkey'
     autoload :Membership, 'vue_scaffold/models/membership'
     autoload :Group, 'vue_scaffold/models/group'
     autoload :Permission, 'vue_scaffold/models/permission'

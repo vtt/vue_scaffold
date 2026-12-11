@@ -44,6 +44,12 @@ module VueScaffold::Routes
       post 'sso_code', on: :collection
       post 'confirm', on: :collection
       post 'reset_password', on: :collection
+      post 'passkey_options', on: :collection          # signing in with a passkey: the device's options
+      post 'passkey', on: :collection                  # ... and its answer
+      post 'passkey_register_options', on: :collection # adding one of one's own: the device's options
+      post 'passkey_register', on: :collection         # ... and the new passkey
+      post 'passkey_confirm_options', on: :collection  # confirming it's them with one of their own: the device's options
+      post 'passkey_confirm', on: :collection          # ... and its answer
     end
     get 'translations/download', to: 'vue_scaffold/translations#download', as: :download_translations
     # export and import of Serializable models, at their paths (/projects/serialize_all, ...)

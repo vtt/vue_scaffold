@@ -83,46 +83,50 @@
               ],
               [
                 "<uuid:13>",
-                "Permissions"
+                "Passkeys"
               ],
               [
                 "<uuid:14>",
-                "Projects"
+                "Permissions"
               ],
               [
                 "<uuid:15>",
-                "Remembered devices"
+                "Projects"
               ],
               [
                 "<uuid:16>",
-                "Security"
+                "Remembered devices"
               ],
               [
                 "<uuid:17>",
-                "Sessions"
+                "Security"
               ],
               [
                 "<uuid:18>",
-                "Sign-in methods"
+                "Sessions"
               ],
               [
                 "<uuid:19>",
-                "System"
+                "Sign-in methods"
               ],
               [
                 "<uuid:20>",
-                "Tasks"
+                "System"
               ],
               [
                 "<uuid:21>",
-                "Translations"
+                "Tasks"
               ],
               [
                 "<uuid:22>",
-                "Users"
+                "Translations"
               ],
               [
                 "<uuid:23>",
+                "Users"
+              ],
+              [
+                "<uuid:24>",
                 "Work"
               ]
             ],

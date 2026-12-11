@@ -14,6 +14,20 @@
         {
           "label": "Cancel",
           "cancel": true
+        },
+        {
+          "label": "Add a passkey",
+          "aside": true,
+          "kind": "passkey-add",
+          "confirm": "/en/sessions/confirm",
+          "return_to": "/en/users/profile",
+          "passkey": {
+            "options": "/en/sessions/passkey_register_options",
+            "register": "/en/sessions/passkey_register",
+            "added": "Passkey added. You can now sign in with it.",
+            "failed": "The passkey couldn't be added. Please try again.",
+            "unsupported": "This browser can't use passkeys."
+          }
         }
       ],
       "label": "Edit (Admin)",

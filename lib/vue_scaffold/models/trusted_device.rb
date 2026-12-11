@@ -43,7 +43,7 @@ module VueScaffold::Models::TrustedDevice
                 last_used_at: Time.now, last_used_ip: request.remote_ip)
       end
       write_cookie(controller, token)
-      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'device_remembered')
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'device_remembered', meta: audit_meta(request.user_agent, device))
       device
     end
 
@@ -84,11 +84,17 @@ module VueScaffold::Models::TrustedDevice
     end
 
     # "Firefox on Linux", "Safari on iPhone"
-    def client_name(agent)
-      agent = agent.to_s
-      browser = { 'Edg/' => 'Edge', 'OPR/' => 'Opera', 'Firefox/' => 'Firefox', 'Chrome/' => 'Chrome', 'Safari/' => 'Safari' }.find { |mark, _| agent.include?(mark) }&.last
-      system = { 'iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Mac OS X' => 'macOS', 'CrOS' => 'ChromeOS', 'Linux' => 'Linux' }.find { |mark, _| agent.include?(mark) }&.last
-      [ browser, system ].compact.join(' / ').presence || agent.first(60).presence || 'Unknown'
+    # its name: what its browser says it is ("Chrome 131 on Android 14
+    # (phone)", VueScaffold::UserAgent), in the site's default language
+    def client_name(agent, hints = nil) = I18n.with_locale(I18n.default_locale) { VueScaffold::UserAgent.describe(agent, hints)['label'] }
+
+    # What an audit of its use says (device: its description as it is then,
+    # fixed; the browser, system and kind apart; its User-Agent as sent; the
+    # device's id)
+    def audit_meta(agent, device = nil, hints = nil)
+      described = I18n.with_locale(I18n.default_locale) { VueScaffold::UserAgent.describe(agent, hints) }
+      { 'device' => described['label'], 'browser' => described['browser'], 'system' => described['system'], 'kind' => described['kind'],
+        'user_agent' => agent.to_s.first(500).presence, 'device_id' => device&.id }.compact
     end
 
     # Site admins: everyone's. A user: their own, to read and remove. Made

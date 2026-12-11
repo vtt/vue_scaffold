@@ -82,6 +82,15 @@
           }
         },
         {
+          "column": "passkeys",
+          "label": "Passkeys",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
           "column": "admin",
           "label": "Admin",
           "value": true,

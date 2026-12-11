@@ -186,16 +186,18 @@ module VueScaffold::Models::Audit
 
     # An entry's message, translated, with the values it names (kept in its
     # meta: a retention removal's month, entries and months), escaped
-    MESSAGE_VALUES = %w[month entries months provider].freeze
+    MESSAGE_VALUES = %w[month entries months provider device].freeze
 
     # its message in words, with its values (meta's, as written then: never
     # looked up again, an audit doesn't change; provider: a single sign-on
-    # provider's name, VueScaffold::SSO.audit_name; none, an older entry: "SSO")
+    # provider's name, VueScaffold::SSO.audit_meta; none, an older entry:
+    # "SSO"; device: a remembered device, VueScaffold::TrustedDevice.audit_meta)
     def message_text(record)
       values = (record.meta.is_a?(Hash) ? record.meta.slice(*MESSAGE_VALUES) : {}).to_h do |key, value|
         [ key.to_sym, ERB::Util.h(value.is_a?(Integer) ? ActiveSupport::NumberHelper.number_to_delimited(value) : value.to_s) ]
       end
       values[:provider] ||= 'SSO'
+      values[:device] ||= I18n.t('audit.texts.device_unknown') # (an older entry: none written)
       I18n.t(record.message, scope: [ :audit, :messages ], default: record.message.humanize, **values)
     end
 

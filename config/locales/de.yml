@@ -41,6 +41,7 @@ de:
         force_password_change: Passwortänderung erzwingen
         identities: "Anmeldemethoden"
         trusted_devices: "Gemerkte Geräte"
+        passkeys: "Passkeys"
         immutable: Unveränderlich
         memberships: Mitgliedschaften
         password: Passwort
@@ -49,6 +50,11 @@ de:
       trusted_device:
         name: "Gerät"
         created_ip: "Gemerkt von"
+        last_used_at: "Zuletzt verwendet"
+        last_used_ip: "Zuletzt verwendet von"
+      passkey:
+        name: "Gerät"
+        created_ip: "Hinzugefügt von"
         last_used_at: "Zuletzt verwendet"
         last_used_ip: "Zuletzt verwendet von"
       identity:
@@ -122,6 +128,9 @@ de:
       trusted_device:
         one: "Gemerktes Gerät"
         other: "Gemerkte Geräte"
+      passkey:
+        one: "Passkey"
+        other: "Passkeys"
       identity:
         one: "Anmeldemethode"
         other: "Anmeldemethoden"
@@ -164,8 +173,12 @@ de:
       locked_password: 'Zu viele falsche Passwörter: vorübergehend gesperrt'
       login_success: Anmeldung erfolgreich
       login_sso: Anmeldung über Single Sign-On (%{provider})
-      login_device: "Anmeldung über ein gemerktes Gerät"
-      device_remembered: "Angemeldet bleiben auf einem Gerät"
+      login_device: "Anmeldung über ein gemerktes Gerät (%{device})"
+      login_passkey: "Anmeldung mit einem Passkey (%{device})"
+      passkey_added: "Passkey hinzugefügt (%{device})"
+      passkey_removed: "Passkey entfernt."
+      passkey_removed: "Passkey entfernt (%{device})"
+      device_remembered: "Angemeldet bleiben auf einem Gerät (%{device})"
       more: "...mehr"
       new_user_sso: Neuer Benutzer über Single Sign-On (%{provider})
       reset_failed: Fehlgeschlagener Versuch, das Passwort zurückzusetzen
@@ -175,6 +188,13 @@ de:
       reset_password_success: Passwort erfolgreich zurückgesetzt
       retention_removed: "Audit-Protokoll von %{month} entfernt: %{entries} Einträge (Aufbewahrung: %{months} Monate)"
     texts:
+      device_label: "%{browser} auf %{system} (%{kind})"
+      device_phone: "Telefon"
+      device_tablet: "Tablet"
+      device_computer: "Computer"
+      device_unknown: "ein unbekanntes Gerät"
+      device_unknown_browser: "ein Browser"
+      device_unknown_system: "ein unbekanntes System"
       confirm_expunge: Möchten Sie '%{label}' wirklich endgültig löschen?
       confirm_expunge_all: Möchten Sie den Papierkorb wirklich leeren?
       deleted_at: Gelöscht am
@@ -479,6 +499,10 @@ de:
   security:
     actions:
       sso_link: "Single Sign-On verbinden"
+      passkey_sign_in: "Mit einem Passkey anmelden"
+      passkey_add: "Passkey hinzufügen"
+      passkey_confirm: "Mit einem Passkey bestätigen"
+      passkey_remove: "Passkey entfernen"
       sso_unlink: "Single Sign-On trennen"
       add_user: Benutzer hinzufügen
       login: Anmelden
@@ -502,6 +526,7 @@ de:
       new_password_confirmation: Neues Passwort bestätigen
       new_user: "- Neuer Benutzer -"
       one_time_password: Einmalpasswort
+      passkey: "Passkey"
       password: Passwort
       reset_password_token: Code zum Zurücksetzen des Passworts
     mailers:
@@ -593,6 +618,14 @@ de:
       sso_not_yours: "Dieses Konto ist nicht mit Ihnen verbunden: nichts wurde geändert"
       sso_stale: "Der Anbieter hat Sie nicht erneut zur Anmeldung aufgefordert: nichts wurde geändert. Versuchen Sie es noch einmal."
       sso_unlinked: "Single Sign-On getrennt"
+      passkey_exists: "Dieser Passkey ist bereits hinzugefügt."
+      current_password_or_confirm: "Geben Sie Ihr aktuelles Passwort ein oder lassen Sie es leer, um sich stattdessen mit einem Passkey oder einer Anmeldung zu bestätigen."
+      current_password_forgotten: "Vergessen? Leer lassen: Sie bestätigen sich mit einem Passkey oder einer Anmeldung."
+      passkey_added: "Passkey hinzugefügt. Sie können sich jetzt damit anmelden."
+      passkey_failed: "Der Passkey konnte nicht hinzugefügt werden. Bitte erneut versuchen."
+      passkey_refused: "Mit diesem Passkey ist keine Anmeldung möglich."
+      passkey_unsupported: "Dieser Browser unterstützt keine Passkeys."
+      passkey_hint: "Melden Sie sich mit Fingerabdruck, Gesicht oder Geräte-PIN statt Passwort und Code an."
       role_scope: Manager und Administratoren können die Benutzer ihrer Gruppen und Untergruppen bearbeiten, einschließlich des Zurücksetzens ihrer Passwörter. Dadurch können sie sich als diese Benutzer anmelden und alle Berechtigungen nutzen, die diese Benutzer über andere Gruppen haben. Administratoren erstellen außerdem Untergruppen und vergeben deren Berechtigungen. Vergeben Sie diese Rollen nur an Personen, denen Sie das anvertrauen.
       api_token_title: Neues API-Token (kann nicht erneut angezeigt werden)
       login_disabled: Konto deaktiviert!

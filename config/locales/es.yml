@@ -41,6 +41,7 @@ es:
         force_password_change: Forzar cambio de contraseña
         identities: "Métodos de inicio de sesión"
         trusted_devices: "Dispositivos recordados"
+        passkeys: "Llaves de acceso"
         immutable: Inmutable
         memberships: Grupos
         password: Contraseña
@@ -49,6 +50,11 @@ es:
       trusted_device:
         name: "Dispositivo"
         created_ip: "Recordado desde"
+        last_used_at: "Último uso"
+        last_used_ip: "Último uso desde"
+      passkey:
+        name: "Dispositivo"
+        created_ip: "Añadida desde"
         last_used_at: "Último uso"
         last_used_ip: "Último uso desde"
       identity:
@@ -122,6 +128,9 @@ es:
       trusted_device:
         one: "Dispositivo recordado"
         other: "Dispositivos recordados"
+      passkey:
+        one: "Llave de acceso"
+        other: "Llaves de acceso"
       identity:
         one: "Método de inicio de sesión"
         other: "Métodos de inicio de sesión"
@@ -164,8 +173,12 @@ es:
       locked_password: 'Demasiadas contraseñas incorrectas: bloqueado temporalmente'
       login_success: Inicio de sesión correcto
       login_sso: Inicio de sesión mediante inicio de sesión único (%{provider})
-      login_device: "Inicio de sesión desde un dispositivo recordado"
-      device_remembered: "Sesión mantenida en un dispositivo"
+      login_device: "Inicio de sesión desde un dispositivo recordado (%{device})"
+      login_passkey: "Inicio de sesión con una llave de acceso (%{device})"
+      passkey_added: "Llave de acceso añadida (%{device})"
+      passkey_removed: "Llave de acceso eliminada."
+      passkey_removed: "Llave de acceso eliminada (%{device})"
+      device_remembered: "Sesión mantenida en un dispositivo (%{device})"
       more: "...más"
       new_user_sso: Nuevo usuario mediante inicio de sesión único (%{provider})
       reset_failed: Intento fallido de restablecer la contraseña
@@ -175,6 +188,13 @@ es:
       reset_password_success: Contraseña restablecida
       retention_removed: "Registro de auditoría de %{month} eliminado: %{entries} entradas (retención: %{months} meses)"
     texts:
+      device_label: "%{browser} en %{system} (%{kind})"
+      device_phone: "teléfono"
+      device_tablet: "tableta"
+      device_computer: "ordenador"
+      device_unknown: "un dispositivo desconocido"
+      device_unknown_browser: "un navegador"
+      device_unknown_system: "un sistema desconocido"
       confirm_expunge: "¿Está seguro de que desea eliminar definitivamente '%{label}'?"
       confirm_expunge_all: "¿Está seguro de que desea vaciar la papelera?"
       deleted_at: Fecha de eliminación
@@ -479,6 +499,10 @@ es:
   security:
     actions:
       sso_link: "Conectar inicio de sesión único"
+      passkey_sign_in: "Iniciar sesión con una llave de acceso"
+      passkey_add: "Añadir una llave de acceso"
+      passkey_confirm: "Confirmar con una llave de acceso"
+      passkey_remove: "Eliminar llave de acceso"
       sso_unlink: "Desconectar inicio de sesión único"
       add_user: Añadir usuario
       login: Iniciar sesión
@@ -502,6 +526,7 @@ es:
       new_password_confirmation: Confirmación de la nueva contraseña
       new_user: "- Nuevo usuario -"
       one_time_password: Contraseña de un solo uso
+      passkey: "Llave de acceso"
       password: Contraseña
       reset_password_token: Código de restablecimiento de contraseña
     mailers:
@@ -593,6 +618,14 @@ es:
       sso_not_yours: "Esa cuenta no está conectada a usted: no ha cambiado nada"
       sso_stale: "El proveedor no le pidió iniciar sesión de nuevo: no ha cambiado nada. Inténtelo otra vez."
       sso_unlinked: "Inicio de sesión único desconectado"
+      passkey_exists: "Esta llave de acceso ya está añadida."
+      current_password_or_confirm: "Escribe tu contraseña actual o déjala vacía para confirmar que eres tú con una llave de acceso o un inicio de sesión."
+      current_password_forgotten: "¿No la recuerdas? Déjala vacía: confirmarás con una llave de acceso o un inicio de sesión."
+      passkey_added: "Llave de acceso añadida. Ya puedes iniciar sesión con ella."
+      passkey_failed: "No se pudo añadir la llave de acceso. Inténtalo de nuevo."
+      passkey_refused: "Esa llave de acceso no inició sesión."
+      passkey_unsupported: "Este navegador no admite llaves de acceso."
+      passkey_hint: "Inicia sesión con tu huella, rostro o PIN del dispositivo en lugar de contraseña y código."
       role_scope: Los gestores y administradores pueden editar los usuarios de sus grupos y subgrupos, incluido restablecer sus contraseñas, lo que les permite iniciar sesión como esos usuarios y usar todos los permisos que estos tengan por otros grupos. Los administradores además crean subgrupos y les conceden permisos. Asigne estos roles solo a personas de confianza para ello.
       api_token_title: Nuevo token de API (no se podrá volver a mostrar)
       login_disabled: "¡Cuenta desactivada!"

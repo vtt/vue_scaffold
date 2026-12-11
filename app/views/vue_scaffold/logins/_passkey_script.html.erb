@@ -1,0 +1,30 @@
+<%# A passkey's sign-in on the sign-in pages: its button (shown where the browser can use passkeys), and the login field's autofill (where the browser offers it); signed in, on to the page (the server's after_sign_in_path). The ceremony is the gem's frontend/passkeys.js, embedded as it is. %>
+<script type="module">
+<%= raw File.read(VueScaffold::Engine.root.join('frontend', 'passkeys.js')) %>
+const urls = { optionsUrl: <%= raw passkey_options_sessions_path(locale: I18n.locale).to_json %>, signInUrl: <%= raw passkey_sessions_path(locale: I18n.locale).to_json %> }
+const said = <%= raw({ 403 => t('security.texts.passkey_refused'), 406 => t('security.texts.login_disabled'), 423 => t('security.texts.login_locked') }.to_json) %>
+const failed = <%= raw t('security.texts.passkey_refused').to_json %>
+const error = document.getElementById('vs-passkey-error')
+const button = document.getElementById('vs-passkey')
+let autofill = null
+function done(result) {
+  if (result.status === 200) { window.location.assign(result.data.redirect || '/'); return }
+  if (!result.status) return // (none picked)
+  error.innerHTML = said[result.status] || failed
+  error.hidden = false
+}
+if (passkeysSupported()) {
+  document.querySelectorAll('[data-vs-passkey]').forEach((el) => { el.hidden = false })
+  button.addEventListener('click', async () => {
+    if (autofill) autofill.abort() // (one ceremony at a time)
+    error.hidden = true
+    button.disabled = true
+    try { done(await passkeySignIn(urls)) } finally { button.disabled = false }
+  })
+  passkeyAutofill().then((offered) => {
+    if (!offered) return
+    autofill = new AbortController()
+    passkeySignIn(Object.assign({ conditional: true, signal: autofill.signal }, urls)).then(done).catch(() => {})
+  })
+}
+</script>

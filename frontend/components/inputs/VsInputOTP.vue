@@ -22,7 +22,10 @@
       }
     },
     mounted: function() {
-      var q = new QRious({ value: 'otpauth://totp/' + encodeURIComponent(window.location.hostname + ':' + this.options.login) + '?secret=' + encodeURIComponent(this.options.token) + '&issuer=' + encodeURIComponent(window.location.hostname) });
+      // filed in the app under the site's title (and environment, outside production: vs-otp-issuer), else its host
+      var meta = document.querySelector('meta[name="vs-otp-issuer"]');
+      var issuer = (meta && meta.content) || window.location.hostname;
+      var q = new QRious({ value: 'otpauth://totp/' + encodeURIComponent(issuer) + ':' + encodeURIComponent(this.options.login) + '?secret=' + encodeURIComponent(this.options.token) + '&issuer=' + encodeURIComponent(issuer) });
       this.q = q.toDataURL();
       this.enabled = this.value || false;
     },

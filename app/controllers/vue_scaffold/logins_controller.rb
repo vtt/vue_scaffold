@@ -143,8 +143,7 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
       # (only from the site's own pages: their links carry the session's token)
       return redirect_to(after_sign_in_path, status: :see_other) unless VueScaffold::Authenticator.step_token?(session, params[:step])
       if params[:confirm].present?
-        return redirect_to(after_sign_in_path, status: :see_other) if user.password_digest.present? # (with a password: confirmed with it)
-        confirm = user.id
+        confirm = user.id # (with a password too: one not remembered, confirmed through the provider instead)
       elsif authenticator.recently_verified? # (someone at an unlocked screen can't add their own account)
         link = user.id
       else # not confirmed in the last 10 minutes (the profile's Confirm it's you comes first): back, signed in still

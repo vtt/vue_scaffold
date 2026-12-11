@@ -41,6 +41,7 @@ ko:
         force_password_change: 비밀번호 변경 강제
         identities: "로그인 방법"
         trusted_devices: "기억된 기기"
+        passkeys: "패스키"
         immutable: 변경 불가
         memberships: 그룹 소속
         password: 비밀번호
@@ -49,6 +50,11 @@ ko:
       trusted_device:
         name: "기기"
         created_ip: "기억한 위치"
+        last_used_at: "마지막 사용"
+        last_used_ip: "마지막 사용 위치"
+      passkey:
+        name: "기기"
+        created_ip: "추가한 곳"
         last_used_at: "마지막 사용"
         last_used_ip: "마지막 사용 위치"
       identity:
@@ -122,6 +128,9 @@ ko:
       trusted_device:
         one: "기억된 기기"
         other: "기억된 기기"
+      passkey:
+        one: "패스키"
+        other: "패스키"
       identity:
         one: "로그인 방법"
         other: "로그인 방법"
@@ -164,8 +173,12 @@ ko:
       locked_password: '비밀번호 실패 횟수 초과: 일시적으로 잠겼습니다'
       login_success: 로그인 성공
       login_sso: SSO(통합 로그인)로 로그인 (%{provider})
-      login_device: "기억된 기기에서 로그인"
-      device_remembered: "기기에서 로그인 상태 유지"
+      login_device: "기억된 기기에서 로그인 (%{device})"
+      login_passkey: "패스키로 로그인 (%{device})"
+      passkey_added: "패스키 추가됨 (%{device})"
+      passkey_removed: "패스키가 제거되었습니다."
+      passkey_removed: "패스키 제거됨 (%{device})"
+      device_remembered: "기기에서 로그인 상태 유지 (%{device})"
       more: "...더 보기"
       new_user_sso: SSO(통합 로그인)로 생성된 새 사용자 (%{provider})
       reset_failed: 비밀번호 재설정 시도 실패
@@ -175,6 +188,13 @@ ko:
       reset_password_success: 비밀번호 재설정 성공
       retention_removed: "%{month}의 감사 기록을 삭제했습니다: %{entries}건(보관 기간: %{months}개월)"
     texts:
+      device_label: "%{system}의 %{browser} (%{kind})"
+      device_phone: "휴대폰"
+      device_tablet: "태블릿"
+      device_computer: "컴퓨터"
+      device_unknown: "알 수 없는 기기"
+      device_unknown_browser: "브라우저"
+      device_unknown_system: "알 수 없는 시스템"
       confirm_expunge: "'%{label}'을(를) 영구 삭제하시겠습니까?"
       confirm_expunge_all: 휴지통을 비우시겠습니까?
       deleted_at: 삭제 일시
@@ -479,6 +499,10 @@ ko:
   security:
     actions:
       sso_link: "통합 로그인 연결"
+      passkey_sign_in: "패스키로 로그인"
+      passkey_add: "패스키 추가"
+      passkey_confirm: "패스키로 확인"
+      passkey_remove: "패스키 제거"
       sso_unlink: "통합 로그인 연결 해제"
       add_user: 사용자 추가
       login: 로그인
@@ -502,6 +526,7 @@ ko:
       new_password_confirmation: 새 비밀번호 확인
       new_user: "- 새 사용자 -"
       one_time_password: 일회용 비밀번호
+      passkey: "패스키"
       password: 비밀번호
       reset_password_token: 비밀번호 재설정 토큰
     mailers:
@@ -593,6 +618,14 @@ ko:
       sso_not_yours: "그 계정은 본인에게 연결되어 있지 않습니다. 변경된 사항이 없습니다"
       sso_stale: "공급자가 다시 로그인하도록 요청하지 않았습니다. 아무것도 변경되지 않았습니다. 다시 시도하세요."
       sso_unlinked: "통합 로그인 연결이 해제되었습니다"
+      passkey_exists: "이 패스키는 이미 추가되어 있습니다."
+      current_password_or_confirm: "현재 비밀번호를 입력하거나, 비워 두고 패스키나 로그인으로 본인임을 확인하세요."
+      current_password_forgotten: "기억나지 않나요? 비워 두세요: 패스키나 로그인으로 확인합니다."
+      passkey_added: "패스키가 추가되었습니다. 이제 이 패스키로 로그인할 수 있습니다."
+      passkey_failed: "패스키를 추가하지 못했습니다. 다시 시도하세요."
+      passkey_refused: "그 패스키로는 로그인되지 않았습니다."
+      passkey_unsupported: "이 브라우저는 패스키를 사용할 수 없습니다."
+      passkey_hint: "비밀번호와 코드 대신 지문, 얼굴 또는 기기 PIN으로 로그인합니다."
       role_scope: 매니저와 관리자는 자신의 그룹과 하위 그룹에 속한 사용자를 편집할 수 있으며, 비밀번호 재설정도 가능합니다. 따라서 해당 사용자로 로그인하여 그 사용자가 다른 그룹에서 받은 모든 권한을 사용할 수 있습니다. 관리자는 하위 그룹을 만들고 권한을 부여할 수도 있습니다. 이러한 역할은 이를 맡길 수 있는 신뢰할 만한 사람에게만 부여하십시오.
       api_token_title: 새 API 토큰(다시 표시되지 않음)
       login_disabled: 계정이 비활성화되었습니다!

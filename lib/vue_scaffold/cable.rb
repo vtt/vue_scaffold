@@ -62,7 +62,10 @@ module VueScaffold::Cable
 
   # Session data for the handler (page size, preferences, simulated user, ...),
   # written through to the session record so it survives reloads and is shared
-  # with HTTP requests of the same session.
+  # with HTTP requests of the same session. Each write changes only its own
+  # keys, in the database (jsonb || and -): never the whole row as this
+  # command read it, which would undo what an HTTP request of the session
+  # wrote meanwhile (a confirmation, a passkey's challenge, a sign-in step).
   class SessionStore
     def initialize(record)
       @record = record
@@ -83,17 +86,16 @@ module VueScaffold::Cable
 
     def []=(key, value)
       return value if data[key.to_s] == value
-      @record.data = data.merge(key.to_s => value)
-      @record.save!
+      merge!(key.to_s => value)
       value
     end
 
-    # Writes several keys with one save.
+    # Writes several keys with one statement (the row's other keys as they are now)
     def merge!(values)
       values = values.transform_keys(&:to_s)
       return if values.all? { |k, v| data[k] == v }
-      @record.data = data.merge(values)
-      @record.save!
+      write("data = COALESCE(data, '{}'::jsonb) || CAST(? AS jsonb)", values.to_json)
+      held(data.merge(values))
     end
 
     # Records a command's activity (Security > Sessions, and the idle timeout,
@@ -115,14 +117,25 @@ module VueScaffold::Cable
     def delete(key)
       return unless data.key?(key.to_s)
       value = data[key.to_s]
-      @record.data = data.except(key.to_s)
-      @record.save!
+      write('data = COALESCE(data, \'{}\'::jsonb) - CAST(? AS text)', key.to_s)
+      held(data.except(key.to_s))
       value
     end
 
     private
 
     def data = (@record.data ||= {})
+
+    # the row changed in the database alone (its other keys untouched)
+    def write(sql, value)
+      @record.class.where(@record.class.primary_key => @record.id).update_all([ "#{sql}, updated_at = ?", value, Time.now ])
+    end
+
+    # what this command sees now, without a write of its own
+    def held(values)
+      @record.data = values
+      @record.clear_attribute_changes([ :data ])
+    end
   end
 
   # Routes one scaffold command (path + verb + params) the way the router

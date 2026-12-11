@@ -41,6 +41,7 @@ ja:
         force_password_change: パスワード変更を強制
         identities: "サインイン方法"
         trusted_devices: "記憶されたデバイス"
+        passkeys: "パスキー"
         immutable: 固定ユーザー
         memberships: 所属グループ
         password: パスワード
@@ -51,6 +52,11 @@ ja:
         created_ip: "記憶した場所"
         last_used_at: "最終使用"
         last_used_ip: "最終使用場所"
+      passkey:
+        name: "デバイス"
+        created_ip: "追加元"
+        last_used_at: "最終使用"
+        last_used_ip: "最終使用元"
       identity:
         issuer: "プロバイダー（issuer）"
         subject: "アカウント（subject）"
@@ -122,6 +128,9 @@ ja:
       trusted_device:
         one: "記憶されたデバイス"
         other: "記憶されたデバイス"
+      passkey:
+        one: "パスキー"
+        other: "パスキー"
       identity:
         one: "サインイン方法"
         other: "サインイン方法"
@@ -164,8 +173,12 @@ ja:
       locked_password: パスワードの失敗が多すぎます：一時的にロックされました
       login_success: ログイン成功
       login_sso: シングルサインオン（%{provider}）でログイン
-      login_device: "記憶されたデバイスからサインイン"
-      device_remembered: "デバイスでサインインしたままにした"
+      login_device: "記憶されたデバイスからサインイン (%{device})"
+      login_passkey: "パスキーでサインイン (%{device})"
+      passkey_added: "パスキーを追加 (%{device})"
+      passkey_removed: "パスキーを削除しました。"
+      passkey_removed: "パスキーを削除 (%{device})"
+      device_remembered: "デバイスでサインインしたままにした (%{device})"
       more: "...その他"
       new_user_sso: シングルサインオン（%{provider}）による新規ユーザー
       reset_failed: パスワードのリセットに失敗
@@ -175,6 +188,13 @@ ja:
       reset_password_success: パスワードのリセットに成功
       retention_removed: "%{month} の監査証跡を削除しました: %{entries} 件（保持期間: %{months} か月）"
     texts:
+      device_label: "%{system} の %{browser}（%{kind}）"
+      device_phone: "スマートフォン"
+      device_tablet: "タブレット"
+      device_computer: "コンピューター"
+      device_unknown: "不明なデバイス"
+      device_unknown_browser: "ブラウザー"
+      device_unknown_system: "不明なシステム"
       confirm_expunge: "「%{label}」を完全に削除してもよろしいですか？"
       confirm_expunge_all: ごみ箱を空にしてもよろしいですか？
       deleted_at: 削除日時
@@ -479,6 +499,10 @@ ja:
   security:
     actions:
       sso_link: "シングルサインオンを接続"
+      passkey_sign_in: "パスキーでサインイン"
+      passkey_add: "パスキーを追加"
+      passkey_confirm: "パスキーで確認"
+      passkey_remove: "パスキーを削除"
       sso_unlink: "シングルサインオンを切断"
       add_user: ユーザーを追加
       login: ログイン
@@ -502,6 +526,7 @@ ja:
       new_password_confirmation: 新しいパスワード（確認）
       new_user: "- 新規ユーザー -"
       one_time_password: ワンタイムパスワード
+      passkey: "パスキー"
       password: パスワード
       reset_password_token: パスワードリセットコード
     mailers:
@@ -593,6 +618,14 @@ ja:
       sso_not_yours: "そのアカウントはあなたに接続されていません。変更はありません"
       sso_stale: "プロバイダーは再サインインを求めませんでした。何も変更されていません。もう一度お試しください。"
       sso_unlinked: "シングルサインオンを切断しました"
+      passkey_exists: "このパスキーは既に追加されています。"
+      current_password_or_confirm: "現在のパスワードを入力するか、空欄のままにしてパスキーまたはサインインで本人確認してください。"
+      current_password_forgotten: "思い出せない場合は空欄のままに：パスキーまたはサインインで本人確認します。"
+      passkey_added: "パスキーを追加しました。これでサインインできます。"
+      passkey_failed: "パスキーを追加できませんでした。もう一度お試しください。"
+      passkey_refused: "そのパスキーではサインインできませんでした。"
+      passkey_unsupported: "このブラウザーはパスキーを使用できません。"
+      passkey_hint: "パスワードとコードの代わりに、指紋・顔・デバイスの PIN でサインインします。"
       role_scope: マネージャーと管理者は、自分のグループとそのサブグループのユーザーを編集でき、パスワードのリセットも可能です。つまり、そのユーザーとしてログインし、そのユーザーがほかのグループから得ているすべての権限を使えることになります。管理者はさらにサブグループを作成し、その権限を付与できます。これらのロールは、それを任せられる信頼できる人にのみ与えてください。
       api_token_title: 新しい API トークン（再表示はできません）
       login_disabled: アカウントは無効になっています。

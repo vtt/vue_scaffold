@@ -19,7 +19,7 @@ module VueScaffold
   AUTHORIZATION_CACHE_BUMP = 'authorization_cache_key = COALESCE(authorization_cache_key, 0) + 1'.freeze
 
   # Models with their own authorized_query rules instead of Permission records.
-  NON_PERMISSIBLES = %w[User Identity TrustedDevice Group Membership Permission Session Audit Comment].map { |name| "VueScaffold::#{name}" }.freeze
+  NON_PERMISSIBLES = %w[User Identity TrustedDevice Passkey Group Membership Permission Session Audit Comment].map { |name| "VueScaffold::#{name}" }.freeze
 
   # Core classes load on first use (after the host app has booted).
   autoload :Model, 'vue_scaffold/model'
@@ -36,6 +36,8 @@ module VueScaffold
   autoload :SafeHtml, 'vue_scaffold/safe_html'
   autoload :Anonymous, 'vue_scaffold/anonymous'
   autoload :Auditable, 'vue_scaffold/auditable'
+  autoload :UserAgent, 'vue_scaffold/user_agent'
+  autoload :Passkeys, 'vue_scaffold/passkeys'
   autoload :Commentable, 'vue_scaffold/commentable'
   autoload :Serializable, 'vue_scaffold/serializable'
   autoload :Serialization, 'vue_scaffold/serialization'
@@ -215,6 +217,14 @@ module VueScaffold
     # Masterhub): the Vue client's browser tab, the sign-in pages, and the
     # security emails' sender name and subjects.
     def site_title = VueScaffold::Configuration['site_title'].presence || default_site_title
+
+    # The name an authenticator app files the site's one-time passwords
+    # under: the site's title, with its environment outside production
+    # ("Postgrid (staging)"), so a staging account never looks like the real one
+    def otp_issuer
+      env = defined?(Rails) ? Rails.env.to_s : 'production'
+      env == 'production' ? site_title : "#{site_title} (#{env})"
+    end
 
     # The site's icon: the site_icon setting, else config.favicon; nil: none
     def site_icon = site_image('site_icon', config.favicon)

@@ -256,13 +256,13 @@ class VueScaffold::Authenticator
     'ok'
   end
 
-  # Confirming it's them (before connecting another account, or setting a
-  # first password) with an account the signed-in user connected before:
-  # 'confirmed'; 'not_yours' for any other account (nothing changes)
+  # Confirming it's them (before connecting another account, setting a first
+  # password, or a new one without the current) with an account the
+  # signed-in user connected before: 'confirmed'; 'not_yours' for any other
+  # account (nothing changes)
   def sso_confirm(user_id, claims, key)
     identity = VueScaffold::SSO.identity_for(claims, key)
     return 'not_yours' unless identity && identity.user_id.to_s == user_id.to_s && session[:user_id].to_s == user_id.to_s
-    return 'not_yours' if identity.user&.password_digest.present? # (a user with a password confirms with it)
     confirmed!
     'confirmed'
   end
@@ -368,7 +368,8 @@ class VueScaffold::Authenticator
     VueScaffold.trusted_write do # (the system's: no user yet to judge it by)
       device.used!(@controller)
       VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
-      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_device')
+      VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_device',
+                                  meta: VueScaffold::TrustedDevice.audit_meta(@controller.try(:request)&.user_agent, device)) # (which device: as its browser says now, fixed)
     end
     user
   end
@@ -449,6 +450,10 @@ class VueScaffold::Authenticator
 
   def confirmed! = session[:vs_confirmed_at] = Time.now.to_i
 
+  # Whether they confirmed it's them (Confirm it's you: a password, a passkey,
+  # a provider's sign-in) in the last RECENT_SIGN_IN: not a sign-in alone
+  def recently_confirmed? = Time.now.to_i - session[:vs_confirmed_at].to_i <= RECENT_SIGN_IN.to_i
+
   # ---- a signed-in user's own security, for an app's own screens (the
   # profile dialog sets the password itself) ----
 
@@ -458,10 +463,14 @@ class VueScaffold::Authenticator
   # end, this one stays; they're told by email), :locked, :invalid (the
   # current one), :reauthenticate, :mismatch, :same, or the rules' message
   # (a String) for a new one they don't meet
+  # (the current password not remembered: none needed once they've just
+  # confirmed it's them another way, a passkey or a provider's sign-in)
   def change_own_password(user, current:, password:, confirmation:)
     return :locked if locked?(user)
     if user.password_digest.present?
-      unless BCrypt::Password.new(user.password_digest).is_password?(current.to_s)
+      if current.to_s.empty? && recently_confirmed?
+        # (confirmed: no current password asked)
+      elsif !BCrypt::Password.new(user.password_digest).is_password?(current.to_s)
         self.class.count_password_failure(VueScaffold::User.unscoped.find(user.id))
         return locked?(user.reload) ? :locked : :invalid
       end
@@ -509,11 +518,90 @@ class VueScaffold::Authenticator
     :ok
   end
 
+  # ---- passkeys (VueScaffold::Passkeys) ----
+
+  # Signing in with a passkey: the options the browser asks its device with
+  def passkey_options = VueScaffold::Passkeys.sign_in_options(session, @request)
+
+  # The device's answer: signed in (no password, no one-time code: the
+  # passkey and the device's own check are the two factors), or :invalid (an
+  # unknown or forged passkey, an expired challenge), :disabled, :locked.
+  # A kiosk (immutable) user signs in with a password only.
+  def passkey_sign_in(credential, hints = nil)
+    passkey, sign_count = VueScaffold::Passkeys.sign_in!(session, @request, credential)
+    user = passkey.user
+    return Outcome.new(status: :invalid) unless user && !user.immutable
+    return Outcome.new(status: :disabled, user: user) unless user.enabled
+    return Outcome.new(status: :locked, user: user) if locked?(user)
+    passkey.used!(sign_count, ip)
+    user.ips['passkey'] = ip
+    user.counters['passkey'] = user.counters['passkey'].to_i + 1
+    user.timestamps['login'] = Time.now.to_i
+    VueScaffold.trusted_write { VueScaffold::Audit.disable { user.save(validate: false) } }
+    start_session!(user, 'passkey')
+    VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'login_passkey',
+                                meta: VueScaffold::TrustedDevice.audit_meta(@request.user_agent, nil, hints).merge('passkey' => passkey.name, 'passkey_id' => passkey.id)) # (which device: as its browser says now, fixed)
+    Outcome.new(status: :ok, user: user)
+  rescue VueScaffold::Passkeys::Error => e
+    VueScaffold.debug("passkey sign-in refused: #{e.message}")
+    Outcome.new(status: :invalid)
+  end
+
+  # Confirming it's them with one of their passkeys (instead of a password
+  # or a provider's sign-in): the options for their device (nil: none)
+  def own_passkey_confirm_options(user)
+    user.passkeys.exists? ? VueScaffold::Passkeys.confirm_options(user, session, @request) : nil
+  end
+
+  # ... and the device's answer: confirmed for RECENT_SIGN_IN (:ok), or
+  # :invalid (not theirs, forged, expired), :locked
+  def confirm_with_passkey(user, credential)
+    return :locked if locked?(user)
+    passkey, sign_count = VueScaffold::Passkeys.confirm!(user, session, @request, credential)
+    passkey.used!(sign_count, ip)
+    confirmed!
+    :ok
+  rescue VueScaffold::Passkeys::Error => e
+    VueScaffold.debug("passkey confirmation refused: #{e.message}")
+    :invalid
+  end
+
+  # Adding a passkey of their own: the options for their device, once
+  # they've confirmed it's them (signed in or confirmed in the last 10
+  # minutes); else nil
+  def own_passkey_options(user)
+    return nil unless recently_verified?
+    VueScaffold::Passkeys.registration_options(user, session, @request)
+  end
+
+  # The device's new passkey, kept (the user told by email): :ok, or
+  # :reauthenticate (not confirmed lately), :invalid (refused or expired),
+  # :exists (that passkey is someone's already)
+  def add_own_passkey(user, credential, hints = nil)
+    return :reauthenticate unless recently_verified?
+    passkey = VueScaffold::Passkeys.register!(user, session, @request, credential, hints)
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'passkey_added',
+                                meta: VueScaffold::TrustedDevice.audit_meta(@request.user_agent, nil, hints).merge('passkey' => passkey.name, 'passkey_id' => passkey.id))
+    VueScaffold::SecurityMailer.sign_in_method_notice(user, I18n.t('security.labels.passkey'), added: true).deliver_later
+    :ok
+  rescue VueScaffold::Passkeys::Error => e
+    VueScaffold.debug("passkey not added: #{e.message}")
+    e.message == 'exists' ? :exists : :invalid
+  end
+
+
+  # The link the QR code holds (otpauth://): the site's title as issuer and label
+  def self.otp_uri(login, secret)
+    issuer = VueScaffold.otp_issuer
+    "otpauth://totp/#{ERB::Util.url_encode(issuer)}:#{ERB::Util.url_encode(login)}?secret=#{ERB::Util.url_encode(secret)}&issuer=#{ERB::Util.url_encode(issuer)}"
+  end
+
   # The QR code an authenticator app scans for a secret, as inline SVG:
   # made here, the secret never leaves the page
-  def self.otp_qr_svg(host, login, secret)
-    label = ERB::Util.url_encode("#{host}:#{login}")
-    uri = "otpauth://totp/#{label}?secret=#{ERB::Util.url_encode(secret)}&issuer=#{ERB::Util.url_encode(host)}"
+  # (filed under VueScaffold.otp_issuer, the site's title: never its host name, which says little in the app)
+  def self.otp_qr_svg(_host, login, secret)
+    uri = otp_uri(login, secret)
     require 'rqrcode_core'
     qr = RQRCodeCore::QRCode.new(uri, level: :m)
     size = qr.modules.size

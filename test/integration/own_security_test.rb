@@ -55,6 +55,10 @@ class OwnSecurityTest < ScaffoldTestCase
     assert_nil @auth.own_otp_secret(@user)
     assert_equal :already, @auth.turn_on_own_otp(@user, code(secret))
     assert_match '<svg', VueScaffold::Authenticator.otp_qr_svg('example.org', @user.login, secret)
+    title = VueScaffold.site_title
+    assert_equal "#{title} (test)", VueScaffold.otp_issuer                                       # (the site's title, its environment outside production)
+    assert_equal "otpauth://totp/#{ERB::Util.url_encode("#{title} (test)")}:#{@user.login}?secret=#{secret}&issuer=#{ERB::Util.url_encode("#{title} (test)")}",
+                 VueScaffold::Authenticator.otp_uri(@user.login, secret)
     setting('session_mfa_required', 3)
     assert_equal :required, @auth.turn_off_own_otp(@user.reload, code(secret))
     setting('session_mfa_required', 0)

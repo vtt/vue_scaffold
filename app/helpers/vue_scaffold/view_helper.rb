@@ -21,6 +21,8 @@ module VueScaffold::ViewHelper
       tag.meta(name: 'vs-session-resume', content: urls.vue_scaffold_login_resume_path(locale: I18n.locale)),
       # the providers: [{ key, url, label }] (labels translated: the login form shows before the client has translations)
       tag.meta(name: 'vs-session-sso', content: VueScaffold::Security.sso_providers(request).to_json),
+      # what an authenticator app files the one-time passwords under (VsInputOTP's QR code)
+      tag.meta(name: 'vs-otp-issuer', content: VueScaffold.otp_issuer),
       # settings the client uses (panel_popout, ...); changes are pushed (VueScaffold::Live)
       tag.meta(name: 'vs-settings', content: VueScaffold::Models::Configuration.client_settings.to_json)
     ], "\n")

@@ -48,6 +48,7 @@ module VueScaffold::Models::User
     has_many :identities, class_name: 'VueScaffold::Identity', inverse_of: :user, dependent: :destroy
     # devices the user stays signed in on (they go with a change that should sign them out)
     has_many :trusted_devices, class_name: 'VueScaffold::TrustedDevice', inverse_of: :user, dependent: :delete_all
+    has_many :passkeys, class_name: 'VueScaffold::Passkey', inverse_of: :user, dependent: :delete_all
     after_update_commit :revoke_trusted_devices, if: :trusted_devices_lost?
 
     has_many :groups, through: :memberships, inverse_of: :users
@@ -244,6 +245,14 @@ module VueScaffold::Models::User
       user.is_a?(VueScaffold::User) && user.enabled && (record.nil? || record.id == (user.simulated_user || user).id)
     end
 
+    # Removing one of a user's passkeys (params passkey): the user themselves,
+    # from the profile (never while simulating). Site admins use Security ›
+    # Passkeys.
+    def passkey_remove_authorized_for?(user, record = nil, options = {})
+      user = VueScaffold.principal(user)
+      user.is_a?(VueScaffold::User) && user.enabled && !user.simulated_user && (record.nil? || record.id == user.id)
+    end
+
     # Choosing a color theme: any signed-in user, for themselves.
     def theme_authorized_for?(user, record = nil, options = {})
       user.is_a?(VueScaffold::User) && user.enabled
@@ -273,7 +282,9 @@ module VueScaffold::Models::User
           # the navbar's own: the person's profile, language and color theme
           'profile': { menu: false }, 'language': { menu: false }, 'theme': { menu: false },
           # the profile's: disconnecting one of the user's single sign-on accounts
-          'sso_unlink': { menu: false, type: 'member' }
+          'sso_unlink': { menu: false, type: 'member' },
+          # ... and removing one of their passkeys
+          'passkey_remove': { menu: false, type: 'member' }
         },
         batch: {
           columns: [ 'enabled' ]
@@ -294,7 +305,7 @@ module VueScaffold::Models::User
         # options; Immutable for site admins only, like the field)
         search: { optional_columns: [ :admin, :immutable ] },
         show: {
-          columns: [:id, :login, :name, :picture, :email, :identities, :trusted_devices, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
+          columns: [:id, :login, :name, :picture, :email, :identities, :trusted_devices, :passkeys, :admin, :immutable, :enabled, :force_password_change, :memberships, :permissions, :comments ]
         },
         columns: {
           email: {
@@ -624,6 +635,39 @@ module VueScaffold::Models::User
       connect + disconnect
     end
 
+    # The user removes one of their passkeys (passkey: its id), from the
+    # profile: gone (the user told by email, the trail says so: its own callback)
+    def action_passkey_remove
+      return halt(:not_found) unless @record
+      passkey = @record.passkeys.find_by(id: params['passkey'].to_s)
+      return halt(:not_found) unless passkey
+      VueScaffold.trusted_write { passkey.destroy! } # (the user's own, authorized above: a passkey has no rules of its own to write by)
+      @status = I18n.t('security.texts.passkey_removed')
+      @json['_message_'] = { css_class: 'is-success', text: I18n.t('security.texts.passkey_removed') }
+      respond(@json, :ok)
+    end
+
+    # The profile's passkeys: one card each (its device and when it was
+    # added), which removes it; then Add a passkey
+    def passkey_profile_buttons(user)
+      user.passkeys.order(:created_at).map do |passkey|
+        { label: ERB::Util.h("#{I18n.t('security.actions.passkey_remove')}: #{passkey.to_label}"), aside: true, request: true, method: 'PUT',
+          url: @model.vs_member_path('passkey_remove', id: user.id), params: { passkey: passkey.id }, kind: 'passkey-remove' }
+      end + [ passkey_profile_button ]
+    end
+
+    # Add a passkey (the profile's): Confirm it's you first, unless signed in
+    # or confirmed lately, then the device makes one (VsDialog: passkey)
+    def passkey_profile_button
+      urls = Rails.application.routes.url_helpers
+      # (confirmed through a provider's page: back to the profile, to add it there, not the page it was opened over)
+      { label: ERB::Util.h(I18n.t('security.actions.passkey_add')), aside: true, kind: 'passkey-add', confirm: urls.confirm_sessions_path(locale: I18n.locale),
+        return_to: @model.vs_collection_path('profile'),
+        passkey: { options: urls.passkey_register_options_sessions_path(locale: I18n.locale), register: urls.passkey_register_sessions_path(locale: I18n.locale),
+                   added: I18n.t('security.texts.passkey_added'), failed: I18n.t('security.texts.passkey_failed'),
+                   unsupported: I18n.t('security.texts.passkey_unsupported') } }
+    end
+
     def action_api_token
       return halt(:not_found) unless @record
       token = SecureRandom.alphanumeric(50)
@@ -680,7 +724,10 @@ module VueScaffold::Models::User
         { label: I18n.t('scaffold.buttons.cancel'), cancel: true }
       ]
       # the single sign-on buttons: a row of their own, above Update and Cancel (never while simulating)
-      buttons += sso_profile_buttons(@record).map { |button| button.merge(aside: true) } unless @current_user&.simulated_user
+      unless @current_user&.simulated_user
+        buttons += sso_profile_buttons(@record).map { |button| button.merge(aside: true) }
+        buttons += passkey_profile_buttons(@record) # (each passkey, to remove; Add a passkey: the browser's own ceremony, where it can)
+      end
       @json['_dialog_'] = { id: @record.id, buttons: buttons, label: "#{I18n.t('scaffold.actions.update')} (#{@record.name})", components: profile_components(@record),
                             aside_label: VueScaffold::Identity.model_name.human(count: 2) }
       @json['_dialog_']['lock_version'] = @record.lock_version if @record.respond_to?('lock_version')
@@ -698,7 +745,8 @@ module VueScaffold::Models::User
       end
       index = components.index { |component| component['column'] == 'password' }
       if index && record.password_digest.present?
-        help = VueScaffold::Security.reset_password_enabled? ? 'current_password_help' : 'current_password_help_admin'
+        other_way = record.passkeys.exists? || record.identities.any?(&:usable?) # (a passkey or a connected account: confirmed with it instead)
+        help = other_way ? 'current_password_forgotten' : (VueScaffold::Security.reset_password_enabled? ? 'current_password_help' : 'current_password_help_admin')
         components.insert(index, { 'column' => 'current_password', 'label' => I18n.t('security.texts.current_password'), 'value' => nil, 'ui' => 'password',
                                    'options' => { 'description' => I18n.t("security.texts.#{help}") }, 'validated' => true })
       end
@@ -717,8 +765,9 @@ module VueScaffold::Models::User
         if error
           column = @record.password_digest.present? ? 'current_password' : 'password'
           @json['errors'] = { column => [ error ] }
-          # a first password (single sign-on only): Confirm it's you, then the form again
-          @json['_confirm_'] = Rails.application.routes.url_helpers.confirm_sessions_path(locale: I18n.locale) if @record.password_digest.blank?
+          # a first password (single sign-on only), or the current one not remembered (left empty):
+          # Confirm it's you (a passkey, a provider's sign-in), then the form again
+          @json['_confirm_'] = Rails.application.routes.url_helpers.confirm_sessions_path(locale: I18n.locale) if @record.password_digest.blank? || params['current_password'].to_s.empty?
           return respond(@json, :not_acceptable)
         end
         @record.own_password_confirmed = true
@@ -746,14 +795,17 @@ module VueScaffold::Models::User
     # password counts towards the lockout, as at sign-in (no guessing it
     # here instead).
     def own_password_error(current)
+      recent = VueScaffold::Authenticator::RECENT_SIGN_IN.to_i
       if @record.password_digest.present?
         return I18n.t('security.texts.confirm_locked') if VueScaffold::Authenticator.locked?(@record)
+        if current.empty? # (not remembered: confirmed another way lately, or Confirm it's you first)
+          return Time.now.to_i - session[:vs_confirmed_at].to_i <= recent ? nil : I18n.t('security.texts.current_password_or_confirm')
+        end
         unless BCrypt::Password.new(@record.password_digest).is_password?(current)
           VueScaffold::Authenticator.count_password_failure(VueScaffold::User.unscoped.find(@record.id))
           return I18n.t('security.texts.current_password_wrong')
         end
       else
-        recent = VueScaffold::Authenticator::RECENT_SIGN_IN.to_i
         verified = [ session[:signed_in_at], session[:vs_confirmed_at] ].any? { |at| Time.now.to_i - at.to_i <= recent }
         return I18n.t('security.texts.password_reauthenticate') unless verified
       end

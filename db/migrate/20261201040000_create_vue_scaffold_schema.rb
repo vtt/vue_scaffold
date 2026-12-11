@@ -82,6 +82,25 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :trusted_devices, :token_digest, unique: true
     references :trusted_devices, :user_id, :users
 
+    # a user's passkeys (VueScaffold::Passkey, WebAuthn): the credential's id
+    # and public key (the private key never leaves their device), its
+    # signature counter, and the device it was made on, as its browser said
+    create(:passkeys) do |t|
+      t.uuid :user_id, null: false
+      t.string :external_id, null: false  # the credential's id (base64url)
+      t.text :public_key, null: false     # its COSE public key (base64url)
+      t.bigint :sign_count, null: false, default: 0
+      t.string :name                      # the device it was made on ("Chrome 131 on Android 14 (phone)")
+      t.string :created_ip
+      t.datetime :last_used_at
+      t.string :last_used_ip
+      t.jsonb :__vs_data__, null: false, default: {} # who created / updated it (VueScaffold::Auditable)
+      t.timestamps null: false
+    end
+    indexes :passkeys, :user_id, :last_used_at, :created_at, :updated_at
+    indexes :passkeys, :external_id, unique: true
+    references :passkeys, :user_id, :users
+
     create(:groups) do |t|
       t.uuid :parent_id
       t.string :name, null: false
@@ -249,7 +268,7 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
   end
 
   def down
-    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups trusted_devices identities users].each do |name|
+    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups passkeys trusted_devices identities users].each do |name|
       drop_table table(name), if_exists: true
     end
     execute "DROP SCHEMA IF EXISTS #{connection.quote_table_name(schema)}"

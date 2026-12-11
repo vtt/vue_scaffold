@@ -146,6 +146,94 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     end
   end
 
+  # Signing in with a passkey, step 1 (POST /sessions/passkey_options): the
+  # options the browser asks its device with (navigator.credentials.get)
+  def passkey_options
+    respond_to do |format|
+      format.json { render json: VueScaffold::Authenticator.new(self).passkey_options }
+      format.all { head :not_acceptable }
+    end
+  end
+
+  # Step 2 (POST /sessions/passkey { credential }): the device's answer. 200
+  # signed in, with the page to go on to (the sign-in pages' return_to);
+  # 403 refused (unknown, forged, expired), 406 disabled, 423 locked.
+  def passkey
+    respond_to do |format|
+      format.json do
+        authenticator = VueScaffold::Authenticator.new(self)
+        outcome = authenticator.passkey_sign_in(passkey_credential, device_hints)
+        return head(VueScaffold::Authenticator::STATUS_CODES[outcome.status]) unless outcome.ok?
+        render json: { login: outcome.user.login, name: outcome.user.name, redirect: authenticator.after_sign_in_path }, status: :ok
+      end
+      format.all { head :not_acceptable }
+    end
+  end
+
+  # Adding a passkey of one's own, step 1 (POST /sessions/passkey_register_options):
+  # the options for the device; 401 { confirm: true } when they must confirm
+  # it's them first (POST /sessions/confirm); 403 nobody signed in, a
+  # simulation, a kiosk user.
+  def passkey_register_options
+    respond_to do |format|
+      format.json do
+        user = passkey_owner or return head(:forbidden)
+        options = VueScaffold::Authenticator.new(self).own_passkey_options(user)
+        options ? render(json: options) : render(json: { confirm: true }, status: :unauthorized)
+      end
+      format.all { head :not_acceptable }
+    end
+  end
+
+  # Step 2 (POST /sessions/passkey_register { credential }): the new passkey
+  # kept. 200 { passkeys: [...] }; 401 confirm first; 422 { error } refused.
+  def passkey_register
+    respond_to do |format|
+      format.json do
+        user = passkey_owner or return head(:forbidden)
+        case VueScaffold::Authenticator.new(self).add_own_passkey(user, passkey_credential, device_hints)
+        when :ok then render json: { passkeys: user.passkeys.order(:created_at).map { |p| { id: p.id, name: p.name, created_at: p.created_at, last_used_at: p.last_used_at } } }
+        when :reauthenticate then render json: { confirm: true }, status: :unauthorized
+        when :exists then render json: { error: I18n.t('security.texts.passkey_exists') }, status: :unprocessable_content
+        else render json: { error: I18n.t('security.texts.passkey_failed') }, status: :unprocessable_content
+        end
+      end
+      format.all { head :not_acceptable }
+    end
+  end
+
+  # Confirming it's them with one of their passkeys, step 1 (POST
+  # /sessions/passkey_confirm_options): the options for their device (their
+  # own passkeys only); 404 they have none; 403 nobody signed in, a
+  # simulation, a kiosk user
+  def passkey_confirm_options
+    respond_to do |format|
+      format.json do
+        user = passkey_owner or return head(:forbidden)
+        options = VueScaffold::Authenticator.new(self).own_passkey_confirm_options(user) or return head(:not_found)
+        render json: options
+      end
+      format.all { head :not_acceptable }
+    end
+  end
+
+  # Step 2 (POST /sessions/passkey_confirm { credential }): confirmed (as
+  # POST /sessions/confirm with the password: the next 10 minutes); 403
+  # refused, 423 locked
+  def passkey_confirm
+    respond_to do |format|
+      format.json do
+        user = passkey_owner or return head(:forbidden)
+        case VueScaffold::Authenticator.new(self).confirm_with_passkey(user, passkey_credential)
+        when :ok then render json: { confirmed: true }
+        when :locked then render json: { error: I18n.t('security.texts.confirm_locked') }, status: :locked
+        else render json: { error: I18n.t('security.texts.passkey_refused') }, status: :forbidden
+        end
+      end
+      format.all { head :not_acceptable }
+    end
+  end
+
   # Logout of the requesting session (DELETE /sessions/0): ends a simulation
   # if one is active, else logs out. Ending another session is a scaffold
   # delete of its row, over the socket.
@@ -219,19 +307,43 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
     target = VueScaffold::Authenticator.local_path(target)
     urls = Rails.application.routes.url_helpers
     keys = user.identities.select(&:usable?).map { |identity| VueScaffold::SSO.key?(identity.provider) ? identity.provider.to_s : VueScaffold::SSO.providers.keys.find { |key| VueScaffold::SSO.declared_issuer(key) == identity.issuer.to_s.chomp('/') } }.compact.uniq
-    password = user.password_digest.present?
-    keys = [] if password # (a user with a password confirms with it: the stronger check)
+    password = user.password_digest.present? # (a user with a password confirms with it, or, not remembering it, a passkey or a provider)
     step = VueScaffold::Authenticator.step_token(session)
     providers = keys.map do |key|
       query = { confirm: 1, step: step, return_to: target }.compact
       query[:provider] = key unless key == VueScaffold::SSO::DEFAULT_KEY
       { label: I18n.t('security.texts.confirm_with', provider: VueScaffold::SSO.label(key)), icon: VueScaffold::SSO.icon(key), href: urls.vue_scaffold_login_sso_path(locale: I18n.locale, **query) }.compact
     end
+    passkey = user.passkeys.exists? && { options: urls.passkey_confirm_options_sessions_path(locale: I18n.locale), confirm: urls.passkey_confirm_sessions_path(locale: I18n.locale),
+                                         label: I18n.t('security.actions.passkey_confirm') } # (one of theirs: their device's check instead)
     { label: I18n.t('security.texts.confirm_title'), text: I18n.t(password ? 'security.texts.confirm_password_text' : 'security.texts.confirm_sso_text'),
-      password: password, password_label: VueScaffold::User.human_attribute_name(:password),
+      password: password, password_label: VueScaffold::User.human_attribute_name(:password), passkey: passkey || nil,
       confirm_label: I18n.t('security.texts.confirm_button'), cancel_label: I18n.t('scaffold.buttons.cancel'), providers: providers }
   end
 
   # (the popup reports how it went: ok, disabled, unknown, noconsent, failed)
   def sso_sign_in = VueScaffold::Authenticator.new(self).single_sign_on(params)
+
+
+  # what the browser's device answered (navigator.credentials: its JSON), as the webauthn gem reads it
+  def passkey_credential
+    raw = params[:credential]
+    raw = JSON.parse(raw) if raw.is_a?(String)
+    raw.respond_to?(:to_unsafe_h) ? raw.to_unsafe_h : raw.to_h
+  rescue JSON::ParserError
+    {}
+  end
+
+  # what the browser says of its device (client hints: frontend/passkeys.js deviceHints), for its name only
+  def device_hints
+    raw = params[:device]
+    hints = raw.respond_to?(:to_unsafe_h) ? raw.to_unsafe_h : (raw.is_a?(Hash) ? raw : {})
+    hints.slice('platform', 'platformVersion', 'model', 'mobile', 'brands', 'fullVersionList', 'touch', 'small')
+  end
+
+  # the signed-in user adding a passkey of their own (never a simulation, nor a kiosk user)
+  def passkey_owner
+    user = current_user
+    user.is_a?(VueScaffold::User) && user.enabled && !user.immutable && !session[:simulated_user_id] ? VueScaffold::User.unscoped.find(user.id) : nil
+  end
 end

@@ -772,15 +772,14 @@ class SsoTest < ScaffoldTestCase
     end
   end
 
-  test 'a user with a password confirms with it: no provider offered, a provider confirmation refused' do
+  test 'a user with a password confirms with it, or (not remembering it) through a connected provider: both offered' do
     sign_in(user)
     VueScaffold::Identity.create!(user: user, issuer: ISSUER, subject: 'subject-1', provider: 'sso')
     travel 11.minutes do
       confirm(target: '/en/projects')
-      assert_empty response.parsed_body.dig('dialog', 'providers')
-      assert_not page_sso(confirm: 1, return_to: '/en/projects').start_with?(ISSUER)
-      confirm
-      assert_equal false, response.parsed_body['confirmed']
+      assert response.parsed_body.dig('dialog', 'password')
+      assert_equal 1, response.parsed_body.dig('dialog', 'providers').size
+      assert page_sso(confirm: 1, return_to: '/en/projects').start_with?(ISSUER)        # (the provider's page)
     end
   end
 

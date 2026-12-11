@@ -55,9 +55,10 @@
           <button @click="check_inputs" type="button" class="button is-link is-fullwidth vs-auth-submit">{{ submit_label }}</button>
           <div v-if="reset_password > 0" class="vs-auth-links"><a @click="close">{{ $i18n.translate('security', 'pages.back_to_login', 'Back to sign in') }}</a></div>
           <div v-else-if="reset_enabled && !update_password && !sso_code" class="vs-auth-links"><a @click="message = ''; reset_password = 1">{{ $i18n.translate('security', 'pages.forgot_password', 'Forgot your password?') }}</a></div>
-          <!-- single sign-on: one button per provider -->
-          <div v-if="reset_password == 0 && !update_password && !sso_code && sso.providers.length" class="vs-sso-providers">
+          <!-- a passkey (where the browser can use them), then single sign-on: one button per provider -->
+          <div v-if="reset_password == 0 && !update_password && !sso_code && (sso.providers.length || passkeys)" class="vs-sso-providers">
             <div class="vs-sso-or"><span>{{ $i18n.translate('security', 'pages.or', 'or') }}</span></div>
+            <button v-if="passkeys" @click="passkey_sign_in" type="button" class="button is-fullwidth vs-sso-provider vs-passkey"><i class="fas fa-key" aria-hidden="true"></i><span>{{ $i18n.translate('security', 'actions.passkey_sign_in', 'Sign in with a passkey') }}</span></button>
             <button v-for="provider in sso.providers" :key="provider.key || provider.url" @click="sso_connect(provider)" type="button" class="button is-fullwidth vs-sso-provider"><img v-if="provider.icon" :src="provider.icon" alt=""><span>{{ provider.label || $i18n.translate('security', 'texts.sso_connect', 'Connect with single sign-on') }}</span></button>
           </div>
         </template>
@@ -73,6 +74,7 @@
   import { sanitizeHtml, isLocalPath } from '../sanitize'
   import security_icon from '../images/security-small.png'
   import VsInput from './VsInput.vue'
+  import { passkeysSupported, passkeySignIn } from '../passkeys.js'
   export default {
     components: {
       'vs-input': VsInput
@@ -220,6 +222,7 @@
     },
     data: function () {
       return {
+        passkeys: passkeysSupported(), // (the browser can use them: the button shown)
         resuming: false, // (a remembered device being tried, before the dialog)
         sso: {
           prompt: false,
@@ -524,6 +527,25 @@
         });
       },
       // the single sign-on's second step: the code (the session waits for it on the server)
+      // a passkey (the device's own check: no password, no code); signed in, as
+      // a single sign-on's code step ends: the socket again, the request retried
+      passkey_sign_in: async function() {
+        if (!this.urls.session) return;
+        this.message = '';
+        const result = await passkeySignIn({ optionsUrl: this.urls.session + '/passkey_options', signInUrl: this.urls.session + '/passkey' });
+        if (result.status == 200) {
+          this.$transport.reconnect();
+          this.visible = false;
+          if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
+          else window.location.reload();
+        } else if (result.status == 423) {
+          this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account temporarily locked!');
+        } else if (result.status == 406) {
+          this.message = this.$i18n.translate('security', 'texts.login_disabled', 'Your account is disabled.');
+        } else if (result.status) {
+          this.message = this.$i18n.translate('security', 'texts.passkey_refused', "That passkey didn't sign you in.");
+        }
+      },
       sso_sign_in: function(e) {
         if (!this.urls.session) return;
         this.$http.indicator = e;

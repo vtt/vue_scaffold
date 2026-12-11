@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying audits 1-2 of 62",
+  "status_text": "Displaying audits 1-2 of 63",
   "body": {
     "_scaffold_": {
       "config": {
@@ -273,7 +273,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 62,
+        "total": 63,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

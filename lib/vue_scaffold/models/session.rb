@@ -15,7 +15,7 @@ module VueScaffold::Models::Session
 
   class_methods do
     # login, logout (DELETE /sessions/0), SSO and password reset set the cookie
-    def vs_http_actions = %w[create authorize reset_password sso_code confirm]
+    def vs_http_actions = %w[create authorize reset_password sso_code confirm passkey_options passkey passkey_register_options passkey_register passkey_confirm_options passkey_confirm]
     def vs_http_only?(action, id = nil) = super || (action == 'destroy' && id.to_s == '0')
 
     def current
@@ -94,6 +94,13 @@ module VueScaffold::Models::Session
     # (signing in: anyone; the code decides)
     def sso_code_authorized_for?(user, record = nil, options = {}) = true
     def confirm_authorized_for?(user, record = nil, options = {}) = true # (the signed-in user's own: checked by the action)
+    # (passkeys: signing in, anyone; adding one, the signed-in user's own: checked by the action)
+    def passkey_options_authorized_for?(user, record = nil, options = {}) = true
+    def passkey_authorized_for?(user, record = nil, options = {}) = true
+    def passkey_register_options_authorized_for?(user, record = nil, options = {}) = true
+    def passkey_register_authorized_for?(user, record = nil, options = {}) = true
+    def passkey_confirm_options_authorized_for?(user, record = nil, options = {}) = true
+    def passkey_confirm_authorized_for?(user, record = nil, options = {}) = true
 
     def reset_password_authorized_for?(user, record = nil, options = {})
       true

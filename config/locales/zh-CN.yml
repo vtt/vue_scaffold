@@ -41,6 +41,7 @@ zh-CN:
         force_password_change: 强制修改密码
         identities: "登录方式"
         trusted_devices: "记住的设备"
+        passkeys: "通行密钥"
         immutable: 固定用户
         memberships: 所属群组
         password: 密码
@@ -51,6 +52,11 @@ zh-CN:
         created_ip: "记住于"
         last_used_at: "上次使用"
         last_used_ip: "上次使用自"
+      passkey:
+        name: "设备"
+        created_ip: "添加位置"
+        last_used_at: "上次使用"
+        last_used_ip: "上次使用位置"
       identity:
         issuer: "提供方（issuer）"
         subject: "账号（subject）"
@@ -122,6 +128,9 @@ zh-CN:
       trusted_device:
         one: "记住的设备"
         other: "记住的设备"
+      passkey:
+        one: "通行密钥"
+        other: "通行密钥"
       identity:
         one: "登录方式"
         other: "登录方式"
@@ -164,8 +173,12 @@ zh-CN:
       locked_password: 密码错误次数过多：已暂时锁定
       login_success: 登录成功
       login_sso: 通过单点登录（%{provider}）登录
-      login_device: "从记住的设备登录"
-      device_remembered: "在设备上保持登录"
+      login_device: "从记住的设备登录 (%{device})"
+      login_passkey: "使用通行密钥登录 (%{device})"
+      passkey_added: "已添加通行密钥 (%{device})"
+      passkey_removed: "已移除通行密钥。"
+      passkey_removed: "已移除通行密钥 (%{device})"
+      device_remembered: "在设备上保持登录 (%{device})"
       more: "...更多"
       new_user_sso: 通过单点登录（%{provider}）创建的新用户
       reset_failed: 重置密码失败
@@ -175,6 +188,13 @@ zh-CN:
       reset_password_success: 密码重置成功
       retention_removed: "已删除 %{month} 的审计记录：%{entries} 条（保留期限：%{months} 个月）"
     texts:
+      device_label: "%{system} 上的 %{browser}（%{kind}）"
+      device_phone: "手机"
+      device_tablet: "平板电脑"
+      device_computer: "电脑"
+      device_unknown: "未知设备"
+      device_unknown_browser: "浏览器"
+      device_unknown_system: "未知系统"
       confirm_expunge: 确定要彻底删除“%{label}”吗？
       confirm_expunge_all: 确定要清空回收站吗？
       deleted_at: 删除时间
@@ -479,6 +499,10 @@ zh-CN:
   security:
     actions:
       sso_link: "连接单点登录"
+      passkey_sign_in: "使用通行密钥登录"
+      passkey_add: "添加通行密钥"
+      passkey_confirm: "使用通行密钥确认"
+      passkey_remove: "移除通行密钥"
       sso_unlink: "断开单点登录"
       add_user: 添加用户
       login: 登录
@@ -502,6 +526,7 @@ zh-CN:
       new_password_confirmation: 确认新密码
       new_user: "- 新用户 -"
       one_time_password: 一次性密码
+      passkey: "通行密钥"
       password: 密码
       reset_password_token: 密码重置码
     mailers:
@@ -593,6 +618,14 @@ zh-CN:
       sso_not_yours: "该账户未连接到您：未做任何更改"
       sso_stale: "提供方没有要求您重新登录：未做任何更改。请重试。"
       sso_unlinked: "已断开单点登录"
+      passkey_exists: "此通行密钥已添加。"
+      current_password_or_confirm: "请输入当前密码，或留空以改用通行密钥或登录确认身份。"
+      current_password_forgotten: "忘记了？请留空：您将通过通行密钥或登录确认身份。"
+      passkey_added: "已添加通行密钥，现在可以用它登录。"
+      passkey_failed: "无法添加通行密钥，请重试。"
+      passkey_refused: "该通行密钥未能登录。"
+      passkey_unsupported: "此浏览器无法使用通行密钥。"
+      passkey_hint: "使用指纹、面容或设备 PIN 代替密码和验证码登录。"
       role_scope: 经理和管理员可以编辑其群组及子群组中的用户，包括重置他们的密码，这意味着他们可以以这些用户的身份登录，并使用这些用户从其他群组获得的所有权限。管理员还可以创建子群组并为其授予权限。请仅将这些角色授予值得信任的人。
       api_token_title: 新的 API 令牌（之后无法再次显示）
       login_disabled: 账户已被停用！

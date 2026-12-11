@@ -47,8 +47,11 @@ en:
       locked_password: 'Too many failed passwords: temporarily locked'
       login_success: Login successful
       login_sso: Login via single sign-on (%{provider})
-      login_device: "A remembered device signed in"
-      device_remembered: "Stayed signed in on a device"
+      login_device: "A remembered device signed in (%{device})"
+      login_passkey: "Signed in with a passkey (%{device})"
+      passkey_added: "Passkey added (%{device})"
+      passkey_removed: "Passkey removed (%{device})"
+      device_remembered: "Stayed signed in on a device (%{device})"
       more: ...more
       new_user_sso: New user via single sign-on (%{provider})
       reset_failed: Failed reset password attempt
@@ -58,6 +61,13 @@ en:
       reset_password_success: Reset password successful
       retention_removed: "Audit trail of %{month} removed (entries: %{entries}; retention: %{months} months)"
     texts:
+      device_label: "%{browser} on %{system} (%{kind})"
+      device_phone: "phone"
+      device_tablet: "tablet"
+      device_computer: "computer"
+      device_unknown: "an unknown device"
+      device_unknown_browser: "a browser"
+      device_unknown_system: "an unknown system"
       confirm_expunge: Are you sure you want to expunge '%{label}'?
       confirm_expunge_all: Are you sure you want to empty the Recycle Bin?
       deleted_at: Deleted at
@@ -127,8 +137,11 @@ vi:
       locked_password: 'Sai mật khẩu quá nhiều lần: tạm thời bị khóa'
       login_success: Đăng nhập thành công
       login_sso: Đăng nhập qua SSO (%{provider})
-      login_device: "Đăng nhập từ thiết bị đã ghi nhớ"
-      device_remembered: "Giữ đăng nhập trên một thiết bị"
+      login_device: "Đăng nhập từ thiết bị đã ghi nhớ (%{device})"
+      login_passkey: "Đăng nhập bằng khóa truy cập (%{device})"
+      passkey_added: "Đã thêm khóa truy cập (%{device})"
+      passkey_removed: "Đã gỡ khóa truy cập (%{device})"
+      device_remembered: "Giữ đăng nhập trên một thiết bị (%{device})"
       more: "...thêm"
       new_user_sso: Người dùng mới qua SSO (%{provider})
       reset_failed: Đặt lại mật khẩu không thành công
@@ -138,6 +151,13 @@ vi:
       reset_password_success: Đặt lại mật khẩu thành công
       retention_removed: "Đã xóa nhật ký kiểm tra tháng %{month}: %{entries} mục (thời gian lưu giữ: %{months} tháng)"
     texts:
+      device_label: "%{browser} trên %{system} (%{kind})"
+      device_phone: "điện thoại"
+      device_tablet: "máy tính bảng"
+      device_computer: "máy tính"
+      device_unknown: "một thiết bị không rõ"
+      device_unknown_browser: "một trình duyệt"
+      device_unknown_system: "một hệ điều hành không rõ"
       confirm_expunge: Bạn có chắc muốn xóa vĩnh viễn '%{label}'?
       confirm_expunge_all: Bạn có chắc muốn dọn sạch Thùng rác?
       deleted_at: Thời gian xóa

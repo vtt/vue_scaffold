@@ -1,9 +1,9 @@
-<%# Sign in: login and password; a password reset, single sign-on %>
+<%# Sign in: login and password (or a passkey: its button, or the login field's autofill); a password reset, single sign-on %>
 <%= render layout: 'vue_scaffold/logins/frame', locals: { title: t('security.actions.login') } do %>
 <%= form_with url: vue_scaffold_login_path(locale: I18n.locale), method: :post, local: true, data: { turbo: false } do %>
   <div class="vs-field">
     <label for="vs-login"><%= t('security.labels.login') %></label>
-    <input type="text" id="vs-login" name="login" value="<%= @login %>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    <input type="text" id="vs-login" name="login" value="<%= @login %>" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required autofocus>
   </div>
   <div class="vs-field">
     <label for="vs-password"><%= t('security.labels.password') %></label>
@@ -14,6 +14,10 @@
 <% if vs_reset_enabled? %>
   <div class="vs-links"><a href="<%= vue_scaffold_login_reset_path(locale: I18n.locale) %>"><%= t('security.pages.forgot_password') %></a></div>
 <% end %>
+<div class="vs-or" data-vs-passkey hidden><%= t('security.pages.or') %></div>
+<div class="vs-alert" id="vs-passkey-error" role="alert" hidden></div>
+<button type="button" class="vs-button vs-secondary" id="vs-passkey" data-vs-passkey hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4M18 5l2 2M15 8l2 2"/></svg><span><%= t('security.actions.passkey_sign_in') %></span></button>
+<%= render 'vue_scaffold/logins/passkey_script' %>
 <% if vs_sso_enabled? %>
   <div class="vs-or"><%= t('security.pages.or') %></div>
   <% VueScaffold::SSO.providers.each_key do |key| %>
