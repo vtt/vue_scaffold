@@ -83,3 +83,91 @@ namespace :vue_scaffold do
     end
   end
 end
+
+# Replication (docs/design/replication.md): config/replication.yml turns it on.
+namespace :vue_scaffold do
+  namespace :replication do
+    settings = -> { VueScaffold::Replication.settings or abort 'config/replication.yml: no section for this environment (replication is off)' }
+
+    desc "Prepare this node's database: the gem's replication tables and functions, the replicated tables' triggers, the peer role (or the SQL to create it)"
+    task setup: :environment do
+      s = settings.call
+      conn = ActiveRecord::Base.connection
+      begin
+        VueScaffold::Replication::Schema.create_role!(conn, password: s.password)
+      rescue ActiveRecord::StatementInvalid => e
+        puts "Couldn't create the #{VueScaffold::Replication::Schema::PEER_ROLE} role (#{e.message.lines.first.strip}); an administrator runs:"
+        puts VueScaffold::Replication::Schema.role_sql(conn, '<the replication password>')
+      end
+      VueScaffold::Replication.prepare!(conn)
+      puts "Prepared: #{VueScaffold::Replication::Attach.candidates(conn, local: s.local_tables).size} replicated table(s)."
+    end
+
+    desc 'Re-attach the replicated tables (after migrations: new tables, columns, foreign keys)'
+    task attach: :environment do
+      settings.call
+      VueScaffold::Replication.prepare!
+    end
+
+    desc 'Make this database the first node of a new cluster'
+    task init: :environment do
+      s = settings.call
+      conn = ActiveRecord::Base.connection
+      VueScaffold::Replication.prepare!(conn)
+      state = VueScaffold::Replication::Node.init!(conn, node: s.node, conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database))
+      puts "#{state[:node]}: the first node (origin #{state[:origin]}, epoch #{state[:epoch]})."
+    end
+
+    desc "Turn this database, a copy of a live node's (younger than keep), into this node; through the first seed"
+    task join: :environment do
+      s = settings.call
+      conn = ActiveRecord::Base.connection
+      seed_address = s.seeds.first or abort 'replication.yml: no seeds'
+      seed = VueScaffold::Replication::Sql.connect("#{VueScaffold::Replication::Settings.address_conninfo(seed_address, conn.current_database)} #{s.peer_credentials}")
+      VueScaffold::Replication.prepare!(conn)
+      state = VueScaffold::Replication::Node.join!(conn, node: s.node, seed: seed, conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database))
+      puts "#{state[:node]}: joined (origin #{state[:origin]})."
+    ensure
+      seed&.close
+    end
+
+    desc "Run this node's replicator (in the foreground; one per node)"
+    task run: :environment do
+      s = settings.call
+      replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: Logger.new($stdout), peer_credentials: s.peer_credentials)
+      %w[INT TERM].each { |signal| trap(signal) { replicator.stop } }
+      replicator.run
+    end
+
+    desc "This node's replication state: peers, positions, held changes, conflicts"
+    task status: :environment do
+      conn = ActiveRecord::Base.connection
+      state = VueScaffold::Replication::Node.state(conn) or abort 'Not a node (run vue_scaffold:replication:init or join).'
+      puts "#{state[:node]} (origin #{state[:origin]}): #{state[:state]}#{" (#{state[:reason]})" if state[:reason]}"
+      head = conn.select_value("SELECT max(seq) FROM #{VueScaffold::SCHEMA}.vs_transactions WHERE origin = #{state[:origin]}").to_i
+      conn.select_rows("SELECT origin, node, conninfo, state FROM #{VueScaffold::SCHEMA}.vs_nodes WHERE origin <> #{state[:origin]} ORDER BY origin").each do |origin, node, info, st|
+        acked = conn.select_value("SELECT seq FROM #{VueScaffold::SCHEMA}.vs_peer_positions WHERE peer = #{origin} AND origin = #{state[:origin]}").to_i
+        puts "  #{node} (origin #{origin}, #{st}) #{info}: has #{acked} of our #{head} transaction(s)"
+      end
+      puts "  positions here: #{conn.select_value("SELECT #{VueScaffold::SCHEMA}.vs_positions_json()")}"
+      puts "  held changes: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_held")}, conflicts: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_conflicts")}"
+    end
+  end
+end
+
+namespace :vue_scaffold do
+  namespace :replication do
+    # Migrations run with capture off: each node runs its own (§13).
+    task capture_off: :environment do
+      ActiveRecord::Base.connection.execute("SET vs.capture = 'off'") if VueScaffold::Replication.enabled?
+    end
+  end
+end
+
+# Migrations run with capture off; afterwards new tables, columns and foreign
+# keys get their triggers.
+if Rake::Task.task_defined?('db:migrate')
+  Rake::Task['db:migrate'].enhance([ 'vue_scaffold:replication:capture_off' ]) do
+    Rake::Task['vue_scaffold:replication:attach'].invoke if VueScaffold::Replication.enabled?
+  end
+end

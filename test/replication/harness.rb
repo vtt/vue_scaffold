@@ -1,0 +1,119 @@
+# Replication's test harness (§17): several databases on the test server, each
+# a node, the first set up from scratch and the others made from copies of it
+# (CREATE DATABASE ... TEMPLATE, a consistent copy), as an operator would.
+module ReplicationHarness
+  Node = Struct.new(:name, :db, :conninfo, :origin, :sql, keyword_init: true) do
+    def rows(sql) = self.sql.select_rows(sql)
+    def value(sql) = self.sql.select_value(sql)
+    def exec(sql) = self.sql.execute(sql)
+  end
+
+  APP_SQL = <<~SQL.freeze
+    CREATE SCHEMA app;
+    CREATE TABLE app.parents (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      name text,
+      n integer,
+      body text,
+      tags jsonb,
+      child_count integer NOT NULL DEFAULT 0,
+      updated_at timestamptz
+    );
+    CREATE TABLE app.children (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      parent_id uuid NOT NULL REFERENCES app.parents ON DELETE CASCADE,
+      name text
+    );
+    -- an app's own triggers: a counter (a local column) and a timestamp
+    CREATE FUNCTION app.count_children() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF TG_OP = 'INSERT' THEN UPDATE app.parents SET child_count = child_count + 1 WHERE id = NEW.parent_id;
+      ELSE UPDATE app.parents SET child_count = child_count - 1 WHERE id = OLD.parent_id; END IF;
+      RETURN NULL;
+    END $$;
+    CREATE TRIGGER count_children AFTER INSERT OR DELETE ON app.children FOR EACH ROW EXECUTE FUNCTION app.count_children();
+    CREATE FUNCTION app.touch() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN NEW.updated_at := clock_timestamp(); RETURN NEW; END $$;
+    CREATE TRIGGER a_touch BEFORE UPDATE ON app.parents FOR EACH ROW EXECUTE FUNCTION app.touch();
+  SQL
+
+  module_function
+
+  def server
+    config = ActiveRecord::Base.connection_db_config.configuration_hash
+    { host: config[:host], port: config[:port], user: config[:username], password: config[:password] }.compact
+  end
+
+  def conninfo(db) = server.merge(dbname: db).map { |k, v| "#{k}=#{v.to_s.include?(' ') ? "'#{v}'" : v}" }.join(' ')
+
+  def admin = (@admin ||= VueScaffold::Replication::Sql.connect(conninfo('postgres')))
+
+  def drop(db)
+    admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = #{admin.quote(db)} AND pid <> pg_backend_pid()")
+    admin.execute("DROP DATABASE IF EXISTS #{db}")
+  end
+
+  # Nodes "a", "b", ... (databases vs_rep_a, ...): a is set up and initialized,
+  # the others copied from it and joined through it; every node knows every other.
+  def build(count = 3)
+    names = %w[a b c d e].first(count)
+    names.each { |name| drop("vs_rep_#{name}") }
+    admin.execute('CREATE DATABASE vs_rep_a')
+    first = VueScaffold::Replication::Sql.connect(conninfo('vs_rep_a'))
+    first.execute('CREATE EXTENSION IF NOT EXISTS pgcrypto') rescue nil
+    first.execute(APP_SQL)
+    VueScaffold::Replication.install!(first)
+    VueScaffold::Replication.attach_all!(first, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo('vs_rep_a'))
+    first.close
+
+    nodes = []
+    names.drop(1).each do |name|
+      admin.execute("CREATE DATABASE vs_rep_#{name} TEMPLATE vs_rep_a")
+    end
+    seed = VueScaffold::Replication::Sql.connect(conninfo('vs_rep_a'))
+    names.each do |name|
+      sql = VueScaffold::Replication::Sql.connect(conninfo("vs_rep_#{name}"))
+      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("vs_rep_#{name}")) unless name == 'a'
+      state = VueScaffold::Replication::Node.state(sql)
+      nodes << Node.new(name: name, db: "vs_rep_#{name}", conninfo: conninfo("vs_rep_#{name}"), origin: state[:origin], sql: sql)
+    end
+    seed.close
+    nodes.each do |node|
+      nodes.each { |other| VueScaffold::Replication::Node.add_peer!(node.sql, origin: other.origin, node: other.name, conninfo: other.conninfo) }
+    end
+    nodes
+  end
+
+  def teardown(nodes)
+    nodes.each { |node| node.sql.close }
+    nodes.each { |node| drop(node.db) }
+  end
+
+  # Delivers from's changes to `to` (a fresh peer connection, as the replicator
+  # would hold); returns the transactions sent.
+  def deliver(from, to)
+    peer = VueScaffold::Replication::Sql.connect(to.conninfo)
+    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin)
+    sender.hello!
+    sender.deliver!
+  ensure
+    peer&.close
+  end
+
+  # Delivers between every pair until nothing moves.
+  def sync(nodes)
+    loop do
+      moved = nodes.permutation(2).sum { |from, to| deliver(from, to) }
+      break if moved.zero?
+    end
+  end
+
+  # Each node's replicated data, comparable across nodes.
+  def snapshot(node)
+    {
+      parents: node.rows('SELECT id, name, n, body, tags::text, updated_at, __vs_sync__::text FROM app.parents ORDER BY id'),
+      children: node.rows('SELECT id, parent_id, name, __vs_sync__::text FROM app.children ORDER BY id')
+    }
+  end
+end

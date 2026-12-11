@@ -59,6 +59,7 @@ module VueScaffold
   autoload :Cable, 'vue_scaffold/cable'
   autoload :Connection, 'vue_scaffold/connection'
   autoload :Live, 'vue_scaffold/live'
+  autoload :Replication, 'vue_scaffold/replication'
 
   # A model's vs_config that can't be read (VueScaffold::Model.check_configs!): the app won't start.
   class ConfigError < StandardError; end

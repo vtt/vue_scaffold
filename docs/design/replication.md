@@ -117,7 +117,7 @@ production:
    (`listen_addresses = 'localhost,10.77.0.1'`) and one `pg_hba.conf` line:
    `host <database> vs_peer 10.77.0.0/24 scram-sha-256`. No TLS: WireGuard
    encrypts and authenticates the link.
-3. **The `vs_peer` role**: `bin/rails vs:replication:setup` creates it when the
+3. **The `vs_peer` role**: `bin/rails vue_scaffold:replication:setup` creates it when the
    app's database user may create roles; otherwise it prints the SQL to run.
 4. **NTP**: chrony, synchronised, the provider's source first (§5.2).
 
@@ -544,16 +544,33 @@ Columns declared `vs_merge_columns` merge key by key, each key with its own
 version: the session's data, an audit's `meta`, `__vs_data__` file entries. A key's
 removal is a write (a tombstone value).
 
-### 9.4 Inserts and deletes
+### 9.4 Inserts, deletes and a row's lives
 
-- **Delete wins** over concurrent updates: a delete removes the row and leaves a
-  tombstone `(table, id, clock)` in `admin.vs_tombstones` (local); an update
-  arriving for a tombstoned row is dropped. Both orders end the same.
-- **An insert for a tombstoned id** wins only when it is newer than the tombstone:
-  a recycle-bin restore (made after the delete) wins; a stale copy doesn't.
-- **An update for a row that doesn't exist and has no tombstone** (its insert is
-  coming by another route) is **held** in `admin.vs_held` and applied when the
-  insert arrives. It never becomes an insert.
+A recycle-bin restore inserts a deleted record again under the same id, so one id
+can have several **lives**: each insert starts one, identified by the insert's
+version (the row's base version, §6.4). Every change carries the life it was made
+in (an update's or a delete's `b`: the row's base version when it was written),
+and applies only to that life. This is what keeps nodes identical when deletes,
+restores and edits made on different nodes arrive in different orders (found by
+the convergence tests, §17):
+
+- **Delete wins** over concurrent updates of the same life: a delete removes the
+  row if the row here is that life or an earlier one, and leaves a tombstone
+  `(table, id, life, v)` in `admin.vs_tombstones` (local): the life it ended and
+  the delete's version. An update for a life that was deleted is dropped.
+- **A delete of an earlier life** doesn't remove a later one (a restore that
+  arrived first); its tombstone is still recorded.
+- **An insert** applies when no tombstone has ended this life or a later one: a
+  restore (a later life) wins over the delete of an earlier one; a stale copy of an
+  ended life doesn't. Two nodes restoring the same record concurrently make two
+  lives; the later one wins, and a delete of the earlier doesn't touch it.
+- **A later life arriving while an earlier one is still here** (the restore
+  before the delete): the earlier life ends as a delete would end it, its children
+  with it (§9.5), then the later one is inserted. Updating it in place would leave
+  the earlier life's children attached to the new one.
+- **An update for a life that isn't here yet** (no row, or an earlier life; its
+  insert is coming by another route) is **held** in `admin.vs_held` and applied
+  when the insert arrives. It never becomes an insert.
 - **Tombstones are dropped** once every node has the delete and everything each
   node wrote before seeing it has arrived here (the replies carry each node's
   latest seq when it acknowledged the delete, §7.3). Until then a late update can
@@ -565,12 +582,20 @@ Within one origin, transactions arrive in commit order and their changes in
 statement order, so parents come before their children as they did at the origin.
 Across origins:
 
+- **The parent's life.** A change that sets a foreign key also carries the life of
+  the parent the writer saw (its base version, read when the change is captured).
+  Where it's applied, the parent's life here decides: the same → applied; a later
+  life here (the one the writer saw was deleted and restored since) → as if
+  deleted, below; the parent missing, or an earlier life here → **held** until the
+  life the writer saw arrives.
 - **A child whose parent hasn't arrived** (no row, no tombstone): held, like an
   update.
 - **A child whose parent was deleted** (tombstone): the foreign key's own `ON
   DELETE` decides, as if the child had existed before the delete: `CASCADE` → the
   child is deleted; `SET NULL` / `SET DEFAULT` → the child is kept with that
-  value; `RESTRICT` / `NO ACTION` → delete wins: the child is deleted. Every node
+  value; `RESTRICT` / `NO ACTION` → delete wins: the child is deleted (where the
+  child is already here when the parent's delete arrives, the apply deletes it
+  first, then the parent, rather than failing on the constraint). Every node
   reaches the same result whichever arrived first, the node that had the child
   doing it through the database's own cascade. A deleted child goes to the recycle
   bin with the parent, so it can be restored; the conflict is recorded.
@@ -825,7 +850,7 @@ turns the copy into a node.
 3. Deploy the app with `node`, `address`, `password`, `seeds`; migrations run. The
    node starts **not writable** (`VS503`): the copy still says it's the node it
    came from.
-4. `bin/rails vs:replication:join` turns the copy into this node:
+4. `bin/rails vue_scaffold:replication:join` turns the copy into this node:
    - checks the copy's age against `keep` (from the latest commit time in its log);
      too old → refused, saying by how much;
    - clears what belonged to the source node (its claims, its record of peer
@@ -842,7 +867,7 @@ turns the copy into a node.
 ### 12.3 A lost database, and restores
 
 A node whose database is lost gets a **new copy of a live node**, as in §12.2,
-then `bin/rails vs:replication:rejoin` (the same as `join`, keeping the node's name
+then `bin/rails vue_scaffold:replication:rejoin` (the same as `join`, keeping the node's name
 with a new origin, `ie/2`). Changes that only it had and never sent are gone with
 its disk; the command says so.
 
@@ -862,14 +887,14 @@ So a restored database is detected and **stopped from writing**:
 
 A legitimate move of an intact database (dumped and restored to a new server with
 the app stopped, or a major PostgreSQL upgrade, which may change the identifier)
-trips the same check; `bin/rails vs:replication:confirm` accepts it after the
+trips the same check; `bin/rails vue_scaffold:replication:confirm` accepts it after the
 operator confirms nothing was lost. When in doubt, copy a live node and `rejoin`.
 
 ### 12.4 Every node lost: restart from a backup
 
 Only when no live node is left:
 
-1. Restore the backup on one node and run `bin/rails vs:replication:reset`: a new
+1. Restore the backup on one node and run `bin/rails vue_scaffold:replication:reset`: a new
    **epoch** (a random id), a new origin, empty log, positions and claims, and only
    this node in `vs_nodes`.
 2. The other nodes are copied from it and `rejoin` (§12.3).
@@ -885,7 +910,7 @@ Nothing special: its peers deliver what it missed, it delivers what it wrote, an
 
 ### 12.6 Removing a node
 
-`bin/rails vs:replication:remove[name]` marks it `gone`: it stops holding back
+`bin/rails vue_scaffold:replication:remove[name]` marks it `gone`: it stops holding back
 pruning, and calls from its origin are refused. Its name can be used again later
 with a new origin (`rejoin`). If it still holds unsent changes and is reachable,
 `remove --drain` first waits for its log to be delivered.
@@ -989,7 +1014,7 @@ A claim on the job's id (`vs_jobs:<id>`, §10's claims) that needs grants from a
   (§10); one wins;
 - a lone node runs no any-node jobs until it rejoins a majority; with **two** nodes,
   the majority is both, so one down and these jobs wait (as owner jobs do);
-- removing a crashed node (`vs:replication:remove`) releases its grants and its
+- removing a crashed node (`vue_scaffold:replication:remove`) releases its grants and its
   `running` jobs go back to `pending`; another node runs them, possibly partly twice,
   which is the price of removing a node mid-job.
 
@@ -1046,7 +1071,7 @@ rows as usual.
 - **Status page** (admin): each node's address, connection state, last contact,
   epoch and origin; per peer and origin, what's delivered and what's pending
   (changes and seconds); paused deliveries and why; held changes; clock skew;
-  conflicts. Also `bin/rails vs:replication:status`.
+  conflicts. Also `bin/rails vue_scaffold:replication:status`.
 - **Health**: `GET /_vs/replication/health` (ready / joining / not writable) for HAProxy and monitoring.
 - **Alerts** through the gem's notifications: a peer unreachable for N minutes, a
   peer away longer than `alert_after`, log size, a paused delivery, a restored

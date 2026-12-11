@@ -1,0 +1,240 @@
+require 'test_helper'
+require_relative 'harness'
+
+# Replication, phase 1 (docs/design/replication.md): capture, delivery,
+# applying by the conflict rules, convergence. Nodes are databases on the
+# test server; delivery is driven by hand so every order can be tested.
+class ReplicationTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+
+  H = ReplicationHarness
+
+  setup { @a, @b, @c = @nodes = H.build(3) }
+  teardown { H.teardown(@nodes) unless ENV['KEEP'] }
+
+  def insert_parent(node, name: 'p', n: 1, body: nil, id: nil)
+    node.value(<<~SQL)
+      INSERT INTO app.parents (#{id ? 'id, ' : ''}name, n, body) VALUES (#{id ? "'#{id}', " : ''}#{node.sql.quote(name)}, #{n}, #{node.sql.quote(body)}) RETURNING id
+    SQL
+  end
+
+  def parent(node, id) = node.rows("SELECT name, n, body, child_count FROM app.parents WHERE id = '#{id}'").first
+
+  test 'an insert reaches the other nodes, with its versions' do
+    id = insert_parent(@a, name: 'Apollo', n: 7)
+    H.sync(@nodes)
+    assert_equal [ 'Apollo', '7', nil, '0' ], parent(@b, id)
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  test 'an update logs only the columns that changed, and an unchanged update nothing' do
+    id = insert_parent(@a, name: 'Apollo', n: 7)
+    @a.exec("UPDATE app.parents SET n = 8 WHERE id = '#{id}'")
+    @a.exec("UPDATE app.parents SET n = 8 WHERE id = '#{id}'") # updated_at changes (the app's trigger): logged
+    before = @a.value('SELECT count(*) FROM admin.vs_changes').to_i
+    @a.exec('ALTER TABLE app.parents DISABLE TRIGGER a_touch') # (it would change updated_at: a real change)
+    @a.exec("UPDATE app.parents SET child_count = 5 WHERE id = '#{id}'") # a local column only
+    assert_equal before, @a.value('SELECT count(*) FROM admin.vs_changes').to_i
+    cols = @a.rows("SELECT cols FROM admin.vs_changes WHERE op = 'U' ORDER BY n").map(&:first)
+    names = @a.rows("SELECT attnum, attname FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attnum > 0").to_h
+    assert_equal %w[n updated_at], PG::TextDecoder::Array.new.decode(cols.first).map { |num| names[num] }.sort
+    H.sync(@nodes)
+    assert_equal [ 'Apollo', '8', nil, '0' ], parent(@c, id)
+  end
+
+  test 'different columns changed on two nodes both survive; the same column: the later write' do
+    id = insert_parent(@a, name: 'Apollo', n: 1)
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'Apollo 11' WHERE id = '#{id}'")
+    @b.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'") # later than b's
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal [ 'Apollo 11', '3' ], parent(node, id).first(2), node.name }
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+    assert @nodes.any? { |node| node.value("SELECT count(*) FROM admin.vs_conflicts WHERE kind = 'overwritten'").to_i.positive? }
+  end
+
+  test 'a write made after seeing another wins, even when that one carries a clock far ahead' do
+    id = insert_parent(@a, n: 1)
+    H.sync(@nodes)
+    # as if b's clock had been an hour fast when it wrote n
+    ahead = @a.value('SELECT admin.vs_now() + ((3600 * 1000)::bigint << 20)').to_i | @b.origin
+    @nodes.each do |node|
+      node.sql.transaction do
+        node.exec("SET LOCAL vs.applying = 'on'")
+        node.exec("UPDATE app.parents SET n = 2, __vs_sync__ = __vs_sync__ || jsonb_build_object('n', #{ahead}) WHERE id = '#{id}'")
+      end
+    end
+    @a.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'") # after the row's newest version, not the clock
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal '3', parent(node, id)[1], node.name }
+  end
+
+  test 'a delete wins over a concurrent update; a later re-insert (a restore) wins over the delete' do
+    id = insert_parent(@a, name: 'Apollo')
+    H.sync(@nodes)
+    @a.exec("DELETE FROM app.parents WHERE id = '#{id}'")
+    sleep 0.002
+    @b.exec("UPDATE app.parents SET name = 'Apollo 11' WHERE id = '#{id}'") # later, but delete wins
+    H.sync(@nodes)
+    @nodes.each { |node| assert_nil parent(node, id), node.name }
+
+    insert_parent(@c, name: 'Restored', id: id) # c has the tombstone: the restore is newer
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal 'Restored', parent(node, id)&.first, node.name }
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+  end
+
+  test 'an update arriving before its insert is held, then applied' do
+    id = insert_parent(@a, name: 'Apollo')
+    H.deliver(@a, @b)                       # b has it, c doesn't yet
+    @b.exec("UPDATE app.parents SET n = 9 WHERE id = '#{id}'")
+    H.deliver(@b, @c)                       # b's update reaches c first
+    assert_equal 1, @c.value('SELECT count(*) FROM admin.vs_held').to_i
+    H.deliver(@a, @c)
+    assert_equal 0, @c.value('SELECT count(*) FROM admin.vs_held').to_i
+    assert_equal %w[Apollo 9], parent(@c, id).first(2)
+    H.sync(@nodes)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  test 'children follow their parents; counters stay right on each node; a cascade is each node\'s own' do
+    pid = insert_parent(@a, name: 'Apollo')
+    @a.exec("INSERT INTO app.children (parent_id, name) VALUES ('#{pid}', 'x'), ('#{pid}', 'y')")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal '2', parent(node, pid)[3], node.name }
+    @b.exec("INSERT INTO app.children (parent_id, name) VALUES ('#{pid}', 'z')")
+    @c.exec("INSERT INTO app.children (parent_id, name) VALUES ('#{pid}', 'w')")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal '4', parent(node, pid)[3], node.name }
+    @a.exec("DELETE FROM app.parents WHERE id = '#{pid}'")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal '0', node.value('SELECT count(*) FROM app.children'), node.name }
+  end
+
+  test 'an app trigger can\'t make nodes differ: an applied row is exactly the change' do
+    id = insert_parent(@a, name: 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'Apollo 11' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    stamps = @nodes.map { |node| node.value("SELECT updated_at FROM app.parents WHERE id = '#{id}'") }
+    assert_equal 1, stamps.uniq.size, stamps.inspect
+  end
+
+  test 'large values are read from the row and sent as blobs; a later write carries its own' do
+    big = 'x' * 50_000
+    id = insert_parent(@a, name: 'Apollo', body: big)
+    assert_nil @a.value("SELECT vals->>(SELECT attnum::text FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = 'body') FROM admin.vs_changes")
+    @a.exec("UPDATE app.parents SET body = '#{'y' * 40_000}' WHERE id = '#{id}'")
+    @a.exec("UPDATE app.parents SET tags = '#{JSON.generate('k' => 'v' * 5000)}' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    @nodes.each do |node|
+      assert_equal 'y' * 40_000, node.value("SELECT body FROM app.parents WHERE id = '#{id}'"), node.name
+      assert_equal 'v' * 5000, node.value("SELECT tags->>'k' FROM app.parents WHERE id = '#{id}'"), node.name
+    end
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+  end
+
+  test 'a large value is never sent with another life of its row' do
+    id = insert_parent(@a, name: 'first', body: 'a' * 10_000)
+    @a.exec("UPDATE app.parents SET body = '#{'b' * 10_000}' WHERE id = '#{id}'")
+    @a.exec("DELETE FROM app.parents WHERE id = '#{id}'")
+    insert_parent(@a, name: 'restored', body: 'c' * 10_000, id: id)
+    peer = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    sender = VueScaffold::Replication::Sender.new(@a.sql, peer, peer_origin: @b.origin)
+    sent = []
+    sender.define_singleton_method(:apply) { |batch, blobs| sent.concat(batch['txs'].flat_map { |tx| tx['changes'] }); super(batch, blobs) }
+    sender.hello!
+    sender.deliver!
+    peer.close
+    assert_equal %w[D I], sent.map { |c| c['op'] }, 'the first life\'s insert and update are skipped (its row is gone)'
+    assert_equal [ 'restored', 'c' * 10_000 ], @b.rows("SELECT name, body FROM app.parents WHERE id = '#{id}'").first
+  end
+
+  test 'transactions are sent in commit order, none skipped (concurrent writers)' do
+    threads = 4.times.map do |i|
+      Thread.new do
+        sql = VueScaffold::Replication::Sql.connect(@a.conninfo)
+        20.times do |j|
+          sql.transaction do
+            sql.execute("INSERT INTO app.parents (name, n) VALUES ('t#{i}', #{j})")
+            sleep(rand * 0.003)
+          end
+        end
+      ensure
+        sql&.close
+      end
+    end
+    deliveries = Thread.new { 30.times { H.deliver(@a, @b); sleep 0.005 } }
+    threads.each(&:join)
+    deliveries.join
+    H.deliver(@a, @b)
+    seqs = @a.rows("SELECT seq FROM admin.vs_transactions WHERE origin = #{@a.origin} ORDER BY seq").flatten.map(&:to_i)
+    assert_equal 80, seqs.size
+    assert_equal '80', @b.value('SELECT count(*) FROM app.parents')
+  end
+
+  test 'a write on a node that is not active is refused (VS503)' do
+    @a.exec("UPDATE admin.vs_state SET state = 'stopped', reason = 'restored from a backup'")
+    error = assert_raises(PG::Error) { insert_parent(@a) }
+    assert_match(/does not accept writes/, error.message)
+  end
+
+  test 'random concurrent writes on three nodes, delivered in random orders, converge' do
+    rng = Random.new(ENV.fetch('SEED', 1).to_i)
+    ids = []
+    deleted = []
+    ENV.fetch('OPS', 300).to_i.times do
+      node = @nodes.sample(random: rng)
+      existing = node.rows('SELECT id FROM app.parents').flatten
+      case rng.rand(10)
+      when 0..2 then ids << insert_parent(node, name: "p#{rng.rand(1000)}", n: rng.rand(100))
+      when 3..5
+        id = existing.sample(random: rng)
+        set = [ "name = 'u#{rng.rand(1000)}'", "n = #{rng.rand(100)}", "tags = '{\"k\": #{rng.rand(9)}}'", "name = 'v#{rng.rand(9)}', n = #{rng.rand(9)}" ].sample(random: rng)
+        node.exec("UPDATE app.parents SET #{set} WHERE id = '#{id}'") if id
+      when 6
+        id = existing.sample(random: rng)
+        if id
+          node.exec("DELETE FROM app.parents WHERE id = '#{id}'")
+          deleted << id
+        end
+      when 7
+        id = deleted.sample(random: rng)
+        insert_parent(node, name: 'restored', id: id) if id && !existing.include?(id)
+      when 8
+        id = existing.sample(random: rng)
+        node.exec("INSERT INTO app.children (parent_id, name) VALUES ('#{id}', 'c#{rng.rand(100)}')") if id
+      else
+        child = node.rows('SELECT id FROM app.children').flatten.sample(random: rng)
+        if child && rng.rand(3).zero?
+          node.exec("DELETE FROM app.children WHERE id = '#{child}'")
+        elsif child
+          node.exec("UPDATE app.children SET name = 'r#{rng.rand(100)}' WHERE id = '#{child}'")
+        end
+      end
+      if rng.rand(4).zero?
+        from, to = @nodes.sample(2, random: rng)
+        H.deliver(from, to)
+      end
+    end
+    H.sync(@nodes)
+    assert_converged(@a, @b)
+    assert_converged(@a, @c)
+  end
+
+  # Only the rows that differ, by id, when two nodes don't match.
+  def assert_converged(x, y)
+    sx = H.snapshot(x)
+    sy = H.snapshot(y)
+    diffs = sx.keys.flat_map do |table|
+      ix = sx[table].to_h { |row| [ row[0], row ] }
+      iy = sy[table].to_h { |row| [ row[0], row ] }
+      (ix.keys | iy.keys).reject { |id| ix[id] == iy[id] }.map { |id| "#{table} #{id}\n  #{x.name}: #{ix[id].inspect}\n  #{y.name}: #{iy[id].inspect}" }
+    end
+    assert diffs.empty?, "#{x.name} and #{y.name} differ:\n#{diffs.join("\n")}"
+  end
+end
