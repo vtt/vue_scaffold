@@ -1,0 +1,1161 @@
+# Replication (design)
+
+Status: **draft for review**, nothing built. An optional vue_scaffold module for
+**multi-master replication**: several copies of an app, each with its own
+PostgreSQL, all taking reads and writes, kept in step by the app itself.
+Conflicts are settled by **last write wins, per column**. The nodes are joined by
+a **WireGuard mesh** and write to each other's PostgreSQL directly over it. The
+app is configured in YAML: no standbys, no failover tooling, no PostgreSQL
+extension, no PostgreSQL exposed to the internet.
+
+Only the concept comes from [pg_lww_sync](https://github.com/vtt/pg_lww_sync):
+changes captured by triggers into a log, per-column last-write-wins. Its
+mechanisms (changesets copied into peers' tables and applied later by a consumer,
+delivery status per row, one routing primary) are not used.
+
+It is a feature of the gem: any host app turns it on with a YAML file and, where
+its own data needs it, a few model declarations. Nothing in the gem knows about a
+particular app. Postgrid, the first app to use it, is covered in
+[Appendix A](#appendix-a-postgrid); its setup is the running example: three nodes
+in three data centres (`fsn`, `hel`, `ie`), 25–45 ms apart.
+
+## 1. Goals and non-goals
+
+**Goals**
+
+- Every node serves its own users from its own database at local speed, reads and
+  writes: horizontal scale across sites, not one primary with idle copies.
+- Deploy and it works: after a one-time server setup (§3.2) the YAML names the
+  node, its mesh address and a seed; a new node starts from a copy of a live
+  node's database (made with the usual tools) and receives only what came after.
+- Any node may be down or cut off for as long as it takes; the others never wait
+  for it, and it catches up when it's back. Two sides of a split both keep working
+  and merge when they reconnect (§11).
+- Every node ends up with the same data, whatever order changes arrive in, by
+  deterministic rules; every conflict is recorded.
+- Rolling deploys: nodes on different migrations for a while lose nothing.
+- Off by default; a single-node app pays nothing.
+
+**Non-goals**
+
+- Strong consistency. Changes reach the other nodes about one round trip after
+  commit, or when a partition heals. Locks are not cluster-wide. The exception is
+  unique indexes, checked with every live node before saving (§10).
+- Replicating DDL. Migrations run on each node as today.
+- Setting up the network. The WireGuard mesh is the servers' (a checklist, §3.2,
+  checked by the gem at boot).
+- Copying databases. Taking and transferring a copy for a new node is the
+  operator's job (§12.2); the gem turns the copy into a node.
+- Replicating files on disk. vue_scaffold keeps files in rows, so they replicate;
+  caches and files an app writes to disk don't.
+
+## 2. The model
+
+The rest of the design follows from five rules.
+
+1. **A row is a set of columns, each with its own version.** A version is a
+   hybrid logical clock value (§5): the time of the write that set it, and the node.
+   A change says "these columns got these values at this version". Applying it
+   means: for each column, keep whichever version is newer. That operation gives
+   the same result in any order and when repeated, so nodes converge even when
+   changes arrive late, twice, or by different routes. Order matters only for
+   foreign keys and transactions, and those are handled explicitly (§9).
+2. **The node that makes a change delivers it.** After commit, its replicator
+   applies the change directly in every live peer's database, one call per batch
+   (§7). There's no inbox on the receiving side to be applied later.
+3. **The receiver's database is the truth about what it holds.** Its positions
+   are updated in the same transaction as the data and returned with every apply;
+   the sender's record of them is a cache, corrected by every reply.
+4. **Changes are kept for at least `keep` days (default 7), and until every node
+   has them.** The minimum lets a new node come online from a recent snapshot of a
+   live node and then apply only the changes made after it. Waiting for every node
+   means a node that's away, for however long, gets the changes it missed when it's
+   back, not a snapshot. Snapshots are only for new nodes and lost databases.
+5. **A database is never restored from a backup into a running cluster.** A lost
+   node copies a live one (§12.3). Backups are for when every node is lost, and
+   then the cluster restarts from one of them.
+
+## 3. Configuration
+
+### 3.1 The app
+
+```yaml
+# config/replication.yml (per environment)
+production:
+  node: fsn                         # this node's name: [a-z0-9_]{1,32}, unique in the cluster
+  address: 10.77.0.1                # its PostgreSQL on the mesh (host[:port]; database: the app's own)
+  password: <%= Rails.application.credentials.replication_password %>  # the vs_peer role's, the same on every node
+  seeds: [ 10.77.0.2 ]              # one or more nodes to join through; the rest are learned
+  # optional
+  local_tables: [ app.node_cache ]  # the app's node-local tables
+  keep: 7d                          # changes kept at least this long, for new nodes (§7.6)
+  alert_after: 1d                   # a peer away this long is alerted on (nothing is dropped)
+  jobs:                             # §14
+    owner: fsn                      # default owner for `vs_replicated owner:` jobs
+```
+
+- **Membership is data.** `admin.vs_nodes` (replicated) holds each node's name,
+  mesh address, port, database and state (`joining`, `active`, `gone`). A new node
+  registers through a seed; every node learns the others from the table.
+- **Moving a node** to another server or provider: its mesh address stays; the
+  new server gets its WireGuard key and the others' WireGuard picks up the new
+  public IP from the first handshake. Moving the database itself is §12.3.
+- `database.yml` is untouched: the app's queries only touch its own database.
+- **Every node has the same secrets**: the same `config/credentials` and master key,
+  so the same `secret_key_base` (a signed session cookie from one node is valid on
+  another after a failover) and the same Active Record encryption keys (an
+  encrypted column written on one node is readable on the others). The gem checks
+  at boot by comparing a digest of each with its peers (`vs_hello`).
+
+### 3.2 The servers (once per node)
+
+1. **WireGuard**: an interface with the node's mesh address (`10.77.0.1/24`), a
+   `[Peer]` for every other node (public key, public `Endpoint`, `AllowedIPs` its
+   mesh address, `PersistentKeepalive = 25`), MTU 1420. The WireGuard UDP port
+   (51820) open in the provider's firewall: the only public port this needs.
+2. **PostgreSQL** listening on the mesh address too
+   (`listen_addresses = 'localhost,10.77.0.1'`) and one `pg_hba.conf` line:
+   `host <database> vs_peer 10.77.0.0/24 scram-sha-256`. No TLS: WireGuard
+   encrypts and authenticates the link.
+3. **The `vs_peer` role**: `bin/rails vs:replication:setup` creates it when the
+   app's database user may create roles; otherwise it prints the SQL to run.
+4. **NTP**: chrony, synchronised, the provider's source first (§5.2).
+
+At boot the gem checks what it can (its own address reachable as `vs_peer`, each
+known peer reachable, clock offset) and reports what's missing on the status page
+and in the log.
+
+## 4. What is replicated
+
+| Kind | Default |
+|---|---|
+| Tables with a single `uuid` primary key `id` (vue_scaffold's UUIDv7) | replicated |
+| Partitioned tables | replicated (trigger on the parent covers new partitions) |
+| Tables without a uuid `id` | local, warned at boot |
+| The gem's replication tables, `schema_migrations`, `ar_internal_metadata` | local |
+| The job backend's tables (skiplock, Solid Queue...) | local; replicated jobs live in `admin.vs_jobs` (§14) |
+| `local_tables` | local |
+| Columns declared `vs_local_columns` | each node keeps its own (§9.6) |
+
+The gem refuses to start when a replicated table has a foreign key to a local one.
+
+Model declarations, all optional:
+
+```ruby
+vs_local_columns :unread_count, :total_count         # §9.6
+vs_column_group  :starts_on, :ends_on                 # §9.2
+vs_merge_columns :data                                # §9.3
+vs_unique_after_the_fact :index_memberships_on_...   # §10
+vs_unique_conflict { |winner, loser| ... }            # §11.2
+vs_on_replicated   { |changes| ... }                  # §9.8
+```
+
+## 5. Clock
+
+A **hybrid logical clock** per node: `(physical ms, counter, origin)`, packed in a
+`bigint` so versions are 8 bytes and compare as numbers: 43 bits of milliseconds
+since 2025-01-01 (278 years), 10 bits of counter (1,024 writes per ms; beyond, the
+clock borrows the next ms), 10 bits of origin number (1,024 node incarnations over
+the cluster's life; numbers from `vs_nodes`, never reused).
+
+- A local write takes `max(now, last + 1 tick)`; applying a change moves the local
+  clock past the change's, so a write made after seeing another always compares
+  later, even with a slow clock.
+- Comparison is numeric; the origin number breaks exact ties the same way
+  everywhere.
+
+### 5.1 What the clock decides, and what drift does to it
+
+- **Writes made one after another are never affected by drift.** A node that has
+  seen a change stamps its own later writes after it, whatever its clock says. A
+  user editing what another just changed always wins.
+- **Only concurrent writes are compared by clock**: two writes to the same column
+  where neither node had seen the other's, within the delivery delay (~50 ms) or
+  during a split. A node whose clock is off by *d* can only flip conflicts between
+  writes made less than *d* apart in real time: off by 10 s, two edits a minute
+  apart still come out right; two edits 3 s apart may not. A fast node wins those,
+  a slow one loses them (and keeps a duplicate unique value, since the first keeps
+  it, §11.2). Both results are values someone chose.
+- So ordinary drift (milliseconds) doesn't matter: two edits within the same few
+  milliseconds have no meaningful order anyway. What matters is a **broken clock**
+  (a stopped time service, a VM paused and resumed, a bad step): seconds or more.
+
+### 5.2 Keeping clocks right
+
+- **NTP is required** (§3.2): chrony, with the provider's own source as the first
+  one (AWS: `169.254.169.123`, served by the host itself; Hetzner:
+  `ntp.hetzner.com`, inside its network), so it usually stays reachable when the
+  sites are cut off from each other. Without any source, chrony keeps correcting
+  for the clock's measured drift rate: milliseconds per hour, not seconds.
+- **Boot check**: a time service running and synchronised (`chronyc tracking` or
+  `timedatectl`), reported like the other setup checks.
+
+### 5.3 Measuring, between live nodes
+
+Every `vs_hello` and `vs_apply` reply carries the peer's current time; with the
+round trip, the replicator estimates each peer's offset (to within half the round
+trip, a few ms) all the time, which beats asking the local NTP daemon whether it
+thinks it's right.
+
+| Offset from the others | |
+|---|---|
+| over 100 ms | warning on the status page |
+| over 1 s | alert |
+| over 60 s | alert as a fault; changes still applied (refusing them would split the cluster) |
+
+The offset is measured against the others' median, so the node that's wrong is
+the one flagged.
+
+### 5.4 During a split, and after
+
+Offsets can't be measured across a split, and a node can't correct its timestamps
+afterwards (nobody knows how far off it was at each moment). So the design makes
+the bad case visible:
+
+- **While cut off**, the replicator records the local time service's state every
+  minute in `admin.vs_clock_log` (synchronised or not, its estimated offset, its
+  source).
+- **On reconnecting**, the first `vs_hello` measures the offset **before** the
+  backlogs are exchanged. Over 1 s: the node is flagged ("clock off by 10 s on
+  reconnecting; conflicts from this split between writes less than 10 s apart may
+  have been decided the wrong way"), with its clock log for the split (synchronised
+  throughout, or lost sync at a given time). The conflicts recorded while merging
+  that split are marked the same way in `vs_conflicts`, so an admin knows which to
+  check.
+- The merge itself goes ahead: holding it back would keep the sides apart and make
+  more conflicts, not fewer.
+
+## 6. Capturing changes
+
+The log is written on every write of the app, so it's designed to cost as little as
+possible: no values that didn't change, large values not copied at all, a few
+dozen bytes per row otherwise, and pruning that's a `DROP` rather than a `DELETE`.
+
+### 6.1 The trigger
+
+A `BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW` trigger on every replicated
+table, named `zz_vs_replicate` so it runs after the table's other BEFORE triggers
+and sees the row as it will be written. Its function is **generated per table**
+when the table is attached (§13), with the table's columns written out, so it
+compares and copies them without dynamic SQL; regenerated after migrations.
+
+- **INSERT**: every replicated column.
+- **UPDATE**: only columns whose value changed (`IS DISTINCT FROM`); for a column
+  group (§9.2), all its columns when any changed. Nothing changed, nothing logged.
+- **DELETE**: the id.
+- It stamps the write's clock into the row's versions (§6.4).
+- While a peer's change is being applied (`vs.applying` set) it logs nothing (the
+  apply logs it, §7.4) and enforces §9.9.
+- It refuses every write while the node isn't writable (`VS503`, §12.3).
+
+Capture is in the database, so every writer is covered: Rails, raw SQL, other
+programs on the same database, except what §6.5 lists.
+
+### 6.2 Small values in the log, large values by reference
+
+- A changed value **smaller than 2 KB** (configurable) is copied into the log.
+  That's nearly every value: names, flags, dates, ids, short text.
+- A changed value **of 2 KB or more** (a mail body, a file in `__vs_data__`, a long
+  document) is **not copied**: the log records only that the column changed. The
+  replicator reads it from the row when it sends the change (§7.4). It's stored once,
+  in the table (where PostgreSQL compresses it), and travels once.
+- Reading it later is correct because merging is per column with versions: the
+  replicator sends the row's current value **with its current version**. If the
+  column has changed again since, the current version is newer than this change's;
+  the value is skipped here, because the later change has its own log entry and
+  carries it. If the row is gone, the delete follows in the log. A receiver
+  therefore never gets a value that isn't the one this change wrote or a later one.
+- Large values are never part of a column group, a key or a foreign key (the gem
+  checks), so sending one a moment early or skipping it can't break a constraint.
+- **Binary diffs** for large values that change in part (a long document edited a
+  little): later, as an optimisation (§18, phase 7). Inserts, which are most large
+  values (mail bodies never change), have nothing to diff against. The design leaves
+  room for it: the replicator asks the receiver for block hashes of its copy and sends
+  only the blocks that differ (rsync's method), so it works whatever version the
+  receiver holds, and the receiver rebuilds the value with `overlay` on `bytea`.
+
+### 6.3 The log
+
+Local tables, written by the trigger and read by the replicator:
+
+`admin.vs_changes`, one row per row change, about 40 bytes plus the small values:
+
+| Column | |
+|---|---|
+| `origin` | `smallint`: the origin number (§6.6) |
+| `xid` | the origin's transaction (`xid8`) |
+| `n` | `int`: order within the transaction |
+| `tbl` | `smallint`: the table, from the local `admin.vs_tables` (name ↔ number) |
+| `id` | `uuid` |
+| `op` | `I`, `U` or `D` |
+| `clock` | `bigint`: the write's version |
+| `cols` | `smallint[]`: the changed columns (local column numbers) |
+| `vals` | the small values (in the same order; NULL in place of a large one) |
+
+Table and column numbers are local (they may differ between nodes after different
+migration histories); the replicator sends names, the receiver maps them back.
+
+`admin.vs_transactions`, one row per transaction: `(origin, seq)`, `xid`, `size`,
+`schema` (the origin's latest migration), `at`.
+
+Both are **partitioned by day**. Pruning (§7.6) drops whole partitions, so it costs
+nothing at write time and leaves no bloat to vacuum.
+
+**Commit order without gaps.** A sequence number taken during a transaction isn't
+commit order: T1 takes 10, T2 takes 11 and commits first; a sender that has sent "up
+to 11" would skip 10 for good. So `seq` is stamped **at commit**: a deferred
+constraint trigger, once per transaction that logged a change, takes a
+transaction-scoped advisory lock, takes `nextval` and inserts the transaction's one
+`vs_transactions` row. The lock is held until the commit completes, so seq N is
+visible before N+1 can be stamped. Cost: one row per transaction, and commits that
+changed replicated rows serialized for microseconds. The same trigger sends `NOTIFY
+vs_committed`, which wakes the local replicator.
+
+**Bulk writes.** A row trigger inserts one log row per row changed. For an import of
+250,000 rows, a statement-level trigger with transition tables (one `INSERT ...
+SELECT` per statement) may be much faster; phase 1 measures both and keeps the
+faster where PostgreSQL allows it (row triggers still stamp the versions).
+
+### 6.4 Versions on the row: `__vs_sync__`
+
+A column added to each replicated table, hidden from scaffolds, forms, exports and
+audits, holding the row's versions compactly: one **base version** (the insert's, or
+the last write that set every column) and only the columns (or groups, or merged
+jsonb keys) whose version differs from it. Most rows (a mail, an audit) are written
+once and carry 8 bytes; a row edited here and there carries a few column versions.
+Kept on the row so data and versions change atomically and a copy of the database
+(§12.2) carries them.
+
+### 6.5 What the gem doesn't cover
+
+Outside the gem's scope; the guide says so plainly, so an app doesn't do these on
+replicated tables unless it knows what it's doing:
+
+- **`TRUNCATE`** fires no row triggers, so the other nodes never learn the rows are
+  gone: the table differs between nodes for good. Delete the rows instead, or keep
+  the table local. (Typical users: test helpers, maintenance scripts.)
+- **`session_replication_role = replica`** turns off all triggers (some bulk loaders
+  and `pg_restore` options set it): writes made so stay on one node.
+- **Dropping a partition** (`DROP TABLE` / `DETACH`) isn't captured. The gem's own
+  audit retention drops whole months; that's node-local maintenance that every node
+  does for itself on the same months (the same `retention` setting everywhere), like a
+  migration. An app pruning its own partitioned tables does the same.
+- **Optimistic locking** (`lock_version`) only protects against a concurrent edit on
+  the same node; two nodes may both accept an edit from the same version, and §9
+  merges them.
+- **Changing a row's `id`**: the id is how nodes find a row; the others would keep
+  the old one.
+- **Sequences.** The gem's requirement is a `uuid` primary key `id` (§4): UUIDs need
+  no coordination. A sequence can't be kept in step across nodes that each take
+  writes, so tables keyed by `bigint` are local, and any other column filled from a
+  sequence (an invoice or ticket number) is numbered separately on each node: two
+  nodes hand out the same number. Such a column must be made unique (then it's
+  claimed across the cluster, §10, and a clash fails instead of duplicating) or
+  numbered per node (with a node prefix).
+
+### 6.6 Origins
+
+An **origin** is a node incarnation, shown as `fsn/1`: the node's name and a number
+that changes each time the node starts over from a copy (§12), stored as a number
+assigned in `vs_nodes`. Each node's log holds its own transactions and those it
+received (§7.5).
+
+## 7. Delivering changes
+
+### 7.1 The replicator and its connections
+
+Each node runs a **replicator** (`bundle exec vs-replicate`, its own process like
+skiplock's). To every other node's PostgreSQL, over WireGuard, as `vs_peer`, it
+keeps:
+
+- **one connection for delivery** (its own changes and relayed ones, §7.5);
+- **a small pool for claims** (2–4 connections, §10).
+
+Puma and job processes never connect to peers; they reach their replicator over a
+local Unix socket (claims). TCP keepalives on every connection
+(idle 10 s, interval 5 s, 3 probes, `tcp_user_timeout`), `statement_timeout` on
+claims 2 s; a broken connection is reopened at once, then with backoff. A peer
+whose connections can't be opened is **down** for this node until they can.
+
+**What a peer may do.** `vs_peer` has no table access. It may call only these
+functions (`SECURITY DEFINER`, in the gem's schema):
+
+| Function | |
+|---|---|
+| `vs_hello(epoch, origin)` | the receiver's epoch, origin, state, schema, positions (§7.3, §12.3) |
+| `vs_apply(epoch, batch, blobs)` | apply a batch of transactions (§7.4) |
+| `vs_claim_grant(...)`, `vs_claim_withdraw(...)`, `vs_record_exists(table, id)` | claims (§10) |
+| `vs_register(node, address, port, database)` | joining (§12.2) |
+
+### 7.2 One write, end to end
+
+A user saves a record on `fsn`; `hel` is up, `ie` is down.
+
+1. The transaction commits on `fsn`. The trigger wrote the change to the log in
+   the same transaction: it can't be lost.
+2. The commit's `NOTIFY` wakes `fsn`'s replicator. For each live peer it reads the
+   transactions after that peer's position for `fsn/1` and calls `vs_apply` on the
+   peer with them.
+3. On `hel`, that call applies them in one transaction (§7.4), commits, and returns
+   `hel`'s positions.
+4. `fsn` records the reply in `admin.vs_peer_positions`. `ie` is down: its position
+   stays where it was, and the change stays in `fsn`'s log.
+5. When `ie` is reachable again, `fsn` sends it everything after its position, in
+   order, in batches. New changes queue behind the backlog for `ie` only; `hel`
+   isn't held up by it.
+
+Latency: one round trip after commit (25–45 ms between the example sites) plus the
+apply.
+
+### 7.3 Positions
+
+- **The receiver's**: `admin.vs_positions`, `origin → (seq, n)` applied here,
+  written in the same transaction as the applied changes. This is the truth.
+- **The sender's record**: `admin.vs_peer_positions`, `(peer, origin) → (seq, n)`,
+  plus the peer's own latest seq at that moment. One row per peer and origin, not a
+  flag per change: a 250,000-row import costs one row update per batch, not
+  250,000 per peer.
+
+The sender sends from its record. Every `vs_apply` reply carries the receiver's
+positions for every origin, and the record is set to them: if the receiver is
+ahead (a reply was lost, or it got the changes by relay), the sender skips
+forward; if it's behind, the sender goes back (that can only mean a restored
+database, which is stopped earlier, §12.3, so it's also flagged). On (re)connect,
+`vs_hello` gives the same information before the first batch.
+
+### 7.4 `vs_apply`
+
+The sender builds a batch from its log: the transactions in order, their changes
+with table and column names, the small values from the log, and the large values read
+from the rows (§6.2). `batch` is `jsonb`; large values go in `blobs`, a `bytea[]`
+parameter sent in PostgreSQL's binary format, so a 20 MB attachment travels as 20 MB,
+not as 27 MB of base64 inside JSON.
+
+`vs_apply(epoch, batch, blobs)` on the receiver:
+
+1. Refuses a batch from another epoch (§12.4) or while this node isn't serving
+   (joining, restored): the reply says why and the sender backs off.
+2. For each transaction in the batch, in order: skips it if this node's position
+   for its origin is already past it (a duplicate); if it names a table or column
+   this node doesn't have and the origin's schema is newer, **stops** and replies
+   `paused` (§13).
+3. Applies its changes in order (§9), with `vs.applying` set, and writes them to
+   this node's own log under their origin (the relay copy, §7.5), advances the
+   position, all in one transaction per batch.
+4. Sends `NOTIFY vs_applied` (local: the receiver's replicator runs the app's
+   hooks, §9.8) and returns its positions and its own latest seq.
+
+A batch is whole transactions, up to about 1,000 changes or 1 MB.
+
+**Large transactions** (over 10,000 changes) are sent in parts, never held open
+across the WAN. How they're applied depends on whether they are all-or-nothing
+(decided):
+
+- **All-or-nothing (the default)**: every transaction is, unless the app says
+  otherwise (an import: `Serialization#import`). Its parts are **staged** on the
+  receiver (`admin.vs_staged`, local, invisible to the app; each part's arrival
+  recorded with its position, so a broken connection resumes where it stopped).
+  When the last part has arrived, the receiver applies the whole transaction in one
+  local transaction, as the origin did: readers see none of it, then all of it. The
+  long transaction is local (seconds for 250,000 rows), not across the network.
+- **Splittable**: the app marks work whose rows don't depend on each other and
+  that is one transaction only for speed (emptying a recycle bin of unrelated
+  records, a bulk cleanup):
+
+  ```ruby
+  VueScaffold::Replication.splittable do
+    ...   # SET LOCAL vs.splittable = on; recorded with the transaction
+  end
+  ```
+
+  Its parts are applied as they arrive, each committed with its position
+  `(seq, n)`; readers on a receiver may see part of it for a few seconds.
+
+A transaction under 10,000 changes is always applied at once, whatever it's marked.
+
+Several senders apply on one receiver at once; the apply function takes row locks
+before comparing versions, so concurrent applies to one row are serialized, and a
+deadlock between two applies (or an apply and a local write) is retried by the
+sender.
+
+### 7.5 Relay
+
+Every node logs what it receives, under the origin. That copy is never applied
+again; it's there so the node can deliver it to someone who lacks it:
+
+- `ie` can't reach `fsn` but both reach `hel`: `hel` sees from `ie`'s replies that
+  `ie` is behind on `fsn/1` while it isn't, and after 10 s sends `ie` those
+  transactions itself.
+- `fsn` dies for good after `hel` got its last changes but before `ie` did:
+  `hel` delivers them. Without relay copies `ie` would stay different from `hel`
+  for good.
+
+The same transaction arriving by two routes is skipped by position.
+
+### 7.6 Pruning
+
+A day's partition of the log (own and relayed transactions) is dropped when **both**:
+
+- the whole day is older than `keep` (default 7 days, configurable), and
+- every node in `vs_nodes` that isn't `gone` has acknowledged every transaction in it.
+
+The minimum is for **new nodes** (§12.2): a copy of a live node's database can be
+brought online as long as it's younger than `keep`, because every change made after
+it is still in the logs.
+
+Waiting for every node is for nodes that are **away**: nothing is dropped for age
+while a member still lacks it, so a node away for long holds the others' logs
+growing. `alert_after` warns; removing the node (§12.6) releases them.
+
+## 8. Routing
+
+- Each node is a full copy of the app and its own PostgreSQL.
+- **Which node serves whom** is outside the gem: DNS or HAProxy, and it must be
+  **sticky** (decided): a user stays on one node (geo DNS, or HAProxy with a
+  session cookie) and moves only when that node is down. So a user always reads
+  their own writes, and the gem has no routing of its own to build or maintain.
+  Round robin without stickiness is not supported: a user could save on one node
+  and load the next page from another before the change arrived there.
+
+## 9. Applying changes: the conflict rules
+
+Applied by one PL/pgSQL function per change inside `vs_apply`, with table metadata
+cached per table.
+
+### 9.1 Columns: last write wins
+
+Each incoming column is written when its version is newer than the row's version
+for it, and the version with it. Different columns of one row written on two nodes
+both survive; the same column: the later write wins and the other value is
+recorded as a conflict (§9.7).
+
+### 9.2 Column groups
+
+Columns that only make sense together (`starts_on` / `ends_on`, an address's
+parts) are a **group**: logged together, one version, won or lost together, so a
+merge never builds a combination nobody wrote. Every multi-column `CHECK`
+constraint makes its columns a group automatically (so applying can't violate
+one); the app declares others with `vs_column_group`, typically for its
+cross-field validations.
+
+### 9.3 jsonb merged by key
+
+Columns declared `vs_merge_columns` merge key by key, each key with its own
+version: the session's data, an audit's `meta`, `__vs_data__` file entries. A key's
+removal is a write (a tombstone value).
+
+### 9.4 Inserts and deletes
+
+- **Delete wins** over concurrent updates: a delete removes the row and leaves a
+  tombstone `(table, id, clock)` in `admin.vs_tombstones` (local); an update
+  arriving for a tombstoned row is dropped. Both orders end the same.
+- **An insert for a tombstoned id** wins only when it is newer than the tombstone:
+  a recycle-bin restore (made after the delete) wins; a stale copy doesn't.
+- **An update for a row that doesn't exist and has no tombstone** (its insert is
+  coming by another route) is **held** in `admin.vs_held` and applied when the
+  insert arrives. It never becomes an insert.
+- **Tombstones are dropped** once every node has the delete and everything each
+  node wrote before seeing it has arrived here (the replies carry each node's
+  latest seq when it acknowledged the delete, §7.3). Until then a late update can
+  still turn up and must find the tombstone.
+
+### 9.5 Foreign keys
+
+Within one origin, transactions arrive in commit order and their changes in
+statement order, so parents come before their children as they did at the origin.
+Across origins:
+
+- **A child whose parent hasn't arrived** (no row, no tombstone): held, like an
+  update.
+- **A child whose parent was deleted** (tombstone): the foreign key's own `ON
+  DELETE` decides, as if the child had existed before the delete: `CASCADE` → the
+  child is deleted; `SET NULL` / `SET DEFAULT` → the child is kept with that
+  value; `RESTRICT` / `NO ACTION` → delete wins: the child is deleted. Every node
+  reaches the same result whichever arrived first, the node that had the child
+  doing it through the database's own cascade. A deleted child goes to the recycle
+  bin with the parent, so it can be restored; the conflict is recorded.
+- What happens to a child because a parent's delete was applied (a cascade) isn't
+  logged as a new change: every node does it itself.
+
+### 9.6 Local columns
+
+Values each node keeps for itself, typically counts kept by triggers (a folder's
+unread count): `vs_local_columns`. The children replicate; each node's triggers
+count them, so two nodes adding at once lose nothing. A column incremented with
+`x = x + 1` and replicated would lose increments under last write wins; the gem
+can't detect such columns, so the developer must make them local or store the
+increments as rows.
+
+### 9.7 Conflict log
+
+Every rule that overwrites, drops or moves something (a losing value, a dropped
+update, a deleted child, a unique loser, a held change still waiting after a day,
+clock skew) writes to `admin.vs_conflicts` (local, kept 90 days, on the status
+page), and an audit on the record when it's audited ("replication conflict: X
+replaced by Y from hel"), so the record's history explains the change.
+
+**Telling the person.** When a conflict undoes someone's work in a way they'd
+notice (their record moved to the recycle bin as a unique loser, their record or
+child deleted because the parent was deleted elsewhere), the person who made the
+losing write (the audit's user) gets a notification through the gem's
+notifications, pushed to their open pages: what happened, why ("this address was
+also created on another site while the sites were cut off from each other; the
+first one keeps it"), and a link to the recycle bin. They get, late, the
+validation error they couldn't get at the time. A value simply overwritten by a
+later edit is only recorded (conflict log and audit), as an ordinary edit would be.
+Only the node where the losing write was made sends it: its replicator, after the
+apply, as an ordinary write (captured and replicated like any other), so it exists
+once, not once per node. Outcomes
+every node reaches by itself (a cascade, a unique loser) are written with ids
+derived from the conflict (UUIDv5), so the nodes' copies are one row, not three.
+
+### 9.8 What the app sees
+
+Applying runs SQL, not Rails callbacks. After each `vs_apply` the receiver's own
+replicator (woken by `vs_applied`) calls `VueScaffold::Replication.applied` with the
+tables, ids and operations, tracking its progress in a local position so each
+transaction is handled at least once:
+
+- the gem broadcasts the changed records to open pages, as a local write would;
+- `vs_on_replicated` hooks run: what the app does after its own writes outside the
+  database (a node-local feed, files on disk, a cache). Hooks should tolerate
+  running twice. A side effect that must happen once cluster-wide (an email, a
+  push notification) belongs to the node where the write was made, not here.
+
+### 9.9 What convergence relies on
+
+Last write wins makes every node end with the same data **only if applying is
+deterministic**: the same changes give the same rows on every node. The gem makes
+sure of that rather than trusting it:
+
+- **An apply writes exactly the change.** The app's own triggers still fire while a
+  change is applied (they keep local columns, §9.6), but `zz_vs_replicate`, running
+  last, sets every replicated column back: those in the change to the change's
+  values, the others to what they were. A trigger that stamps `updated_at =
+  now()` or computes something node-specific can't make the nodes differ; its
+  effect on replicated columns happens only where the write was made, and travels
+  as part of the change.
+- **Hooks don't write replicated data.** `vs_on_replicated` runs once per node; a
+  replicated write from it would be made N times with N different clocks. The gem
+  raises when a hook writes to a replicated table (capture refuses it while the
+  hook runs); hooks write local data only.
+- **`vs_unique_conflict` blocks are deterministic**: they run inside the apply on
+  every node, with ids derived from the conflict, and their writes are not
+  captured (every node makes them itself).
+- **Every change reaches every node**: kept until all have it (§7.6), relayed
+  (§7.5), never dropped by a pause (§13) or a failed apply (the sender retries; a
+  change that fails the same way for an hour is alerted on, never skipped).
+
+The harness's convergence tests (§17) check all of this: every table identical on
+every node after random concurrent writes, partitions and heals.
+
+## 10. Unique values: claimed across the cluster
+
+Every unique index on a replicated table is enforced across the cluster: a value
+is **checked with every live node before it's saved**, waiting up to 5 s, and is
+never saved on two nodes at once except in a split (§11.2). It's enforced in the
+database, so it holds for every writer and every kind of uniqueness, not only for
+Rails' `validates uniqueness` (which only sees its own node and races anyway).
+
+**Keys.** The gem reads unique indexes and constraints from the catalog,
+including multi-column, expression (`lower(address)`) and partial indexes; not the
+primary key. A row's key for an index is the index's own expressions evaluated on
+the row, so normalization is the database's. A row outside a partial index's
+`WHERE`, or with a NULL in the key (unless `NULLS NOT DISTINCT`), has none.
+
+**Enforcement: a trigger.** The gem generates per table a `BEFORE INSERT OR
+UPDATE` trigger `zz_vs_claim` (after the app's BEFORE triggers, before
+`zz_vs_replicate`). For each unique index whose key the write sets or changes, it
+requires a **granted claim** in `admin.vs_claims` for this record, else raises
+`VS001` naming the index and key. Applied changes aren't checked (they were
+claimed where they were made). The same generated code computes keys for Ruby
+(`admin.vs_unique_keys(table, row)`).
+
+**Getting claims.**
+
+- Rails writes (`save`, `create`, `update`, `insert_all`, imports): the gem
+  computes the keys and claims them all in **one round**, then writes. A value
+  that's taken becomes the usual validation error (`errors.add(:address,
+  :taken)`); no answer in time becomes a base error.
+- A write the gem didn't foresee (`update_all`, raw SQL) gets `VS001`; the gem
+  rolls back to a savepoint, claims the named key, retries once.
+- Other programs claim through the replicator's Unix socket (a JSON line: table
+  and row; the answer: granted or why not), or write under `SET LOCAL
+  vs.unclaimed = on`, settled after the fact like a split. Refusing by default makes
+  a program that doesn't know about claims fail loudly instead of making duplicates.
+- `vs_unique_after_the_fact :index` opts out an index the app writes in bulk
+  (join rows, memberships) where a duplicate just merges; settled when changes
+  meet, no waiting.
+
+**Claiming.**
+
+1. A claim: `(index, key) → record id, node, clock`.
+2. The replicator calls `vs_claim_grant` on every live node, its own included, all
+   at once over the claim pools. Each grants it in one transaction when no row of
+   its own has the value (other than this record) and it holds no other live
+   claim on it; the claims table's unique index on `(index, key)` makes two claims
+   arriving at once collide atomically. Otherwise it refuses and says why. A node
+   still joining doesn't vote (it serves no one).
+3. Every live node must grant. One that doesn't answer in 2 s counts as down for
+   this claim: a down node serves no one, so it can't be saving the same value.
+   (Claims for any-node jobs need a majority of all active nodes instead, §14.3:
+   there, availability matters less than never running twice.)
+4. Two claims for one value at the same moment, each granted by some nodes:
+   both are withdrawn and retried after a short random pause. Still unsettled after
+   5 s: "couldn't check this with the other sites; try again".
+
+**How long a claim is held**: until the row arrives at that node by replication, or
+the claim is withdrawn (the save failed). A claim whose node crashed before either
+is checked after 60 s with `vs_record_exists` on the claiming node: no record →
+dropped; node unreachable → kept (refusing a value for a while is safer than
+allowing it twice). Claims are local to each voter, not replicated.
+
+**Freed values**: a deleted or renamed value is freed on each node as the change
+arrives, so another node may refuse it for about a second.
+
+Cost: one round trip to the farthest live node (25–45 ms here) per save that sets
+a unique value; a collision adds a pause; at worst 5 s.
+
+## 11. Partitions and split brain
+
+There's no special mode: a partition is just peers that can't be reached. Each side
+keeps serving its users and logging; when the link is back, each side delivers its
+backlog to the other (§7.2), and the rules of §9 merge them. Because applying is
+order-independent, the result is the same as if the changes had arrived one by one.
+
+### 11.1 What the rules settle
+
+| Both sides... | Result |
+|---|---|
+| changed different columns of a row | both kept |
+| changed the same column (or group) | the later write; the other recorded and audited |
+| one deleted, one edited the row | delete wins; the edits recorded (the row is in the recycle bin) |
+| one deleted a parent, one added a child | the foreign key's `ON DELETE` (§9.5) |
+| saved the same unique value | §11.2 |
+| incremented a replicated counter | one increment lost: such columns must be local (§9.6) |
+
+### 11.2 The same unique value on both sides
+
+Each side checked only among the nodes it could reach, so both may have saved it.
+When they reconnect, the apply meets the local unique index: **the record that
+took the value first keeps it** (the older clock), and the newer one is moved to
+the recycle bin (deleted with its audit, restorable under another value). Every
+node makes the same choice from the same clocks, so no message is needed. The
+person who made the newer record is told why (§9.7), and the admins are notified.
+
+An app can do better where the loser carries data: `vs_unique_conflict { |winner,
+loser| ... }` runs in the apply transaction on every node (it must be
+deterministic: same inputs, same writes, deterministic ids), e.g. to move the
+loser's children to the winner and then delete it.
+
+### 11.3 What to watch for
+
+- **Jobs that push data out** (to an outside API) during a split may carry a value
+  that later loses. Rule: such a job reads the row when it runs, never a value
+  captured when it was queued. Jobs waiting for their owner node
+  (§14) run after the heal and read the merged data.
+- **The same action on both sides** (an invitation sent twice): each side's actions
+  are its own. Accepted.
+- **Side effects of ordinary work** done during a split (a user's email sent, a
+  notification) are the node doing its job: accepted (decided).
+- **Irreversible business actions** are the one real risk: a sign-up that sends a
+  coupon, a prize or a payment, and a record later moved to the recycle bin as a
+  unique loser; the coupon can't be taken back. Rare, and the app's to handle; the
+  gem gives it a check to run first:
+
+  ```ruby
+  VueScaffold::Replication.settled?(record)
+  # true when this node reaches every active node, nothing is pending either way
+  # between them (every conflict a split could cause has been resolved), and the
+  # record still exists. Always true in a cluster of one.
+
+  class SendWelcomeCoupon < ApplicationJob
+    vs_wait_settled :user   # re-queued (every 30 s) until settled?(user); then run
+  end
+  ```
+
+  Outside a split this costs nothing: the record's transaction is acknowledged
+  within a round trip, so the job runs at once. During a split the action waits
+  until the sides have merged, and doesn't run at all if the record lost. The
+  gem's guide says which actions need it: anything that gives away value or can't
+  be undone.
+- **Every side keeps serving** (decided): a node cut off from the others, even
+  alone, goes on taking reads and writes as before and merges when it reconnects.
+  There is no read-only mode for a minority: it would make a node that is the only
+  one left (which can't tell that from being cut off) refuse every write.
+- **Revocations** (a disabled user, a changed password, a removed permission) made
+  on one side reach the other when the sides reconnect. That is the same delay as
+  between a commit and its delivery, only longer; not treated as a problem.
+- **Rules across rows** other than unique indexes ("one default per mailbox", "at
+  least one owner") aren't checked across the sides during a split, the same as
+  uniqueness: accepted (decided). Splits between sites last minutes or hours; an
+  offline node serves no one, so only a split can cause them. Where the data
+  allows, model them so last write wins keeps them ("one default" as a column on
+  the parent, not a flag on each row); otherwise the app can check them when a split
+  heals (a job run by the node where the record was made, so it happens once) and
+  tell the person, as §9.7 does for unique values.
+- **Clocks**: during a long split, a node with a fast clock wins every conflict;
+  the skew guard and NTP alerts are the defence. "Later" means the later clock,
+  not the more deliberate edit.
+- **Catch-up load**: after hours apart, both directions apply large backlogs while
+  users keep working: retried deadlocks, briefly mixed state. To be load-tested.
+- **Length**: there's no limit. Logs and tombstones are kept until every node has
+  them (§7.6, §9.4), so a split never ends in a snapshot that would discard one
+  side's work.
+
+## 12. Node lifecycle
+
+### 12.1 Turning it on
+
+Adding the configuration and deploying on one node: the gem creates the epoch
+(§12.4), the node's origin `fsn/1`, adds `__vs_sync__` (empty: older than any
+write), the triggers and the log. A cluster of one; nothing changes for users.
+
+### 12.2 A new node
+
+Copying the database is the operator's job, with the usual tools; the gem only
+turns the copy into a node.
+
+1. Set up the server (§3.2) and add its `[Peer]` on the others.
+2. **Copy a live node's database** onto it: `pg_dump` / `pg_restore`, or a
+   physical copy (`pg_basebackup`). Any consistent copy will do; both of these are.
+   **It must be younger than `keep` when it's brought online** (step 4): if copying
+   a large database across sites takes a long time, raise `keep` on the nodes
+   *before* taking the copy (and lower it afterwards).
+3. Deploy the app with `node`, `address`, `password`, `seeds`; migrations run. The
+   node starts **not writable** (`VS503`): the copy still says it's the node it
+   came from.
+4. `bin/rails vs:replication:join` turns the copy into this node:
+   - checks the copy's age against `keep` (from the latest commit time in its log);
+     too old → refused, saying by how much;
+   - clears what belonged to the source node (its claims, its record of peer
+     positions, its clock log) and takes a new origin;
+   - sets this node's positions from the copy: for the source's own origin, the
+     source's last transaction in the copy; for every other origin, the source's
+     positions in the copy. They're consistent with the data because the copy is;
+   - records the system identifier and timeline (§12.3) and registers with the
+     seed (`vs_register`).
+5. Peers say hello, see its positions and deliver **only the changes made after the
+   copy**, from their logs. Nothing older is applied; it's already in the copy.
+   Caught up (lag under a threshold): writable, health ready.
+
+### 12.3 A lost database, and restores
+
+A node whose database is lost gets a **new copy of a live node**, as in §12.2,
+then `bin/rails vs:replication:rejoin` (the same as `join`, keeping the node's name
+with a new origin, `ie/2`). Changes that only it had and never sent are gone with
+its disk; the command says so.
+
+Restoring it from its own backup instead would be dangerous: its counter goes back,
+say to 500, while the others hold its changes up to 800; its next writes would be
+numbered 501–800 again and skipped by everyone as already seen: silently lost.
+So a restored database is detected and **stopped from writing**:
+
+- **By itself**: `admin.vs_state` records PostgreSQL's system identifier and
+  timeline (`pg_control_system()`, `pg_control_checkpoint()`). A dump restored into
+  another cluster has a different system identifier; a point-in-time restore has a
+  new timeline. On a mismatch the node is not writable (`VS503`) and says why. This
+  works with no peer reachable.
+- **By its peers**: at `vs_hello`, a peer holding more of this node's origin than
+  the node itself, or a node reporting positions behind what it acknowledged
+  before, means a restore: the node is stopped and its peers stop delivering to it.
+
+A legitimate move of an intact database (dumped and restored to a new server with
+the app stopped, or a major PostgreSQL upgrade, which may change the identifier)
+trips the same check; `bin/rails vs:replication:confirm` accepts it after the
+operator confirms nothing was lost. When in doubt, copy a live node and `rejoin`.
+
+### 12.4 Every node lost: restart from a backup
+
+Only when no live node is left:
+
+1. Restore the backup on one node and run `bin/rails vs:replication:reset`: a new
+   **epoch** (a random id), a new origin, empty log, positions and claims, and only
+   this node in `vs_nodes`.
+2. The other nodes are copied from it and `rejoin` (§12.3).
+
+Every call between nodes carries the epoch; a node of an older epoch (one that was
+only offline, not lost) is refused both ways until it rejoins, so it can't push
+changes from before the restore into the restored cluster.
+
+### 12.5 A node that was away
+
+Nothing special: its peers deliver what it missed, it delivers what it wrote, and
+§9 merges. However long it was away.
+
+### 12.6 Removing a node
+
+`bin/rails vs:replication:remove[name]` marks it `gone`: it stops holding back
+pruning, and calls from its origin are refused. Its name can be used again later
+with a new origin (`rejoin`). If it still holds unsent changes and is reachable,
+`remove --drain` first waits for its log to be delivered.
+
+## 13. Schema changes and rolling deploys
+
+- Every transaction carries its origin's schema version. A change naming a table or
+  column the receiver doesn't have, from a **newer** schema, **pauses** that
+  delivery (`vs_apply` replies `paused`; the sender retries every 30 s and on
+  reconnect) until the receiver's migrations catch up. From an **older** schema:
+  applied normally.
+- After migrations and at boot the gem attaches the triggers and `__vs_sync__` to
+  new replicated tables, regenerates claim triggers when unique indexes changed and
+  column groups when `CHECK` constraints changed.
+- Migrations run with capture off: each node's migration does its own rewrite.
+  Data fixes meant to replicate go in a job or a rake task.
+- A destructive migration (dropping a column) follows the two-step deploy so no
+  change in flight still names it.
+- **All nodes run the same app and gem version**; a deploy rolls through them in
+  minutes. The status page warns when versions differ for longer.
+- **The log format and `vs_apply` stay backward compatible** across gem releases:
+  a node may hold up to `keep` days (or more, for a node that was away) of changes
+  written by an older release, and must still send and apply them. A release that
+  changes the format reads the old one, and the old reader is only dropped once no
+  log anywhere can hold it (a release note says when).
+
+## 14. Background jobs
+
+The app's job backend (skiplock in postgrid; Solid Queue, GoodJob or another
+ActiveJob adapter elsewhere) is used **as it is**, and stays **entirely local**:
+its tables are never replicated, each node's workers run the jobs in its own
+tables. The gem adds replicated jobs **above** ActiveJob, so it needs no change in
+any backend and works with whichever the app uses.
+
+### 14.1 Three kinds
+
+| Kind | Declared | Runs | If a node is down |
+|---|---|---|---|
+| **Local** (default) | nothing: any ordinary job | on the node that queued it, once | its jobs wait for it |
+| **Owner** | `vs_replicated owner: :fsn` | on the named node, once | they wait for the owner |
+| **Any node** | `vs_replicated :any` | on one node, whichever claims it, once | another node runs it |
+
+```ruby
+class O365SyncJob < ApplicationJob
+  vs_replicated owner: :fsn         # the owner can also come from the YAML (jobs: { owner: fsn })
+end
+
+class RebuildSearchIndexJob < ApplicationJob
+  vs_replicated :any
+  vs_cron "*/15 * * * *"            # once per slot for the whole cluster (§14.4)
+end
+```
+
+Which jobs are which, including mail delivery, is the app's choice. Jobs that push
+data out read the rows they act on when they run (§11.3); jobs with irreversible
+business effects also wait with `vs_wait_settled` (§11.3).
+
+### 14.2 How a replicated job runs
+
+1. **Queued.** `perform_later` on a replicated job class goes to the gem's adapter
+   (set on the class by `vs_replicated`), which writes a row to **`admin.vs_jobs`**
+   (replicated): the job's id, class, serialized arguments, `scheduled_at`, kind,
+   owner, state `pending`. It reaches every node like any change.
+2. **Dispatched.** The replicator (§7.1), woken by the row's NOTIFY, looks at due
+   `pending` jobs it may run:
+   - an owner job, only on its owner node;
+   - an any-node job, on any node, after a **claim** (§14.3).
+3. **Handed to the local backend.** In one local transaction the replicator marks the
+   row `running` on this node (replicated, so the others know) and enqueues a local
+   job, `VueScaffold::Replication::RunJob(vs_job_id)`, through the app's ordinary
+   adapter (with skiplock: a row in `skiplock.jobs`, default namespace). One
+   transaction: either both happen or neither. (A backend in another database,
+   such as Solid Queue's own, can't share it; then the row is marked first and the
+   local job id recorded, and a `running` row with no local job is re-enqueued at
+   start-up.)
+4. **Run.** The backend runs `RunJob` like any job; it performs the real job from
+   the stored data (`ActiveJob::Base.execute`).
+5. **Done.** `RunJob` marks the row `done` (replicated). The claim's grants are
+   released as that change reaches the voters. Rows are pruned after `keep`.
+
+Retries and crashes use the backend's own mechanisms, unchanged:
+
+- **The real job's `retry_on`** re-enqueues it: that goes through the gem's adapter
+  again, so the row is `pending` again and any node (or the owner) takes the retry.
+- **An exception not handled by the job** makes `RunJob` fail, and the backend
+  retries it on the same node, as it does for any job (skiplock: with backoff, up to
+  its limit; when it gives up, the gem marks the row `failed` and alerts).
+- **The node crashes mid-job**: the local job row is still in its backend; when the
+  node restarts, the backend resets and reruns it (skiplock's start-up `flush`), as
+  on a single server. Meanwhile the row is `running` on that node and its claim is
+  held, so no other node starts it.
+
+### 14.3 Any-node jobs: the claim
+
+A claim on the job's id (`vs_jobs:<id>`, §10's claims) that needs grants from a
+**majority of the cluster's active nodes**, not from every reachable one:
+
+- only one side of a split can hold a majority, so a job never runs on both sides;
+- with one node of three down, the other two are a majority and keep running jobs;
+- two nodes claiming one job at the same moment collide on the voters' unique index
+  (§10); one wins;
+- a lone node runs no any-node jobs until it rejoins a majority; with **two** nodes,
+  the majority is both, so one down and these jobs wait (as owner jobs do);
+- removing a crashed node (`vs:replication:remove`) releases its grants and its
+  `running` jobs go back to `pending`; another node runs them, possibly partly twice,
+  which is the price of removing a node mid-job.
+
+`vs_wait_settled` isn't used for this: "settled" needs every node reachable (one node
+down would stop every any-node job) and every node would see the job settled and run
+it. The majority claim alone gives exactly once and survives a node down.
+
+### 14.4 Cron for replicated jobs
+
+The backend's cron (skiplock's `CRON` constant) is local: on a cluster every node
+would run every cron job. That's right for local work (cleaning a node's own tables)
+and is left as it is. For a job that should run once per slot for the whole cluster,
+`vs_cron` on a replicated job class:
+
+- every node's replicator, at each slot, inserts the job's row with an id derived
+  from the class and the slot (UUIDv5) and the slot's time as its version (§5). The
+  nodes' rows are the same row with the same values, so they merge into one; later
+  changes (`running`, `done`) have later versions and win over any late copy;
+- the row is then dispatched like any replicated job: once, on the owner or the
+  claim's winner;
+- a node only inserts the current slot (a node that was down doesn't make up missed
+  slots; the others ran them).
+
+### 14.5 Why not replicate the backend's own tables
+
+Replicating, say, a skiplock namespace (`shared`) would need skiplock to change,
+because as it is:
+
+- a job's namespace is the **process's** (`Skiplock.namespace`), set when the job is
+  queued: a web process can't queue one job in `shared` and another in the default;
+- a worker can't be told to skip a job another node is running: declining it in the
+  job itself makes skiplock record it as finished (and delete the row everywhere) or
+  as failed;
+- `running` and `worker_id` are per node, and skiplock's start-up reset of jobs
+  "running without a worker" would undo another node's running job;
+- cron jobs are always in the default namespace.
+
+Keeping the backend local and putting the cluster's part in `admin.vs_jobs` avoids
+all four, and works the same with any backend.
+
+### 14.6 Files
+
+A job that writes files on its node (a certificate) keeps the data in a replicated
+row; each node writes its own copy from it (`vs_on_replicated`).
+
+### 14.7 Status
+
+The status page lists `admin.vs_jobs`: pending (and why: waiting for the owner, for a
+majority), running (where), failed. The backend's own screens show the local `RunJob`
+rows as usual.
+
+## 15. Operations
+
+- **Status page** (admin): each node's address, connection state, last contact,
+  epoch and origin; per peer and origin, what's delivered and what's pending
+  (changes and seconds); paused deliveries and why; held changes; clock skew;
+  conflicts. Also `bin/rails vs:replication:status`.
+- **Health**: `GET /_vs/replication/health` (ready / joining / not writable) for HAProxy and monitoring.
+- **Alerts** through the gem's notifications: a peer unreachable for N minutes, a
+  peer away longer than `alert_after`, log size, a paused delivery, a restored
+  database detected, clock skew, conflicts, a failed setup check.
+- **Backups** stay per node, for §12.4 only.
+
+## 16. Security
+
+- **The network**: WireGuard encrypts everything between nodes and admits only
+  configured keys; PostgreSQL listens on the mesh and localhost only; the only
+  public port is WireGuard's UDP port.
+- **The `vs_peer` role**: SCRAM password (credentials, ≥ 32 chars), from the mesh
+  subnet only, no table access, only the functions of §7.1. It can't run arbitrary
+  SQL, bypass the conflict rules or tombstones, drop anything, or read beyond what
+  the functions return. It can, by design, **write data**: a compromised node can
+  deliver forged changes that every node applies, as any multi-master member can.
+  The mesh and the role limit who can be a member, not what a member says.
+  Rotation: set the new password on every node's role, then in credentials.
+- **Revocations propagate like any change**: a disabled user or changed password
+  takes effect elsewhere within the replication delay, and only after a split
+  heals (§11.3).
+- Applying is a trusted write (no user) for WriteGuard. Audits are created on the
+  node where the change happened and replicated as they are.
+
+## 17. Testing
+
+The bulk of the work. A harness with three databases and three replicators on one
+machine, connected over localhost as `vs_peer`, links cut through a proxy
+(toxiproxy):
+
+- **Convergence**: random concurrent writes on all three (overlapping columns,
+  groups, deletes, restores, parents and children across nodes, after-the-fact
+  unique clashes), then sync: every table identical everywhere (checksums).
+  Property-based, many seeds, random delivery delays and duplicates.
+- **Partitions**: cut one, two, all links; write on every side for a long time;
+  heal: converged; relay works when two nodes only reach the third; a node dying
+  for good after delivering to one peer only.
+- **Commit order**: stamping under heavy concurrency never skips a seq.
+- **Crashes**: kill a replicator or a database mid-apply: nothing applied twice or lost.
+- **Restores**: a node restored from a dump, or point-in-time, is stopped; rejoin
+  works; an old epoch is refused.
+- **Clock skew**: a node 5 minutes fast: converged, flagged.
+- **Rolling migration**: a column added on one node first: paused, then resumed.
+- **Claims**: many nodes claiming the same values (delays, nodes down, a claimant
+  killed): never two rows with one value while every serving node reaches every
+  other; in a split, exactly one keeps it after the heal (the first), and the
+  maker of the other is notified.
+- **Load**: a 250,000-row import on one node: lag, catch-up time, log size; two
+  hours of split with heavy writes on both sides.
+- The gem's suites with replication on (a cluster of one) show nothing visible changes.
+
+## 18. Phases
+
+1. Clock, capture, log, commit stamping; the replicator, `vs_hello`, `vs_apply`,
+   positions; column rules (LWW, groups, merged jsonb), tombstones, held changes;
+   two nodes; the harness with convergence tests; setup checks. Measure the cost
+   of capture early (row vs statement triggers, a 250,000-row import, mail delivery)
+   before building further.
+2. Membership, relay, pruning, `join` from a copy, restore detection, `rejoin`,
+   epochs; status page, health, alerts.
+3. Foreign-key rules, conflict log and audits, hooks; schema pauses.
+4. Unique claims, split-brain unique resolution, conflict notifications,
+   `settled?` and `vs_wait_settled`.
+5. Replicated jobs: `admin.vs_jobs`, the adapter, dispatch through the local
+   backend, owner and any-node (majority claims), `vs_cron`.
+6. Postgrid (Appendix A): three nodes locally, then staging.
+7. Binary diffs for large values changed in part (§6.2), if measurements show
+   they're worth it.
+
+## 19. Open questions
+
+1. **Apply throughput**: one sender per peer, one batch in flight; enough for the
+   first app's write rate? Measured in phase 1.
+
+## Appendix A: postgrid
+
+How postgrid would use the feature; none of this is in the gem.
+
+**Nodes**: `fsn` (Falkenstein, Hetzner) 10.77.0.1, `hel` (Helsinki, Hetzner)
+10.77.0.2, `ie` (Ireland, AWS) 10.77.0.3; 25–45 ms apart; UDP 51820 open in the
+Hetzner firewall and the AWS security group. Each runs Puma, skiplock, Postfix with
+maild and deliveryd, and its own PostgreSQL.
+
+**Data**
+
+- `local_tables`: `email.live_events` (bigint key; the mail client's change feed,
+  per node by nature), `masterhub.id_map` (composite key; migration data).
+- `vs_local_columns`: the trigger-kept counts (`email.folders.total_count`,
+  `unread_count`, the `o365.mail_folders` counts, and any others its triggers keep).
+- Partitioned `email.mails`: replicated like the gem's audits.
+- maild and deliveryd write to their node's database; the trigger captures their
+  writes. Their writes to tables with claimed unique indexes need a claim through
+  the replicator's socket or `vs.unclaimed` (to be listed per statement).
+
+**Unique values**: aliases, mailbox and list addresses, domains, logins claimed
+across the cluster. `vs_unique_after_the_fact` for bulk-written ones (filings,
+memberships, synced O365 rows: O365 keeps those unique, and the syncs run on one
+node). `vs_unique_conflict` for mailboxes and aliases made on both sides of a split:
+move the loser's mail and folders to the winner rather than bin them.
+
+**Hooks**: mail arriving from another node writes this node's `Email::LiveEvent`
+rows, so the mail client here sees it. Push notifications are sent only by the node
+where the mail arrived.
+
+**Jobs** (skiplock unchanged, all local): `vs_replicated owner:` one node for the O365 syncs and pushes, DNS jobs,
+Let's Encrypt (certificates kept in a replicated row, each node writing its nginx
+files from it). O365 pushes read the current row when they run (§11.3). Local:
+sends, delivery steps, exports, cleanup of local tables.
+
+**Outside the app**: MX and SPF for all three nodes; outbound port 25 opened on
+each (AWS and Hetzner Cloud block it by default); users directed to a node by DNS or
+HAProxy.
