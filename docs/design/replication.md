@@ -311,10 +311,15 @@ visible before N+1 can be stamped. Cost: one row per transaction, and commits th
 changed replicated rows serialized for microseconds. The same trigger sends `NOTIFY
 vs_committed`, which wakes the local replicator.
 
-**Bulk writes.** A row trigger inserts one log row per row changed. For an import of
-250,000 rows, a statement-level trigger with transition tables (one `INSERT ...
-SELECT` per statement) may be much faster; phase 1 measures both and keeps the
-faster where PostgreSQL allows it (row triggers still stamp the versions).
+**Bulk writes (measured, phase 1).** Capture costs about as much as the write
+itself: on a raw `INSERT ... SELECT` of 100,000 rows, 3.9 µs per row without it,
+10.6 with the versions stamped, 17.4 with the log written too. Through the app's
+models (validations, audits; about 5 ms a save) the difference is within the
+noise of the measurement. A statement-level trigger writing the log from
+transition tables was tried: about 3–5 µs per row less on raw bulk inserts, more
+on the row-by-row writes an app makes (a trigger per statement), and a trap (a
+plan cached for a bulk statement's transition tables, reused for one row, made
+single updates 150 ms). Row triggers are kept.
 
 ### 6.4 Versions on the row: `__vs_sync__`
 
