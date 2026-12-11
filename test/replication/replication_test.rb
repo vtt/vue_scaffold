@@ -154,6 +154,77 @@ class ReplicationTest < ActiveSupport::TestCase
     assert_equal [ 'restored', 'c' * 10_000 ], @b.rows("SELECT name, body FROM app.parents WHERE id = '#{id}'").first
   end
 
+  # A sender of large transactions in parts of 20 (beyond 50 changes) that
+  # loses its connection after `parts` parts; returns the parts it sent.
+  def deliver_parts(from, to, stop_after: nil)
+    peer = VueScaffold::Replication::Sql.connect(to.conninfo)
+    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin, large: 50, part: 20)
+    parts = []
+    sender.define_singleton_method(:apply) do |batch, blobs|
+      raise PG::ConnectionBad, 'cut' if stop_after && parts.size >= stop_after
+      parts << batch['txs'].first['part']
+      super(batch, blobs)
+    end
+    sender.hello!
+    sender.deliver!
+    parts
+  rescue PG::ConnectionBad
+    parts
+  ensure
+    peer&.close
+  end
+
+  test 'a large transaction arrives in parts and is applied all at once; a cut resumes where it stopped' do
+    @a.exec("INSERT INTO app.parents (name, n) SELECT 'p' || g, g FROM generate_series(1, 120) g")
+    assert_equal 120, @a.value('SELECT size FROM admin.vs_transactions ORDER BY seq DESC LIMIT 1').to_i
+    parts = deliver_parts(@a, @b, stop_after: 2)
+    assert_equal [ 0, 20 ], parts.map { |p| p['at'] }
+    assert_equal '0', @b.value('SELECT count(*) FROM app.parents'), 'nothing visible before the last part'
+    assert_equal [ %w[40 120] ], @b.rows('SELECT received, total FROM admin.vs_staging')
+    parts = deliver_parts(@a, @b)
+    assert_equal [ 40, 60, 80, 100 ], parts.map { |p| p['at'] }, 'resumed after what the peer held'
+    assert_equal '120', @b.value('SELECT count(*) FROM app.parents')
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staging')
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staged')
+    H.sync(@nodes)
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  test 'a splittable large transaction is applied part by part' do
+    @a.sql.transaction do
+      @a.exec("SET LOCAL vs.splittable = 'on'")
+      @a.exec("INSERT INTO app.parents (name, n) SELECT 'p' || g, g FROM generate_series(1, 120) g")
+    end
+    deliver_parts(@a, @b, stop_after: 2)
+    assert_equal '40', @b.value('SELECT count(*) FROM app.parents'), 'its first parts are visible'
+    deliver_parts(@a, @b)
+    assert_equal '120', @b.value('SELECT count(*) FROM app.parents')
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staging')
+  end
+
+  test 'large and small transactions mixed arrive in order, and are relayed whole' do
+    id = insert_parent(@a, name: 'before')
+    @a.exec("INSERT INTO app.parents (name, n) SELECT 'p' || g, g FROM generate_series(1, 75) g")
+    @a.exec("UPDATE app.parents SET name = 'after' WHERE id = '#{id}'")
+    deliver_parts(@a, @b)
+    assert_equal '76', @b.value('SELECT count(*) FROM app.parents')
+    assert_equal 'after', @b.value("SELECT name FROM app.parents WHERE id = '#{id}'")
+    assert_equal @a.value("SELECT max(seq) FROM admin.vs_transactions WHERE origin = #{@a.origin}"), @b.value("SELECT seq FROM admin.vs_positions WHERE origin = #{@a.origin}")
+    # b's relay copy of a's large transaction is whole: c can get it from b
+    assert_equal '75', @b.value("SELECT size FROM admin.vs_transactions WHERE origin = #{@a.origin} AND size > 1")
+    H.sync(@nodes)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  test 'a node a migration ahead fills its new column with its default when an older node inserts' do
+    @b.exec('ALTER TABLE app.parents ADD COLUMN rank integer NOT NULL DEFAULT 5')
+    VueScaffold::Replication.attach_all!(@b.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    id = insert_parent(@a, name: 'Apollo')
+    H.deliver(@a, @b)
+    assert_equal %w[Apollo 5], @b.rows("SELECT name, rank FROM app.parents WHERE id = '#{id}'").first
+  end
+
   test 'transactions are sent in commit order, none skipped (concurrent writers)' do
     threads = 4.times.map do |i|
       Thread.new do

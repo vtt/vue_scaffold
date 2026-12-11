@@ -452,31 +452,45 @@ not as 27 MB of base64 inside JSON.
 
 A batch is whole transactions, up to about 1,000 changes or 1 MB.
 
-**Large transactions** (over 10,000 changes) are sent in parts, never held open
-across the WAN. How they're applied depends on whether they are all-or-nothing
-(decided):
+**Large transactions** (over 10,000 changes) are sent alone, in parts of 2,000
+changes, never held open across the WAN. Each part says where it starts; the
+receiver records how much it holds (`admin.vs_staging`), so after a broken
+connection the sender goes on from there (every reply and `vs_hello` say it), and a
+part that isn't the one expected (a retry) is answered with where to resume. How a
+transaction is applied depends on whether it is all-or-nothing (decided):
 
 - **All-or-nothing (the default)**: every transaction is, unless the app says
   otherwise (an import: `Serialization#import`). Its parts are **staged** on the
-  receiver (`admin.vs_staged`, local, invisible to the app; each part's arrival
-  recorded with its position, so a broken connection resumes where it stopped).
-  When the last part has arrived, the receiver applies the whole transaction in one
-  local transaction, as the origin did: readers see none of it, then all of it. The
-  long transaction is local (seconds for 250,000 rows), not across the network.
+  receiver (`admin.vs_staged`, local, invisible to the app). When the last part
+  has arrived, the receiver applies the whole transaction in one local transaction,
+  as the origin did: readers see none of it, then all of it. The long transaction
+  is local, not across the network.
 - **Splittable**: the app marks work whose rows don't depend on each other and
   that is one transaction only for speed (emptying a recycle bin of unrelated
   records, a bulk cleanup):
 
   ```ruby
   VueScaffold::Replication.splittable do
-    ...   # SET LOCAL vs.splittable = on; recorded with the transaction
+    ...   # SET LOCAL vs.splittable = on; recorded with the transaction at commit
   end
   ```
 
-  Its parts are applied as they arrive, each committed with its position
-  `(seq, n)`; readers on a receiver may see part of it for a few seconds.
+  Its parts are applied as they arrive, each committed with how far it got;
+  readers on a receiver may see part of it for a few seconds.
 
-A transaction under 10,000 changes is always applied at once, whatever it's marked.
+Either way, the receiver's relay copy and position are written only when the
+transaction is complete, so it is relayed whole. A transaction of up to 10,000
+changes is always applied at once, whatever it's marked.
+
+**Speed (measured, phase 1).** Applying a change is done by `vs_apply_change`
+through functions generated per attached table (`vs_row_sync`, `vs_life`,
+`vs_insert_row`, `vs_update_row`, `vs_attnums`): static statements whose plans
+PostgreSQL caches, instead of planning dynamic SQL for every change (that alone
+was half the time). A subtransaction per change (to catch a foreign key failing)
+is only used for tables with foreign keys the parent check doesn't cover. A
+100,000-row transaction of one node reaches another in about 14 s on one machine
+(about 7,000 rows a second, of which about 2 s are the sender's); a 250,000-row
+import, about 35 s.
 
 Several senders apply on one receiver at once; the apply function takes row locks
 before comparing versions, so concurrent applies to one row are serialized, and a
@@ -1148,8 +1162,9 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
 
 ## 19. Open questions
 
-1. **Apply throughput**: one sender per peer, one batch in flight; enough for the
-   first app's write rate? Measured in phase 1.
+1. **Apply throughput**: one sender per peer, one batch in flight: about 7,000
+   rows a second measured (§7.4). Enough for postgrid's expected write rate; a
+   set-based apply of inserts is the next step if real imports need more.
 
 ## Appendix A: postgrid
 

@@ -23,12 +23,14 @@ module VueScaffold
       def install!(conn)
         conn.execute(tables_sql)
         conn.execute(functions_sql)
+        Attach.dispatch!(conn) # the table dispatchers, for the tables attached so far
         conn.execute(privileges_sql)
       end
 
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
-                 vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)] + PEER_FUNCTIONS
+                 vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
+                 vs_resolve(jsonb,bytea[]) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -76,8 +78,10 @@ module VueScaffold
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_tables (
           num smallint PRIMARY KEY,
           name text NOT NULL UNIQUE,
-          local_columns text[] NOT NULL DEFAULT '{}'
+          local_columns text[] NOT NULL DEFAULT '{}',
+          fk_guard boolean NOT NULL DEFAULT true    -- has foreign keys the parent check (§9.5) doesn't cover
         );
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS fk_guard boolean NOT NULL DEFAULT true;
         CREATE SEQUENCE IF NOT EXISTS #{SCHEMA}.vs_seq;
         CREATE SEQUENCE IF NOT EXISTS #{SCHEMA}.vs_n;
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_transactions (
@@ -85,6 +89,8 @@ module VueScaffold
           xid xid8 NOT NULL,
           seq bigint,                                -- stamped at commit (own) or the origin's (received)
           at timestamptz,
+          size integer,                              -- its changes
+          splittable boolean NOT NULL DEFAULT false, -- may be applied in parts (§7.4)
           PRIMARY KEY (origin, xid)
         );
         CREATE UNIQUE INDEX IF NOT EXISTS vs_transactions_seq ON #{SCHEMA}.vs_transactions (origin, seq);
@@ -131,6 +137,25 @@ module VueScaffold
           vals jsonb,
           reason text,
           created_at timestamptz NOT NULL DEFAULT now()
+        );
+        -- a large transaction arriving in parts (§7.4): how far it has come, and
+        -- (all-or-nothing) its changes until the last part
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_staging (
+          origin smallint NOT NULL,
+          seq bigint NOT NULL,
+          xid xid8 NOT NULL,
+          at timestamptz,
+          total integer NOT NULL,
+          received integer NOT NULL DEFAULT 0,
+          splittable boolean NOT NULL,
+          PRIMARY KEY (origin, seq)
+        );
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_staged (
+          origin smallint NOT NULL,
+          seq bigint NOT NULL,
+          k integer NOT NULL,
+          change jsonb NOT NULL,
+          PRIMARY KEY (origin, seq, k)
         );
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_conflicts (
           cid bigserial PRIMARY KEY,
@@ -182,7 +207,9 @@ module VueScaffold
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           PERFORM pg_advisory_xact_lock(#{STAMP_LOCK});
-          UPDATE #{SCHEMA}.vs_transactions SET seq = nextval('#{SCHEMA}.vs_seq'), at = clock_timestamp()
+          UPDATE #{SCHEMA}.vs_transactions SET seq = nextval('#{SCHEMA}.vs_seq'), at = clock_timestamp(),
+              size = (SELECT count(*) FROM #{SCHEMA}.vs_changes c WHERE c.origin = NEW.origin AND c.xid = NEW.xid),
+              splittable = coalesce(current_setting('vs.splittable', true), '') = 'on'
             WHERE origin = NEW.origin AND xid = NEW.xid AND seq IS NULL;
           PERFORM pg_notify('vs_committed', NEW.origin::text);
           RETURN NULL;
@@ -196,6 +223,10 @@ module VueScaffold
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_positions_json() RETURNS jsonb LANGUAGE sql STABLE AS $$
           SELECT coalesce(jsonb_object_agg(origin::text, seq), '{}') FROM #{SCHEMA}.vs_positions
         $$;
+        -- Large transactions part-way here: {origin: {seq, received}}.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_staging_json() RETURNS jsonb LANGUAGE sql STABLE AS $$
+          SELECT coalesce(jsonb_object_agg(origin::text, jsonb_build_object('seq', seq, 'received', received)), '{}') FROM #{SCHEMA}.vs_staging
+        $$;
 
         -- What a peer learns on (re)connecting (§7.3).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_hello(p_epoch uuid, p_origin smallint) RETURNS jsonb
@@ -207,7 +238,7 @@ module VueScaffold
           RETURN jsonb_build_object(
             'status', CASE WHEN st.epoch <> p_epoch THEN 'epoch' ELSE st.state END,
             'epoch', st.epoch, 'node', st.node, 'origin', st.origin,
-            'positions', vs_positions_json(),
+            'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
             'now', vs_now());
         END $$;
@@ -254,10 +285,10 @@ module VueScaffold
         RETURNS text LANGUAGE plpgsql AS $$
         DECLARE
           s jsonb; rowbase bigint; tomb bigint; win jsonb := '{}'; k text; val jsonb; lv bigint;
-          r jsonb; cols text; setlist text; col text; pid text; ptbl text; action "char"; pbase bigint; ptomb bigint; gone boolean;
+          r jsonb; cols text; col text; pid text; ptbl text; pnum smallint; action "char"; pbase bigint; ptomb bigint; gone boolean;
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
-          EXECUTE format('SELECT coalesce(__vs_sync__, ''{}'') FROM %s WHERE id = $1 FOR UPDATE', p_tbl) INTO s USING p_id;
+          s := #{SCHEMA}.vs_row_sync(p_num, p_id);
           rowbase := coalesce((s->>'_')::bigint, 0);
           PERFORM set_config('vs.row_tbl', p_num::text, true);
           PERFORM set_config('vs.row_id', p_id::text, true);
@@ -296,7 +327,8 @@ module VueScaffold
               WHERE c.conrelid = p_tbl::regclass AND c.contype = 'f' AND cardinality(c.conkey) = 1 AND a.attname = col;
             CONTINUE WHEN ptbl IS NULL;
             pbase := NULL; ptomb := NULL; gone := false;
-            EXECUTE format('SELECT coalesce((__vs_sync__->>''_'')::bigint, 0) FROM %s WHERE id = $1', ptbl) INTO pbase USING pid::uuid;
+            SELECT tb.num INTO pnum FROM #{SCHEMA}.vs_tables tb WHERE tb.name = ptbl;
+            pbase := #{SCHEMA}.vs_life(pnum, pid::uuid);
             IF pbase IS NULL THEN
               SELECT t.life INTO ptomb FROM #{SCHEMA}.vs_tombstones t JOIN #{SCHEMA}.vs_tables tb ON tb.num = t.tbl
                 WHERE tb.name = ptbl AND t.id = pid::uuid;
@@ -340,8 +372,12 @@ module VueScaffold
           IF s IS NULL THEN
             r := p_vals || jsonb_build_object('id', p_id, '__vs_sync__', jsonb_build_object('_', p_v));
             PERFORM set_config('vs.row', r::text, true);
-            SELECT string_agg(quote_ident(key), ', ') INTO cols FROM jsonb_object_keys(r) key;
-            EXECUTE format('INSERT INTO %s (%s) SELECT %s FROM jsonb_populate_record(NULL::%s, $1)', p_tbl, cols, cols, p_tbl) USING r;
+            IF NOT #{SCHEMA}.vs_insert_row(p_num, r) THEN
+              -- a column the origin doesn't have yet (an older schema): only the
+              -- change's columns, so this node's defaults fill the others
+              SELECT string_agg(quote_ident(key), ', ') INTO cols FROM jsonb_object_keys(r) key;
+              EXECUTE format('INSERT INTO %s (%s) SELECT %s FROM jsonb_populate_record(NULL::%s, $1)', p_tbl, cols, cols, p_tbl) USING r;
+            END IF;
             RETURN 'applied';
           END IF;
 
@@ -359,9 +395,7 @@ module VueScaffold
           IF win = '{}' THEN RETURN 'stale'; END IF;
           r := win || jsonb_build_object('__vs_sync__', s);
           PERFORM set_config('vs.row', r::text, true);
-          SELECT string_agg(format('%I = (x.p).%I', key, key), ', ') INTO setlist FROM jsonb_object_keys(r) key;
-          EXECUTE format('UPDATE %s AS d SET %s FROM (SELECT jsonb_populate_record(NULL::%s, $1) AS p) x WHERE d.id = $2', p_tbl, setlist, p_tbl)
-            USING r, p_id;
+          PERFORM #{SCHEMA}.vs_update_row(p_num, p_id, r);
           RETURN 'applied';
         END $$;
 
@@ -377,15 +411,76 @@ module VueScaffold
           RETURN to_jsonb(convert_from(b, 'UTF8'));
         END $$;
 
+        -- A change as it arrived, with its large values (blobs) turned into
+        -- values; 'large' lists them (they're kept by reference in the relay copy).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_resolve(ch jsonb, p_blobs bytea[]) RETURNS jsonb LANGUAGE plpgsql STABLE AS $$
+        DECLARE vals jsonb := coalesce(ch->'vals', '{}'); k text; val jsonb;
+        BEGIN
+          FOR k, val IN SELECT * FROM jsonb_each(coalesce(ch->'blobs', '{}')) LOOP
+            vals := vals || jsonb_build_object(k, #{SCHEMA}.vs_blob_value(ch->>'t', k, p_blobs[(val #>> '{}')::int]));
+          END LOOP;
+          RETURN (ch - 'blobs') || jsonb_build_object('vals', vals,
+            'large', coalesce((SELECT jsonb_agg(key) FROM jsonb_object_keys(coalesce(ch->'blobs', '{}')) key), '[]'));
+        END $$;
+
+        -- Applies one resolved change of origin o's transaction (seq, xid):
+        -- the conflict rules, held when it must wait, and its relay copy (§7.5).
+        -- Returns true when applied (not held).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_apply_one(o smallint, p_seq bigint, p_xid xid8, ch jsonb) RETURNS boolean LANGUAGE plpgsql AS $$
+        DECLARE
+          num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb;
+        BEGIN
+          SELECT t.num, t.fk_guard INTO num, guard FROM #{SCHEMA}.vs_tables t WHERE t.name = ch->>'t';
+          IF guard THEN
+            -- a foreign key the parent check doesn't cover may still fail: wait
+            -- for its parent (a subtransaction, so only where needed)
+            BEGIN
+              res := #{SCHEMA}.vs_apply_change(ch->>'t', num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals);
+            EXCEPTION WHEN foreign_key_violation THEN
+              res := 'held';
+            END;
+          ELSE
+            res := #{SCHEMA}.vs_apply_change(ch->>'t', num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals);
+          END IF;
+          IF res = 'held' THEN
+            INSERT INTO #{SCHEMA}.vs_held (origin, seq, tbl, id, op, v, b, vals, reason)
+              VALUES (o, p_seq, ch->>'t', (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals, 'waiting');
+          END IF;
+          IF ch->>'op' <> 'D' THEN
+            -- column names to this node's numbers (vs_attnums: generated, no catalog lookup)
+            SELECT coalesce(array_agg(a.num) FILTER (WHERE e.key NOT LIKE '^%'), '{}'),
+                   coalesce(jsonb_object_agg(CASE WHEN e.key LIKE '^%' THEN '^' ELSE '' END || a.num::text, e.value)
+                            FILTER (WHERE e.key LIKE '^%' OR NOT (ch->'large') ? e.key), '{}')
+              INTO cols, small
+              FROM jsonb_each(vals) e, LATERAL (SELECT (#{SCHEMA}.vs_attnums(num)->>ltrim(e.key, '^'))::int2 AS num) a
+              WHERE a.num IS NOT NULL;
+          END IF;
+          INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
+            VALUES (o, p_xid, nextval('#{SCHEMA}.vs_n'), num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint,
+                    CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, CASE WHEN ch->>'op' = 'D' THEN NULL ELSE small END);
+          RETURN res <> 'held';
+        END $$;
+
+        -- A transaction of origin o fully here: its relay row and the position.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_complete(o smallint, p_seq bigint, p_xid xid8, p_at timestamptz, p_size integer, p_splittable boolean)
+        RETURNS void LANGUAGE sql AS $$
+          INSERT INTO #{SCHEMA}.vs_transactions (origin, xid, seq, at, size, splittable) VALUES (o, p_xid, p_seq, p_at, p_size, p_splittable);
+          INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (o, p_seq)
+            ON CONFLICT (origin) DO UPDATE SET seq = greatest(#{SCHEMA}.vs_positions.seq, EXCLUDED.seq);
+        $$;
+
         -- Applies a batch of transactions from a peer (§7.4), in one
         -- transaction; returns this node's positions.
-        -- batch: {"txs": [{"origin", "seq", "xid", "at", "changes": [{"t", "id", "op", "v", "vals", "blobs"}]}]}
+        -- batch: {"txs": [{"origin", "seq", "xid", "at", "size", "splittable", "changes": [{"t", "id", "op", "v", "b", "vals", "blobs"}]}]}
+        -- A large transaction comes in parts, one per batch, each with
+        -- "part": {"at": changes before it, "count": its changes}: an
+        -- all-or-nothing one is staged until its last part, then applied at
+        -- once; a splittable one is applied part by part.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_apply(p_epoch uuid, p_batch jsonb, p_blobs bytea[])
         RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE
-          st vs_state; tx jsonb; ch jsonb; o smallint; pos bigint; num smallint; vals jsonb; k text; val jsonb;
-          res text; applied int := 0; held int := 0; cols int2[]; small jsonb; attn int2; h vs_held;
-          missing text;
+          st vs_state; tx jsonb; ch jsonb; o smallint; seq_ bigint; xid_ xid8; pos bigint; applied int := 0; held int := 0;
+          h vs_held; num smallint; res text; missing text; stg vs_staging; i int; staged vs_staged;
         BEGIN
           SELECT * INTO st FROM vs_state;
           IF NOT FOUND OR st.epoch <> p_epoch THEN
@@ -412,43 +507,52 @@ module VueScaffold
           PERFORM set_config('vs.applying', 'on', true);
           FOR tx IN SELECT * FROM jsonb_array_elements(p_batch->'txs') LOOP
             o := (tx->>'origin')::smallint;
+            seq_ := (tx->>'seq')::bigint;
+            xid_ := (tx->>'xid')::xid8;
             SELECT p.seq INTO pos FROM vs_positions p WHERE p.origin = o;
-            CONTINUE WHEN pos IS NOT NULL AND (tx->>'seq')::bigint <= pos;   -- already here
+            CONTINUE WHEN pos IS NOT NULL AND seq_ <= pos;   -- already here
 
-            INSERT INTO vs_transactions (origin, xid, seq, at)
-              VALUES (o, (tx->>'xid')::xid8, (tx->>'seq')::bigint, (tx->>'at')::timestamptz);
-            FOR ch IN SELECT * FROM jsonb_array_elements(tx->'changes') LOOP
-              SELECT t.num INTO num FROM vs_tables t WHERE t.name = ch->>'t';
-              vals := coalesce(ch->'vals', '{}');
-              FOR k, val IN SELECT * FROM jsonb_each(coalesce(ch->'blobs', '{}')) LOOP
-                vals := vals || jsonb_build_object(k, vs_blob_value(ch->>'t', k, p_blobs[(val #>> '{}')::int]));
-              END LOOP;
-              BEGIN
-                res := vs_apply_change(ch->>'t', num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals);
-              EXCEPTION WHEN foreign_key_violation THEN
-                res := 'held';
-              END;
-              IF res = 'held' THEN
-                INSERT INTO vs_held (origin, seq, tbl, id, op, v, b, vals, reason)
-                  VALUES (o, (tx->>'seq')::bigint, ch->>'t', (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals, 'waiting');
-                held := held + 1;
-              ELSE
-                applied := applied + 1;
+            IF tx ? 'part' THEN
+              SELECT * INTO stg FROM vs_staging s WHERE s.origin = o AND s.seq = seq_;
+              IF NOT FOUND THEN
+                INSERT INTO vs_staging (origin, seq, xid, at, total, splittable)
+                  VALUES (o, seq_, xid_, (tx->>'at')::timestamptz, (tx->>'size')::int, coalesce((tx->>'splittable')::boolean, false))
+                  RETURNING * INTO stg;
               END IF;
-              -- the relay copy (§7.5): small values copied, large ones by reference
-              cols := '{}'; small := '{}';
-              FOR k, val IN SELECT * FROM jsonb_each(vals) LOOP
-                SELECT a.attnum INTO attn FROM pg_attribute a WHERE a.attrelid = (ch->>'t')::regclass AND a.attname = ltrim(k, '^');
-                IF k LIKE '^%' THEN small := small || jsonb_build_object('^' || attn::text, val); CONTINUE; END IF;
-                cols := cols || attn;
-                IF ch->'blobs' IS NULL OR NOT (ch->'blobs') ? k THEN small := small || jsonb_build_object(attn::text, val); END IF;
+              IF (tx->'part'->>'at')::int <> stg.received THEN
+                -- not the part expected (a retry, another sender): say where to go on from
+                RETURN jsonb_build_object('status', 'resume', 'positions', vs_positions_json(), 'staging', vs_staging_json());
+              END IF;
+              i := stg.received;
+              FOR ch IN SELECT * FROM jsonb_array_elements(tx->'changes') LOOP
+                ch := vs_resolve(ch, p_blobs);
+                IF stg.splittable THEN
+                  IF vs_apply_one(o, seq_, xid_, ch) THEN applied := applied + 1; ELSE held := held + 1; END IF;
+                ELSE
+                  INSERT INTO vs_staged (origin, seq, k, change) VALUES (o, seq_, i, ch);
+                END IF;
+                i := i + 1;
               END LOOP;
-              INSERT INTO vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
-                VALUES (o, (tx->>'xid')::xid8, nextval('vs_n'), num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint,
-                        CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, CASE WHEN ch->>'op' = 'D' THEN NULL ELSE small END);
-            END LOOP;
-            INSERT INTO vs_positions (origin, seq) VALUES (o, (tx->>'seq')::bigint)
-              ON CONFLICT (origin) DO UPDATE SET seq = greatest(vs_positions.seq, EXCLUDED.seq);
+              stg.received := stg.received + (tx->'part'->>'count')::int;
+              IF stg.received < stg.total THEN
+                UPDATE vs_staging s SET received = stg.received WHERE s.origin = o AND s.seq = seq_;
+              ELSE
+                IF NOT stg.splittable THEN
+                  -- the last part: the whole transaction now, all or nothing
+                  FOR staged IN SELECT * FROM vs_staged s WHERE s.origin = o AND s.seq = seq_ ORDER BY s.k LOOP
+                    IF vs_apply_one(o, seq_, xid_, staged.change) THEN applied := applied + 1; ELSE held := held + 1; END IF;
+                  END LOOP;
+                  DELETE FROM vs_staged s WHERE s.origin = o AND s.seq = seq_;
+                END IF;
+                DELETE FROM vs_staging s WHERE s.origin = o AND s.seq = seq_;
+                PERFORM vs_complete(o, seq_, xid_, stg.at, stg.total, stg.splittable);
+              END IF;
+            ELSE
+              FOR ch IN SELECT * FROM jsonb_array_elements(tx->'changes') LOOP
+                IF vs_apply_one(o, seq_, xid_, vs_resolve(ch, p_blobs)) THEN applied := applied + 1; ELSE held := held + 1; END IF;
+              END LOOP;
+              PERFORM vs_complete(o, seq_, xid_, (tx->>'at')::timestamptz, (tx->>'size')::int, coalesce((tx->>'splittable')::boolean, false));
+            END IF;
           END LOOP;
 
           -- held changes whose row or parent may have arrived
@@ -463,7 +567,7 @@ module VueScaffold
           END LOOP;
 
           RETURN jsonb_build_object('status', 'ok', 'applied', applied, 'held', held,
-            'positions', vs_positions_json(),
+            'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
             'now', vs_now());
         END $$;

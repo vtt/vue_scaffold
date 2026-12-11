@@ -7,15 +7,21 @@ module VueScaffold
       BATCH_TRANSACTIONS = 200
       BATCH_CHANGES = 1000
       BATCH_BYTES = 1_000_000
+      # A transaction with more changes than this is sent alone, in parts (§7.4).
+      LARGE = 10_000
+      PART = 2_000
 
       attr_reader :peer_origin
 
       # local, peer: Sql connections; peer_origin: the peer's origin number.
-      def initialize(local, peer, peer_origin:)
+      def initialize(local, peer, peer_origin:, large: LARGE, part: PART)
         @local = local
         @peer = peer
         @peer_origin = peer_origin.to_i
+        @large = large
+        @part = part
         @names = {}
+        @staging = {}
       end
 
       def me = (@me ||= Node.state(@local))
@@ -25,6 +31,7 @@ module VueScaffold
         result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint)", [ me[:epoch], me[:origin] ]).getvalue(0, 0))
         raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']}") unless result['status'] == 'active'
         record!(result['positions'])
+        @staging = result['staging'] || {}
         result
       end
 
@@ -35,11 +42,17 @@ module VueScaffold
         loop do
           position = known_position(me[:origin])
           txs = @local.exec_params(<<~SQL, [ me[:origin], position, BATCH_TRANSACTIONS ]).values
-            SELECT origin, seq, xid::text, at FROM #{SCHEMA}.vs_transactions
+            SELECT origin, seq, xid::text, at, size, splittable FROM #{SCHEMA}.vs_transactions
             WHERE origin = $1 AND seq > $2 ORDER BY seq LIMIT $3
           SQL
           break if txs.empty?
-          batch, blobs, count = build(txs)
+          if txs.first[4].to_i > @large
+            send_large(txs.first)
+            sent += 1
+            next
+          end
+          small = txs.take_while { |row| row[4].to_i <= @large }
+          batch, blobs, count = build(small)
           result = apply(batch, blobs)
           record!(result['positions'])
           sent += count
@@ -68,8 +81,55 @@ module VueScaffold
         encoder = PG::TextEncoder::Array.new(elements_type: PG::TextEncoder::Bytea.new)
         result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_apply($1::uuid, $2::jsonb, $3::bytea[])",
                                               [ me[:epoch], JSON.generate(batch), encoder.encode(blobs) ]).getvalue(0, 0))
-        raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']} #{result['reason']}".strip) unless result['status'] == 'ok'
+        unless %w[ok resume].include?(result['status'])
+          raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']} #{result['reason']}".strip)
+        end
+        @staging = result['staging'] if result['staging']
         result
+      end
+
+      # How much of origin's transaction seq the peer already holds (parts).
+      def received(origin, seq)
+        entry = @staging[origin.to_s]
+        entry && entry['seq'].to_i == seq.to_i ? entry['received'].to_i : 0
+      end
+
+      # A large transaction, alone, in parts (§7.4): from what the peer already
+      # holds, until it has it all.
+      def send_large(tx)
+        origin, seq, xid, at, size, splittable = tx
+        size = size.to_i
+        start = received(origin, seq)
+        last_n = nil
+        while start < size
+          rows = if last_n
+                   @local.exec_params(<<~SQL, [ origin, xid, last_n, @part ]).values
+                     SELECT c.n, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
+                     WHERE c.origin = $1 AND c.xid = $2::xid8 AND c.n > $3 ORDER BY c.n LIMIT $4
+                   SQL
+                 else
+                   @local.exec_params(<<~SQL, [ origin, xid, start, @part ]).values
+                     SELECT c.n, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
+                     WHERE c.origin = $1 AND c.xid = $2::xid8 ORDER BY c.n OFFSET $3 LIMIT $4
+                   SQL
+                 end
+          break if rows.empty?
+          blobs = []
+          changes = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
+          part = { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => size, 'splittable' => splittable == 't',
+                   'part' => { 'at' => start, 'count' => rows.size }, 'changes' => changes }
+          result = apply({ 'txs' => [ part ] }, blobs)
+          record!(result['positions'])
+          if result['status'] == 'resume'
+            # the peer holds a different amount (a retry, or another sender's parts)
+            return if result.dig('positions', origin.to_s).to_i >= seq.to_i
+            start = received(origin, seq)
+            last_n = nil
+            next
+          end
+          start += rows.size
+          last_n = rows.last.first
+        end
       end
 
       # Whole transactions, within the batch limits (at least one).
@@ -84,13 +144,13 @@ module VueScaffold
         blobs = []
         size = 0
         total = 0
-        txs.each do |origin, seq, xid, at|
+        txs.each do |origin, seq, xid, at, tx_size, splittable|
           rows = changes.fetch(xid, [])
           break if out.any? && (total + rows.size > BATCH_CHANGES || size > BATCH_BYTES)
           list = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
           size += list.sum { |c| c.to_s.bytesize }
           total += rows.size
-          out << { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'changes' => list }
+          out << { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => tx_size.to_i, 'splittable' => splittable == 't', 'changes' => list }
         end
         size += blobs.sum(&:bytesize)
         [ { 'txs' => out }, blobs, out.size ]

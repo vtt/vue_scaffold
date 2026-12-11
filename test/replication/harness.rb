@@ -92,9 +92,9 @@ module ReplicationHarness
 
   # Delivers from's changes to `to` (a fresh peer connection, as the replicator
   # would hold); returns the transactions sent.
-  def deliver(from, to)
+  def deliver(from, to, **options)
     peer = VueScaffold::Replication::Sql.connect(to.conninfo)
-    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin)
+    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin, **options)
     sender.hello!
     sender.deliver!
   ensure

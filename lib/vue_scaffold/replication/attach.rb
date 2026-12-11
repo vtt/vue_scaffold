@@ -30,15 +30,24 @@ module VueScaffold
       # Attaches (or re-attaches, after a migration) one table. Its parents
       # (foreign keys) must have their __vs_sync__ column first:
       # Replication.attach_all! adds every table's before generating triggers.
-      def attach!(conn, table, local_columns: [])
+      def attach!(conn, table, local_columns: [], dispatch: true)
         num = register(conn, table, local_columns)
         add_column!(conn, table)
+        # every foreign key single-column to a replicated table: the parent
+        # check covers them, no subtransaction per applied change (§9.5)
+        guard = conn.select_value(<<~SQL)
+          SELECT EXISTS (
+            SELECT 1 FROM pg_constraint c WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f'
+              AND (cardinality(c.conkey) <> 1 OR NOT EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)))
+        SQL
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET fk_guard = #{[ true, 't', 'true' ].include?(guard)} WHERE num = #{num}")
         conn.execute(function_sql(conn, table, num, local_columns))
         conn.execute(<<~SQL)
           DROP TRIGGER IF EXISTS zz_vs_replicate ON #{table};
           CREATE TRIGGER zz_vs_replicate BEFORE INSERT OR UPDATE OR DELETE ON #{table}
             FOR EACH ROW EXECUTE FUNCTION #{SCHEMA}.vs_capture_#{num}();
         SQL
+        dispatch!(conn) if dispatch
         num
       end
 
@@ -59,6 +68,60 @@ module VueScaffold
         return unless num
         conn.execute("DROP TRIGGER IF EXISTS zz_vs_replicate ON #{table}")
         conn.execute("DROP FUNCTION IF EXISTS #{SCHEMA}.vs_capture_#{num}()")
+      end
+
+      # Functions dispatching on a table's number to static statements, one
+      # branch per attached table, so applying a change uses cached plans
+      # rather than planning dynamic SQL each time (§7.4). Regenerated after
+      # every attach.
+      def dispatch!(conn)
+        tables = conn.select_rows("SELECT num, name, local_columns FROM #{SCHEMA}.vs_tables ORDER BY num").map do |num, name, locals|
+          exists = conn.select_value("SELECT to_regclass(#{conn.quote(name)}) IS NOT NULL")
+          next unless [ true, 't', 'true' ].include?(exists)
+          [ num.to_i, name, columns(conn, name, PG::TextDecoder::Array.new.decode(locals.to_s)).map(&:first) ]
+        end.compact
+        q = ->(name) { conn.quote_column_name(name) }
+        branch = lambda do |&body|
+          tables.map.with_index { |(num, name, cols), i| "#{i.zero? ? 'IF' : 'ELSIF'} p_tbl = #{num} THEN\n#{body.call(name, cols)}" }.join("\n") + (tables.empty? ? '' : "\nEND IF;")
+        end
+        conn.execute(<<~SQL)
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_row_sync(p_tbl smallint, p_id uuid) RETURNS jsonb LANGUAGE plpgsql AS $fn$
+          DECLARE s jsonb;
+          BEGIN
+            #{branch.call { |name, _| "  SELECT coalesce(__vs_sync__, '{}') INTO s FROM #{name} WHERE id = p_id FOR UPDATE;" }}
+            RETURN s;
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_life(p_tbl smallint, p_id uuid) RETURNS bigint LANGUAGE plpgsql AS $fn$
+          DECLARE l bigint;
+          BEGIN
+            #{branch.call { |name, _| "  SELECT coalesce((__vs_sync__->>'_')::bigint, 0) INTO l FROM #{name} WHERE id = p_id;" }}
+            RETURN l;
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_insert_row(p_tbl smallint, r jsonb) RETURNS boolean LANGUAGE plpgsql AS $fn$
+          BEGIN
+            #{branch.call do |name, cols|
+              list = ([ 'id', '__vs_sync__' ] + cols).map { |c| q[c] }
+              "  IF NOT r ?& ARRAY[#{cols.map { |c| conn.quote(c) }.join(', ')}]::text[] THEN RETURN false; END IF;\n" \
+                "  INSERT INTO #{name} (#{list.join(', ')}) SELECT #{list.map { |c| "(x.p).#{c}" }.join(', ')} FROM (SELECT jsonb_populate_record(NULL::#{name}, r) AS p) x;"
+            end}
+            RETURN true;
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_update_row(p_tbl smallint, p_id uuid, r jsonb) RETURNS void LANGUAGE plpgsql AS $fn$
+          BEGIN
+            #{branch.call do |name, cols|
+              sets = cols.map { |c| "#{q[c]} = CASE WHEN r ? #{conn.quote(c)} THEN (x.p).#{q[c]} ELSE d.#{q[c]} END" }
+              sets << '__vs_sync__ = (x.p).__vs_sync__'
+              "  UPDATE #{name} AS d SET #{sets.join(', ')} FROM (SELECT jsonb_populate_record(NULL::#{name}, r) AS p) x WHERE d.id = p_id;"
+            end}
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_attnums(p_tbl smallint) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $fn$
+            SELECT CASE p_tbl WHEN -1 THEN NULL::jsonb #{tables.map { |num, name, _| "WHEN #{num} THEN #{conn.quote(JSON.generate(conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(name)}::regclass AND attnum > 0 AND NOT attisdropped").to_h { |n, a| [ n, a.to_i ] }))}::jsonb" }.join(' ')} END
+          $fn$;
+        SQL
       end
 
       def register(conn, table, local_columns)
