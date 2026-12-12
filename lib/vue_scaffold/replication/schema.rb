@@ -17,7 +17,9 @@ module VueScaffold
 
       # What a peer may call (§7.1); every other replication function is the
       # app's own (not callable by PUBLIC).
-      PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)' ].freeze
+      PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)',
+                         'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
+                         'vs_record_exists(text, uuid)' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       PEER_ROLE = 'vs_peer'
 
@@ -31,7 +33,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -85,6 +87,22 @@ module VueScaffold
           fk_guard boolean NOT NULL DEFAULT true    -- has foreign keys the parent check (§9.5) doesn't cover
         );
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS fk_guard boolean NOT NULL DEFAULT true;
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS unique_opt_out text[] NOT NULL DEFAULT '{}';  -- settled after the fact (§10)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS claimed boolean NOT NULL DEFAULT false;       -- has unique indexes claimed
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS unique_guard boolean NOT NULL DEFAULT false;  -- has unique indexes at all
+        -- claims granted here (§10): a unique value promised to a record, until
+        -- the record's row arrives (or the claim is withdrawn)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_claims (
+          idx text NOT NULL,
+          key text NOT NULL,
+          record_id uuid NOT NULL,
+          tbl text NOT NULL,
+          node smallint NOT NULL,
+          clock bigint,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (idx, key)
+        );
+        CREATE INDEX IF NOT EXISTS vs_claims_record ON #{SCHEMA}.vs_claims (record_id);
         CREATE SEQUENCE IF NOT EXISTS #{SCHEMA}.vs_seq;
         CREATE SEQUENCE IF NOT EXISTS #{SCHEMA}.vs_n;
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_transactions (
@@ -214,6 +232,8 @@ module VueScaffold
           END IF;
           INSERT INTO #{SCHEMA}.vs_transactions (origin, xid) VALUES (st.origin, pg_current_xact_id());
           PERFORM set_config('vs.tx_origin', st.origin::text, true);
+          -- a cluster of one needs no claims (§10)
+          PERFORM set_config('vs.alone', CASE WHEN EXISTS (SELECT 1 FROM #{SCHEMA}.vs_nodes WHERE origin <> st.origin AND state = 'active') THEN 'off' ELSE 'on' END, true);
           RETURN st.origin;
         END $$;
 
@@ -280,6 +300,34 @@ module VueScaffold
           RETURN o;
         END $$;
 
+        -- A claim (§10): node p_node's record p_record wants key p_key of unique
+        -- index p_idx. Granted unless a row here has the value (another
+        -- record) or another live claim holds it; the claims' primary key
+        -- makes two claims arriving at once collide atomically.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_grant(p_tbl text, p_idx text, p_key jsonb, p_record uuid, p_node smallint, p_clock bigint)
+        RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+        DECLARE owner uuid; c vs_claims;
+        BEGIN
+          owner := vs_key_owner(p_idx, p_key);
+          IF owner IS NOT NULL AND owner <> p_record THEN RETURN 'taken'; END IF;
+          INSERT INTO vs_claims (idx, key, record_id, tbl, node, clock) VALUES (p_idx, p_key::text, p_record, p_tbl, p_node, p_clock)
+            ON CONFLICT (idx, key) DO NOTHING;
+          SELECT * INTO c FROM vs_claims WHERE idx = p_idx AND key = p_key::text;
+          RETURN CASE WHEN c.record_id = p_record AND c.node = p_node THEN 'granted' ELSE 'claimed' END;
+        END $$;
+
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_withdraw(p_idx text, p_key jsonb, p_record uuid) RETURNS void
+        LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          DELETE FROM vs_claims WHERE idx = p_idx AND key = p_key::text AND record_id = p_record;
+        $$;
+
+        -- A crashed claimant's check (§10): does its record exist there?
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_record_exists(p_tbl text, p_id uuid) RETURNS boolean
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+        BEGIN
+          RETURN vs_life((SELECT num FROM vs_tables WHERE name = p_tbl), p_id) IS NOT NULL;
+        END $$;
+
         -- Is this still the database this node was made in (§12.3)? A dump
         -- restored into another cluster has another system identifier; a
         -- point-in-time restore, another timeline. Either stops writes.
@@ -320,6 +368,47 @@ module VueScaffold
           EXECUTE format('DELETE FROM %s WHERE id = $1', p_tbl) USING p_id;
         END $$;
 
+        -- Two records with one unique value (§11.2: made on both sides of a
+        -- split, or an index settled after the fact): the one that took the value
+        -- first keeps it, the other goes, on every node by the same rule. The
+        -- incoming change (record p_id, row: as it would be) met the local
+        -- holder of its key on index p_idx. Returns 'won' (the holder is gone:
+        -- write again) or 'lost' (p_id is gone here). A loser made on this node
+        -- is recorded as a conflict here (§9.7), with its row (the recycle bin).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_settle_unique(p_tbl text, p_num smallint, p_id uuid, p_op "char", p_v bigint, p_b bigint, p_idx text, p_row jsonb)
+        RETURNS text LANGUAGE plpgsql AS $$
+        DECLARE
+          key jsonb := (#{SCHEMA}.vs_keys(p_num, p_row, true))->p_idx; holder uuid; hrow jsonb; mine bigint := nullif(current_setting('vs.me', true), '')::bigint;
+          here jsonb; life bigint;
+        BEGIN
+          holder := #{SCHEMA}.vs_key_owner(p_idx, key);
+          IF holder IS NULL OR holder = p_id THEN
+            RAISE EXCEPTION 'unique violation on % not settled (key %)', p_idx, key;
+          END IF;
+          hrow := #{SCHEMA}.vs_row_json(p_num, holder);
+          IF p_v < #{SCHEMA}.vs_key_version(p_idx, hrow->'__vs_sync__') THEN
+            -- the incoming record took the value first: the holder goes
+            PERFORM set_config('vs.side_id', holder::text, true);
+            PERFORM set_config('vs.side_detail', jsonb_build_object('index', p_idx, 'key', key, 'kept', p_id)::text, true);
+            PERFORM #{SCHEMA}.vs_delete_row(p_tbl, holder);
+            PERFORM set_config('vs.side_id', '', true);
+            RETURN 'won';
+          END IF;
+          -- the holder took it first: the incoming record goes
+          here := #{SCHEMA}.vs_row_json(p_num, p_id);
+          life := CASE WHEN p_op = 'I' THEN p_v ELSE coalesce((here->'__vs_sync__'->>'_')::bigint, p_b, 0) END;
+          IF here IS NOT NULL THEN
+            IF ((life & 1023)) = mine THEN
+              INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+                VALUES ('unique_loser', p_tbl, p_id, jsonb_build_object('index', p_idx, 'key', key, 'kept', holder, 'row', here - '__vs_sync__'));
+            END IF;
+            PERFORM #{SCHEMA}.vs_delete_row(p_tbl, p_id);
+          END IF;
+          INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v) VALUES (p_num, p_id, life, p_v)
+            ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
+          RETURN 'lost';
+        END $$;
+
         -- One change, by the conflict rules (§9). Returns applied | stale |
         -- dropped | held. vals: column name -> value; '^column' -> the version
         -- of the parent row (its insert) the writer saw through that foreign
@@ -335,7 +424,7 @@ module VueScaffold
           -- a write of this node's the writer hadn't seen, overwritten or deleted,
           -- is a conflict, recorded here, where that write was made (§9.7)
           prev bigint := (p_vals->>'~')::bigint; me bigint := nullif(current_setting('vs.me', true), '')::bigint; latest bigint;
-          lost jsonb := '{}';
+          lost jsonb := '{}'; guard boolean; cname text; csch text; tries int := 0;
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
           s := #{SCHEMA}.vs_row_sync(p_num, p_id);
@@ -424,15 +513,27 @@ module VueScaffold
             s := NULL;
           END IF;
 
+          SELECT t.unique_guard INTO guard FROM #{SCHEMA}.vs_tables t WHERE t.num = p_num;
           IF s IS NULL THEN
             r := p_vals || jsonb_build_object('id', p_id, '__vs_sync__', jsonb_build_object('_', p_v, '~', p_v));
-            PERFORM set_config('vs.row', r::text, true);
-            IF NOT #{SCHEMA}.vs_insert_row(p_num, r) THEN
-              -- a column the origin doesn't have yet (an older schema): only the
-              -- change's columns, so this node's defaults fill the others
-              SELECT string_agg(quote_ident(key), ', ') INTO cols FROM jsonb_object_keys(r) key;
-              EXECUTE format('INSERT INTO %s (%s) SELECT %s FROM jsonb_populate_record(NULL::%s, $1)', p_tbl, cols, cols, p_tbl) USING r;
-            END IF;
+            LOOP
+              BEGIN
+                PERFORM set_config('vs.row', r::text, true);
+                IF NOT #{SCHEMA}.vs_insert_row(p_num, r) THEN
+                  -- a column the origin doesn't have yet (an older schema): only the
+                  -- change's columns, so this node's defaults fill the others
+                  SELECT string_agg(quote_ident(key), ', ') INTO cols FROM jsonb_object_keys(r) key;
+                  EXECUTE format('INSERT INTO %s (%s) SELECT %s FROM jsonb_populate_record(NULL::%s, $1)', p_tbl, cols, cols, p_tbl) USING r;
+                END IF;
+                EXIT;
+              EXCEPTION WHEN unique_violation THEN
+                GET STACKED DIAGNOSTICS cname = CONSTRAINT_NAME, csch = SCHEMA_NAME;
+                tries := tries + 1;
+                IF NOT guard OR tries > 5 THEN RAISE; END IF;
+                IF #{SCHEMA}.vs_settle_unique(p_tbl, p_num, p_id, p_op, p_v, p_b, csch || '.' || cname, r) = 'lost' THEN RETURN 'dropped'; END IF;
+              END;
+            END LOOP;
+            DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id;   -- the row holds its values here now
             RETURN 'applied';
           END IF;
 
@@ -454,8 +555,20 @@ module VueScaffold
           IF win = '{}' THEN RETURN 'stale'; END IF;
           s := s || jsonb_build_object('~', greatest(coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s)), p_v));
           r := win || jsonb_build_object('__vs_sync__', s);
-          PERFORM set_config('vs.row', r::text, true);
-          PERFORM #{SCHEMA}.vs_update_row(p_num, p_id, r);
+          LOOP
+            BEGIN
+              PERFORM set_config('vs.row', r::text, true);
+              PERFORM #{SCHEMA}.vs_update_row(p_num, p_id, r);
+              EXIT;
+            EXCEPTION WHEN unique_violation THEN
+              GET STACKED DIAGNOSTICS cname = CONSTRAINT_NAME, csch = SCHEMA_NAME;
+              tries := tries + 1;
+              IF NOT guard OR tries > 5 THEN RAISE; END IF;
+              IF #{SCHEMA}.vs_settle_unique(p_tbl, p_num, p_id, p_op, p_v, p_b, csch || '.' || cname,
+                                            #{SCHEMA}.vs_row_json(p_num, p_id) || win) = 'lost' THEN RETURN 'dropped'; END IF;
+            END;
+          END LOOP;
+          DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id;   -- the row holds its values here now
           RETURN 'applied';
         END $$;
 

@@ -7,7 +7,8 @@
 #     seeds: [ 10.77.0.2 ]
 #     keep: 7d
 #     local_tables: [ app.node_cache ]
-#     local_columns: { email.folders: [ total_count, unread_count ] }
+#     local_columns: { app.folders: [ total_count, unread_count ] }
+#     unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }
 #
 # Absent file (or no section for the environment): replication is off.
 module VueScaffold
@@ -22,7 +23,7 @@ module VueScaffold
         section && new(section)
       end
 
-      attr_reader :node, :address, :password, :seeds, :keep_seconds, :local_tables, :local_columns
+      attr_reader :node, :address, :password, :seeds, :keep_seconds, :local_tables, :local_columns, :unique_after_the_fact
 
       def initialize(hash)
         h = hash.transform_keys(&:to_s)
@@ -34,6 +35,8 @@ module VueScaffold
         @keep_seconds = duration(h.fetch('keep', '7d'))
         @local_tables = Array(h['local_tables']).map(&:to_s)
         @local_columns = (h['local_columns'] || {}).to_h { |table, cols| [ table.to_s, Array(cols).map(&:to_s) ] }
+        # unique indexes not claimed (§10): bulk-written ones, settled when changes meet
+        @unique_after_the_fact = (h['unique_after_the_fact'] || {}).to_h { |table, ixs| [ table.to_s, Array(ixs).map(&:to_s) ] }
       end
 
       # How peers reach a node's database: host and port on the mesh, the app's

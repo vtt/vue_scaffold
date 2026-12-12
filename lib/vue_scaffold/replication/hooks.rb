@@ -79,26 +79,45 @@ module VueScaffold
         end
       end
 
-      MESSAGES = {
-        'overwritten' => 'Replication conflict: this edit, made on %<node>s, was replaced by one made at the same time on another site.',
-        'edit_lost_to_delete' => 'Replication conflict: this record was edited on %<node>s while another site deleted it; the delete wins (see the recycle bin).',
-        'deleted_with_parent' => 'Replication conflict: this record was added on %<node>s while another site deleted what it belongs to; it went with it.'
-      }.freeze
-
-      # Conflicts this node recorded (its writes lost): an audit entry on each
-      # record whose model is audited, written once, here.
+      # Conflicts this node recorded (its writes lost, §9.7), each once, here:
+      # - an audit entry on the record (when its model is audited);
+      # - a record that went (it lost a unique value, or its parent was
+      #   deleted elsewhere): a recycle-bin entry with its row, so it can be
+      #   restored, and an email to whoever saved it last.
       def report_conflicts!(conn = ActiveRecord::Base.connection)
         me = Node.state(conn) or return 0
         rows = conn.select_rows("SELECT cid, kind, tbl, id, detail FROM #{SCHEMA}.vs_conflicts WHERE NOT reported ORDER BY cid LIMIT #{BATCH}")
         rows.each do |cid, kind, table, id, detail|
-          model = models_for(table).find { |m| m.include?(VueScaffold::Auditable) }
-          if model && id && MESSAGES[kind]
-            VueScaffold::Audit.generate(event: 'conflict', item_type: model.name, item_id: id, operator: 'replication',
-                                        message: format(MESSAGES[kind], node: me[:node]), meta: { 'conflict' => kind }.merge(JSON.parse(detail || '{}')))
-          end
+          report(me, kind, table, id, JSON.parse(detail || '{}'))
           conn.execute("UPDATE #{SCHEMA}.vs_conflicts SET reported = true WHERE cid = #{cid.to_i}")
         end
         rows.size
+      end
+
+      def report(me, kind, table, id, detail)
+        model = models_for(table).find { |m| m.include?(VueScaffold::Auditable) }
+        return unless model && id
+        message = I18n.t("replication.conflicts.#{kind}", node: me[:node], key: Array(detail['key']).join(', '), default: '')
+        return if message.empty?
+        maker = VueScaffold::Audit.unscoped.where(item_type: model.name, item_id: id).where.not(event: 'conflict').reorder(:created_at).last&.operator
+        if detail['row'].is_a?(Hash)
+          # gone: the recycle bin keeps it, as a delete made here would
+          record = model.instantiate(detail['row'])
+          VueScaffold::Audit.generate(event: 'deleted', item_type: model.name, item_id: id, operator: 'replication',
+                                      object_data: { attributes: record.vs_audit_attributes }, meta: { 'conflict' => kind })
+          notify(maker, record, message)
+        end
+        VueScaffold::Audit.generate(event: 'conflict', item_type: model.name, item_id: id, operator: 'replication',
+                                    message: message, meta: { 'conflict' => kind }.merge(detail.except('row')))
+      rescue StandardError => e
+        VueScaffold.debug("replication conflict #{kind} #{table} #{id}: #{e.class}: #{e.message}")
+      end
+
+      def notify(login, record, message)
+        user = login && VueScaffold::User.unscoped.find_by(login: login)
+        return unless user&.email.present?
+        what = "#{record.class.model_name.human}: #{record.try(:to_label) || record.id}"
+        VueScaffold::ReplicationMailer.conflict_notice(user.email, user.login, what, message, user.try(:locale).presence || I18n.locale.to_s).deliver_later
       end
 
       # The Active Record models of a table ("schema.table"; public tables

@@ -55,6 +55,9 @@ module VueScaffold
     # one is stopped from writing before it serves anyone, §12.3).
     initializer 'vue_scaffold.replication' do |app|
       app.middleware.use VueScaffold::Replication::Health
+      # saves claim their unique values across the cluster first (§10)
+      ActiveSupport.on_load(:active_record) { include VueScaffold::Replication::Claiming if VueScaffold::Replication.enabled? }
+      ActiveSupport.on_load(:active_job) { include VueScaffold::Replication::WaitSettled }
     end
 
     config.after_initialize do

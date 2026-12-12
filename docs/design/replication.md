@@ -142,16 +142,22 @@ and in the log.
 
 The gem refuses to start when a replicated table has a foreign key to a local one.
 
-Model declarations, all optional:
+What an app declares, all optional (as built: in `config/replication.yml`, and
+one class method):
+
+```yaml
+local_tables: [ app.node_cache ]                                     # §4
+local_columns: { app.folders: [ unread_count, total_count ] }        # §9.6
+unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }  # §10
+```
 
 ```ruby
-vs_local_columns :unread_count, :total_count         # §9.6
-vs_column_group  :starts_on, :ends_on                 # §9.2
-vs_merge_columns :data                                # §9.3
-vs_unique_after_the_fact :index_memberships_on_...   # §10
-vs_unique_conflict { |winner, loser| ... }            # §11.2
-vs_on_replicated   { |changes| ... }                  # §9.8
+def self.vs_on_replicated(changes) = ...   # §9.8: { created:, updated:, deleted: } ids
 ```
+
+Not built yet: column groups (§9.2; until then a multi-column `CHECK` can be
+broken by a merge) and jsonb merged by key (§9.3; until then a jsonb column is one
+value, last write wins).
 
 ## 5. Clock
 
@@ -659,21 +665,19 @@ node whose write lost, which is also where the person who made it is:
 | `overwritten` | this node's edit of some columns was replaced by a concurrent later one (one entry per losing change, with the values that replaced it) |
 | `edit_lost_to_delete` | this node's edit, then a concurrent delete from another node: the delete wins |
 | `deleted_with_parent` | a row added here went with its parent, deleted concurrently elsewhere (the cascade, §9.5) |
-| (phase 4) unique loser | a record made here lost a unique value after a split (§11.2) |
+| `unique_loser` | a record made here lost a unique value after a split (§11.2) |
 
 That node's replicator then writes an **audit entry** on the record (event
 `conflict`, operator `replication`, when the model is audited): an ordinary write,
 so it reaches every node once and the record's history explains the change
 everywhere.
 
-**Telling the person** (phase 4, with unique losers). When a conflict undoes
-someone's work in a way they'd notice (their record moved to the recycle bin as a
-unique loser, their record deleted because the parent was deleted elsewhere), the
-person who made the losing write (the audit's user) gets a notification through
-the gem's notifications, pushed to their open pages: what happened, why ("this
-address was also created on another site while the sites were cut off from each
-other; the first one keeps it"), and a link to the recycle bin: the validation
-error they couldn't get at the time. Sent by the same node, once.
+**A record that went** (it lost a unique value, §11.2, or went with its parent):
+the same node writes a recycle-bin entry with its row, so it can be restored, and
+emails whoever saved it last (the operator of its latest audit entry): what
+happened and why, the validation error they couldn't get at the time. Once, from
+that node. (Pushing it to their open pages as well needs a notification store the
+gem doesn't have.)
 
 ### 9.8 What the app sees
 
@@ -715,9 +719,8 @@ sure of that rather than trusting it:
   replicated write from it would be made N times with N different clocks. The gem
   raises when a hook writes to a replicated table (capture refuses it while the
   hook runs); hooks write local data only.
-- **`vs_unique_conflict` blocks are deterministic**: they run inside the apply on
-  every node, with ids derived from the conflict, and their writes are not
-  captured (every node makes them itself).
+- **The duplicate rule is deterministic** (§11.2): every node keeps the record
+  that took the value first, from the same versions.
 - **Every change reaches every node**: kept until all have it (§7.6), relayed
   (§7.5), never dropped by a pause (§13) or a failed apply (the sender retries; a
   change that fails the same way for an hour is alerted on, never skipped).
@@ -739,35 +742,47 @@ primary key. A row's key for an index is the index's own expressions evaluated o
 the row, so normalization is the database's. A row outside a partial index's
 `WHERE`, or with a NULL in the key (unless `NULLS NOT DISTINCT`), has none.
 
-**Enforcement: a trigger.** The gem generates per table a `BEFORE INSERT OR
-UPDATE` trigger `zz_vs_claim` (after the app's BEFORE triggers, before
-`zz_vs_replicate`). For each unique index whose key the write sets or changes, it
-requires a **granted claim** in `admin.vs_claims` for this record, else raises
-`VS001` naming the index and key. Applied changes aren't checked (they were
-claimed where they were made). The same generated code computes keys for Ruby
-(`admin.vs_unique_keys(table, row)`).
+**Enforcement: in the capture trigger.** `zz_vs_replicate` (after the app's
+BEFORE triggers) checks, for each claimed unique index whose key the write sets or
+changes, that a **granted claim** for this record is in `admin.vs_claims`, else
+raises `VS001` (the index and key in its detail). Applied changes aren't checked
+(they were claimed where they were made). A cluster of one checks nothing (no
+other active node). The keys come from generated functions (`vs_keys`,
+`vs_key_owner`, `vs_key_version`, §6), used by Ruby too, so the normalization is
+the index's own, defined once.
 
 **Getting claims.**
 
-- Rails writes (`save`, `create`, `update`, `insert_all`, imports): the gem
-  computes the keys and claims them all in **one round**, then writes. A value
-  that's taken becomes the usual validation error (`errors.add(:address,
-  :taken)`); no answer in time becomes a base error.
-- A write the gem didn't foresee (`update_all`, raw SQL) gets `VS001`; the gem
-  rolls back to a savepoint, claims the named key, retries once.
-- Other programs claim through the replicator's Unix socket (a JSON line: table
-  and row; the answer: granted or why not), or write under `SET LOCAL
-  vs.unclaimed = on`, settled after the fact like a split. Refusing by default makes
-  a program that doesn't know about claims fail loudly instead of making duplicates.
-- `vs_unique_after_the_fact :index` opts out an index the app writes in bulk
-  (join rows, memberships) where a duplicate just merges; settled when changes
-  meet, no waiting.
+- Rails saves (`save`, `create`, `update`): a `before_save` of every model
+  (`VueScaffold::Replication::Claiming`, when replication is on) computes the
+  record's keys and claims them all in **one round**, then writes; this node's own
+  claim on the save's connection, so it goes with its transaction. A value that's
+  taken becomes the usual validation error on the index's column (`:taken`); a
+  value another record is claiming at the same moment, past the limit, a base
+  error ("try again"). A save that rolls back withdraws its claims.
+- Each app process keeps its own connections to the peers (as `vs_peer`, one per
+  peer, shared by its threads), re-read from membership every 30 s; a peer that
+  can't be reached isn't retried for 10 s. (Simpler than the replicator's Unix
+  socket first planned; the socket may come for other programs.)
+- Writes that skip callbacks (`update_all`, `insert_all`, raw SQL) get `VS001` when
+  they set a unique value: claim first (`Claiming.claim!`), or write under `SET
+  LOCAL vs.unclaimed = on`, settled after the fact like a split. (Retrying such a
+  statement after claiming, as first planned, isn't built.) Other programs do the
+  same: call `vs_claim_grant` on each node, or write unclaimed. Refusing by default
+  makes a program that doesn't know about claims fail loudly instead of making
+  duplicates.
+- Indexes the app writes in bulk (join rows, memberships), where a duplicate just
+  merges, are opted out in `config/replication.yml`
+  (`unique_after_the_fact: { table: [ index ] }`): no claim, settled when changes
+  meet. Membership's own unique origin numbers are opted out (a node registers
+  through one seed; two nodes joining at once through two seeds remains the open
+  case of §3.1).
 
 **Claiming.**
 
 1. A claim: `(index, key) → record id, node, clock`.
-2. The replicator calls `vs_claim_grant` on every live node, its own included, all
-   at once over the claim pools. Each grants it in one transaction when no row of
+2. The saving process calls `vs_claim_grant` on every live node, its own included,
+   the peers in parallel. Each grants it in one transaction when no row of
    its own has the value (other than this record) and it holds no other live
    claim on it; the claims table's unique index on `(index, key)` makes two claims
    arriving at once collide atomically. Otherwise it refuses and says why. A node
@@ -813,16 +828,22 @@ order-independent, the result is the same as if the changes had arrived one by o
 ### 11.2 The same unique value on both sides
 
 Each side checked only among the nodes it could reach, so both may have saved it.
-When they reconnect, the apply meets the local unique index: **the record that
-took the value first keeps it** (the older clock), and the newer one is moved to
-the recycle bin (deleted with its audit, restorable under another value). Every
-node makes the same choice from the same clocks, so no message is needed. The
-person who made the newer record is told why (§9.7), and the admins are notified.
+When they reconnect, the apply meets the local unique index (`vs_settle_unique`):
+**the record that took the value first keeps it** (the older version of the
+columns the index reads), and the other is deleted, on every node by the same
+rule, so no message is needed; its later changes find its tombstone. The same
+rule settles indexes opted out of claims and writes made unclaimed.
 
-An app can do better where the loser carries data: `vs_unique_conflict { |winner,
-loser| ... }` runs in the apply transaction on every node (it must be
-deterministic: same inputs, same writes, deterministic ids), e.g. to move the
-loser's children to the winner and then delete it.
+The node where the losing record was made records the conflict with the record's
+row (§9.7); its replicator then writes a recycle-bin entry with that row (so it
+can be restored, under another value), the conflict to its audit trail, and an
+email to whoever saved it last (`VueScaffold::ReplicationMailer`; the gem has no
+notification store). Its children deleted with it are recorded the same way
+(`deleted_with_parent`).
+
+An app could do better where the loser carries data (a hook to merge the loser
+into the winner, run deterministically on every node): not built; the recycle
+bin keeps the loser for someone to merge by hand.
 
 ### 11.3 What to watch for
 

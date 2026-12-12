@@ -30,8 +30,16 @@ module VueScaffold
       # Attaches (or re-attaches, after a migration) one table. Its parents
       # (foreign keys) must have their __vs_sync__ column first:
       # Replication.attach_all! adds every table's before generating triggers.
-      def attach!(conn, table, local_columns: [], dispatch: true)
+      # unique_opt_out: unique indexes settled after the fact, not claimed
+      # (§10, vs_unique_after_the_fact): "schema.index" names, or :all.
+      def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [])
         num = register(conn, table, local_columns)
+        opt_out = unique_opt_out == :all ? Uniques.indexes(conn, table).map(&:name) : Array(unique_opt_out).map(&:to_s)
+        ixs = Uniques.indexes(conn, table, opt_out: opt_out)
+        conn.execute(<<~SQL)
+          UPDATE #{SCHEMA}.vs_tables SET unique_opt_out = ARRAY[#{opt_out.map { |n| conn.quote(n) }.join(', ')}]::text[],
+            claimed = #{ixs.any?(&:claimed)}, unique_guard = #{ixs.any?} WHERE num = #{num}
+        SQL
         add_column!(conn, table)
         # every foreign key single-column to a replicated table: the parent
         # check covers them, no subtransaction per applied change (§9.5)
@@ -78,11 +86,13 @@ module VueScaffold
       # rather than planning dynamic SQL each time (§7.4). Regenerated after
       # every attach.
       def dispatch!(conn)
-        tables = conn.select_rows("SELECT num, name, local_columns FROM #{SCHEMA}.vs_tables ORDER BY num").map do |num, name, locals|
-          exists = conn.select_value("SELECT to_regclass(#{conn.quote(name)}) IS NOT NULL")
-          next unless [ true, 't', 'true' ].include?(exists)
-          [ num.to_i, name, columns(conn, name, PG::TextDecoder::Array.new.decode(locals.to_s)).map(&:first) ]
-        end.compact
+        decode = ->(a) { PG::TextDecoder::Array.new.decode(a.to_s) }
+        rows = conn.select_rows("SELECT num, name, local_columns, unique_opt_out FROM #{SCHEMA}.vs_tables ORDER BY num").select do |_, name, _, _|
+          [ true, 't', 'true' ].include?(conn.select_value("SELECT to_regclass(#{conn.quote(name)}) IS NOT NULL"))
+        end
+        tables = rows.map { |num, name, locals, _| [ num.to_i, name, columns(conn, name, decode[locals]).map(&:first) ] }
+        unique_tables = rows.map { |num, name, _, opt_out| [ num.to_i, name, decode[opt_out] ] }
+        conn.execute(Uniques.dispatch_sql(conn, unique_tables))
         q = ->(name) { conn.quote_column_name(name) }
         branch = lambda do |&body|
           tables.map.with_index { |(num, name, cols), i| "#{i.zero? ? 'IF' : 'ELSIF'} p_tbl = #{num} THEN\n#{body.call(name, cols)}" }.join("\n") + (tables.empty? ? '' : "\nEND IF;")
@@ -93,6 +103,13 @@ module VueScaffold
           BEGIN
             #{branch.call { |name, _| "  SELECT coalesce(__vs_sync__, '{}') INTO s FROM #{name} WHERE id = p_id FOR UPDATE;" }}
             RETURN s;
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_row_json(p_tbl smallint, p_id uuid) RETURNS jsonb LANGUAGE plpgsql AS $fn$
+          DECLARE j jsonb;
+          BEGIN
+            #{branch.call { |name, _| "  SELECT to_jsonb(t) INTO j FROM #{name} t WHERE id = p_id;" }}
+            RETURN j;
           END $fn$;
 
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_life(p_tbl smallint, p_id uuid) RETURNS bigint LANGUAGE plpgsql AS $fn$
@@ -120,6 +137,10 @@ module VueScaffold
               "  UPDATE #{name} AS d SET #{sets.join(', ')} FROM (SELECT jsonb_populate_record(NULL::#{name}, r) AS p) x WHERE d.id = p_id;"
             end}
           END $fn$;
+
+          REVOKE ALL ON FUNCTION #{SCHEMA}.vs_row_sync(smallint, uuid), #{SCHEMA}.vs_row_json(smallint, uuid), #{SCHEMA}.vs_life(smallint, uuid),
+            #{SCHEMA}.vs_insert_row(smallint, jsonb), #{SCHEMA}.vs_update_row(smallint, uuid, jsonb),
+            #{SCHEMA}.vs_keys(smallint, jsonb, boolean), #{SCHEMA}.vs_key_owner(text, jsonb), #{SCHEMA}.vs_key_version(text, jsonb) FROM PUBLIC;
 
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_attnums(p_tbl smallint) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $fn$
             SELECT CASE p_tbl WHEN -1 THEN NULL::jsonb #{tables.map { |num, name, _| "WHEN #{num} THEN #{conn.quote(JSON.generate(conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(name)}::regclass AND attnum > 0 AND NOT attisdropped").to_h { |n, a| [ n, a.to_i ] }))}::jsonb" }.join(' ')} END
@@ -223,10 +244,25 @@ module VueScaffold
         # only local columns, and SET NULL foreign keys (each node's cascade)
         set_null = fks.select { |_, _, _, action| %w[n d].include?(action) }.map(&:first)
         all_old = cols.reject { |name, _| set_null.include?(name) }.map { |name, _| "NEW.#{q[name]} := OLD.#{q[name]};" }.join(' ')
+        claimed = [ true, 't', 'true' ].include?(conn.select_value("SELECT claimed FROM #{SCHEMA}.vs_tables WHERE num = #{num}"))
+        # a unique value set or changed needs a claim granted to this record (§10)
+        enforce = !claimed ? '' : <<~PLPGSQL
+          IF TG_OP <> 'DELETE' AND current_setting('vs.alone', true) = 'off' AND coalesce(current_setting('vs.unclaimed', true), '') <> 'on' THEN
+                nk := #{SCHEMA}.vs_keys(#{num}::smallint, to_jsonb(NEW));
+                ok := CASE WHEN TG_OP = 'UPDATE' THEN #{SCHEMA}.vs_keys(#{num}::smallint, to_jsonb(OLD)) ELSE '{}' END;
+                FOR ix, kv IN SELECT * FROM jsonb_each(nk) LOOP
+                  CONTINUE WHEN ok->ix = kv;
+                  IF NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_claims c WHERE c.idx = ix AND c.key = kv::text AND c.record_id = NEW.id AND c.node = o) THEN
+                    RAISE EXCEPTION 'a unique value not claimed across the cluster: % %', ix, kv USING ERRCODE = 'VS001',
+                      DETAIL = jsonb_build_object('table', '#{table}', 'index', ix, 'key', kv)::text;
+                  END IF;
+                END LOOP;
+              END IF;
+        PLPGSQL
         <<~SQL
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_capture_#{num}() RETURNS trigger LANGUAGE plpgsql AS $fn$
           DECLARE
-            o smallint; v bigint; tv bigint; s jsonb; r jsonb;
+            o smallint; v bigint; tv bigint; s jsonb; r jsonb; nk jsonb; ok jsonb; ix text; kv jsonb;
           BEGIN
             IF current_setting('vs.applying', true) = 'on' THEN
               -- applying a peer's change: the row ends up exactly as the change
@@ -234,10 +270,15 @@ module VueScaffold
               IF current_setting('vs.row_tbl', true) IS DISTINCT FROM '#{num}' OR current_setting('vs.row_id', true) IS DISTINCT FROM coalesce(NEW.id, OLD.id)::text THEN
                 -- a side effect: the same on every node, so kept local
                 IF TG_OP = 'DELETE' THEN
-                  -- a row made here, deleted with a parent deleted elsewhere: a conflict, recorded here (§9.7)
+                  -- a row made here, gone because of a change from elsewhere (its parent
+                  -- deleted, or it lost a unique value): a conflict, recorded here,
+                  -- with the row (the recycle bin, §9.7)
                   IF ((coalesce((OLD.__vs_sync__->>'_')::bigint, 0)) & 1023) = nullif(current_setting('vs.me', true), '')::bigint THEN
                     INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
-                      VALUES ('deleted_with_parent', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME, OLD.id, jsonb_build_object('by_version', current_setting('vs.row_v')::bigint));
+                      VALUES (CASE WHEN OLD.id::text = current_setting('vs.side_id', true) THEN 'unique_loser' ELSE 'deleted_with_parent' END,
+                              TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME, OLD.id,
+                              jsonb_build_object('by_version', current_setting('vs.row_v')::bigint, 'row', to_jsonb(OLD) - '__vs_sync__')
+                                || CASE WHEN OLD.id::text = current_setting('vs.side_id', true) THEN coalesce(nullif(current_setting('vs.side_detail', true), '')::jsonb, '{}') ELSE '{}' END);
                   END IF;
                   INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v)
                     VALUES (#{num}, OLD.id, coalesce((OLD.__vs_sync__->>'_')::bigint, 0), greatest(current_setting('vs.row_v')::bigint, #{latest('OLD')}))
@@ -266,6 +307,7 @@ module VueScaffold
               o := #{SCHEMA}.vs_tx();
               IF o IS NULL THEN RETURN coalesce(NEW, OLD); END IF;
             END IF;
+            #{enforce}
             IF TG_OP = 'DELETE' THEN
               RETURN OLD;                     -- logged after (vs_log)
             ELSIF TG_OP = 'INSERT' THEN
@@ -310,6 +352,7 @@ module VueScaffold
             END IF;
             INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
               VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), #{num}, NEW.id, left(TG_OP, 1), v, b, cols, vals);
+            #{claimed ? "DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = NEW.id AND node = o;   -- the row holds its values here now" : ''}
             RETURN NULL;
           END $fn$;
         SQL

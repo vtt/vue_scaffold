@@ -1,0 +1,153 @@
+# Claiming unique values from every live node before saving (§10).
+#
+#   claims = Claims.new(local, peers)          # local: this node's connection (the
+#                                              # save's own, so its claims go with
+#                                              # its transaction); peers: [[origin, conn]]
+#   claims.claim(table, id, row)               # => Claims::Result
+#
+# Every live node must grant every key the row sets (the keys come from the
+# database: vs_keys). A node that doesn't answer within TIMEOUT counts as down
+# for this claim: a down node serves no one, so it can't be saving the same
+# value. A value taken somewhere fails at once; two claims for one value at
+# the same moment are withdrawn and retried after a short random pause, until
+# LIMIT.
+module VueScaffold
+  module Replication
+    class Claims
+      TIMEOUT = 2
+      LIMIT = 5
+
+      Result = Struct.new(:status, :index, :key, :node, :wanted, keyword_init: true) do
+        def ok? = status == :ok
+      end
+
+      def initialize(local, peers, timeout: TIMEOUT, limit: LIMIT)
+        @local = local
+        @peers = peers
+        @timeout = timeout
+        @limit = limit
+      end
+
+      def me = (@me ||= Node.state(@local))
+
+      # The keys the row needs claimed (claimed indexes only): {index => key}.
+      def keys(table, row)
+        num = @local.select_value("SELECT num FROM #{SCHEMA}.vs_tables WHERE name = #{@local.quote(table)}")
+        return {} unless num
+        JSON.parse(@local.select_value("SELECT #{SCHEMA}.vs_keys(#{num.to_i}::smallint, #{@local.quote(JSON.generate(row))}::jsonb)") || '{}')
+      end
+
+      # Claims what row (the record's attributes as stored) sets that old (its
+      # attributes before, nil for a new record) didn't.
+      def claim(table, id, row, old = nil)
+        wanted = keys(table, row)
+        wanted = wanted.reject { |idx, key| old && keys(table, old)[idx] == key } if old
+        return Result.new(status: :ok) if wanted.empty?
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @limit
+        clock = @local.select_value("SELECT #{SCHEMA}.vs_now() | #{me[:origin]}").to_i
+        loop do
+          answers = round(table, id, wanted, clock)
+          if (taken = answers.find { |_, a| a[:status] == 'taken' })
+            withdraw(id, wanted, answers)
+            return Result.new(status: :taken, index: taken[1][:index], key: taken[1][:key], node: taken[0])
+          end
+          return Result.new(status: :ok, wanted: wanted) if answers.all? { |_, a| %w[granted down].include?(a[:status]) }
+          # another record's claim got some nodes first: both withdraw and retry
+          withdraw(id, wanted, answers)
+          if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+            return Result.new(status: :busy)
+          end
+          sleep(0.05 + rand * 0.25)
+        end
+      end
+
+      # Withdraws a record's claims everywhere (a save that failed or rolled back).
+      def withdraw_all(id, wanted)
+        withdraw(id, wanted, ([ [ me[:origin], @local ] ] + @peers).to_h { |origin, _| [ origin, { status: 'granted' } ] })
+      end
+
+      STALE = 60
+
+      # Frees claims left behind (§10), older than STALE seconds: this node's
+      # own whose save never happened (its withdraw lost), and other nodes'
+      # whose record doesn't exist there (the claimant crashed before saving).
+      # A claimant that can't be reached keeps its claims: refusing a value for
+      # a while is safer than allowing it twice. peers: {origin => conn}.
+      def self.cleanup!(local, peers)
+        me = Node.state(local) or return 0
+        stale = local.select_rows(<<~SQL)
+          SELECT idx, key, record_id, tbl, node FROM #{SCHEMA}.vs_claims WHERE created_at < now() - interval '#{STALE} seconds'
+        SQL
+        stale.count do |idx, key, record, table, node|
+          exists = if node.to_i == me[:origin]
+                     local.select_value("SELECT #{SCHEMA}.vs_record_exists(#{local.quote(table)}, #{local.quote(record)})")
+                   elsif (conn = peers[node.to_i])
+                     conn.exec_params("SELECT #{SCHEMA}.vs_record_exists($1, $2::uuid)", [ table, record ]).getvalue(0, 0)
+                   end
+          next false if exists.nil? || [ true, 't', 'true' ].include?(exists) # unreachable, or its row is on its way
+          local.exec_params("DELETE FROM #{SCHEMA}.vs_claims WHERE idx = $1 AND key = $2 AND record_id = $3::uuid", [ idx, key, record ])
+          true
+        rescue PG::Error
+          false
+        end
+      end
+
+      # Has everything a split or an outage could hold back arrived (§11.3)?
+      # Every active node answers, nothing of this node's is unacknowledged by
+      # any of them, nothing of theirs is missing here. peers: {origin => conn}
+      # (a missing or failing connection: not settled).
+      def self.settled?(local, peers)
+        me = Node.state(local) or return true
+        head = local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}").to_i
+        Node.peers(local).all? do |origin, _, _|
+          conn = peers[origin] or next false
+          hello = JSON.parse(conn.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint, $3::bigint)", [ me[:epoch], me[:origin], head ]).getvalue(0, 0))
+          next false unless hello['status'] == 'active'
+          ours = local.select_value("SELECT seq FROM #{SCHEMA}.vs_positions WHERE origin = #{origin}").to_i
+          hello.dig('positions', me[:origin].to_s).to_i >= head && ours >= hello['head'].to_i
+        rescue PG::Error, Timeout::Error
+          false
+        end
+      end
+
+      private
+
+      # One request to each node, all keys together, in parallel; this node's
+      # own grant first, on the save's connection.
+      def round(table, id, wanted, clock)
+        answers = { me[:origin] => grant(@local, table, id, wanted, clock) }
+        threads = @peers.map do |origin, conn|
+          Thread.new do
+            Thread.current.report_on_exception = false
+            [ origin, Timeout.timeout(@timeout) { grant(conn, table, id, wanted, clock) } ]
+          rescue Timeout::Error, PG::Error
+            conn.pg.cancel rescue nil
+            [ origin, { status: 'down' } ]
+          end
+        end
+        threads.each { |t| answers.store(*t.value) }
+        answers
+      end
+
+      def grant(conn, table, id, wanted, clock)
+        wanted.each do |idx, key|
+          status = conn.exec_params("SELECT #{SCHEMA}.vs_claim_grant($1, $2, $3::jsonb, $4::uuid, $5::smallint, $6::bigint)",
+                                    [ table, idx, JSON.generate(key), id, me[:origin], clock ]).getvalue(0, 0)
+          return { status: status, index: idx, key: key } unless status == 'granted'
+        end
+        { status: 'granted' }
+      end
+
+      def withdraw(id, wanted, answers)
+        ([ [ me[:origin], @local ] ] + @peers).each do |origin, conn|
+          next if answers.dig(origin, :status) == 'down'
+          wanted.each do |idx, key|
+            conn.exec_params("SELECT #{SCHEMA}.vs_claim_withdraw($1, $2::jsonb, $3::uuid)", [ idx, JSON.generate(key), id ])
+          end
+        rescue PG::Error
+          nil # unreachable now: its grant is freed by the crashed-claimant check
+        end
+      end
+    end
+  end
+end

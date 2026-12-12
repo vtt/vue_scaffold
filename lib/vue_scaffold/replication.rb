@@ -13,6 +13,10 @@ module VueScaffold
     autoload :Settings, 'vue_scaffold/replication/settings'
     autoload :Health, 'vue_scaffold/replication/health'
     autoload :Hooks, 'vue_scaffold/replication/hooks'
+    autoload :Uniques, 'vue_scaffold/replication/uniques'
+    autoload :Claims, 'vue_scaffold/replication/claims'
+    autoload :Claiming, 'vue_scaffold/replication/claiming'
+    autoload :WaitSettled, 'vue_scaffold/replication/wait_settled'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError
@@ -41,7 +45,8 @@ module VueScaffold
     # replicated tables: after migrations and at setup.
     def prepare!(conn = ActiveRecord::Base.connection)
       install!(conn)
-      attach_all!(conn, local: settings&.local_tables || [], local_columns: settings&.local_columns || {})
+      attach_all!(conn, local: settings&.local_tables || [], local_columns: settings&.local_columns || {},
+                        unique_opt_out: settings&.unique_after_the_fact || {})
     end
 
     # Marks the work in the block as splittable (§7.4): one transaction only
@@ -55,15 +60,28 @@ module VueScaffold
       end
     end
 
+    # Has everything a split or an outage could hold back arrived, and does
+    # the record (if given) still exist (§11.3)? True when replication is off.
+    # For actions that can't be undone (a coupon, a payment): see vs_wait_settled.
+    def settled?(record = nil)
+      return true unless enabled?
+      local = Sql.new(ActiveRecord::Base.connection.raw_connection)
+      Claims.settled?(local, Claiming.peers.to_h) && (record.nil? || record.class.unscoped.exists?(record.id))
+    end
+
     # Installs the gem's replication tables and functions (idempotent).
     def install!(conn) = Schema.install!(conn)
 
     # Attaches every replicated table (§4): uuid-keyed tables except `local`.
     # local_columns: { "schema.table" => [columns] }.
-    def attach_all!(conn, schemas: nil, local: [], local_columns: {})
+    def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {})
       tables = [ Schema::MEMBERSHIP ] + Attach.candidates(conn, schemas: schemas, local: local)
       tables.each { |table| Attach.add_column!(conn, table) } # parents' first: triggers read them
-      tables.each { |table| Attach.attach!(conn, table, local_columns: local_columns.fetch(table, []), dispatch: false) }
+      tables.each do |table|
+        # membership's unique origin numbers aren't claimed (a node registers through one seed)
+        opt_out = table == Schema::MEMBERSHIP ? :all : unique_opt_out.fetch(table, [])
+        Attach.attach!(conn, table, local_columns: local_columns.fetch(table, []), dispatch: false, unique_opt_out: opt_out)
+      end
       Attach.dispatch!(conn)
     end
   end

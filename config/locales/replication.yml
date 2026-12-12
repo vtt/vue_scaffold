@@ -1,0 +1,12 @@
+en:
+  replication:
+    claim_busy: "Couldn't check this with the other sites; try again."
+    conflicts:
+      overwritten: "Replication conflict: this edit, made on %{node}, was replaced by one made at the same time on another site."
+      edit_lost_to_delete: "Replication conflict: this record was edited on %{node} while another site deleted it; the delete wins (see the recycle bin)."
+      deleted_with_parent: "Replication conflict: this record was added on %{node} while another site deleted what it belongs to; it went with it (to the recycle bin)."
+      unique_loser: "Replication conflict: this record was made on %{node} with a value (%{key}) another record had taken first, while the sites were cut off from each other; it went to the recycle bin."
+    mailers:
+      conflict_subject: "%{what}: moved to the recycle bin"
+      conflict_intro: "Something you saved was undone when the sites of this service compared their changes:"
+      conflict_recycle_bin: "It is in the recycle bin, where it can be restored (with another value, where a value was the reason)."

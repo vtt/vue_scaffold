@@ -50,6 +50,7 @@ end
 # reloaded, conflicts written to the record's audit trail.
 class ReplicationAppHooksTest < ActiveSupport::TestCase
   include ActionCable::TestHelper
+  include ActionMailer::TestHelper
 
   Hooks = VueScaffold::Replication::Hooks
 
@@ -77,5 +78,62 @@ class ReplicationAppHooksTest < ActiveSupport::TestCase
     assert_match(/replaced by one made at the same time/, audit.message)
     assert_equal 'overwritten', audit.meta['conflict']
     assert_equal 0, Hooks.report_conflicts!(conn), 'reported once'
+  end
+
+  test 'a record made here that lost a unique value goes to the recycle bin, and its maker is told' do
+    conn = ActiveRecord::Base.connection
+    VueScaffold::Replication.install!(conn)
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_state (epoch, node, origin) VALUES (gen_random_uuid(), 'fsn', 1)")
+    maker = VueScaffold::User.create!(login: 'maker', name: 'Maker', email: 'maker@example.org', password: 'Gem-tests-pass-1', enabled: true)
+    project = nil
+    VueScaffold::Audit.set(operator: maker.login) { project = Project.create!(name: 'Twin') }
+    row = project.attributes.transform_values { |v| v.respond_to?(:iso8601) ? v.iso8601(6) : v }
+    Project.where(id: project.id).delete_all # (as the apply deleted it)
+    detail = { 'index' => 'public.index_projects_on_name', 'key' => [ 'Twin' ], 'row' => row }
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, id, detail) VALUES ('unique_loser', 'public.projects', '#{project.id}', #{conn.quote(JSON.generate(detail))})")
+    assert_enqueued_emails(1) { Hooks.report_conflicts!(conn) }
+    deleted = VueScaffold::Audit.where(item_type: 'Project', item_id: project.id, event: 'deleted').sole
+    assert_equal 'Twin', deleted.data.dig('attributes', 'name'), 'restorable from the recycle bin'
+    conflict = VueScaffold::Audit.where(item_type: 'Project', item_id: project.id, event: 'conflict').sole
+    assert_match(/another record had taken first/, conflict.message)
+  end
+end
+
+# Jobs that can't be undone wait until replication has settled (§11.3).
+class ReplicationWaitSettledTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  class CouponJob < ActiveJob::Base
+    vs_wait_settled
+    cattr_accessor :sent, default: []
+    def perform(project) = (sent << project.id)
+  end
+
+  setup { CouponJob.sent = [] }
+
+  def with_settled(value)
+    original = VueScaffold::Replication.method(:settled?)
+    VueScaffold::Replication.define_singleton_method(:settled?) { |*| value }
+    yield
+  ensure
+    VueScaffold::Replication.define_singleton_method(:settled?, original)
+  end
+
+  test 'not settled: queued again, not run' do
+    project = Project.create!(name: 'Coupon')
+    with_settled(false) do
+      assert_enqueued_jobs(1, only: CouponJob) { CouponJob.perform_now(project) }
+    end
+    assert_empty CouponJob.sent
+  end
+
+  test 'settled: run; the record gone (it lost): not run' do
+    project = Project.create!(name: 'Coupon')
+    with_settled(true) { CouponJob.perform_now(project) }
+    assert_equal [ project.id ], CouponJob.sent
+    gone = Project.create!(name: 'Gone')
+    Project.where(id: gone.id).delete_all
+    with_settled(true) { CouponJob.perform_now(gone) }
+    assert_equal [ project.id ], CouponJob.sent
   end
 end

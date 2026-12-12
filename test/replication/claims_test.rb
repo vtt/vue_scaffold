@@ -1,0 +1,142 @@
+require 'test_helper'
+require_relative 'harness'
+
+# Unique values claimed across the cluster (§10), and duplicates made on both
+# sides of a split settled when they meet (§11.2).
+class ReplicationClaimsTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+
+  H = ReplicationHarness
+  Claims = VueScaffold::Replication::Claims
+
+  setup do
+    @a, @b, @c = @nodes = H.build(3)
+    @conns = @nodes.to_h { |n| [ n.name, VueScaffold::Replication::Sql.connect(n.conninfo) ] }
+  end
+
+  teardown do
+    @conns.each_value(&:close)
+    H.teardown(@nodes)
+  end
+
+  # node's claims client: the others are its peers (or only those given)
+  def claims(node, peers: @nodes - [ node ], **options)
+    Claims.new(node.sql, peers.map { |p| [ p.origin, @conns[p.name] ] }, **options)
+  end
+
+  def insert_account(node, login, id: SecureRandom.uuid, email: nil)
+    node.value("INSERT INTO app.accounts (id, login, email) VALUES ('#{id}', #{node.sql.quote(login)}, #{node.sql.quote(email)}) RETURNING id")
+  end
+
+  def claim_and_insert(node, login, id: SecureRandom.uuid, email: nil, peers: @nodes - [ node ])
+    result = claims(node, peers: peers).claim('app.accounts', id, { 'id' => id, 'login' => login, 'email' => email })
+    assert result.ok?, result.inspect
+    insert_account(node, login, id: id, email: email)
+  end
+
+  test 'a unique value written without a claim is refused (VS001); other tables need none' do
+    error = assert_raises(PG::Error) { insert_account(@a, 'tin') }
+    assert_match(/not claimed across the cluster/, error.message)
+    assert_equal 'VS001', error.result.error_field(PG::Result::PG_DIAG_SQLSTATE)
+    @a.exec("INSERT INTO app.parents (name) VALUES ('no unique index')")
+  end
+
+  test 'a claimed value saves; peers hold their grants until the row reaches them' do
+    id = claim_and_insert(@a, 'Tin')
+    assert_equal '0', @a.value('SELECT count(*) FROM admin.vs_claims'), 'the row holds it here now'
+    assert_equal '1', @b.value('SELECT count(*) FROM admin.vs_claims')
+    H.sync(@nodes)
+    @nodes.each { |n| assert_equal '0', n.value('SELECT count(*) FROM admin.vs_claims'), n.name }
+    @nodes.each { |n| assert_equal 'Tin', n.value("SELECT login FROM app.accounts WHERE id = '#{id}'"), n.name }
+  end
+
+  test 'a value taken on another node is refused at once, by the index\'s own normalization' do
+    claim_and_insert(@a, 'Tin')
+    H.sync(@nodes)
+    result = claims(@c).claim('app.accounts', SecureRandom.uuid, { 'login' => 'TIN' })
+    assert_equal :taken, result.status
+    assert_equal 'app.accounts_login', result.index
+  end
+
+  test 'a value claimed for another record at the same moment: busy until the first is withdrawn or saved' do
+    first = SecureRandom.uuid
+    assert claims(@a).claim('app.accounts', first, { 'login' => 'x' }).ok?
+    result = claims(@c, limit: 0.5).claim('app.accounts', SecureRandom.uuid, { 'login' => 'X' })
+    assert_equal :busy, result.status
+    claims(@a).withdraw_all(first, { 'app.accounts_login' => [ 'x' ] })
+    assert claims(@c).claim('app.accounts', SecureRandom.uuid, { 'login' => 'X' }).ok?
+  end
+
+  test 'a node that does not answer counts as down' do
+    dead = Object.new
+    def dead.exec_params(*) = raise(PG::ConnectionBad, 'gone')
+    def dead.pg = Object.new.tap { |o| def o.cancel = nil }
+    result = Claims.new(@a.sql, [ [ @b.origin, @conns['b'] ], [ @c.origin, dead ] ]).claim('app.accounts', SecureRandom.uuid, { 'login' => 'solo' })
+    assert result.ok?
+  end
+
+  test 'a partial index needs a claim only for rows inside it' do
+    claim_and_insert(@a, 'one') # no email: only the login
+    error = assert_raises(PG::Error) do
+      id = SecureRandom.uuid
+      claims(@a).claim('app.accounts', id, { 'login' => 'two' })
+      insert_account(@a, 'two', id: id, email: 'two@example.org') # the email wasn't in the claim
+    end
+    assert_match(/accounts_email/, error.message)
+  end
+
+  test 'a cluster of one needs no claims' do
+    VueScaffold::Replication::Node.remove!(@a.sql, 'b')
+    VueScaffold::Replication::Node.remove!(@a.sql, 'c')
+    insert_account(@a, 'alone')
+  end
+
+  test 'the same value saved on both sides of a split: the first keeps it everywhere, the other goes' do
+    first = claim_and_insert(@a, 'dup', peers: []) # a and c can't reach each other (or b)
+    sleep 0.002
+    second = claim_and_insert(@c, 'DUP', peers: [])
+    @c.exec("UPDATE app.accounts SET note = 'edited later' WHERE id = '#{second}'")
+    H.sync(@nodes)
+    @nodes.each do |n|
+      assert_equal [ first ], n.rows("SELECT id FROM app.accounts WHERE lower(login) = 'dup'").flatten, n.name
+    end
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+    loser = @c.rows("SELECT kind, id, detail->'row'->>'login' FROM admin.vs_conflicts WHERE kind = 'unique_loser'")
+    assert_equal [ [ 'unique_loser', second, 'DUP' ] ], loser, 'recorded where the loser was made, with its row'
+    assert_equal '0', @a.value("SELECT count(*) FROM admin.vs_conflicts WHERE kind = 'unique_loser'")
+  end
+
+  test 'an index settled after the fact needs no claim; duplicates are settled the same way' do
+    VueScaffold::Replication.attach_all!(@a.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] },
+                                                unique_opt_out: { 'app.accounts' => [ 'app.accounts_login' ] })
+    VueScaffold::Replication.attach_all!(@c.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] },
+                                                unique_opt_out: { 'app.accounts' => [ 'app.accounts_login' ] })
+    first = insert_account(@a, 'bulk')
+    sleep 0.002
+    insert_account(@c, 'Bulk')
+    H.sync(@nodes)
+    @nodes.each { |n| assert_equal [ first ], n.rows("SELECT id FROM app.accounts").flatten, n.name }
+  end
+
+  test 'claims left by a claimant that never saved are freed after a while; an unreachable claimant keeps them' do
+    id = SecureRandom.uuid
+    assert claims(@a).claim('app.accounts', id, { 'login' => 'ghost' }).ok? # a crashes before saving
+    @b.exec("UPDATE admin.vs_claims SET created_at = now() - interval '2 minutes'")
+    assert_equal 0, Claims.cleanup!(@b.sql, {}), 'a unreachable: kept'
+    assert_equal 1, Claims.cleanup!(@b.sql, { @a.origin => @conns['a'] }), 'a says the record doesn\'t exist: freed'
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_claims')
+  end
+
+  test 'settled: every node answers, and nothing is pending either way' do
+    peers = ->(node) { (@nodes - [ node ]).to_h { |p| [ p.origin, @conns[p.name] ] } }
+    H.sync(@nodes)
+    assert Claims.settled?(@a.sql, peers[@a])
+    @a.exec("INSERT INTO app.parents (name) VALUES ('not yet delivered')")
+    assert_not Claims.settled?(@a.sql, peers[@a]), 'a has something b and c lack'
+    assert_not Claims.settled?(@b.sql, peers[@b]), 'b lacks something of a\'s'
+    H.sync(@nodes)
+    assert Claims.settled?(@b.sql, peers[@b])
+    assert_not Claims.settled?(@b.sql, peers[@b].except(@c.origin)), 'c unreachable: not settled'
+  end
+end

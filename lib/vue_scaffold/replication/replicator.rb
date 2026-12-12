@@ -44,6 +44,7 @@ module VueScaffold
             @reported = state
             refresh_peers(local)
             run_hooks
+            free_claims(local)
             if @keep_seconds && Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_prune > PRUNE_EVERY
               pruned = Node.prune!(local, keep_seconds: @keep_seconds)
               log("pruned #{pruned} transaction(s)") if pruned.positive?
@@ -70,6 +71,18 @@ module VueScaffold
       private
 
       def log(message) = @logger&.info("[vs-replicate] #{message}")
+
+      # Claims left by crashed claimants (§10): asked of their nodes, briefly connected.
+      def free_claims(local)
+        return if local.select_value("SELECT count(*) FROM #{SCHEMA}.vs_claims WHERE created_at < now() - interval '#{Claims::STALE} seconds'").to_i.zero?
+        conns = Node.peers(local).to_h do |origin, _, info|
+          [ origin, (Sql.connect([ info, @peer_credentials, 'connect_timeout=2' ].compact.join(' ')) rescue nil) ]
+        end.compact
+        freed = Claims.cleanup!(local, conns)
+        log("freed #{freed} stale claim(s)") if freed.positive?
+      ensure
+        conns&.each_value(&:close)
+      end
 
       def run_hooks
         @on_applied&.call

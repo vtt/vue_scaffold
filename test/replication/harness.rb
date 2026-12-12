@@ -24,6 +24,14 @@ module ReplicationHarness
       parent_id uuid NOT NULL REFERENCES app.parents ON DELETE CASCADE,
       name text
     );
+    CREATE TABLE app.accounts (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      login text NOT NULL,
+      email text,
+      note text
+    );
+    CREATE UNIQUE INDEX accounts_login ON app.accounts (lower(login));
+    CREATE UNIQUE INDEX accounts_email ON app.accounts (email) WHERE email IS NOT NULL;
     -- an app's own triggers: a counter (a local column) and a timestamp
     CREATE FUNCTION app.count_children() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
@@ -133,7 +141,8 @@ module ReplicationHarness
   def snapshot(node)
     {
       parents: node.rows('SELECT id, name, n, body, tags::text, updated_at, __vs_sync__::text FROM app.parents ORDER BY id'),
-      children: node.rows('SELECT id, parent_id, name, __vs_sync__::text FROM app.children ORDER BY id')
+      children: node.rows('SELECT id, parent_id, name, __vs_sync__::text FROM app.children ORDER BY id'),
+      accounts: node.rows('SELECT id, login, email, note, __vs_sync__::text FROM app.accounts ORDER BY id')
     }
   end
 end

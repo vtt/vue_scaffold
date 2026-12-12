@@ -1,0 +1,6 @@
+<%= I18n.t('replication.mailers.conflict_intro', login: @login, locale: @locale, default: 'Something you saved was undone when the sites of this service compared their changes:') %>
+
+<%= @what %>
+<%= @message %>
+
+<%= I18n.t('replication.mailers.conflict_recycle_bin', locale: @locale, default: 'It is in the recycle bin, where it can be restored (with another value, where a value was the reason).') %>
