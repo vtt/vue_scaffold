@@ -73,7 +73,7 @@ module VueScaffold
           "IF p_idx = #{q[ix.name]} THEN\n  SELECT id INTO o FROM #{ix.table} WHERE #{conds.join(' AND ')} LIMIT 1;\n  RETURN o;\nEND IF;"
         end
         version_branches = all.map do |_, ix|
-          parts = ix.columns.map { |c| "(s->>#{q[c]})::bigint" } + [ "(s->>'_')::bigint" ]
+          parts = ix.columns.map { |c| "#{SCHEMA}.vs_version_of(s->#{q[c]}, 0)" } + [ "(s->>'_')::bigint" ]
           "IF p_idx = #{q[ix.name]} THEN RETURN greatest(#{parts.join(', ')}); END IF;"
         end
         <<~SQL

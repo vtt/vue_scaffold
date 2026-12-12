@@ -32,8 +32,12 @@ module VueScaffold
       # Replication.attach_all! adds every table's before generating triggers.
       # unique_opt_out: unique indexes settled after the fact, not claimed
       # (§10, vs_unique_after_the_fact): "schema.index" names, or :all.
-      def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [])
+      # column_groups: [[columns]] won or lost together (§9.2; every multi-column
+      # CHECK constraint is one too); jsonb_whole: jsonb columns kept as one
+      # value (every other jsonb column is merged by key, §9.3).
+      def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [], column_groups: [], jsonb_whole: [])
         num = register(conn, table, local_columns)
+        configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
         opt_out = unique_opt_out == :all ? Uniques.indexes(conn, table).map(&:name) : Array(unique_opt_out).map(&:to_s)
         ixs = Uniques.indexes(conn, table, opt_out: opt_out)
         conn.execute(<<~SQL)
@@ -60,6 +64,33 @@ module VueScaffold
         SQL
         dispatch!(conn) if dispatch
         num
+      end
+
+      # The table's merged jsonb columns and its column groups, in vs_tables.
+      def configure_columns!(conn, table, num, local_columns, declared, whole)
+        replicated = columns(conn, table, local_columns).map(&:first)
+        types = column_types(conn, table)
+        merged = replicated.select { |c| types[c] == 'jsonb' } - whole.map(&:to_s)
+        checks = conn.select_rows(<<~SQL).map { |(names)| PG::TextDecoder::Array.new.decode(names) }
+          SELECT array_agg(a.attname ORDER BY a.attnum) FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+          WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'c' AND cardinality(c.conkey) > 1
+          GROUP BY c.oid
+        SQL
+        # groups that share a column are one group; a grouped column isn't merged by key
+        groups = []
+        (declared.map { |g| g.map(&:to_s) } + checks).each do |g|
+          g &= replicated
+          next if g.size < 2
+          joined = groups.select { |other| (other & g).any? }
+          groups -= joined
+          groups << (joined.flatten + g).uniq
+        end
+        merged -= groups.flatten
+        conn.execute(<<~SQL)
+          UPDATE #{SCHEMA}.vs_tables SET groups = #{conn.quote(JSON.generate(groups))}::jsonb,
+            merge_columns = ARRAY[#{merged.map { |c| conn.quote(c) }.join(', ')}]::text[] WHERE num = #{num}
+        SQL
       end
 
       def add_column!(conn, table) = conn.execute("ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS __vs_sync__ jsonb")
@@ -235,10 +266,49 @@ module VueScaffold
                 END IF;
                 #{parents_all}
         PLPGSQL
-        on_update = cols.map do |name, attnum|
-          "IF NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]} THEN cols := cols || #{attnum}::int2; #{small[name, attnum]} #{parent[name]} END IF;"
-        end.join("\n      ")
-        stamp = cols.map { |name, _| "IF NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]} THEN s := s || jsonb_build_object(#{conn.quote(name)}, v); END IF;" }.join("\n          ")
+        config = conn.select_rows("SELECT groups::text, merge_columns FROM #{SCHEMA}.vs_tables WHERE num = #{num}").first
+        groups = JSON.parse(config&.first || '[]')
+        merged = PG::TextDecoder::Array.new.decode(config&.last.to_s)
+        attnum_of = cols.to_h
+        changed = ->(name) { "NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]}" }
+        both_objects = ->(name) { "jsonb_typeof(NEW.#{q[name]}) = 'object' AND jsonb_typeof(OLD.#{q[name]}) = 'object'" }
+        # the keys of a merged column that changed (set, changed or removed)
+        keys_changed = ->(name) { "(SELECT key FROM jsonb_object_keys(NEW.#{q[name]}) key UNION SELECT key FROM jsonb_object_keys(OLD.#{q[name]}) key) k WHERE NEW.#{q[name]}->k.key IS DISTINCT FROM OLD.#{q[name]}->k.key" }
+        grouped = groups.flatten
+        # logging an update: a group whole when any of it changed (§9.2); a
+        # merged jsonb column as the keys set and removed (§9.3); others as they are
+        on_update = groups.map do |g|
+          "IF #{g.map { |n| changed[n] }.join(' OR ')} THEN #{g.map { |n| "cols := cols || #{attnum_of[n]}::int2; #{small[n, attnum_of[n]]}" }.join(' ')} #{g.map { |n| parent[n] }.join(' ')} END IF;"
+        end
+        on_update += cols.reject { |name, _| grouped.include?(name) }.map do |name, attnum|
+          if merged.include?(name)
+            "IF #{changed[name]} THEN cols := cols || #{attnum}::int2; " \
+              "IF #{both_objects[name]} THEN vals := vals || jsonb_build_object('#{attnum}', jsonb_build_object(" \
+              "'$merge', (SELECT coalesce(jsonb_object_agg(k.key, NEW.#{q[name]}->k.key) FILTER (WHERE NEW.#{q[name]} ? k.key), '{}') FROM #{keys_changed[name]}), " \
+              "'$del', (SELECT coalesce(jsonb_agg(k.key) FILTER (WHERE NOT NEW.#{q[name]} ? k.key), '[]') FROM #{keys_changed[name]}))); " \
+              "ELSE #{small[name, attnum]} END IF; END IF;"
+          else
+            "IF #{changed[name]} THEN cols := cols || #{attnum}::int2; #{small[name, attnum]} #{parent[name]} END IF;"
+          end
+        end
+        on_update = on_update.join("\n      ")
+        # stamping an update: a group's columns together; a merged column's keys
+        # each (an object of versions, '*' the version of keys without their own)
+        stamp = groups.map do |g|
+          "IF #{g.map { |n| changed[n] }.join(' OR ')} THEN s := s || jsonb_build_object(#{g.map { |n| "#{conn.quote(n)}, v" }.join(', ')}); END IF;"
+        end
+        stamp += cols.reject { |name, _| grouped.include?(name) }.map do |name, _|
+          if merged.include?(name)
+            "IF #{changed[name]} THEN IF #{both_objects[name]} THEN " \
+              "s := s || jsonb_build_object(#{conn.quote(name)}, (CASE WHEN jsonb_typeof(s->#{conn.quote(name)}) = 'object' THEN s->#{conn.quote(name)} " \
+              "ELSE jsonb_build_object('*', #{SCHEMA}.vs_version_of(s->#{conn.quote(name)}, coalesce((s->>'_')::bigint, 0))) END) " \
+              "|| (SELECT coalesce(jsonb_object_agg(k.key, v), '{}') FROM #{keys_changed[name]})); " \
+              "ELSE s := s || jsonb_build_object(#{conn.quote(name)}, v); END IF; END IF;"
+          else
+            "IF #{changed[name]} THEN s := s || jsonb_build_object(#{conn.quote(name)}, v); END IF;"
+          end
+        end
+        stamp = stamp.join("\n          ")
         keep_old = cols.map { |name, _| "IF NOT r ? #{conn.quote(name)} THEN NEW.#{q[name]} := OLD.#{q[name]}; END IF;" }.join("\n          ")
         # a side effect of an apply (another table's trigger, a cascade) changes
         # only local columns, and SET NULL foreign keys (each node's cascade)

@@ -148,6 +148,8 @@ one class method):
 ```yaml
 local_tables: [ app.node_cache ]                                     # §4
 local_columns: { app.folders: [ unread_count, total_count ] }        # §9.6
+column_groups: { app.events: [ [ starts_on, ends_on ] ] }            # §9.2 (multi-column CHECKs are groups anyway)
+jsonb_whole: { app.documents: [ layout ] }                           # §9.3 (other jsonb columns merge by key)
 unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }  # §10
 ```
 
@@ -155,9 +157,8 @@ unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_an
 def self.vs_on_replicated(changes) = ...   # §9.8: { created:, updated:, deleted: } ids
 ```
 
-Not built yet: column groups (§9.2; until then a multi-column `CHECK` can be
-broken by a merge) and jsonb merged by key (§9.3; until then a jsonb column is one
-value, last write wins).
+(Model-level declarations, `vs_local_columns` and the like, may come later as a
+convenience over the same settings.)
 
 ## 5. Clock
 
@@ -569,17 +570,34 @@ recorded as a conflict (§9.7).
 ### 9.2 Column groups
 
 Columns that only make sense together (`starts_on` / `ends_on`, an address's
-parts) are a **group**: logged together, one version, won or lost together, so a
-merge never builds a combination nobody wrote. Every multi-column `CHECK`
-constraint makes its columns a group automatically (so applying can't violate
-one); the app declares others with `vs_column_group`, typically for its
-cross-field validations.
+parts) are a **group**: when any of them changes, all are logged and stamped
+together, and they are won or lost together (compared by the group's newest
+version), so a merge never builds a combination nobody wrote. Every multi-column
+`CHECK` constraint makes its columns a group by itself (so applying can't violate
+one); groups that share a column are one; the app declares others in
+`config/replication.yml` (`column_groups: { table: [ [ columns ] ] }`), typically
+for its cross-field validations.
 
 ### 9.3 jsonb merged by key
 
-Columns declared `vs_merge_columns` merge key by key, each key with its own
-version: the session's data, an audit's `meta`, `__vs_data__` file entries. A key's
-removal is a write (a tombstone value).
+**Every jsonb column** of a replicated table is merged by its top-level keys (the
+gem's own tables keep a good deal in jsonb: a user's tokens, session data, an
+audit's `meta`, `__vs_data__`). An update logs the keys it set and the keys it
+removed (`$merge`, `$del`), never the whole value, and each key gets its own
+version (the column's versions are then an object: key → version, `*` for keys
+without their own). Two nodes setting different keys both keep theirs; the same
+key, the later write; a removed key stays removed against an older set.
+
+A whole value written over the column (a change to or from something that isn't
+an object: `NULL`, an array; or a row's insert) sets every key it's newer than
+and removes every other key it's newer than, leaving keys written later alone;
+so whole writes and key writes arriving in either order end the same (versions
+included: this was found by the random convergence test). Only top-level keys
+merge: a nested object is one key's value. Arrays and scalars are single values.
+
+A column whose object must stay whole (a document whose keys only make sense
+together) is declared `jsonb_whole: { table: [ columns ] }`: then the later write
+wins the whole value. A column in a group (§9.2) isn't merged by key either.
 
 ### 9.4 Inserts, deletes and a row's lives
 

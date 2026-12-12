@@ -31,7 +31,7 @@ module VueScaffold
       end
 
       def privileges_sql
-        own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
+        own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
                  vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
         <<~SQL
@@ -90,6 +90,8 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS unique_opt_out text[] NOT NULL DEFAULT '{}';  -- settled after the fact (§10)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS claimed boolean NOT NULL DEFAULT false;       -- has unique indexes claimed
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS unique_guard boolean NOT NULL DEFAULT false;  -- has unique indexes at all
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS groups jsonb NOT NULL DEFAULT '[]';            -- column groups (§9.2)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS merge_columns text[] NOT NULL DEFAULT '{}';    -- jsonb merged by key (§9.3)
         -- claims granted here (§10): a unique value promised to a record, until
         -- the record's row arrives (or the claim is withdrawn)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_claims (
@@ -205,8 +207,16 @@ module VueScaffold
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_next(prev bigint, o smallint) RETURNS bigint LANGUAGE sql VOLATILE AS $$
           SELECT greatest(#{SCHEMA}.vs_now(), ((coalesce(prev, 0) >> 10) + 1) << 10) | o
         $$;
+        -- A column's version: a number, or (a merged jsonb column) the newest of its keys'.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_version_of(v jsonb, dflt bigint) RETURNS bigint LANGUAGE sql IMMUTABLE AS $$
+          SELECT CASE jsonb_typeof(v)
+            WHEN 'number' THEN (v #>> '{}')::bigint
+            WHEN 'object' THEN greatest((SELECT max((x.value #>> '{}')::bigint) FROM jsonb_each(v) x), dflt)
+            ELSE dflt END
+        $$;
+        -- A row's newest version (a merged jsonb column's versions are an object, §9.3).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_sync_max(s jsonb) RETURNS bigint LANGUAGE sql IMMUTABLE AS $$
-          SELECT max(value::bigint) FROM jsonb_each_text(coalesce(s, '{}'))
+          SELECT max(#{SCHEMA}.vs_version_of(value, 0)) FROM jsonb_each(coalesce(s, '{}'))
         $$;
 
         -- The first logged write of a transaction: this node's origin, the
@@ -425,6 +435,8 @@ module VueScaffold
           -- is a conflict, recorded here, where that write was made (§9.7)
           prev bigint := (p_vals->>'~')::bigint; me bigint := nullif(current_setting('vs.me', true), '')::bigint; latest bigint;
           lost jsonb := '{}'; guard boolean; cname text; csch text; tries int := 0;
+          tgroups jsonb; tmerge text[]; g jsonb; members text[]; done text[] := '{}'; m text;
+          rj jsonb; cur jsonb; vm jsonb; dflt bigint; hit boolean; mk text; mv jsonb; kv bigint;
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
           s := #{SCHEMA}.vs_row_sync(p_num, p_id);
@@ -538,8 +550,81 @@ module VueScaffold
           END IF;
 
           -- the same life: each column by last write wins
+          SELECT t.groups, t.merge_columns INTO tgroups, tmerge FROM #{SCHEMA}.vs_tables t WHERE t.num = p_num;
+          -- a column group, won or lost together (§9.2)
+          FOR g IN SELECT * FROM jsonb_array_elements(coalesce(tgroups, '[]')) LOOP
+            members := ARRAY(SELECT jsonb_array_elements_text(g));
+            CONTINUE WHEN NOT (p_vals ?| members);
+            done := done || members;
+            SELECT max(#{SCHEMA}.vs_version_of(s->x, rowbase)) INTO lv FROM unnest(members) x;
+            IF p_v > lv THEN
+              IF (lv & 1023) = me AND lv > coalesce(prev, 0) THEN
+                lost := lost || (SELECT jsonb_object_agg(x, p_vals->x) FROM unnest(members) x WHERE p_vals ? x);
+              END IF;
+              FOREACH m IN ARRAY members LOOP
+                CONTINUE WHEN NOT p_vals ? m;
+                win := win || jsonb_build_object(m, p_vals->m);
+                s := s || jsonb_build_object(m, p_v);
+              END LOOP;
+            END IF;
+          END LOOP;
           FOR k, val IN SELECT * FROM jsonb_each(p_vals) LOOP
-            lv := coalesce((s->>k)::bigint, rowbase);
+            CONTINUE WHEN k = ANY(done);
+            IF k = ANY(tmerge) THEN
+              -- jsonb merged by key (§9.3): each key set or removed by its own
+              -- version ('*': the version of keys without one). A change gives the
+              -- keys it set and removed ($merge, $del); a whole value (an insert's,
+              -- or to or from a non-object) sets every key it's newer than and
+              -- removes the others it's newer than, so either order ends the same.
+              IF rj IS NULL THEN rj := #{SCHEMA}.vs_row_json(p_num, p_id); END IF;
+              cur := CASE WHEN jsonb_typeof(rj->k) = 'object' THEN rj->k ELSE '{}' END;
+              vm := CASE WHEN jsonb_typeof(s->k) = 'object' THEN s->k ELSE jsonb_build_object('*', #{SCHEMA}.vs_version_of(s->k, rowbase)) END;
+              dflt := coalesce((vm->>'*')::bigint, rowbase);
+              hit := false;
+              IF jsonb_typeof(val) = 'object' AND (val ? '$merge' OR val ? '$del') THEN
+                FOR mk, mv IN SELECT * FROM jsonb_each(coalesce(val->'$merge', '{}')) LOOP
+                  kv := coalesce((vm->>mk)::bigint, dflt);
+                  IF p_v > kv THEN
+                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, mv); END IF;
+                    cur := cur || jsonb_build_object(mk, mv);
+                    vm := vm || jsonb_build_object(mk, p_v);
+                    hit := true;
+                  END IF;
+                END LOOP;
+                FOR mk IN SELECT jsonb_array_elements_text(coalesce(val->'$del', '[]')) LOOP
+                  kv := coalesce((vm->>mk)::bigint, dflt);
+                  IF p_v > kv THEN
+                    cur := cur - mk;
+                    vm := vm || jsonb_build_object(mk, p_v);
+                    hit := true;
+                  END IF;
+                END LOOP;
+              ELSE
+                FOR mk IN SELECT x FROM jsonb_object_keys(cur) x UNION SELECT x FROM jsonb_object_keys(CASE WHEN jsonb_typeof(val) = 'object' THEN val ELSE '{}' END) x LOOP
+                  kv := coalesce((vm->>mk)::bigint, dflt);
+                  IF p_v > kv THEN
+                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, val->mk); END IF;
+                    cur := CASE WHEN jsonb_typeof(val) = 'object' AND val ? mk THEN cur || jsonb_build_object(mk, val->mk) ELSE cur - mk END;
+                    vm := vm - mk;                -- its version now p_v: the new '*'
+                  END IF;
+                END LOOP;
+                IF p_v > dflt THEN
+                  vm := vm || jsonb_build_object('*', p_v);
+                  hit := true;
+                  -- every key now from this write: the value is the write itself (NULL, an array, ...)
+                  IF NOT EXISTS (SELECT 1 FROM jsonb_object_keys(vm) x WHERE x <> '*' AND (vm->>x)::bigint > p_v) THEN cur := val; END IF;
+                END IF;
+              END IF;
+              -- versions no newer than '*' say nothing more; only '*' left: a plain version
+              SELECT jsonb_object_agg(x.key, x.value) INTO vm FROM jsonb_each(vm) x
+                WHERE x.key = '*' OR (x.value #>> '{}')::bigint > (vm->>'*')::bigint;
+              IF hit THEN
+                win := win || jsonb_build_object(k, cur);
+                s := s || jsonb_build_object(k, CASE WHEN (SELECT count(*) FROM jsonb_object_keys(vm)) = 1 THEN vm->'*' ELSE vm END);
+              END IF;
+              CONTINUE;
+            END IF;
+            lv := #{SCHEMA}.vs_version_of(s->k, rowbase);
             IF p_v > lv THEN
               IF (lv & 1023) = me AND lv > coalesce(prev, 0) THEN
                 lost := lost || jsonb_build_object(k, val);   -- this node's edit of k, overwritten by one that hadn't seen it

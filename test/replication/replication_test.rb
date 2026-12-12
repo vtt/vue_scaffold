@@ -299,7 +299,10 @@ class ReplicationTest < ActiveSupport::TestCase
       when 0..2 then ids << insert_parent(node, name: "p#{rng.rand(1000)}", n: rng.rand(100))
       when 3..5
         id = existing.sample(random: rng)
-        set = [ "name = 'u#{rng.rand(1000)}'", "n = #{rng.rand(100)}", "tags = '{\"k\": #{rng.rand(9)}}'", "name = 'v#{rng.rand(9)}', n = #{rng.rand(9)}" ].sample(random: rng)
+        low = rng.rand(5)
+        set = [ "name = 'u#{rng.rand(1000)}'", "n = #{rng.rand(100)}", "tags = '{\"k\": #{rng.rand(9)}}'", "name = 'v#{rng.rand(9)}', n = #{rng.rand(9)}",
+                "prefs = coalesce(prefs, '{}') || '{\"p#{rng.rand(4)}\": #{rng.rand(9)}}'", "prefs = coalesce(prefs, '{}') - 'p#{rng.rand(4)}'",
+                "starts_on = #{low}, ends_on = #{low + rng.rand(5)}", "ends_on = greatest(coalesce(starts_on, 0), #{rng.rand(9)})" ].sample(random: rng)
         node.exec("UPDATE app.parents SET #{set} WHERE id = '#{id}'") if id
       when 6
         id = existing.sample(random: rng)

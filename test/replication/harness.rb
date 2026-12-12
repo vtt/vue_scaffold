@@ -17,7 +17,11 @@ module ReplicationHarness
       body text,
       tags jsonb,
       child_count integer NOT NULL DEFAULT 0,
-      updated_at timestamptz
+      updated_at timestamptz,
+      prefs jsonb,                 -- merged by key (§9.3)
+      starts_on integer,           -- a column group (§9.2), from the CHECK
+      ends_on integer,
+      CHECK (starts_on <= ends_on)
     );
     CREATE TABLE app.children (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -140,7 +144,7 @@ module ReplicationHarness
   # Each node's replicated data, comparable across nodes.
   def snapshot(node)
     {
-      parents: node.rows('SELECT id, name, n, body, tags::text, updated_at, __vs_sync__::text FROM app.parents ORDER BY id'),
+      parents: node.rows('SELECT id, name, n, body, tags::text, updated_at, prefs::text, starts_on, ends_on, __vs_sync__::text FROM app.parents ORDER BY id'),
       children: node.rows('SELECT id, parent_id, name, __vs_sync__::text FROM app.children ORDER BY id'),
       accounts: node.rows('SELECT id, login, email, note, __vs_sync__::text FROM app.accounts ORDER BY id')
     }

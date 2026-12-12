@@ -228,7 +228,9 @@ module VueScaffold
         return nil unless sync['_'].to_i == (op == 'I' ? v : b).to_i
         refs = {}
         large_names.zip(row).each do |name, bytes|
-          current = (sync[name] || sync['_']).to_i
+          version = sync[name]
+          version = version.values.map(&:to_i).max if version.is_a?(Hash) # a merged jsonb column's keys (§9.3)
+          current = (version || sync['_']).to_i
           # a later write to this column carries its own value (§6.2); an insert
           # always sends the current value, since a row needs all its columns
           next if op == 'U' && current != v.to_i
