@@ -86,7 +86,7 @@ module VueScaffold
       #   restored, and an email to whoever saved it last.
       def report_conflicts!(conn = ActiveRecord::Base.connection)
         me = Node.state(conn) or return 0
-        rows = conn.select_rows("SELECT cid, kind, tbl, id, detail FROM #{SCHEMA}.vs_conflicts WHERE NOT reported ORDER BY cid LIMIT #{BATCH}")
+        rows = conn.select_rows("SELECT cid, kind, tbl, record_id, detail FROM #{SCHEMA}.vs_conflicts WHERE NOT reported ORDER BY cid LIMIT #{BATCH}")
         rows.each do |cid, kind, table, id, detail|
           report(me, kind, table, id, JSON.parse(detail || '{}'))
           conn.execute("UPDATE #{SCHEMA}.vs_conflicts SET reported = true WHERE cid = #{cid.to_i}")

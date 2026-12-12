@@ -12,7 +12,7 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
   teardown { H.teardown(@nodes) }
 
   def insert_parent(node, name) = node.value("INSERT INTO app.parents (name) VALUES (#{node.sql.quote(name)}) RETURNING id")
-  def conflicts = @nodes.to_h { |node| [ node.name, node.rows('SELECT kind, id FROM admin.vs_conflicts ORDER BY cid') ] }
+  def conflicts = @nodes.to_h { |node| [ node.name, node.rows('SELECT kind, record_id FROM admin.vs_conflicts ORDER BY cid') ] }
 
   test 'the same column edited on two nodes at once: recorded once, where the losing edit was made' do
     id = insert_parent(@a, 'Apollo')

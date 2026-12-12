@@ -1,5 +1,36 @@
 en:
+  activerecord:
+    models:
+      replication_node: { one: Node, other: Nodes }
+      replication_conflict: { one: Conflict, other: Conflicts }
+      replication_job: { one: Replicated job, other: Replicated jobs }
+    attributes:
+      replication_node:
+        node: Node
+        origin: Origin
+        state: State
+        standing: Standing
+        last_contact: Last contact
+        address: Address
+      replication_conflict:
+        kind: Kind
+        tbl: Table
+        record_id: Record
+        detail: Detail
+        reported: Reported
+      replication_job:
+        job_class: Job
+        kind: Kind
+        owner: Owner
+        state: State
+        node: Node
+        scheduled_at: Scheduled at
+        started_at: Started at
+        finished_at: Finished at
+        attempts: Attempts
+        error: Error
   replication:
+    menu: Replication
     claim_busy: "Couldn't check this with the other sites; try again."
     conflicts:
       overwritten: "Replication conflict: this edit, made on %{node}, was replaced by one made at the same time on another site."

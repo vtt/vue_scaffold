@@ -72,7 +72,7 @@ class ReplicationAppHooksTest < ActiveSupport::TestCase
     VueScaffold::Replication.install!(conn)
     conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_state (epoch, node, origin) VALUES (gen_random_uuid(), 'here', 1)")
     project = Project.create!(name: 'Apollo')
-    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, id, detail) VALUES ('overwritten', 'public.projects', '#{project.id}', '{\"values\": {\"name\": \"x\"}}')")
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, record_id, detail) VALUES ('overwritten', 'public.projects', '#{project.id}', '{\"values\": {\"name\": \"x\"}}')")
     assert_equal 1, Hooks.report_conflicts!(conn)
     audit = VueScaffold::Audit.where(item_type: 'Project', item_id: project.id, event: 'conflict').sole
     assert_match(/replaced by one made at the same time/, audit.message)
@@ -90,7 +90,7 @@ class ReplicationAppHooksTest < ActiveSupport::TestCase
     row = project.attributes.transform_values { |v| v.respond_to?(:iso8601) ? v.iso8601(6) : v }
     Project.where(id: project.id).delete_all # (as the apply deleted it)
     detail = { 'index' => 'public.index_projects_on_name', 'key' => [ 'Twin' ], 'row' => row }
-    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, id, detail) VALUES ('unique_loser', 'public.projects', '#{project.id}', #{conn.quote(JSON.generate(detail))})")
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, record_id, detail) VALUES ('unique_loser', 'public.projects', '#{project.id}', #{conn.quote(JSON.generate(detail))})")
     assert_enqueued_emails(1) { Hooks.report_conflicts!(conn) }
     deleted = VueScaffold::Audit.where(item_type: 'Project', item_id: project.id, event: 'deleted').sole
     assert_equal 'Twin', deleted.data.dig('attributes', 'name'), 'restorable from the recycle bin'

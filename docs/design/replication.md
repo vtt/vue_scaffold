@@ -1184,10 +1184,21 @@ rows as usual.
 
 ## 15. Operations
 
-- **Status page** (admin): each node's address, connection state, last contact,
-  epoch and origin; per peer and origin, what's delivered and what's pending
-  (changes and seconds); paused deliveries and why; held changes; clock skew;
-  conflicts. Also `bin/rails vue_scaffold:replication:status`.
+- **Status pages** (built): under a Replication menu, for site admins only
+  (read-only scaffolds over replication's own tables; registered only when
+  replication is on, so an app without it has no such pages):
+  - **Nodes**: each node's name, origin, state and address (never a
+    password); for this node its state (and why, when stopped), held changes,
+    transactions arriving in parts, open claims and conflicts still to report;
+    for each peer whether it lacks any of this node's transactions and when it
+    last answered.
+  - **Conflicts**: those recorded here (this node's writes that lost, §9.7),
+    newest first, with their detail and whether they're in the record's trail.
+  - **Jobs**: the replicated jobs (§14): state, where they run or ran, attempts,
+    the last error.
+
+  Also `bin/rails vue_scaffold:replication:status`. (Not on the pages yet:
+  clock offsets, which aren't measured yet, §5.3; per-origin lag in seconds.)
 - **Health**: `GET /_vs/replication/health` (a Rack middleware): 200 when the
   node takes writes, 503 otherwise; the body has the state and why, and per peer
   what it still lacks. For HAProxy and monitoring.

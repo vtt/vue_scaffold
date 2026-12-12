@@ -206,10 +206,11 @@ module VueScaffold
           seq bigint NOT NULL
         );
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_conflicts (
-          cid bigserial PRIMARY KEY,
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),  -- (the status page's: a uuid key)
+          cid bigserial UNIQUE,                           -- their order
           kind text NOT NULL,
           tbl text,
-          id uuid,
+          record_id uuid,                                 -- the record in conflict
           detail jsonb,
           reported boolean NOT NULL DEFAULT false,   -- written to the record's audit trail (§9.7)
           created_at timestamptz NOT NULL DEFAULT now()
@@ -429,7 +430,7 @@ module VueScaffold
           life := CASE WHEN p_op = 'I' THEN p_v ELSE coalesce((here->'__vs_sync__'->>'_')::bigint, p_b, 0) END;
           IF here IS NOT NULL THEN
             IF ((life & 1023)) = mine THEN
-              INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+              INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
                 VALUES ('unique_loser', p_tbl, p_id, jsonb_build_object('index', p_idx, 'key', key, 'kept', holder, 'row', here - '__vs_sync__'));
             END IF;
             PERFORM #{SCHEMA}.vs_delete_row(p_tbl, p_id);
@@ -470,7 +471,7 @@ module VueScaffold
             IF s IS NOT NULL AND rowbase <= coalesce(p_b, 0) THEN
               latest := coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s));
               IF (latest & 1023) = me AND latest > coalesce(prev, 0) THEN
-                INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+                INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
                   VALUES ('edit_lost_to_delete', p_tbl, p_id, jsonb_build_object('edit_version', latest, 'delete_version', p_v));
               END IF;
               PERFORM #{SCHEMA}.vs_delete_row(p_tbl, p_id);
@@ -654,7 +655,7 @@ module VueScaffold
             END IF;
           END LOOP;
           IF lost <> '{}' THEN
-            INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+            INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
               VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('values', lost, 'version', p_v));
           END IF;
           IF win = '{}' THEN RETURN 'stale'; END IF;

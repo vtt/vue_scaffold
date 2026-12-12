@@ -359,7 +359,7 @@ module VueScaffold
                   -- deleted, or it lost a unique value): a conflict, recorded here,
                   -- with the row (the recycle bin, §9.7)
                   IF ((coalesce((OLD.__vs_sync__->>'_')::bigint, 0)) & 1023) = nullif(current_setting('vs.me', true), '')::bigint THEN
-                    INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+                    INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
                       VALUES (CASE WHEN OLD.id::text = current_setting('vs.side_id', true) THEN 'unique_loser' ELSE 'deleted_with_parent' END,
                               TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME, OLD.id,
                               jsonb_build_object('by_version', current_setting('vs.row_v')::bigint, 'row', to_jsonb(OLD) - '__vs_sync__')

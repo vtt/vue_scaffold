@@ -1,0 +1,54 @@
+require 'test_helper'
+
+# Replication's status pages (§15), in the dummy app: this database a node
+# with one peer. The pages exist only when replication is on, so the test
+# registers them, and unregisters them after (other tests see the app as it is).
+class ReplicationStatusPagesTest < ScaffoldTestCase
+  R = VueScaffold::Replication
+  MODELS = [ VueScaffold::ReplicationNode, VueScaffold::ReplicationConflict, VueScaffold::ReplicationJob ].freeze
+
+  setup do
+    conn = ActiveRecord::Base.connection
+    R.install!(conn)
+    conn.execute(<<~SQL)
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_state (epoch, node, origin) VALUES (gen_random_uuid(), 'fsn', 1);
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_nodes (origin, node, conninfo) VALUES
+        (1, 'fsn', 'host=10.77.0.1 port=5432 dbname=app'), (2, 'hel', 'host=10.77.0.2 port=5432 dbname=app password=never-shown');
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_transactions (origin, xid, seq, at) VALUES (1, '1', 1, now()), (1, '2', 2, now());
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_peer_positions (peer, origin, seq) VALUES (2, 1, 1);
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, record_id, detail) VALUES ('overwritten', 'public.projects', gen_random_uuid(), '{}');
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_jobs (id, job_class, data, kind, state, node) VALUES (gen_random_uuid(), 'CrmSyncJob', '{}', 'owner', 'running', 'fsn');
+    SQL
+    MODELS.each { |m| m.send(:scaffold, :private) }
+    VueScaffold::Paths.reset!
+  end
+
+  teardown do
+    MODELS.each { |m| m.instance_variable_set(:@vs_scaffolded, false) }
+    VueScaffold::Paths.reset!
+  end
+
+  def row(items, node) = items.find { |i| i.dig('node', 'value') == node }
+
+  test 'an admin sees the nodes: this one\'s state, a peer\'s standing, never a password' do
+    as(data.admin)
+    nodes = items(scaffold(:get, '/en/replication_nodes'))
+    assert_equal %w[fsn hel], nodes.map { |i| i.dig('node', 'value') }
+    assert_match(/\AThis node: active; 0 held/, row(nodes, 'fsn').dig('standing', 'value'))
+    assert_equal "Lacks 1 of this node's transactions", row(nodes, 'hel').dig('standing', 'value')
+    assert_equal 'host=10.77.0.2 port=5432 dbname=app', row(nodes, 'hel').dig('address', 'value')
+    assert_equal({ 'update' => false, 'delete' => false }, row(nodes, 'hel')['_actions_'].slice('update', 'delete'), 'read-only')
+  end
+
+  test 'an admin sees the conflicts and the replicated jobs' do
+    as(data.admin)
+    assert_equal [ 'overwritten' ], items(scaffold(:get, '/en/replication_conflicts')).map { |i| i.dig('kind', 'value') }
+    assert_equal [ %w[CrmSyncJob running] ], items(scaffold(:get, '/en/replication_jobs')).map { |i| [ i.dig('job_class', 'value'), i.dig('state', 'value') ] }
+  end
+
+  test 'nobody else sees them' do
+    as(data.member)
+    result = scaffold(:get, '/en/replication_nodes')
+    assert_includes [ 403, 404 ], result.status
+  end
+end

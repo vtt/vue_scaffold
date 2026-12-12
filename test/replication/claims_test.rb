@@ -102,7 +102,7 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     end
     assert_equal H.snapshot(@a), H.snapshot(@b)
     assert_equal H.snapshot(@a), H.snapshot(@c)
-    loser = @c.rows("SELECT kind, id, detail->'row'->>'login' FROM admin.vs_conflicts WHERE kind = 'unique_loser'")
+    loser = @c.rows("SELECT kind, record_id, detail->'row'->>'login' FROM admin.vs_conflicts WHERE kind = 'unique_loser'")
     assert_equal [ [ 'unique_loser', second, 'DUP' ] ], loser, 'recorded where the loser was made, with its row'
     assert_equal '0', @a.value("SELECT count(*) FROM admin.vs_conflicts WHERE kind = 'unique_loser'")
   end
