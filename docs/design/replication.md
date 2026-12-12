@@ -130,10 +130,20 @@ open), and reaches another NAT'd node through a public one that forwards
 between them (its relay); if the relay is down, changes still reach it through
 the other nodes (§7). At least one node must be public.
 
+PostgreSQL on another server behind the node (the node reaches it; the other
+nodes and the operator only through the node): the node forwards PostgreSQL
+arriving on its mesh address (port 5432 only) to it, rewriting the source to
+its own address there, so the database server needs no WireGuard and no route
+back; its `pg_hba.conf` line names the node's address
+(`host <database> vs_peer <node's address>/32 scram-sha-256`). The node's own
+replicator reaches it the same way. `address` in replication.yml stays the
+mesh address. Its clock matters most: the database stamps each change (§5).
+
 **With Capistrano** (`bin/rails g vue_scaffold:replication`: the example
 settings, and `require "vue_scaffold/capistrano"` in the Capfile), each node a
 server with `vs_node:` and `mesh:` (and `nat: true`, `relay:`, `endpoint:`,
-`ntp:` as needed): `replication:mesh:plan` shows every node's WireGuard
+`ntp:`, `db: { host:, port:, ssh: }` as needed; a `db:` server is reached
+with its node as SSH jump host, and isn't a server of the stage): `replication:mesh:plan` shows every node's WireGuard
 config, `replication:mesh` sets it up (each private key made and kept on its
 server) and pings across the mesh, `replication:chrony` and
 `replication:pgsql` do 4 and 2. The replicator's service is stopped when a

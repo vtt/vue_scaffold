@@ -45,7 +45,8 @@ module VueScaffold
 
           Left for your deploy code:
 
-          config/deploy/<stage>.rb, each node (nat: true behind NAT; relay:, endpoint:, ntp: as needed):
+          config/deploy/<stage>.rb, each node (nat: true behind NAT; relay:, endpoint:, ntp: as needed; PostgreSQL
+          on a server behind the node: db: { host: '192.168.10.5', ssh: 'deploy@192.168.10.5' }):
             server 'node1.example.org', user: 'deploy', roles: %w[app db web], vs_node: 'node1', mesh: '10.77.0.1'
             server 'node2.example.org', user: 'deploy', roles: %w[app db web], vs_node: 'node2', mesh: '10.77.0.2'
 

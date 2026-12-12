@@ -19,16 +19,17 @@ namespace :load do
 end
 
 namespace :replication do
-  configured = -> { test("grep -q '^#{fetch(:rails_env, fetch(:stage))}:' #{fetch :replication_config}") }
+  # (run on a server: the backend passed in, its test; a lambda's own self is Capistrano's main)
+  configured = ->(server) { server.test("grep -q '^#{fetch(:rails_env, fetch(:stage))}:' #{fetch :replication_config}") }
 
   %w[start stop restart].each do |action|
     desc "#{action.capitalize} the replicator (nodes with replication on)"
     task action do
       on roles(fetch(:vs_replicate_roles)) do
-        next unless configured.call
+        next unless configured.call(self)
         service = fetch(:vs_replicate_service)
         if test("[ -f /etc/systemd/system/#{service}.service ]")
-          execute :sudo, "service #{service} #{action}"
+          execute :sudo, "-n service #{service} #{action}"
         else
           warn "#{service}: no systemd service on this server (bin/rails g vue_scaffold:replication shows one)"
         end
@@ -39,7 +40,7 @@ namespace :replication do
   desc "Each node's replication state: peers, what they lack, held changes, alerts"
   task :status do
     on roles(fetch(:vs_replicate_roles)) do
-      next unless configured.call
+      next unless configured.call(self)
       within current_path do
         with rails_env: fetch(:rails_env, fetch(:stage)) do
           info capture(:bundle, :exec, :rails, 'vue_scaffold:replication:status')
