@@ -60,39 +60,64 @@ module ReplicationHarness
     { host: config[:host], port: config[:port], user: config[:username], password: config[:password] }.compact
   end
 
-  def conninfo(db) = server.merge(dbname: db).map { |k, v| "#{k}=#{v.to_s.include?(' ') ? "'#{v}'" : v}" }.join(' ')
+  # on: a server's {host:, port:, user:} (the test server's when not given)
+  def conninfo(db, on: server) = on.merge(dbname: db).map { |k, v| "#{k}=#{v.to_s.include?(' ') ? "'#{v}'" : v}" }.join(' ')
 
   def admin = (@admin ||= VueScaffold::Replication::Sql.connect(conninfo('postgres')))
 
-  def drop(db)
-    admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = #{admin.quote(db)} AND pid <> pg_backend_pid()")
-    admin.execute("DROP DATABASE IF EXISTS #{db}")
+  # a server's own connection (each its own: callers on several threads)
+  def admin_on(on) = VueScaffold::Replication::Sql.connect(conninfo('postgres', on: on))
+
+  def drop(db, on: nil)
+    conn = on ? admin_on(on) : admin
+    conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = #{conn.quote(db)} AND pid <> pg_backend_pid()")
+    conn.execute("DROP DATABASE IF EXISTS #{db}")
+  ensure
+    conn.close if on && conn
   end
 
   # Nodes "a", "b", ... (databases vs_rep_a, ...): a is set up and initialized,
   # the others copied from it and joined through it; every node knows every other.
-  def build(count = 3)
+  # servers: {name => {host:, port:, user:}}, each node on a server of its own
+  # (the soak's SOAK_CLUSTERS): copies made with pg_dump and pg_restore.
+  def build(count = 3, servers: nil)
     names = %w[a b c d e].first(count)
-    names.each { |name| drop("#{PREFIX}_#{name}") }
-    admin.execute("CREATE DATABASE #{PREFIX}_a")
-    first = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a"))
+    on = ->(name) { servers ? servers.fetch(name) : server }
+    names.each { |name| drop("#{PREFIX}_#{name}", on: servers && on.(name)) }
+    create = lambda do |name, template = nil|
+      conn = servers ? admin_on(on.(name)) : admin
+      conn.execute("CREATE DATABASE #{PREFIX}_#{name}#{" TEMPLATE #{template}" if template}")
+    ensure
+      conn.close if servers && conn
+    end
+    create.('a')
+    first = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a", on: on.('a')))
     first.execute('CREATE EXTENSION IF NOT EXISTS pgcrypto') rescue nil
     first.execute(APP_SQL)
     VueScaffold::Replication.install!(first)
     VueScaffold::Replication.attach_all!(first, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
-    VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo("#{PREFIX}_a"))
+    VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo("#{PREFIX}_a", on: on.('a')))
     first.close
 
     nodes = []
-    names.drop(1).each do |name|
-      admin.execute("CREATE DATABASE #{PREFIX}_#{name} TEMPLATE #{PREFIX}_a")
+    if servers
+      dump = File.join(Dir.tmpdir, "#{PREFIX}_a-#{Process.pid}.dump")
+      system('pg_dump', '-Fc', '-f', dump, '-d', conninfo("#{PREFIX}_a", on: on.('a')), exception: true)
+      names.drop(1).each do |name|
+        create.(name)
+        system('pg_restore', '--no-owner', '-d', conninfo("#{PREFIX}_#{name}", on: on.(name)), dump, exception: true)
+      end
+      File.delete(dump)
+    else
+      names.drop(1).each { |name| create.(name, "#{PREFIX}_a") }
     end
-    seed = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a"))
+    seed = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a", on: on.('a')))
     names.each do |name|
-      sql = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_#{name}"))
-      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("#{PREFIX}_#{name}"), connect: false) unless name == 'a'
+      info = conninfo("#{PREFIX}_#{name}", on: on.(name))
+      sql = VueScaffold::Replication::Sql.connect(info)
+      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: info, connect: false) unless name == 'a'
       state = VueScaffold::Replication::Node.state(sql)
-      nodes << Node.new(name: name, db: "#{PREFIX}_#{name}", conninfo: conninfo("#{PREFIX}_#{name}"), origin: state[:origin], sql: sql)
+      nodes << Node.new(name: name, db: "#{PREFIX}_#{name}", conninfo: info, origin: state[:origin], sql: sql)
     end
     seed.close
     sync(nodes) # the membership the seed recorded reaches every node

@@ -1,6 +1,8 @@
 require 'test_helper'
 require 'socket'
 require_relative 'harness'
+require_relative 'clusters'
+require 'etc'
 
 # The soak test (§17): three nodes with real replicator processes, an app-like
 # write load on each, and faults injected for as long as asked; every round,
@@ -11,6 +13,14 @@ require_relative 'harness'
 #   SOAK=30 SOAK_ROUND=5 SOAK_SEED=1234 ...              # rounds of 5 minutes, a seed
 #   SOAK=480 SOAK_ROUND=60 SOAK_PROFILE=extended ...     # long outages too (below)
 #   VS_REP_PREFIX=vs_soak ...                            # databases of its own (beside the suite)
+#   SOAK_CLUSTERS=1 ...                                  # each node on a PostgreSQL server of its own
+#   SOAK_SKEW=300000 ...                                 # clocks apart: a this many ms ahead, c behind
+#
+# With SOAK_CLUSTERS, each node's database is on a server of its own (initdb
+# under the soak's directory, clusters.rb): copies are pg_dump/pg_restore
+# between servers (each its own system identifier, as real nodes), a
+# database restart is now and then a crash (an immediate stop: WAL recovery
+# at the next start), and a node down has its server stopped.
 #
 # Each replicator reaches each peer through a link of its own (a TCP proxy,
 # one per direction) that can be cut, stalled (data held, as a network that
@@ -23,7 +33,15 @@ require_relative 'harness'
 # 5-20, a node down (serving no one, its replicator stopped) for 20-60 while
 # the others prune, a link flapping every few seconds for minutes, one
 # direction of a link cut for 10-30, a node's database lost and replaced by a
-# copy of a live node's taken under load (pg_dump), the node rejoining.
+# copy of a live node's taken under load (pg_dump), the node rejoining, every
+# node restarted at once and back one by one.
+#
+# Besides converged and the same everywhere, each round checks the ledger
+# (every parent insert and delete acknowledged to the load holds on every
+# node, but for what a lost database alone had), and that no alert is left;
+# a node out of reach past the alert threshold must be alerted about by the
+# others. metrics.jsonl: each node's log, held changes, database size and
+# replicator memory, a line a minute.
 # Logs, events and, on a failure, the databases (kept) under tmp/soak/.
 class ReplicationSoakTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
@@ -120,13 +138,18 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @dir = Rails.root.join('tmp/soak', Time.now.strftime('%Y%m%d-%H%M%S')).to_s
     FileUtils.mkdir_p(@dir)
     @events = File.open(File.join(@dir, 'events.log'), 'a').tap { |f| f.sync = true }
-    @nodes = H.build(3)
-    @socket_dir = H.admin.select_value('SHOW unix_socket_directories').split(',').first.strip # (once: the links' threads share nothing)
+    if ENV['SOAK_CLUSTERS'].present?
+      skip 'SOAK_CLUSTERS: no PostgreSQL server binaries (initdb) under /usr/lib/postgresql' unless SoakClusters.available?
+      @servers = %w[a b c].to_h { |name| [ name, SoakClusters.create(File.join(@dir, 'clusters'), name) ] }
+      @server_lock = Mutex.new
+    end
+    @nodes = H.build(3, servers: @servers&.transform_values { |srv| on(srv) })
+    @socket_dir = H.admin.select_value('SHOW unix_socket_directories').split(',').first.strip unless @servers # (once: the links' threads share nothing)
     @links = {}
     @nodes.each do |from|
       @nodes.each do |to|
         next if from.equal?(to)
-        @links[[ ix(from), ix(to) ]] = Link.new("#{from.name}->#{to.name}", method(:pg_socket))
+        @links[[ ix(from), ix(to) ]] = Link.new("#{from.name}->#{to.name}", -> { pg_socket(to) })
       end
     end
     # every node knows each peer by a placeholder port, 9<its index> (an
@@ -135,6 +158,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @nodes.each do |node|
       @nodes.each { |other| R::Node.add_peer!(node.sql, origin: other.origin, node: other.name, conninfo: peer_info(other)) }
     end
+    @nodes.each { |node| skew!(node) }
     H.sync(@nodes)
     @replicators = {}
     @nodes.each { |node| start_replicator(node) }
@@ -144,6 +168,15 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @deployed = Hash.new { |h, k| h[k] = [] } # node name => the columns its deploys added
     @offline = {} # node name => :down (its server off) or :replacing (its database lost, rejoining)
     @deploy_lock = Mutex.new
+    # the ledger: every parent a node's insert or delete was acknowledged for
+    # (id => node), checked against every node after each round: what was
+    # inserted and not deleted is on every node, what was deleted on none.
+    # What a lost database alone had is set aside when it's lost (lost: on no
+    # other node; unsure: a node holding it was out of reach to ask).
+    @ledger = { inserted: {}, deleted: {}, lost: Set.new, unsure: Set.new }
+    @ledger_lock = Mutex.new
+    @write_locks = Hash.new { |h, k| h[k] = Mutex.new }
+    @alert_misses = []
     @parent = Process.pid
     Signal.trap('USR1') { dump_threads('USR1') } # (a diagnosis: where the soak's own threads are)
     %w[TERM INT HUP].each do |signal|
@@ -154,18 +187,25 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
     end
     event("seed #{@seed}; profile #{profile}; databases #{@nodes.map(&:db).join(', ')}; logs #{@dir}")
+    @metrics = Thread.new { metrics_loop }
   end
 
   teardown do
+    @metrics&.kill
     next unless @nodes
     @replicators&.each_value { |pid| Process.kill('KILL', pid) rescue nil }
     @replicators&.each_value { |pid| Process.wait(pid) rescue nil }
     @links&.each_value(&:close)
-    if passed?
+    if passed? && @servers
+      @nodes.each { |node| node.sql.close rescue nil }
+      @servers.each_value { |srv| SoakClusters.destroy(srv) }
+    elsif passed?
       H.teardown(@nodes)
     else
       @nodes.each { |node| node.sql.close rescue nil }
-      event("FAILED: databases kept (#{@nodes.map(&:db).join(', ')}); logs in #{@dir}")
+      @servers&.each_value { |srv| SoakClusters.stop(srv) }
+      kept = @servers ? @servers.values.map { |srv| "#{srv.data} (pg_ctl -D ... start: port #{srv.port})" }.join(', ') : @nodes.map(&:db).join(', ')
+      event("FAILED: databases kept (#{kept}); logs in #{@dir}")
     end
     @events&.close
   end
@@ -198,8 +238,23 @@ class ReplicationSoakTest < ActiveSupport::TestCase
 
   def count(key, n = 1) = @counts_lock.synchronize { @counts[key] += n }
 
-  # the test server's PostgreSQL, as its own connections reach it (socket or TCP)
-  def pg_socket
+  # a server's connection settings (SOAK_CLUSTERS: the soak's own user, trust)
+  def on(server) = { host: '127.0.0.1', port: server.port, user: Etc.getpwuid.name }
+
+  # the node's server (SOAK_CLUSTERS), else nil: the test server's
+  def server_of(node) = @servers&.fetch(node.name)
+
+  # a connection to the node's server, not to a database of its (closed after)
+  def with_admin(node)
+    conn = server_of(node) ? H.admin_on(on(server_of(node))) : H.admin
+    yield conn
+  ensure
+    conn.close if server_of(node) && conn
+  end
+
+  # the node's PostgreSQL, as its own connections reach it (socket or TCP)
+  def pg_socket(node)
+    return server_of(node).socket if server_of(node)
     host, port = H.server[:host], (H.server[:port] || 5432).to_i
     if host && !host.start_with?('/')
       TCPSocket.new(host, port)
@@ -210,7 +265,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   def peer_info(node)
-    H.server.merge(host: '127.0.0.1', port: "9#{ix(node)}", dbname: node.db).map { |k, v| "#{k}=#{v}" }.join(' ')
+    (server_of(node) ? on(server_of(node)) : H.server).merge(host: '127.0.0.1', port: "9#{ix(node)}", dbname: node.db).map { |k, v| "#{k}=#{v}" }.join(' ')
   end
 
   # a node's link to a peer, as a conninfo (for claims)
@@ -304,9 +359,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
       begin
         conn ||= R::Sql.connect(node.conninfo)
-        write(node, conn, random)
+        # (a node's database lost waits for the write in progress: it's in
+        # the ledger before the loss is looked at)
+        @write_locks[node.name].synchronize { write(node, conn, random) unless @offline[node.name] }
         count('writes')
-      rescue PG::ConnectionBad, PG::UnableToSend, PG::AdminShutdown
+      rescue PG::ConnectionBad, PG::UnableToSend, PG::AdminShutdown, PG::CrashShutdown, PG::CannotConnectNow
         conn&.close rescue nil
         conn = nil
         count('writer reconnects')
@@ -333,8 +390,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     case random.rand(100)
     when 0...25
       a = random.rand(100)
-      conn.execute("INSERT INTO app.parents (name, n, tags, prefs, starts_on, ends_on, body) VALUES (#{q["p#{random.rand(1_000_000)}"]}, #{random.rand(1000)}, " \
-                   "'[#{random.rand(9)}]', '{\"k#{random.rand(5)}\": #{random.rand(9)}}', #{a}, #{a + random.rand(50)}, #{random.rand(10).zero? ? "repeat('x', 3000)" : 'NULL'})")
+      id = conn.select_value("INSERT INTO app.parents (name, n, tags, prefs, starts_on, ends_on, body) VALUES (#{q["p#{random.rand(1_000_000)}"]}, #{random.rand(1000)}, " \
+                             "'[#{random.rand(9)}]', '{\"k#{random.rand(5)}\": #{random.rand(9)}}', #{a}, #{a + random.rand(50)}, " \
+                             "#{random.rand(10).zero? ? "repeat('x', 3000)" : 'NULL'}) RETURNING id")
+      @ledger_lock.synchronize { @ledger[:inserted][id] = node.name }
     when 25...55
       id = pick(conn, 'app.parents') or return
       set = case random.rand(6)
@@ -352,7 +411,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       conn.execute("UPDATE app.parents SET #{set} WHERE id = '#{id}'")
     when 55...60
       id = pick(conn, 'app.parents') or return
-      conn.execute("DELETE FROM app.parents WHERE id = '#{id}'")
+      deleted = conn.select_value("DELETE FROM app.parents WHERE id = '#{id}' RETURNING id")
+      @ledger_lock.synchronize { @ledger[:deleted][id] = node.name } if deleted
     when 60...78
       id = pick(conn, 'app.parents') or return
       conn.execute("INSERT INTO app.children (parent_id, name) VALUES ('#{id}', #{q["c#{random.rand(1000)}"]})")
@@ -449,9 +509,22 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       links.each { |l| l.hold(:slow) }
       later(span) { links.each { |l| l.release(:slow) } }
     when 78...88
-      event("every connection to #{node.name}'s database terminated (a database restart)")
-      count('databases restarted')
-      H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()")
+      if server_of(node) && @random.rand < 0.5
+        return if @offline[node.name]
+        down = @random.rand(2.0..30.0)
+        event("#{node.name}'s server crashed (an immediate stop); started again in #{down.round}s")
+        count('servers crashed')
+        crash(node)
+        later(down) { start_server(node) }
+      else
+        begin
+          with_admin(node) { |c| c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()") }
+          event("every connection to #{node.name}'s database terminated (a database restart)")
+          count('databases restarted')
+        rescue PG::Error => e # (its server down: crashed a moment ago)
+          event("#{node.name}'s connections not terminated: #{e.message.lines.first&.strip}")
+        end
+      end
     when 88...94
       event("#{node.name}: a 12,000-row transaction (delivered in parts)")
       count('large transactions')
@@ -489,13 +562,13 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     until @stop
       wait(forced ? @random.rand(15.0..45.0) : @random.rand(60.0..300.0)) or break
       node = @nodes.sample(random: @random)
-      case forced || @random.rand(6)
+      case forced || @random.rand(7)
       when 0
         span = @random.rand(900.0..2700.0)
         links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
         event("LONG: #{node.name} cut off for #{(span / 60).round} min, both sides writing")
         count('long splits')
-        hold(span, links, :cut)
+        hold(span, links, :cut, alerting: node)
       when 1
         span = @random.rand(300.0..1200.0)
         event("LONG: all three cut off from each other for #{(span / 60).round} min")
@@ -508,8 +581,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         @offline[node.name] = :down
         Process.kill('KILL', @replicators[node.name]) rescue nil
         Process.wait(@replicators[node.name]) rescue nil
+        crash(node) if server_of(node) # (its server off too: a machine down)
         links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
-        hold(span, links, :cut)
+        hold(span, links, :cut, alerting: node)
+        start_server(node)
         @offline.delete(node.name)
         start_replicator(node)
         event("LONG: #{node.name} back")
@@ -528,6 +603,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         link.release(:cut) if down
       when 5
         rejoin(node)
+      when 6
+        restart_all
       else
         link = @links.values.sample(random: @random)
         span = @random.rand(600.0..1800.0)
@@ -535,6 +612,44 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         count('one-way cuts')
         hold(span, [ link ], :cut)
       end
+    end
+  end
+
+  # SOAK_SKEW: node a's clock that many ms ahead, c's as far behind, b's right
+  # (vs.clock_offset_ms, for the database's sessions from now on)
+  def skew!(node)
+    skew = ENV['SOAK_SKEW'].to_i
+    return if skew.zero?
+    offset = { 'a' => skew, 'b' => 0, 'c' => -skew }.fetch(node.name)
+    with_admin(node) { |c| c.execute("ALTER DATABASE #{node.db} SET vs.clock_offset_ms = '#{offset}'") }
+    event("#{node.name}'s clock #{offset.positive? ? 'ahead' : 'behind'} by #{offset.abs} ms") unless offset.zero?
+  end
+
+  # Every node restarted at once (a provider's maintenance, a bad config
+  # pushed everywhere): replicators stopped, servers stopped (SOAK_CLUSTERS:
+  # crashed; else their connections ended), then each back after the other
+  # in a random order, seconds to minutes apart.
+  def restart_all
+    order = @nodes.shuffle(random: @random)
+    gaps = order.map { @random.rand(5.0..120.0) }
+    event("LONG: every node restarted; back in the order #{order.map(&:name).join(', ')}, #{gaps.map(&:round).join('s, ')}s apart")
+    count('whole-cluster restarts')
+    @nodes.each do |node|
+      @offline[node.name] = :down
+      Process.kill('KILL', @replicators[node.name]) rescue nil
+      Process.wait(@replicators[node.name]) rescue nil
+      if server_of(node)
+        crash(node)
+      else
+        with_admin(node) { |c| c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()") }
+      end
+    end
+    order.zip(gaps).each do |node, gap|
+      sleep gap
+      start_server(node)
+      @offline.delete(node.name)
+      start_replicator(node)
+      event("LONG: #{node.name} back (whole-cluster restart)")
     end
   end
 
@@ -552,6 +667,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @offline[node.name] = :replacing
     Process.kill('KILL', @replicators[node.name]) rescue nil
     Process.wait(@replicators[node.name]) rescue nil
+    @write_locks[node.name].synchronize { ledger_loss(node) } # (its replicator gone: nothing more leaves it)
     # the other nodes reached as the node would: through its links (faults and all)
     via_links = ->(info) { R::Sql.connect("#{info.gsub(/port=9(\d+)/) { "port=#{@links.fetch([ ix(node), Regexp.last_match(1).to_i ]).port}" }} connect_timeout=5") }
     # an operator waits while the network is this unsettled (faults every few
@@ -562,13 +678,16 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     until state
       dump = File.join(@dir, "copy-of-#{seed.name}.dump")
       begin
-        system('pg_dump', '-Fc', '-f', dump, '-d', seed.db, exception: true, err: File.join(@dir, 'copy.log'))
+        system('pg_dump', '-Fc', '-f', dump, '-d', seed.conninfo, exception: true, err: File.join(@dir, 'copy.log'))
         node.sql.close rescue nil
-        H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()")
-        H.admin.execute("DROP DATABASE IF EXISTS #{node.db}")
-        H.admin.execute("CREATE DATABASE #{node.db}")
-        system('pg_restore', '--no-owner', '-d', node.db, dump, exception: true, err: File.join(@dir, 'copy.log'))
-      rescue RuntimeError => e # (a fault ended the dump's or the restore's connection: copied again)
+        with_admin(node) do |c|
+          c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()")
+          c.execute("DROP DATABASE IF EXISTS #{node.db}")
+          c.execute("CREATE DATABASE #{node.db}")
+        end
+        skew!(node)
+        system('pg_restore', '--no-owner', '-d', node.conninfo, dump, exception: true, err: File.join(@dir, 'copy.log'))
+      rescue RuntimeError, PG::Error => e # (a fault ended the dump's or the restore's connection: copied again)
         raise if @stopped_at && monotonic > @stopped_at + 600
         event("LONG: copying #{seed.name} for #{node.name} failed (#{e.message}); again")
         count('copies failed')
@@ -618,9 +737,17 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   # links held in a mode for span (or until the round ends)
-  def hold(span, links, mode)
+  # (alerting: the node's alerts looked at once it has been out of reach past
+  # the alert's threshold, if the fault lasts that long)
+  def hold(span, links, mode, alerting: nil)
     links.each { |l| l.hold(mode) }
-    wait(span)
+    after = R::Alerts::UNREACHABLE + 90
+    if alerting && span > after + 30
+      wait(after) and expect_alert(alerting)
+      wait(span - after)
+    else
+      wait(span)
+    end
   ensure
     links.each { |l| l.release(mode) }
   end
@@ -629,6 +756,21 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     finish = monotonic + seconds
     sleep 1 while monotonic < finish && !@stop
     !@stop
+  end
+
+  # SOAK_CLUSTERS: the node's server stopped at once (nothing flushed but the
+  # WAL), and started again (recovery); one at a time per server
+  def crash(node)
+    @server_lock.synchronize { SoakClusters.crash(server_of(node)) }
+  end
+
+  def start_server(node)
+    return unless server_of(node)
+    @server_lock.synchronize { SoakClusters.start(server_of(node)) unless server_of(node).up? }
+  rescue RuntimeError => e
+    event("#{node.name}'s server didn't start (#{e.message}); again")
+    sleep 2
+    retry
   end
 
   def later(seconds, &block)
@@ -686,6 +828,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       flunk "round #{number}: the app's writes refused: #{unexpected.map { |k| "#{k} (#{@counts["refused #{k}"]})" }.join(', ')}: #{samples.join(' / ')}"
     end
     @offline.clear
+    @nodes.each { |node| start_server(node) }
     @links.each_value(&:reset!)
     @nodes.each { |node| start_replicator(node) unless replicator_alive?(node) }
     @nodes.each do |node|
@@ -720,7 +863,137 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       diagnose(convergence)
       flunk "round #{number}: the snapshots differ (#{@dir})"
     end
+    ledger_check(number)
+    expect_no_alerts(number)
+    flunk "round #{number}: #{@alert_misses.join('; ')} (#{@dir})" if @alert_misses.any?
     count('rounds verified')
+  end
+
+  # ---- alerts (§15) ----
+
+  # node out of reach past the threshold: every other node alerts about it
+  # (unreachable, or paused/lacking). A miss is a failure at the round's end.
+  def expect_alert(node)
+    (@nodes - [ node ]).each do |other|
+      next if @offline[other.name]
+      conn = R::Sql.connect("#{other.conninfo} connect_timeout=5")
+      alerts = R::Alerts.current(conn)
+      hit = alerts.keys.find { |k| k.end_with?(":#{node.name}") }
+      event("alerts on #{other.name}, #{node.name} out of reach: #{hit ? "#{hit}: #{alerts[hit]}" : "none for it (#{alerts.keys.join(', ')})"}")
+      count('alerts seen')
+      @alert_misses << "#{other.name} didn't alert about #{node.name} (#{alerts.keys.join(', ').presence || 'none'})" unless hit
+    rescue PG::Error => e
+      event("alerts on #{other.name}: out of reach (#{e.message.lines.first&.strip})")
+    ensure
+      conn&.close
+    end
+  end
+
+  # healed and converged: no alert left on any node (looked at for a minute:
+  # one cleared by the replicator's next contact)
+  def expect_no_alerts(number)
+    left = nil
+    12.times do
+      left = @nodes.to_h { |node| [ node.name, R::Alerts.current(node.sql) ] }.reject { |_, a| a.empty? }
+      break if left.empty?
+      sleep 5
+    end
+    return if left.empty?
+    flunk "round #{number}: alerts left after converging: #{left.map { |n, a| "#{n}: #{a.values.join('; ')}" }.join(' / ')} (#{@dir})"
+  end
+
+  # ---- metrics: a line a minute in metrics.jsonl, per node (a slow leak or
+  # a growing log shows over hours) ----
+
+  def metrics_loop
+    File.open(File.join(@dir, 'metrics.jsonl'), 'a') do |f|
+      f.sync = true
+      loop do
+        f.puts(JSON.generate(at: Time.now.utc.iso8601, nodes: @nodes.to_h { |node| [ node.name, metrics_of(node) ] }))
+        sleep 60
+      end
+    end
+  rescue StandardError => e
+    event("metrics stopped: #{e.class}: #{e.message.lines.first}")
+  end
+
+  def metrics_of(node)
+    pid = @replicators[node.name]
+    rss = (File.read("/proc/#{pid}/status")[/VmRSS:\s+(\d+)/, 1].to_i rescue nil)
+    conn = R::Sql.connect("#{node.conninfo} connect_timeout=5")
+    row = conn.select_rows(<<~SQL).first
+      SELECT (SELECT count(*) FROM admin.vs_transactions), (SELECT count(*) FROM admin.vs_changes),
+             (SELECT count(*) FROM admin.vs_held), (SELECT count(*) FROM admin.vs_staging),
+             (SELECT count(*) FROM admin.vs_conflicts), (SELECT count(*) FROM admin.vs_tombstones),
+             (SELECT count(*) FROM app.parents), pg_database_size(current_database()),
+             (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database())
+    SQL
+    %w[transactions changes held staging conflicts tombstones parents db_bytes connections].zip(row.map(&:to_i)).to_h
+      .merge('replicator_rss_kb' => rss, 'offline' => @offline[node.name])
+  rescue PG::Error => e
+    { 'error' => e.message.lines.first.to_s.strip, 'offline' => @offline[node.name] }
+  ensure
+    conn&.close
+  end
+
+  # ---- the ledger ----
+
+  # ids (of parents) among those given that the node holds
+  def holding(conn, ids)
+    ids.each_slice(5000).flat_map do |slice|
+      conn.select_values("SELECT id FROM app.parents WHERE id = ANY('{#{slice.join(',')}}'::uuid[])")
+    end
+  end
+
+  # node's database is about to be lost: what it alone had goes with it
+  # (whichever node's write it was: it may have been relayed only to this
+  # one). An insert on no other node is lost; a delete on no other node (the
+  # row still on each) is undone. A node out of reach could hold either: unsure.
+  def ledger_loss(node)
+    inserted, deleted = @ledger_lock.synchronize do
+      aside = @ledger[:lost] | @ledger[:unsure]
+      [ @ledger[:inserted].keys.reject { |id| @ledger[:deleted].key?(id) || aside.include?(id) },
+        @ledger[:deleted].keys.reject { |id| aside.include?(id) } ]
+    end
+    found = Set.new
+    still = Hash.new(0)
+    reached = 0
+    (@nodes - [ node ]).each do |other|
+      conn = R::Sql.connect("#{other.conninfo} connect_timeout=5")
+      found.merge(holding(conn, inserted))
+      holding(conn, deleted).each { |id| still[id] += 1 }
+      reached += 1
+    rescue PG::Error
+      nil
+    ensure
+      conn&.close
+    end
+    everyone = reached == @nodes.size - 1
+    missing = inserted.reject { |id| found.include?(id) }
+    undone = deleted.select { |id| still[id] == reached }
+    @ledger_lock.synchronize { (everyone ? @ledger[:lost] : @ledger[:unsure]).merge(missing + undone) }
+    event("LONG: #{node.name}'s loss (ledger): #{missing.size} insert(s) and #{undone.size} delete(s) on no other node: " \
+          "#{everyone ? 'lost with it' : "unsure (#{@nodes.size - 1 - reached} node(s) out of reach)"}")
+    count('ledger: writes lost with a database', missing.size + undone.size) if everyone
+  end
+
+  # after a round: every insert in the ledger that wasn't deleted is on every
+  # node; every delete holds everywhere
+  def ledger_check(number)
+    kept, gone = @ledger_lock.synchronize do
+      set_aside = @ledger[:lost] | @ledger[:unsure]
+      [ @ledger[:inserted].keys.reject { |id| @ledger[:deleted].key?(id) || set_aside.include?(id) },
+        @ledger[:deleted].keys.reject { |id| set_aside.include?(id) } ]
+    end
+    @nodes.each do |node|
+      missing = kept - holding(node.sql, kept)
+      back = holding(node.sql, gone)
+      next if missing.empty? && back.empty?
+      diagnose(convergence)
+      flunk "round #{number}: the ledger: #{node.name} lacks #{missing.size} acknowledged insert(s) (#{missing.first(3).join(', ')}) " \
+            "and holds #{back.size} deleted row(s) (#{back.first(3).join(', ')}) (#{@dir})"
+    end
+    event("round #{number}: ledger: #{kept.size} inserts on every node, #{gone.size} deletes held; #{@ledger[:lost].size} lost with a database, #{@ledger[:unsure].size} unsure")
   end
 
   # every node holding every other's latest transaction; nothing held or part-way
@@ -748,14 +1021,20 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     sleep 2
     File.open(File.join(@dir, 'diagnosis.txt'), 'a') do |f|
       f.puts("== #{Time.now}: #{state.inspect}")
-      H.admin.select_rows(<<~SQL).each { |r| f.puts("   activity #{r.join(' | ')}") }
-        SELECT datname, pid, usename, state, wait_event_type, wait_event, now() - xact_start, left(query, 160)
-        FROM pg_stat_activity WHERE datname LIKE '#{H::PREFIX}%' AND pid <> pg_backend_pid() ORDER BY datname, xact_start
-      SQL
-      H.admin.select_rows(<<~SQL).each { |r| f.puts("   lock wait #{r.join(' | ')}") }
-        SELECT a.datname, a.pid, pg_blocking_pids(a.pid)::text, left(a.query, 120) FROM pg_stat_activity a
-        WHERE a.datname LIKE '#{H::PREFIX}%' AND cardinality(pg_blocking_pids(a.pid)) > 0
-      SQL
+      (@servers ? @nodes : @nodes.first(1)).each do |node| # (one server, or each node's)
+        with_admin(node) do |admin|
+          admin.select_rows(<<~SQL).each { |r| f.puts("   activity #{r.join(' | ')}") }
+            SELECT datname, pid, usename, state, wait_event_type, wait_event, now() - xact_start, left(query, 160)
+            FROM pg_stat_activity WHERE datname LIKE '#{H::PREFIX}%' AND pid <> pg_backend_pid() ORDER BY datname, xact_start
+          SQL
+          admin.select_rows(<<~SQL).each { |r| f.puts("   lock wait #{r.join(' | ')}") }
+            SELECT a.datname, a.pid, pg_blocking_pids(a.pid)::text, left(a.query, 120) FROM pg_stat_activity a
+            WHERE a.datname LIKE '#{H::PREFIX}%' AND cardinality(pg_blocking_pids(a.pid)) > 0
+          SQL
+        end
+      rescue PG::Error => e
+        f.puts("   #{node.name}'s server: #{e.message.lines.first}")
+      end
       @nodes.each do |n|
         f.puts("-- #{n.name}: positions #{n.value('SELECT admin.vs_positions_json()')}")
         n.rows('SELECT origin, seq, tbl, id, op, reason FROM admin.vs_held LIMIT 20').each { |r| f.puts("   held #{r.join(' ')}") }

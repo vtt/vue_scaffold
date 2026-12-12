@@ -1388,7 +1388,15 @@ off, a database's connections terminated, a column added node by node). Every
 few minutes: healed, converged, and every pair compared (the consistency check,
 and every row and version). `SOAK_PROFILE=extended` adds long outages one at a
 time (a node cut off for up to 45 minutes, all three apart, a node down for
-up to an hour, a flapping link, a one-way cut). What it found, each fixed with
+up to an hour, a flapping link, a one-way cut, every node restarted at once and
+back one by one). `SOAK_CLUSTERS=1` puts each node on a PostgreSQL server of
+its own (crashed now and then: WAL recovery), `SOAK_SKEW` sets clocks apart
+(`vs.clock_offset_ms`). Each round also checks a ledger (every insert and
+delete acknowledged to the load holds on every node, but for what a lost
+database alone had), that the others alert about a node out of reach past the
+threshold, and that no alert is left once converged; `metrics.jsonl` records
+each node's log, database size and replicator memory every minute, for slow
+growth over long runs. What it found, each fixed with
 a test that fails without the fix:
 
 - a unique value settled by each node alone diverged where the winner was
