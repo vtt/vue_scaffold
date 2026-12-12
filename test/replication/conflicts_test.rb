@@ -1,0 +1,71 @@
+require 'test_helper'
+require_relative 'harness'
+
+# Conflicts (§9.7, §11): recorded once, by the node whose write lost, and only
+# when the writes were concurrent; schema pauses (§13).
+class ReplicationConflictsTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+
+  H = ReplicationHarness
+
+  setup { @a, @b, @c = @nodes = H.build(3) }
+  teardown { H.teardown(@nodes) }
+
+  def insert_parent(node, name) = node.value("INSERT INTO app.parents (name) VALUES (#{node.sql.quote(name)}) RETURNING id")
+  def conflicts = @nodes.to_h { |node| [ node.name, node.rows('SELECT kind, id FROM admin.vs_conflicts ORDER BY cid') ] }
+
+  test 'the same column edited on two nodes at once: recorded once, where the losing edit was made' do
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'from a' WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET name = 'from c' WHERE id = '#{id}'") # later: wins
+    H.sync(@nodes)
+    assert_equal({ 'a' => [ [ 'overwritten', id ] ], 'b' => [], 'c' => [] }, conflicts)
+    detail = JSON.parse(@a.value('SELECT detail FROM admin.vs_conflicts'))
+    assert_equal 'from c', detail.dig('values', 'name'), 'the values that replaced a\'s (updated_at too: the app\'s trigger)'
+  end
+
+  test 'an edit made after seeing another is no conflict' do
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'one' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    @c.exec("UPDATE app.parents SET name = 'two' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts)
+  end
+
+  test 'an edit lost to a concurrent delete: recorded where the edit was made' do
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @b.exec("UPDATE app.parents SET name = 'edited' WHERE id = '#{id}'")
+    @a.exec("DELETE FROM app.parents WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [ [ 'edit_lost_to_delete', id ] ], 'c' => [] }, conflicts)
+  end
+
+  test 'a child added while its parent was deleted elsewhere: recorded where the child was added' do
+    pid = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    cid = @c.value("INSERT INTO app.children (parent_id, name) VALUES ('#{pid}', 'x') RETURNING id")
+    @a.exec("DELETE FROM app.parents WHERE id = '#{pid}'")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal '0', node.value('SELECT count(*) FROM app.children'), node.name }
+    assert_includes conflicts['c'], [ 'deleted_with_parent', cid ] # (and the parent: the app's triggers touched it on c)
+    assert_equal [], conflicts['b']
+  end
+
+  test 'a node a migration behind pauses delivery until it catches up' do
+    @a.exec('ALTER TABLE app.parents ADD COLUMN rank integer')
+    VueScaffold::Replication.attach_all!(@a.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    id = @a.value("INSERT INTO app.parents (name, rank) VALUES ('Apollo', 3) RETURNING id")
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(@a, @b) }
+    assert_equal 'paused', error.status
+    assert_match(/app\.parents\.rank/, error.message)
+    @b.exec('ALTER TABLE app.parents ADD COLUMN rank integer')
+    VueScaffold::Replication.attach_all!(@b.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    H.deliver(@a, @b)
+    assert_equal '3', @b.value("SELECT rank FROM app.parents WHERE id = '#{id}'")
+  end
+end

@@ -33,6 +33,11 @@ module VueScaffold::Models::Membership
   end
 
   class_methods do
+    # Applied from another node (replication, §9.8): what the change means to
+    # open pages here (the authorization caches follow the replicated
+    # authorization_cache_key by themselves).
+    def vs_on_replicated(_changes) = VueScaffold::Live.everyone_permissions_changed
+
     # The roles `user` may give in the group: any for a site admin or a group
     # admin of it (or a group above), member or manager for its managers, none
     # otherwise. Without a group: what the user may give in some group.

@@ -198,12 +198,19 @@ module VueScaffold
       # row is gone, so the delete that follows says it).
       def change(table, id, op, v, b, cols, vals, blobs)
         entry = { 't' => table, 'id' => id, 'op' => op, 'v' => v.to_i, 'b' => b&.to_i }
-        return entry if op == 'D'
-        names = names(table)
         small = vals ? JSON.parse(vals) : {}
-        # column numbers to names; '^N' (a parent's life, §9.5) to '^name'
-        entry['vals'] = small.transform_keys { |key| key.start_with?('^') ? "^#{names.fetch(key[1..].to_i)}" : names.fetch(key.to_i) }
-        large = PG::TextDecoder::Array.new.decode(cols).map(&:to_i) - small.keys.reject { |key| key.start_with?('^') }.map(&:to_i)
+        if op == 'D'
+          entry['vals'] = small.slice('~') if small.key?('~')
+          return entry
+        end
+        names = names(table)
+        # column numbers to names; '^N' (a parent's life, §9.5) to '^name'; '~' (the
+        # row's latest version the writer had seen, §9.7) as it is
+        entry['vals'] = small.transform_keys do |key|
+          next key if key == '~'
+          key.start_with?('^') ? "^#{names.fetch(key[1..].to_i)}" : names.fetch(key.to_i)
+        end
+        large = PG::TextDecoder::Array.new.decode(cols).map(&:to_i) - small.keys.reject { |key| key.start_with?('^', '~') }.map(&:to_i)
         return entry if large.empty?
         large_names = large.map { |attnum| names.fetch(attnum) }
         row = read_large(table, id, large_names)
@@ -212,7 +219,7 @@ module VueScaffold
           # in vs_held; otherwise the row was deleted since, and the delete is in the log
           held = @local.exec_params("SELECT vals::text FROM #{SCHEMA}.vs_held WHERE tbl = $1 AND id = $2 AND v = $3 LIMIT 1", [ table, id, v ]).values.dig(0, 0)
           return nil unless held
-          entry['vals'] = JSON.parse(held).reject { |key, _| key.start_with?('^') }.merge(entry['vals'])
+          entry['vals'] = JSON.parse(held).reject { |key, _| key.start_with?('^', '~') }.merge(entry['vals'])
           return entry
         end
         sync = JSON.parse(row.shift || '{}')

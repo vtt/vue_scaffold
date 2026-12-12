@@ -12,6 +12,7 @@ module VueScaffold
     autoload :Replicator, 'vue_scaffold/replication/replicator'
     autoload :Settings, 'vue_scaffold/replication/settings'
     autoload :Health, 'vue_scaffold/replication/health'
+    autoload :Hooks, 'vue_scaffold/replication/hooks'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError

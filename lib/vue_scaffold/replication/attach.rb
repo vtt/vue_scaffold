@@ -234,6 +234,11 @@ module VueScaffold
               IF current_setting('vs.row_tbl', true) IS DISTINCT FROM '#{num}' OR current_setting('vs.row_id', true) IS DISTINCT FROM coalesce(NEW.id, OLD.id)::text THEN
                 -- a side effect: the same on every node, so kept local
                 IF TG_OP = 'DELETE' THEN
+                  -- a row made here, deleted with a parent deleted elsewhere: a conflict, recorded here (§9.7)
+                  IF ((coalesce((OLD.__vs_sync__->>'_')::bigint, 0)) & 1023) = nullif(current_setting('vs.me', true), '')::bigint THEN
+                    INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+                      VALUES ('deleted_with_parent', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME, OLD.id, jsonb_build_object('by_version', current_setting('vs.row_v')::bigint));
+                  END IF;
                   INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v)
                     VALUES (#{num}, OLD.id, coalesce((OLD.__vs_sync__->>'_')::bigint, 0), greatest(current_setting('vs.row_v')::bigint, #{latest('OLD')}))
                     ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
@@ -286,7 +291,8 @@ module VueScaffold
             IF TG_OP = 'DELETE' THEN
               v := greatest(#{now_sql}, ((#{latest('OLD')} >> 10) + 1) << 10) | o;
               b := coalesce((OLD.__vs_sync__->>'_')::bigint, 0);
-              INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b) VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), #{num}, OLD.id, 'D', v, b);
+              INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, vals)
+                VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), #{num}, OLD.id, 'D', v, b, jsonb_build_object('~', #{latest('OLD')}));
               INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v) VALUES (#{num}, OLD.id, b, v)
                 ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
               RETURN NULL;
@@ -298,6 +304,7 @@ module VueScaffold
               IF NEW.__vs_sync__ IS NOT DISTINCT FROM OLD.__vs_sync__ THEN RETURN NULL; END IF;   -- nothing stamped: nothing changed
               #{on_update}
               IF cardinality(cols) = 0 THEN RETURN NULL; END IF;
+              vals := vals || jsonb_build_object('~', #{latest('OLD')});   -- what the writer had seen (§9.7)
               v := (NEW.__vs_sync__->>'~')::bigint;
               b := coalesce((OLD.__vs_sync__->>'_')::bigint, 0);
             END IF;

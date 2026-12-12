@@ -160,14 +160,21 @@ module VueScaffold
           change jsonb NOT NULL,
           PRIMARY KEY (origin, seq, k)
         );
+        -- how far the app's hooks have seen applied changes, per origin (§9.8)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_hook_positions (
+          origin smallint PRIMARY KEY,
+          seq bigint NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_conflicts (
           cid bigserial PRIMARY KEY,
           kind text NOT NULL,
           tbl text,
           id uuid,
           detail jsonb,
+          reported boolean NOT NULL DEFAULT false,   -- written to the record's audit trail (§9.7)
           created_at timestamptz NOT NULL DEFAULT now()
         );
+        ALTER TABLE #{SCHEMA}.vs_conflicts ADD COLUMN IF NOT EXISTS reported boolean NOT NULL DEFAULT false;
       SQL
 
       def functions_sql = <<~SQL
@@ -195,6 +202,11 @@ module VueScaffold
           IF o IS NOT NULL AND o <> '' THEN RETURN o::smallint; END IF;
           -- migrations run with capture off: each node runs its own (§13)
           IF current_setting('vs.capture', true) = 'off' THEN RETURN NULL; END IF;
+          -- a hook for applied changes runs on every node: a replicated write
+          -- from it would be made once per node (§9.9)
+          IF current_setting('vs.hook', true) = 'on' THEN
+            RAISE EXCEPTION 'a replication hook writes node-local data only' USING ERRCODE = 'VS004';
+          END IF;
           SELECT * INTO st FROM #{SCHEMA}.vs_state;
           IF NOT FOUND THEN RETURN NULL; END IF;
           IF st.state <> 'active' THEN
@@ -319,6 +331,11 @@ module VueScaffold
         DECLARE
           s jsonb; rowbase bigint; tomb bigint; win jsonb := '{}'; k text; val jsonb; lv bigint;
           r jsonb; cols text; col text; pid text; ptbl text; pnum smallint; action "char"; pbase bigint; ptomb bigint; gone boolean;
+          -- the row's latest version the writer had seen ('~'), and this node's origin:
+          -- a write of this node's the writer hadn't seen, overwritten or deleted,
+          -- is a conflict, recorded here, where that write was made (§9.7)
+          prev bigint := (p_vals->>'~')::bigint; me bigint := nullif(current_setting('vs.me', true), '')::bigint; latest bigint;
+          lost jsonb := '{}';
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
           s := #{SCHEMA}.vs_row_sync(p_num, p_id);
@@ -330,6 +347,11 @@ module VueScaffold
           IF p_op = 'D' THEN
             -- the life the deleter saw, or an earlier one; not a later one (a restore)
             IF s IS NOT NULL AND rowbase <= coalesce(p_b, 0) THEN
+              latest := coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s));
+              IF (latest & 1023) = me AND latest > coalesce(prev, 0) THEN
+                INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+                  VALUES ('edit_lost_to_delete', p_tbl, p_id, jsonb_build_object('edit_version', latest, 'delete_version', p_v));
+              END IF;
               PERFORM #{SCHEMA}.vs_delete_row(p_tbl, p_id);
             END IF;
             INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v) VALUES (p_num, p_id, coalesce(p_b, 0), p_v)
@@ -384,13 +406,13 @@ module VueScaffold
                 INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v)
                   VALUES (p_num, p_id, CASE WHEN p_op = 'I' THEN p_v ELSE coalesce(p_b, 0) END, greatest(p_v, ptomb))
                   ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
-                INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
-                  VALUES ('parent_deleted', p_tbl, p_id, jsonb_build_object('parent', ptbl, 'parent_id', pid, 'op', p_op));
+                -- (the conflict is recorded where the row was made: its parent's
+                -- delete takes it there, as a side effect)
                 RETURN 'dropped';
               END IF;
             END IF;
           END LOOP;
-          SELECT coalesce(jsonb_object_agg(key, value), '{}') INTO p_vals FROM jsonb_each(p_vals) WHERE key NOT LIKE '^%';
+          SELECT coalesce(jsonb_object_agg(key, value), '{}') INTO p_vals FROM jsonb_each(p_vals) WHERE key NOT LIKE '^%' AND key <> '~';
 
           IF s IS NOT NULL AND p_op = 'I' AND p_v > rowbase THEN
             -- a later life (a restore) arriving before the delete of this one:
@@ -418,13 +440,17 @@ module VueScaffold
           FOR k, val IN SELECT * FROM jsonb_each(p_vals) LOOP
             lv := coalesce((s->>k)::bigint, rowbase);
             IF p_v > lv THEN
+              IF (lv & 1023) = me AND lv > coalesce(prev, 0) THEN
+                lost := lost || jsonb_build_object(k, val);   -- this node's edit of k, overwritten by one that hadn't seen it
+              END IF;
               win := win || jsonb_build_object(k, val);
               s := s || jsonb_build_object(k, p_v);
-            ELSIF p_v < lv THEN
-              INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
-                VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('column', k, 'lost', val, 'lost_version', p_v, 'kept_version', lv));
             END IF;
           END LOOP;
+          IF lost <> '{}' THEN
+            INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, id, detail)
+              VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('values', lost, 'version', p_v));
+          END IF;
           IF win = '{}' THEN RETURN 'stale'; END IF;
           s := s || jsonb_build_object('~', greatest(coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s)), p_v));
           r := win || jsonb_build_object('__vs_sync__', s);
@@ -480,6 +506,7 @@ module VueScaffold
             INSERT INTO #{SCHEMA}.vs_held (origin, seq, tbl, id, op, v, b, vals, reason)
               VALUES (o, p_seq, ch->>'t', (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals, 'waiting');
           END IF;
+          small := '{}';
           IF ch->>'op' <> 'D' THEN
             -- column names to this node's numbers (vs_attnums: generated, no catalog lookup)
             SELECT coalesce(array_agg(a.num) FILTER (WHERE e.key NOT LIKE '^%'), '{}'),
@@ -489,9 +516,10 @@ module VueScaffold
               FROM jsonb_each(vals) e, LATERAL (SELECT (#{SCHEMA}.vs_attnums(num)->>ltrim(e.key, '^'))::int2 AS num) a
               WHERE a.num IS NOT NULL;
           END IF;
+          IF ch->'vals' ? '~' THEN small := small || jsonb_build_object('~', ch->'vals'->'~'); END IF;
           INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
             VALUES (o, p_xid, nextval('#{SCHEMA}.vs_n'), num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint,
-                    CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, CASE WHEN ch->>'op' = 'D' THEN NULL ELSE small END);
+                    CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, small);
           RETURN res <> 'held';
         END $$;
 
@@ -531,7 +559,7 @@ module VueScaffold
             UNION
             SELECT (c->>'t') || '.' || key FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c,
                    jsonb_object_keys(coalesce(c->'vals', '{}') || coalesce(c->'blobs', '{}')) key
-              WHERE EXISTS (SELECT 1 FROM vs_tables WHERE name = c->>'t')
+              WHERE key <> '~' AND EXISTS (SELECT 1 FROM vs_tables WHERE name = c->>'t')
                 AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = (c->>'t')::regclass AND a.attname = ltrim(key, '^') AND NOT a.attisdropped)
           ) x;
           IF missing IS NOT NULL THEN
@@ -539,6 +567,7 @@ module VueScaffold
           END IF;
 
           PERFORM set_config('vs.applying', 'on', true);
+          PERFORM set_config('vs.me', st.origin::text, true);
           FOR tx IN SELECT * FROM jsonb_array_elements(p_batch->'txs') LOOP
             o := (tx->>'origin')::smallint;
             seq_ := (tx->>'seq')::bigint;
@@ -600,6 +629,7 @@ module VueScaffold
             IF res <> 'held' THEN DELETE FROM vs_held WHERE hid = h.hid; END IF;
           END LOOP;
 
+          IF applied > 0 THEN PERFORM pg_notify('vs_applied', ''); END IF;   -- this node's hooks (§9.8)
           RETURN jsonb_build_object('status', 'ok', 'applied', applied, 'held', held,
             'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),

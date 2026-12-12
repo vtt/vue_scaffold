@@ -58,6 +58,11 @@ module VueScaffold::Models::Group
   end
 
   class_methods do
+    # Applied from another node (replication, §9.8): what the change means to
+    # open pages here (the authorization caches follow the replicated
+    # authorization_cache_key by themselves).
+    def vs_on_replicated(_changes) = VueScaffold::Live.everyone_permissions_changed
+
     # Makes the Anonymous group when it isn't there (the first request, a
     # fresh database); a group already named Anonymous stops it, loudly.
     def ensure_anonymous!

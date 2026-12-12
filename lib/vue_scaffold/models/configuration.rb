@@ -185,6 +185,15 @@ module VueScaffold::Models::Configuration
   end
 
   class_methods do
+    # Applied from another node (replication, §9.8): the cached value, and open
+    # pages' client settings, as a local save would (its after_commit).
+    def vs_on_replicated(changes)
+      where(id: Array(changes[:created]) + Array(changes[:updated])).each do |setting|
+        setting.send(:commit_cache)        # (private: the after_commit callbacks)
+        setting.send(:push_client_setting)
+      end
+    end
+
     # The value (a string). A setting read for the first time is created
     # with the default, in the category given or the default suggests.
     def [](name, default = nil, category = nil)

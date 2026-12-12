@@ -17,7 +17,10 @@ module VueScaffold
 
       # local_conninfo: this node's database; peers come from vs_nodes (their
       # address), logged in with peer_credentials ("user=vs_peer password=...").
-      def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL)
+      # on_applied: called (in the main loop) after changes are applied here
+      # and every poll: the app's hooks (Hooks.run!).
+      def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL, on_applied: nil)
+        @on_applied = on_applied
         @local_conninfo = local_conninfo
         @peer_credentials = peer_credentials
         @keep_seconds = keep_seconds
@@ -40,6 +43,7 @@ module VueScaffold
             log("stopped: #{Node.state(local)[:reason]}") if state == 'stopped' && @reported != state
             @reported = state
             refresh_peers(local)
+            run_hooks
             if @keep_seconds && Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_prune > PRUNE_EVERY
               pruned = Node.prune!(local, keep_seconds: @keep_seconds)
               log("pruned #{pruned} transaction(s)") if pruned.positive?
@@ -67,6 +71,13 @@ module VueScaffold
 
       def log(message) = @logger&.info("[vs-replicate] #{message}")
 
+      def run_hooks
+        @on_applied&.call
+      rescue StandardError => e
+        @errors << e
+        log("hooks: #{e.class}: #{e.message.lines.first&.strip}")
+      end
+
       # A sender for each active peer; a removed one's stops.
       def refresh_peers(local)
         current = Node.peers(local).select { |_, _, info| info }.to_h { |origin, node, info| [ origin, [ node, info ] ] }
@@ -91,9 +102,14 @@ module VueScaffold
       def listen_loop
         conn = Sql.connect(@local_conninfo)
         conn.execute('LISTEN vs_committed')
+        conn.execute('LISTEN vs_applied')
         until @stopping
-          next unless conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
-          @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
+          channel = conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
+          if channel == 'vs_committed'
+            @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
+          elsif channel == 'vs_applied'
+            @tick << :applied if @tick.empty? # the main loop runs the hooks
+          end
         end
       ensure
         conn&.close

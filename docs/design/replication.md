@@ -15,9 +15,8 @@ delivery status per row, one routing primary) are not used.
 
 It is a feature of the gem: any host app turns it on with a YAML file and, where
 its own data needs it, a few model declarations. Nothing in the gem knows about a
-particular app. Postgrid, the first app to use it, is covered in
-[Appendix A](#appendix-a-postgrid); its setup is the running example: three nodes
-in three data centres (`fsn`, `hel`, `ie`), 25–45 ms apart.
+particular app; how an app uses it is that app's own document. The examples use
+three nodes in three data centres (`fsn`, `hel`, `ie`), 25–45 ms apart.
 
 ## 1. Goals and non-goals
 
@@ -268,7 +267,7 @@ programs on the same database, except what §6.5 lists.
 
 - A changed value **smaller than 2 KB** (configurable) is copied into the log.
   That's nearly every value: names, flags, dates, ids, short text.
-- A changed value **of 2 KB or more** (a mail body, a file in `__vs_data__`, a long
+- A changed value **of 2 KB or more** (a message body, a file in `__vs_data__`, a long
   document) is **not copied**: the log records only that the column changed. The
   replicator reads it from the row when it sends the change (§7.4). It's stored once,
   in the table (where PostgreSQL compresses it), and travels once.
@@ -282,7 +281,7 @@ programs on the same database, except what §6.5 lists.
   checks), so sending one a moment early or skipping it can't break a constraint.
 - **Binary diffs** for large values that change in part (a long document edited a
   little): later, as an optimisation (§18, phase 7). Inserts, which are most large
-  values (mail bodies never change), have nothing to diff against. The design leaves
+  values (an attachment is written once), have nothing to diff against. The design leaves
   room for it: the replicator asks the receiver for block hashes of its copy and sends
   only the blocks that differ (rsync's method), so it works whatever version the
   receiver holds, and the receiver rebuilds the value with `overlay` on `bytea`.
@@ -644,41 +643,60 @@ count them, so two nodes adding at once lose nothing. A column incremented with
 can't detect such columns, so the developer must make them local or store the
 increments as rows.
 
-### 9.7 Conflict log
+### 9.7 Conflicts: recorded once, where the losing write was made
 
-Every rule that overwrites, drops or moves something (a losing value, a dropped
-update, a deleted child, a unique loser, a held change still waiting after a day,
-clock skew) writes to `admin.vs_conflicts` (local, kept 90 days, on the status
-page), and an audit on the record when it's audited ("replication conflict: X
-replaced by Y from hel"), so the record's history explains the change.
+A conflict is two writes made **concurrently** (neither writer had seen the
+other's) where one undoes the other. A change arriving late that the winner's
+writer had already seen is no conflict: it's an ordinary later edit. To tell the
+two apart, every update and delete carries `~`: the row's latest version its
+writer had seen. Where a change applies over a write of **this node's** that is
+newer than that, the writer hadn't seen it: a conflict, recorded here, in
+`admin.vs_conflicts` (local). So each conflict is recorded exactly once, by the
+node whose write lost, which is also where the person who made it is:
 
-**Telling the person.** When a conflict undoes someone's work in a way they'd
-notice (their record moved to the recycle bin as a unique loser, their record or
-child deleted because the parent was deleted elsewhere), the person who made the
-losing write (the audit's user) gets a notification through the gem's
-notifications, pushed to their open pages: what happened, why ("this address was
-also created on another site while the sites were cut off from each other; the
-first one keeps it"), and a link to the recycle bin. They get, late, the
-validation error they couldn't get at the time. A value simply overwritten by a
-later edit is only recorded (conflict log and audit), as an ordinary edit would be.
-Only the node where the losing write was made sends it: its replicator, after the
-apply, as an ordinary write (captured and replicated like any other), so it exists
-once, not once per node. Outcomes
-every node reaches by itself (a cascade, a unique loser) are written with ids
-derived from the conflict (UUIDv5), so the nodes' copies are one row, not three.
+| Kind | What happened here |
+|---|---|
+| `overwritten` | this node's edit of some columns was replaced by a concurrent later one (one entry per losing change, with the values that replaced it) |
+| `edit_lost_to_delete` | this node's edit, then a concurrent delete from another node: the delete wins |
+| `deleted_with_parent` | a row added here went with its parent, deleted concurrently elsewhere (the cascade, §9.5) |
+| (phase 4) unique loser | a record made here lost a unique value after a split (§11.2) |
+
+That node's replicator then writes an **audit entry** on the record (event
+`conflict`, operator `replication`, when the model is audited): an ordinary write,
+so it reaches every node once and the record's history explains the change
+everywhere.
+
+**Telling the person** (phase 4, with unique losers). When a conflict undoes
+someone's work in a way they'd notice (their record moved to the recycle bin as a
+unique loser, their record deleted because the parent was deleted elsewhere), the
+person who made the losing write (the audit's user) gets a notification through
+the gem's notifications, pushed to their open pages: what happened, why ("this
+address was also created on another site while the sites were cut off from each
+other; the first one keeps it"), and a link to the recycle bin: the validation
+error they couldn't get at the time. Sent by the same node, once.
 
 ### 9.8 What the app sees
 
-Applying runs SQL, not Rails callbacks. After each `vs_apply` the receiver's own
-replicator (woken by `vs_applied`) calls `VueScaffold::Replication.applied` with the
-tables, ids and operations, tracking its progress in a local position so each
-transaction is handled at least once:
+Applying runs SQL, not Rails callbacks. After each `vs_apply` that applied
+something, the receiver sends itself `NOTIFY vs_applied`; its replicator (the app
+loaded) runs `VueScaffold::Replication::Hooks`, which reads what was applied since
+it last ran (a position per origin, `admin.vs_hook_positions`; the first run starts
+from then) and, per table and model:
 
-- the gem broadcasts the changed records to open pages, as a local write would;
-- `vs_on_replicated` hooks run: what the app does after its own writes outside the
-  database (a node-local feed, files on disk, a cache). Hooks should tolerate
-  running twice. A side effect that must happen once cluster-wide (an email, a
-  push notification) belongs to the node where the write was made, not here.
+- signals the changed records to open pages, as a local write would
+  (`VueScaffold::Live`);
+- calls the model's `vs_on_replicated(created:, updated:, deleted:)` (ids): what the
+  app does after its own writes outside the database (a node-local feed, files on
+  disk, a cache). The gem's own models have theirs: settings refresh their cache
+  and open pages' client settings; groups, memberships and permissions make open
+  pages reload permissions (authorization caches follow the replicated
+  `authorization_cache_key` by themselves).
+
+Hooks run at least once per node (a crash may repeat one) and must tolerate it.
+They write node-local data only: a replicated write from a hook would be made once
+per node, so it's refused (`VS004`, from `vs.hook`, set while hooks run). A side
+effect that must happen once cluster-wide (an email, a push notification) belongs
+to the node where the write was made, not here.
 
 ### 9.9 What convergence relies on
 
@@ -844,7 +862,7 @@ loser's children to the winner and then delete it.
 - **Revocations** (a disabled user, a changed password, a removed permission) made
   on one side reach the other when the sides reconnect. That is the same delay as
   between a commit and its delivery, only longer; not treated as a problem.
-- **Rules across rows** other than unique indexes ("one default per mailbox", "at
+- **Rules across rows** other than unique indexes ("one default address per customer", "at
   least one owner") aren't checked across the sides during a split, the same as
   uniqueness: accepted (decided). Splits between sites last minutes or hours; an
   offline node serves no one, so only a split can cause them. Where the data
@@ -976,7 +994,7 @@ with a new origin (`rejoin`). If it still holds unsent changes and is reachable,
 
 ## 14. Background jobs
 
-The app's job backend (skiplock in postgrid; Solid Queue, GoodJob or another
+The app's job backend (skiplock, Solid Queue, GoodJob or another
 ActiveJob adapter elsewhere) is used **as it is**, and stays **entirely local**:
 its tables are never replicated, each node's workers run the jobs in its own
 tables. The gem adds replicated jobs **above** ActiveJob, so it needs no change in
@@ -991,7 +1009,7 @@ any backend and works with whichever the app uses.
 | **Any node** | `vs_replicated :any` | on one node, whichever claims it, once | another node runs it |
 
 ```ruby
-class O365SyncJob < ApplicationJob
+class CrmSyncJob < ApplicationJob
   vs_replicated owner: :fsn         # the owner can also come from the YAML (jobs: { owner: fsn })
 end
 
@@ -1001,7 +1019,7 @@ class RebuildSearchIndexJob < ApplicationJob
 end
 ```
 
-Which jobs are which, including mail delivery, is the app's choice. Jobs that push
+Which jobs are which (sending email from every node or from one, say) is the app's choice. Jobs that push
 data out read the rows they act on when they run (§11.3); jobs with irreversible
 business effects also wait with `vs_wait_settled` (§11.3).
 
@@ -1167,7 +1185,7 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
 1. Clock, capture, log, commit stamping; the replicator, `vs_hello`, `vs_apply`,
    positions; column rules (LWW, groups, merged jsonb), tombstones, held changes;
    two nodes; the harness with convergence tests; setup checks. Measure the cost
-   of capture early (row vs statement triggers, a 250,000-row import, mail delivery)
+   of capture early (row vs statement triggers, a 250,000-row import, a burst of small writes)
    before building further.
 2. Membership, relay, pruning, `join` from a copy, restore detection, `rejoin`,
    epochs; status page, health, alerts.
@@ -1176,51 +1194,12 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
    `settled?` and `vs_wait_settled`.
 5. Replicated jobs: `admin.vs_jobs`, the adapter, dispatch through the local
    backend, owner and any-node (majority claims), `vs_cron`.
-6. Postgrid (Appendix A): three nodes locally, then staging.
+6. A first host app on it: three nodes locally, then staging.
 7. Binary diffs for large values changed in part (§6.2), if measurements show
    they're worth it.
 
 ## 19. Open questions
 
 1. **Apply throughput**: one sender per peer, one batch in flight: about 7,000
-   rows a second measured (§7.4). Enough for postgrid's expected write rate; a
+   rows a second measured (§7.4). Enough for the first app's expected write rate; a
    set-based apply of inserts is the next step if real imports need more.
-
-## Appendix A: postgrid
-
-How postgrid would use the feature; none of this is in the gem.
-
-**Nodes**: `fsn` (Falkenstein, Hetzner) 10.77.0.1, `hel` (Helsinki, Hetzner)
-10.77.0.2, `ie` (Ireland, AWS) 10.77.0.3; 25–45 ms apart; UDP 51820 open in the
-Hetzner firewall and the AWS security group. Each runs Puma, skiplock, Postfix with
-maild and deliveryd, and its own PostgreSQL.
-
-**Data**
-
-- `local_tables`: `email.live_events` (bigint key; the mail client's change feed,
-  per node by nature), `masterhub.id_map` (composite key; migration data).
-- `vs_local_columns`: the trigger-kept counts (`email.folders.total_count`,
-  `unread_count`, the `o365.mail_folders` counts, and any others its triggers keep).
-- Partitioned `email.mails`: replicated like the gem's audits.
-- maild and deliveryd write to their node's database; the trigger captures their
-  writes. Their writes to tables with claimed unique indexes need a claim through
-  the replicator's socket or `vs.unclaimed` (to be listed per statement).
-
-**Unique values**: aliases, mailbox and list addresses, domains, logins claimed
-across the cluster. `vs_unique_after_the_fact` for bulk-written ones (filings,
-memberships, synced O365 rows: O365 keeps those unique, and the syncs run on one
-node). `vs_unique_conflict` for mailboxes and aliases made on both sides of a split:
-move the loser's mail and folders to the winner rather than bin them.
-
-**Hooks**: mail arriving from another node writes this node's `Email::LiveEvent`
-rows, so the mail client here sees it. Push notifications are sent only by the node
-where the mail arrived.
-
-**Jobs** (skiplock unchanged, all local): `vs_replicated owner:` one node for the O365 syncs and pushes, DNS jobs,
-Let's Encrypt (certificates kept in a replicated row, each node writing its nginx
-files from it). O365 pushes read the current row when they run (§11.3). Local:
-sends, delivery steps, exports, cleanup of local tables.
-
-**Outside the app**: MX and SPF for all three nodes; outbound port 25 opened on
-each (AWS and Hetzner Cloud block it by default); users directed to a node by DNS or
-HAProxy.

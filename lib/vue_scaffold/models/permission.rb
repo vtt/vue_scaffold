@@ -40,6 +40,11 @@ module VueScaffold::Models::Permission
   end
 
   class_methods do
+    # Applied from another node (replication, §9.8): what the change means to
+    # open pages here (the authorization caches follow the replicated
+    # authorization_cache_key by themselves).
+    def vs_on_replicated(_changes) = VueScaffold::Live.everyone_permissions_changed
+
     def authorized_query(user, permission = 'read', options = {})
       return self.none unless user.is_a?(VueScaffold::User)
       return self.none unless user.enabled

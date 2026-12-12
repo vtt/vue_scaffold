@@ -168,7 +168,8 @@ namespace :vue_scaffold do
     task run: :environment do
       s = settings.call
       replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: Logger.new($stdout),
-                                                            peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds)
+                                                            peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds,
+                                                            on_applied: -> { ActiveRecord::Base.connection_pool.with_connection { VueScaffold::Replication::Hooks.run! } })
       %w[INT TERM].each { |signal| trap(signal) { replicator.stop } }
       replicator.run
     end
