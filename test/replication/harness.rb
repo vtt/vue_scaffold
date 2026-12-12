@@ -8,6 +8,10 @@ module ReplicationHarness
     def exec(sql) = self.sql.execute(sql)
   end
 
+  # the databases' names: PREFIX_a, PREFIX_b, ... (VS_REP_PREFIX: a soak
+  # running beside the suite keeps databases of its own)
+  PREFIX = (ENV['VS_REP_PREFIX'].presence || 'vs_rep').freeze
+
   APP_SQL = <<~SQL.freeze
     CREATE SCHEMA app;
     CREATE TABLE app.parents (
@@ -69,26 +73,26 @@ module ReplicationHarness
   # the others copied from it and joined through it; every node knows every other.
   def build(count = 3)
     names = %w[a b c d e].first(count)
-    names.each { |name| drop("vs_rep_#{name}") }
-    admin.execute('CREATE DATABASE vs_rep_a')
-    first = VueScaffold::Replication::Sql.connect(conninfo('vs_rep_a'))
+    names.each { |name| drop("#{PREFIX}_#{name}") }
+    admin.execute("CREATE DATABASE #{PREFIX}_a")
+    first = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a"))
     first.execute('CREATE EXTENSION IF NOT EXISTS pgcrypto') rescue nil
     first.execute(APP_SQL)
     VueScaffold::Replication.install!(first)
     VueScaffold::Replication.attach_all!(first, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
-    VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo('vs_rep_a'))
+    VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo("#{PREFIX}_a"))
     first.close
 
     nodes = []
     names.drop(1).each do |name|
-      admin.execute("CREATE DATABASE vs_rep_#{name} TEMPLATE vs_rep_a")
+      admin.execute("CREATE DATABASE #{PREFIX}_#{name} TEMPLATE #{PREFIX}_a")
     end
-    seed = VueScaffold::Replication::Sql.connect(conninfo('vs_rep_a'))
+    seed = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a"))
     names.each do |name|
-      sql = VueScaffold::Replication::Sql.connect(conninfo("vs_rep_#{name}"))
-      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("vs_rep_#{name}")) unless name == 'a'
+      sql = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_#{name}"))
+      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("#{PREFIX}_#{name}")) unless name == 'a'
       state = VueScaffold::Replication::Node.state(sql)
-      nodes << Node.new(name: name, db: "vs_rep_#{name}", conninfo: conninfo("vs_rep_#{name}"), origin: state[:origin], sql: sql)
+      nodes << Node.new(name: name, db: "#{PREFIX}_#{name}", conninfo: conninfo("#{PREFIX}_#{name}"), origin: state[:origin], sql: sql)
     end
     seed.close
     sync(nodes) # the membership the seed recorded reaches every node
@@ -98,7 +102,7 @@ module ReplicationHarness
   # A copy of node's database (as an operator's pg_dump/pg_restore would
   # make), as database vs_rep_<name>; not yet a node of its own.
   def copy(node, name)
-    db = "vs_rep_#{name}"
+    db = "#{PREFIX}_#{name}"
     drop(db)
     node.sql.close
     admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = #{admin.quote(node.db)} AND pid <> pg_backend_pid()")

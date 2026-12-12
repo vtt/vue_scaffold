@@ -68,4 +68,23 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
     H.deliver(@a, @b)
     assert_equal '3', @b.value("SELECT rank FROM app.parents WHERE id = '#{id}'")
   end
+
+  # Found by the soak test: a sender kept its table's column numbers for good;
+  # a column added while it ran (a migration) failed every change naming it.
+  test 'a sender running across a migration knows the new column' do
+    peer = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    sender = VueScaffold::Replication::Sender.new(@a.sql, peer, peer_origin: @b.origin)
+    sender.hello!
+    @a.exec("INSERT INTO app.parents (name, body) VALUES ('before', repeat('x', 3000))")
+    sender.deliver!
+    [ @a, @b ].each do |node|
+      node.exec("SET vs.capture = 'off'; ALTER TABLE app.parents ADD COLUMN rank integer, ADD COLUMN notes text; RESET vs.capture")
+      VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    end
+    id = @a.value("INSERT INTO app.parents (name, rank, notes) VALUES ('after', 7, repeat('n', 3000)) RETURNING id")
+    sender.deliver!
+    assert_equal [ '7', 3000 ], [ @b.value("SELECT rank FROM app.parents WHERE id = '#{id}'"), @b.value("SELECT length(notes) FROM app.parents WHERE id = '#{id}'").to_i ]
+  ensure
+    peer&.close
+  end
 end

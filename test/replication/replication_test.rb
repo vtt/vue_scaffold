@@ -345,4 +345,48 @@ class ReplicationTest < ActiveSupport::TestCase
     end
     assert diffs.empty?, "#{x.name} and #{y.name} differ:\n#{diffs.join("\n")}"
   end
+
+  # Found by the soak test: two peers' batches applied side by side. b's delete
+  # of a row found nothing (c's insert of it not yet committed), c's insert
+  # found no tombstone (b's delete not yet committed): the row and its
+  # tombstone both, for good. Batches are now applied one at a time.
+  test "a delete and the row's insert applied at once from two peers: the row goes" do
+    id = @c.value("INSERT INTO app.parents (name) VALUES ('raced') RETURNING id")
+    H.deliver(@c, @b)
+    @b.exec("DELETE FROM app.parents WHERE id = '#{id}'")
+    held = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    held.execute('BEGIN')
+    VueScaffold::Replication::Sender.new(@c.sql, held, peer_origin: @a.origin).tap(&:hello!).deliver! # c's insert, not committed
+    racer = Thread.new { H.deliver(@b, @a) }                                                       # b's delete, meanwhile
+    sleep 1
+    held.execute('COMMIT')
+    racer.join
+    H.sync(@nodes)
+    @nodes.each { |n| assert_nil n.value("SELECT id FROM app.parents WHERE id = '#{id}'"), "#{n.name} still has it" }
+  ensure
+    held&.close
+  end
+
+  # Found by the soak test: a sender waiting on a peer that never answered was
+  # silent for good. Every peer call is now bounded, at the peer and here.
+  test 'a delivery stuck at the peer ends in an error: its statement timeout, or this side giving up' do
+    @a.exec("INSERT INTO app.parents (name) VALUES ('waits')")
+    blocker = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    blocker.execute('BEGIN')
+    blocker.execute("SELECT pg_advisory_xact_lock(#{VueScaffold::Replication::Schema::APPLY_LOCK})") # (an apply that never ends)
+    [ [ { statement_timeout: 1, deadline: 30 }, PG::QueryCanceled ], [ { statement_timeout: 60, deadline: 2 }, VueScaffold::Replication::Sql::Timeout ] ].each do |limits, error|
+      peer = VueScaffold::Replication::Sql.peer(@b.conninfo, nil, **limits)
+      sender = VueScaffold::Replication::Sender.new(@a.sql, peer, peer_origin: @b.origin)
+      sender.hello!
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      assert_raises(error) { sender.deliver! }
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+      peer.pg.finish unless peer.pg.finished?
+    end
+    blocker.execute('ROLLBACK')
+    H.deliver(@a, @b)
+    assert_equal 'waits', @b.value("SELECT name FROM app.parents WHERE name = 'waits'")
+  ensure
+    blocker&.close
+  end
 end

@@ -72,6 +72,25 @@ class ReplicatorTest < ActiveSupport::TestCase
     threads&.each { |t| t.join(5) }
   end
 
+  test 'after its database restarts, commits still wake the replicator at once (not only the poll)' do
+    replicators = @nodes.map { |node| VueScaffold::Replication::Replicator.new(node.conninfo, poll: 30) }
+    threads = replicators.map { |r| Thread.new { r.run } }
+    sleep 0.5
+    H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{@nodes[0].db}' AND pid <> pg_backend_pid()")
+    @nodes[0].sql = VueScaffold::Replication::Sql.connect(@nodes[0].conninfo) # (ours went too)
+    sleep 3 # listening again (LISTEN_RETRY, 2 s)
+    id = @nodes[0].value("INSERT INTO app.parents (name) VALUES ('after the restart') RETURNING id")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    until @nodes.all? { |node| node.value("SELECT name FROM app.parents WHERE id = '#{id}'") }
+      flunk 'not delivered within 10 s: woken only by the poll (30 s)?' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 10
+      sleep 0.05
+    end
+    assert_empty replicators.flat_map { |r| Array.new(r.errors.size) { r.errors.pop } }.grep_v(PG::ConnectionBad).map(&:message)
+  ensure
+    replicators&.each(&:stop)
+    threads&.each { |t| t.join(5) }
+  end
+
   test 'a running replicator drops a removed peer and picks membership up by itself' do
     log = StringIO.new
     replicator = VueScaffold::Replication::Replicator.new(@nodes[0].conninfo, poll: 1, logger: Logger.new(log))

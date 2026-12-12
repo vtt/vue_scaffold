@@ -37,13 +37,12 @@ module VueScaffold
       def check!(local, peers: nil, connect: nil, settle: nil, tables: nil, logger: nil)
         me = Node.state(local) or raise 'not a node'
         peers ||= Node.peers(local).select { |origin, _, info| origin > me[:origin] && info }
-        connect ||= ->(info) { Sql.connect([ info, Replication.settings&.peer_credentials, 'connect_timeout=5' ].compact.join(' ')) }
+        connect ||= ->(info) { Sql.peer(info, Replication.settings&.peer_credentials, statement_timeout: 1800, deadline: 1900) }
         cache = {}
         peers.map do |origin, node, info|
           id = local.select_value("INSERT INTO #{SCHEMA}.vs_checks (peer) VALUES (#{local.quote(node)}) RETURNING id")
           begin
             remote = connect.call(info)
-            remote.execute("SET statement_timeout = '30min'")
             result = compare(local, remote, me, origin, tables: tables, cache: cache, settle: settle)
             finish(local, id, result)
             logger&.info("[vs-check] #{node}: #{result[:state]}, #{result[:rows]} rows in #{result[:tables]} tables, #{result[:mismatches].size} mismatch(es), #{result[:busy]} busy")

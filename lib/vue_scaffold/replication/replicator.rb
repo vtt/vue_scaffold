@@ -9,6 +9,7 @@ module VueScaffold
     class Replicator
       POLL = 30
       PRUNE_EVERY = 600
+      LISTEN_RETRY = 2
       BACKOFF = [ 1, 2, 5, 10, 30 ].freeze
 
       Peer = Struct.new(:origin, :node, :conninfo, :wake, :thread, :stopping, keyword_init: true)
@@ -76,7 +77,7 @@ module VueScaffold
       def free_claims(local)
         return if local.select_value("SELECT count(*) FROM #{SCHEMA}.vs_claims WHERE created_at < now() - interval '#{Claims::STALE} seconds'").to_i.zero?
         conns = Node.peers(local).to_h do |origin, _, info|
-          [ origin, (Sql.connect([ info, @peer_credentials, 'connect_timeout=2' ].compact.join(' ')) rescue nil) ]
+          [ origin, (Sql.peer(info, @peer_credentials) rescue nil) ]
         end.compact
         freed = Claims.cleanup!(local, conns)
         log("freed #{freed} stale claim(s)") if freed.positive?
@@ -101,7 +102,7 @@ module VueScaffold
           log("#{peer.node} left")
         end
         current.each do |origin, (node, info)|
-          next if @peers.key?(origin) && @peers[origin].conninfo == info
+          next if @peers.key?(origin) && @peers[origin].conninfo == info && @peers[origin].thread&.alive?
           if (old = @peers.delete(origin))
             old.stopping = true
             old.wake << :stop
@@ -112,21 +113,38 @@ module VueScaffold
         end
       end
 
+      # Commits here wake the senders at once (the poll is only the fallback).
+      # A lost connection (the database restarted, the connection killed):
+      # listening again, and everyone woken for what was missed meanwhile.
       def listen_loop
-        conn = Sql.connect(@local_conninfo)
-        conn.execute('LISTEN vs_committed')
-        conn.execute('LISTEN vs_applied')
         until @stopping
-          channel = conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
-          if channel == 'vs_committed'
-            @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
-            @tick << :committed if @tick.empty? # (a job queued here: dispatch it now)
-          elsif channel == 'vs_applied'
-            @tick << :applied if @tick.empty? # the main loop runs the hooks
+          begin
+            conn = Sql.connect(@local_conninfo)
+            conn.execute('LISTEN vs_committed')
+            conn.execute('LISTEN vs_applied')
+            wake_all
+            until @stopping
+              channel = conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
+              if channel == 'vs_committed'
+                @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
+                @tick << :committed if @tick.empty? # (a job queued here: dispatch it now)
+              elsif channel == 'vs_applied'
+                @tick << :applied if @tick.empty? # the main loop runs the hooks
+              end
+            end
+          rescue PG::Error => e
+            log("listening: #{e.message.lines.first&.strip}; again in #{LISTEN_RETRY}s")
+            sleep LISTEN_RETRY unless @stopping
+          ensure
+            conn&.close rescue nil
+            conn = nil
           end
         end
-      ensure
-        conn&.close
+      end
+
+      def wake_all
+        @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
+        @tick << :applied if @tick.empty?
       end
 
       def peer_loop(peer)
@@ -134,7 +152,7 @@ module VueScaffold
         until @stopping || peer.stopping
           begin
             local = Sql.connect(@local_conninfo)
-            remote = Sql.connect([ peer.conninfo, @peer_credentials ].compact.join(' '))
+            remote = Sql.peer(peer.conninfo, @peer_credentials)
             sender = Sender.new(local, remote, peer_origin: peer.origin)
             sender.hello!
             Status.contact!(local, peer.origin)
@@ -147,18 +165,25 @@ module VueScaffold
               Status.contact!(local, peer.origin)
               peer.wake.pop(timeout: @poll)
             end
-          rescue PG::Error, Refused => e
+          rescue StandardError => e # (a bug included: logged, retried; never this peer's sender gone for good)
             @errors << e
-            log("#{peer.node}: #{e.message.lines.first&.strip}")
+            text = e.is_a?(PG::Error) || e.is_a?(Refused) ? e.message.lines.first.to_s.strip : "#{e.class}: #{e.message.lines.first.to_s.strip}"
+            log("#{peer.node}: #{text}")
+            log(e.backtrace.first(5).join("\n")) unless e.is_a?(PG::Error) || e.is_a?(Refused)
             begin
               status_conn = local && !local.pg.finished? ? local : Sql.connect(@local_conninfo)
-              Status.error!(status_conn, peer.origin, e.message.lines.first.to_s.strip)
+              Status.error!(status_conn, peer.origin, text)
             rescue PG::Error
               nil # this node's own database unreachable: nothing to record it in
             ensure
               status_conn&.close unless status_conn.equal?(local)
             end
-            peer.wake.pop(timeout: BACKOFF[[ attempt, BACKOFF.size - 1 ].min])
+            # the backoff, whole: commits here wake senders, and must not turn
+            # it into a retry per commit (only stopping ends it early)
+            deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + BACKOFF[[ attempt, BACKOFF.size - 1 ].min]
+            until @stopping || peer.stopping || (left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)) <= 0
+              peer.wake.pop(timeout: left)
+            end
             attempt += 1
           ensure
             local&.close

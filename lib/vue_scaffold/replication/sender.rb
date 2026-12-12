@@ -201,6 +201,7 @@ module VueScaffold
         small = vals ? JSON.parse(vals) : {}
         if op == 'D'
           entry['vals'] = small.slice('~') if small.key?('~')
+          entry['unique'] = small['unique'] if small.key?('unique') # a settled value's loser: why (§10)
           return entry
         end
         names = names(table)
@@ -208,11 +209,11 @@ module VueScaffold
         # row's latest version the writer had seen, §9.7) as it is
         entry['vals'] = small.transform_keys do |key|
           next key if key == '~'
-          key.start_with?('^') ? "^#{names.fetch(key[1..].to_i)}" : names.fetch(key.to_i)
+          key.start_with?('^') ? "^#{names[key[1..].to_i]}" : names[key.to_i]
         end
         large = PG::TextDecoder::Array.new.decode(cols).map(&:to_i) - small.keys.reject { |key| key.start_with?('^', '~') }.map(&:to_i)
         return entry if large.empty?
-        large_names = large.map { |attnum| names.fetch(attnum) }
+        large_names = large.map { |attnum| names[attnum] }
         row = read_large(table, id, large_names)
         unless row
           # a change held here (relayed before its row arrived): its values are
@@ -244,6 +245,7 @@ module VueScaffold
 
       def read_large(table, id, columns)
         types = column_types(table)
+        types = (@types[table] = nil) || column_types(table) if columns.any? { |name| !types.key?(name) } # (a column added since)
         selects = columns.map do |name|
           q = @local.quote_column_name(name)
           types[name] == 'bytea' ? q : "convert_to(#{q}::text, 'UTF8')"
@@ -252,10 +254,17 @@ module VueScaffold
         result.ntuples.zero? ? nil : result.values.first
       end
 
+      # attnum -> name; read again when a change names a column added since
+      # (a migration while the replicator runs)
       def names(table)
-        @names[table] ||= @local.select_rows(<<~SQL).to_h { |num, name| [ num.to_i, name ] }
-          SELECT attnum, attname FROM pg_attribute WHERE attrelid = #{@local.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped
-        SQL
+        @names[table] ||= Hash.new do |cache, attnum|
+          fresh = @local.select_rows(<<~SQL).to_h { |num, name| [ num.to_i, name ] }
+            SELECT attnum, attname FROM pg_attribute WHERE attrelid = #{@local.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped
+          SQL
+          raise KeyError, "#{table}: no column #{attnum}" unless fresh.key?(attnum)
+          fresh.each { |num, name| cache[num] = name } # (not replace: that drops this block too)
+          fresh[attnum]
+        end
       end
 
       def column_types(table)

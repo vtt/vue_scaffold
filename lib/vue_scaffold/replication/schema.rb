@@ -14,6 +14,8 @@ module VueScaffold
       LARGE = 2048
       # Commits that logged changes take this advisory lock to stamp their seq.
       STAMP_LOCK = 7_337_001
+      # vs_apply takes this advisory lock: one batch applied at a time.
+      APPLY_LOCK = 7_337_002
 
       # What a peer may call (§7.1); every other replication function is the
       # app's own (not callable by PUBLIC).
@@ -36,7 +38,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[])] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb)] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -491,6 +493,26 @@ module VueScaffold
         -- holder of its key on index p_idx. Returns 'won' (the holder is gone:
         -- write again) or 'lost' (p_id is gone here). A loser made on this node
         -- is recorded as a conflict here (§9.7), with its row (the recycle bin).
+        -- A unique value settled here (§10): the loser's delete logged as this
+        -- node's own change, so every node deletes it whatever it saw. (Each
+        -- node settling by itself diverges: a node that never sees the winner,
+        -- deleted before reaching it, keeps the loser.) Several nodes may log
+        -- it: a delete applies to its row's life once. vals: '~' the loser's
+        -- latest version seen here; 'unique' why (its node records the loss).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_log_settled(p_num smallint, p_id uuid, p_life bigint, p_latest bigint, p_detail jsonb)
+        RETURNS void LANGUAGE plpgsql AS $$
+        DECLARE o smallint := nullif(current_setting('vs.me', true), '')::smallint; v bigint;
+        BEGIN
+          IF o IS NULL THEN RETURN; END IF;
+          IF NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_transactions WHERE origin = o AND xid = pg_current_xact_id()) THEN
+            INSERT INTO #{SCHEMA}.vs_transactions (origin, xid) VALUES (o, pg_current_xact_id());
+          END IF;
+          v := greatest(#{Attach.now_sql}, ((coalesce(p_latest, 0) >> 10) + 1) << 10) | o;
+          INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, vals)
+            VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), p_num, p_id, 'D', v, coalesce(p_life, 0),
+                    jsonb_build_object('~', coalesce(p_latest, 0), 'unique', p_detail));
+        END $$;
+
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_settle_unique(p_tbl text, p_num smallint, p_id uuid, p_op "char", p_v bigint, p_b bigint, p_idx text, p_row jsonb)
         RETURNS text LANGUAGE plpgsql AS $$
         DECLARE
@@ -508,6 +530,8 @@ module VueScaffold
             PERFORM set_config('vs.side_detail', jsonb_build_object('index', p_idx, 'key', key, 'kept', p_id)::text, true);
             PERFORM #{SCHEMA}.vs_delete_row(p_tbl, holder);
             PERFORM set_config('vs.side_id', '', true);
+            PERFORM #{SCHEMA}.vs_log_settled(p_num, holder, coalesce((hrow->'__vs_sync__'->>'_')::bigint, 0),
+                                             #{SCHEMA}.vs_sync_max(hrow->'__vs_sync__'), jsonb_build_object('index', p_idx, 'key', key, 'kept', p_id));
             RETURN 'won';
           END IF;
           -- the holder took it first: the incoming record goes
@@ -522,6 +546,8 @@ module VueScaffold
           END IF;
           INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v) VALUES (p_num, p_id, life, p_v)
             ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
+          PERFORM #{SCHEMA}.vs_log_settled(p_num, p_id, life, greatest(p_v, coalesce(#{SCHEMA}.vs_sync_max(here->'__vs_sync__'), 0)),
+                                           jsonb_build_object('index', p_idx, 'key', key, 'kept', holder));
           RETURN 'lost';
         END $$;
 
@@ -555,7 +581,13 @@ module VueScaffold
             -- the life the deleter saw, or an earlier one; not a later one (a restore)
             IF s IS NOT NULL AND rowbase <= coalesce(p_b, 0) THEN
               latest := coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s));
-              IF (latest & 1023) = me AND latest > coalesce(prev, 0) THEN
+              IF p_vals ? 'unique' THEN
+                -- a unique value settled elsewhere: this record lost it (§10)
+                IF (rowbase & 1023) = me THEN
+                  INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
+                    VALUES ('unique_loser', p_tbl, p_id, (p_vals->'unique') || jsonb_build_object('row', #{SCHEMA}.vs_row_json(p_num, p_id) - '__vs_sync__'));
+                END IF;
+              ELSIF (latest & 1023) = me AND latest > coalesce(prev, 0) THEN
                 INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
                   VALUES ('edit_lost_to_delete', p_tbl, p_id, jsonb_build_object('edit_version', latest, 'delete_version', p_v));
               END IF;
@@ -794,6 +826,9 @@ module VueScaffold
         DECLARE
           num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb;
         BEGIN
+          -- a settled unique value's loser (§10): why, beside the values (a node
+          -- without this knows nothing of it, and isn't paused by it)
+          IF ch ? 'unique' THEN vals := coalesce(vals, '{}') || jsonb_build_object('unique', ch->'unique'); END IF;
           SELECT t.num, t.fk_guard INTO num, guard FROM #{SCHEMA}.vs_tables t WHERE t.name = ch->>'t';
           IF guard THEN
             -- a foreign key the parent check doesn't cover may still fail: wait
@@ -821,6 +856,7 @@ module VueScaffold
               WHERE a.num IS NOT NULL;
           END IF;
           IF ch->'vals' ? '~' THEN small := small || jsonb_build_object('~', ch->'vals'->'~'); END IF;
+          IF ch ? 'unique' THEN small := small || jsonb_build_object('unique', ch->'unique'); END IF;   -- (relayed as it came)
           INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
             VALUES (o, p_xid, nextval('#{SCHEMA}.vs_n'), num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint,
                     CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, small);
@@ -848,6 +884,11 @@ module VueScaffold
           st vs_state; tx jsonb; ch jsonb; o smallint; seq_ bigint; xid_ xid8; pos bigint; applied int := 0; held int := 0;
           h vs_held; num smallint; res text; missing text; stg vs_staging; i int; staged vs_staged;
         BEGIN
+          -- one batch at a time here, whichever peer sends it (§7.2): two applied
+          -- side by side each miss what the other hasn't committed (a delete
+          -- finding no row while another's insert of it commits: the row and
+          -- its tombstone both, for good), and deadlock on rows both touch
+          PERFORM pg_advisory_xact_lock(#{APPLY_LOCK});
           SELECT * INTO st FROM vs_state;
           IF NOT FOUND OR st.epoch <> p_epoch THEN
             RETURN jsonb_build_object('status', 'epoch');

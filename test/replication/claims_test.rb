@@ -160,4 +160,23 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     H.sync(@nodes)
     @nodes.each { |n| assert_equal %w[running a], n.rows("SELECT state, node FROM admin.vs_jobs WHERE id = '#{id}'").first, n.name }
   end
+
+  # Found by the soak test: each node settling by itself diverged when a node
+  # never saw the winner (deleted before it got there). The settling node now
+  # logs the loser's delete, and every node follows it.
+  test 'a settled value converges even where the winner was deleted before it arrived' do
+    x = claim_and_insert(@a, 'tin')
+    H.sync(@nodes)
+    @c.exec("DELETE FROM app.accounts WHERE id = '#{x}'")
+    H.deliver(@c, @b)                                      # b: tin is free
+    y = claim_and_insert(@b, 'tin', peers: [])             # (cut off: claimed from nobody)
+    H.deliver(@b, @a)                                      # a still has x: y loses here
+    assert_nil @a.value("SELECT id FROM app.accounts WHERE id = '#{y}'")
+    H.sync(@nodes)
+    snapshots = @nodes.map { |n| H.snapshot(n)[:accounts] }
+    assert_equal 1, snapshots.uniq.size, snapshots.inspect
+    assert_empty snapshots.first, 'x deleted, y lost: no tin anywhere'
+    lost = @b.rows("SELECT kind, detail->>'kept', detail->'row'->>'login' FROM admin.vs_conflicts WHERE record_id = '#{y}'")
+    assert_equal [ [ 'unique_loser', x, 'tin' ] ], lost, 'b, where y was made, records why it went'
+  end
 end

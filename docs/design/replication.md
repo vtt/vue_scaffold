@@ -1309,6 +1309,34 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
   hours of split with heavy writes on both sides.
 - The gem's suites with replication on (a cluster of one) show nothing visible changes.
 
+**The soak test** (`test/replication/soak_test.rb`, `SOAK=<minutes>`): three
+nodes with real replicator processes, each peer reached through a TCP proxy per
+direction (cut, stalled, slowed), an app-like load on every node (rows,
+children, merged jsonb, column groups, large values, 12,000-row transactions,
+claimed unique values from a small pool, so splits make duplicates), and
+faults every few seconds (replicators killed, links cut or stalled, a node cut
+off, a database's connections terminated, a column added node by node). Every
+few minutes: healed, converged, and every pair compared (the consistency check,
+and every row and version). `SOAK_PROFILE=extended` adds long outages one at a
+time (a node cut off for up to 45 minutes, all three apart, a node down for
+up to an hour, a flapping link, a one-way cut). What it found, each fixed with
+a test that fails without the fix:
+
+- a unique value settled by each node alone diverged where the winner was
+  deleted before reaching a node: the settling node now logs the loser's delete
+  (§10, `vs_log_settled`);
+- two peers' batches applied side by side: a delete found no row while another
+  batch's insert of it committed, leaving both; `vs_apply` now takes an
+  advisory lock (one batch at a time), which also ends their deadlocks;
+- a sender kept a table's column numbers for good: a migration while it ran
+  killed it (and a sender now never dies of an unexpected error; a dead one is
+  started again);
+- the commit listener died with its connection (a database restart): delivery
+  fell back to the poll;
+- peer calls could wait for ever: keepalives and a TCP user timeout, a
+  statement timeout at the peer and a deadline here;
+- a failed peer was retried on every commit, not after its backoff.
+
 ## 18. Phases
 
 1. Clock, capture, log, commit stamping; the replicator, `vs_hello`, `vs_apply`,
