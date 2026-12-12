@@ -1124,13 +1124,35 @@ and is left as it is. For a job that should run once per slot for the whole clus
 `vs_cron` on a replicated job class:
 
 - every node's replicator, at each slot, inserts the job's row with an id derived
-  from the class and the slot (UUIDv5) and the slot's time as its version (§5). The
-  nodes' rows are the same row with the same values, so they merge into one; later
-  changes (`running`, `done`) have later versions and win over any late copy;
+  from the class and the slot (UUIDv5) and the slot's time as its version (origin
+  0: the same on every node; an insert takes a given version under `SET LOCAL
+  vs.version`). The nodes' rows are the same row of the same life, so they merge
+  into one; later changes (`running`, `done`) have later versions and win over any
+  late copy;
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;
 - a node only inserts the current slot (a node that was down doesn't make up missed
-  slots; the others ran them).
+  slots; the others ran them);
+- the expression is the usual five fields (minute hour day month weekday: `*`,
+  numbers, ranges, lists, `/step`), read by the gem itself (no cron library).
+
+### 14.4a As built (phase 5)
+
+- `vs_replicated owner: :node` / `vs_replicated :any` sets the class's queue
+  adapter to the gem's (`Replication::Jobs::Adapter`), which writes the job to
+  `admin.vs_jobs` (the serialized job one jsonb value, not merged); with
+  replication off it passes the job to the app's own adapter, an ordinary job.
+- The replicator runs `Jobs.tick!` with the hooks, on every commit, apply and poll:
+  this node's due jobs, an owner job if it's the owner, an any-node job if it wins
+  the majority claim (`Claims#claim_job`: this node's grant plus the peers'; a
+  node not answering is no grant); then in one transaction the row becomes
+  `running` here and the app's backend gets `Jobs::RunJob`.
+- `RunJob` performs the job from the row. A failure is counted on the row and
+  raised to the backend, which retries it on this node; the 5th fails the row.
+  Done or failed, the job's claims are withdrawn everywhere (a node that missed
+  the withdraw frees them once the row isn't `running`). A job's own `retry_on`
+  queues it again through the adapter: `pending`, for any node.
+- Finished rows older than `keep` are deleted by each node itself (capture off).
 
 ### 14.5 Why not replicate the backend's own tables
 

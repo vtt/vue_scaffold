@@ -100,10 +100,17 @@ module VueScaffold
         conn.execute("UPDATE #{SCHEMA}.vs_nodes SET state = 'gone' WHERE node = #{conn.quote(node)} AND state <> 'gone'")
       end
 
-      # Deletes what every active node has and is older than keep (§7.6).
-      # Returns the transactions deleted.
+      # Deletes what every active node has and is older than keep (§7.6), and
+      # finished replicated jobs older than keep (each node its own, by the same
+      # rule: capture off). Returns the transactions deleted.
       def prune!(conn, keep_seconds:)
         return 0 unless state(conn)
+        conn.execute(<<~SQL)
+          BEGIN;
+          SET LOCAL vs.capture = 'off';
+          DELETE FROM #{SCHEMA}.vs_jobs WHERE state IN ('done', 'failed') AND finished_at < now() - interval '#{keep_seconds.to_i} seconds';
+          COMMIT;
+        SQL
         peers = peers(conn).map(&:first)
         limits = conn.select_rows("SELECT DISTINCT origin FROM #{SCHEMA}.vs_transactions").to_h do |(origin)|
           origin = origin.to_i

@@ -17,6 +17,7 @@ module VueScaffold
     autoload :Claims, 'vue_scaffold/replication/claims'
     autoload :Claiming, 'vue_scaffold/replication/claiming'
     autoload :WaitSettled, 'vue_scaffold/replication/wait_settled'
+    autoload :Jobs, 'vue_scaffold/replication/jobs'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError
@@ -76,7 +77,8 @@ module VueScaffold
     # Attaches every replicated table (§4): uuid-keyed tables except `local`.
     # local_columns: { "schema.table" => [columns] }.
     def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {})
-      tables = [ Schema::MEMBERSHIP ] + Attach.candidates(conn, schemas: schemas, local: local)
+      tables = [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: local)
+      jsonb_whole = jsonb_whole.merge(Schema::JOBS => [ 'data' ]) # a serialized job is one value
       tables.each { |table| Attach.add_column!(conn, table) } # parents' first: triggers read them
       tables.each do |table|
         # membership's unique origin numbers aren't claimed (a node registers through one seed)

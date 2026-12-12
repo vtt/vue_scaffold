@@ -120,6 +120,7 @@ module VueScaffold
           channel = conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
           if channel == 'vs_committed'
             @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
+            @tick << :committed if @tick.empty? # (a job queued here: dispatch it now)
           elsif channel == 'vs_applied'
             @tick << :applied if @tick.empty? # the main loop runs the hooks
           end

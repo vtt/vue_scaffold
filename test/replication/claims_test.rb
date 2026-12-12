@@ -139,4 +139,25 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     assert Claims.settled?(@b.sql, peers[@b])
     assert_not Claims.settled?(@b.sql, peers[@b].except(@c.origin)), 'c unreachable: not settled'
   end
+
+  test 'an any-node job: claimed by a majority, so never on both sides of a split' do
+    job = SecureRandom.uuid
+    assert_not claims(@a, peers: []).claim_job('admin.vs_jobs', job, 3), 'a alone: 1 of 3'
+    assert claims(@b, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3), 'b and c: 2 of 3'
+    assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'b holds it: a gets 1 of 3'
+  end
+
+  test 'a row every node inserts alike (a cron slot) is one row, not lives of it' do
+    id = SecureRandom.uuid
+    version = @a.value('SELECT admin.vs_now()').to_i # origin 0
+    [ @a, @b ].each do |node|
+      node.sql.transaction do
+        node.exec("SET LOCAL vs.version = '#{version}'")
+        node.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind) VALUES ('#{id}', 'X', '{}', 'any')")
+      end
+    end
+    @a.exec("UPDATE admin.vs_jobs SET state = 'running', node = 'a' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    @nodes.each { |n| assert_equal %w[running a], n.rows("SELECT state, node FROM admin.vs_jobs WHERE id = '#{id}'").first, n.name }
+  end
 end

@@ -57,7 +57,10 @@ module VueScaffold
       app.middleware.use VueScaffold::Replication::Health
       # saves claim their unique values across the cluster first (§10)
       ActiveSupport.on_load(:active_record) { include VueScaffold::Replication::Claiming if VueScaffold::Replication.enabled? }
-      ActiveSupport.on_load(:active_job) { include VueScaffold::Replication::WaitSettled }
+      ActiveSupport.on_load(:active_job) do
+        include VueScaffold::Replication::WaitSettled
+        include VueScaffold::Replication::Jobs::Declarations # vs_replicated, vs_cron (§14)
+      end
     end
 
     config.after_initialize do

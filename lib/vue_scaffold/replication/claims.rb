@@ -61,6 +61,18 @@ module VueScaffold
         end
       end
 
+      # An any-node job (§14.3): granted by a majority of the cluster's total
+      # active nodes (total, this one included), so only one side of a split can
+      # run it; otherwise withdrawn. True when this node may run it.
+      def claim_job(table, id, total)
+        wanted = { Schema::JOB_CLAIMS => [ id ] }
+        clock = @local.select_value("SELECT #{SCHEMA}.vs_now() | #{me[:origin]}").to_i
+        answers = round(table, id, wanted, clock)
+        return true if answers.count { |_, a| a[:status] == 'granted' } * 2 > total
+        withdraw(id, wanted, answers)
+        false
+      end
+
       # Withdraws a record's claims everywhere (a save that failed or rolled back).
       def withdraw_all(id, wanted)
         withdraw(id, wanted, ([ [ me[:origin], @local ] ] + @peers).to_h { |origin, _| [ origin, { status: 'granted' } ] })
@@ -79,6 +91,13 @@ module VueScaffold
           SELECT idx, key, record_id, tbl, node FROM #{SCHEMA}.vs_claims WHERE created_at < now() - interval '#{STALE} seconds'
         SQL
         stale.count do |idx, key, record, table, node|
+          if idx == Schema::JOB_CLAIMS
+            # a job's claim lasts while it runs (§14.3)
+            running = local.select_value("SELECT state = 'running' FROM #{SCHEMA}.vs_jobs WHERE id = #{local.quote(record)}")
+            next false if [ true, 't', 'true' ].include?(running)
+            local.exec_params("DELETE FROM #{SCHEMA}.vs_claims WHERE idx = $1 AND key = $2 AND record_id = $3::uuid", [ idx, key, record ])
+            next true
+          end
           exists = if node.to_i == me[:origin]
                      local.select_value("SELECT #{SCHEMA}.vs_record_exists(#{local.quote(table)}, #{local.quote(record)})")
                    elsif (conn = peers[node.to_i])

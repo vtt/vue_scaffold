@@ -21,6 +21,8 @@ module VueScaffold
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
                          'vs_record_exists(text, uuid)' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
+      JOBS = "#{SCHEMA}.vs_jobs".freeze
+      JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
       PEER_ROLE = 'vs_peer'
 
       def install!(conn)
@@ -180,6 +182,24 @@ module VueScaffold
           change jsonb NOT NULL,
           PRIMARY KEY (origin, seq, k)
         );
+        -- replicated jobs (§14): replicated like the app's tables
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_jobs (
+          id uuid PRIMARY KEY,
+          job_class text NOT NULL,
+          data jsonb NOT NULL,                       -- the serialized job (ActiveJob)
+          kind text NOT NULL,                        -- owner | any
+          owner text,                                -- owner jobs: the node that runs them
+          state text NOT NULL DEFAULT 'pending',     -- pending | running | done | failed
+          node text,                                 -- where it runs or ran
+          scheduled_at timestamptz,
+          attempts integer NOT NULL DEFAULT 0,
+          error text,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          started_at timestamptz,
+          finished_at timestamptz
+        );
+        CREATE INDEX IF NOT EXISTS vs_jobs_pending ON #{SCHEMA}.vs_jobs (scheduled_at) WHERE state = 'pending';
+
         -- how far the app's hooks have seen applied changes, per origin (§9.8)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_hook_positions (
           origin smallint PRIMARY KEY,
@@ -545,7 +565,7 @@ module VueScaffold
                 IF #{SCHEMA}.vs_settle_unique(p_tbl, p_num, p_id, p_op, p_v, p_b, csch || '.' || cname, r) = 'lost' THEN RETURN 'dropped'; END IF;
               END;
             END LOOP;
-            DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id;   -- the row holds its values here now
+            DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx <> 'vs_jobs';   -- the row holds its values here now (a job's claim: until it's done)
             RETURN 'applied';
           END IF;
 
@@ -653,7 +673,7 @@ module VueScaffold
                                             #{SCHEMA}.vs_row_json(p_num, p_id) || win) = 'lost' THEN RETURN 'dropped'; END IF;
             END;
           END LOOP;
-          DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id;   -- the row holds its values here now
+          DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx <> 'vs_jobs';   -- the row holds its values here now (a job's claim: until it's done)
           RETURN 'applied';
         END $$;
 

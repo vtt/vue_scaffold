@@ -383,6 +383,9 @@ module VueScaffold
             ELSIF TG_OP = 'INSERT' THEN
               SELECT t.v INTO tv FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = #{num} AND t.id = NEW.id;
               v := greatest(#{now_sql}, ((coalesce(tv, 0) >> 10) + 1) << 10) | o;
+              -- a row every node inserts alike (a cron slot's job, §14.4): one
+              -- version everywhere, so the copies are one row, not lives of it
+              IF coalesce(current_setting('vs.version', true), '') <> '' THEN v := current_setting('vs.version')::bigint; END IF;
               NEW.__vs_sync__ := jsonb_build_object('_', v, '~', v);
             ELSE
               s := coalesce(OLD.__vs_sync__, '{}');

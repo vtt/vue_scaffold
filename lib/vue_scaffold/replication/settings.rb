@@ -26,7 +26,7 @@ module VueScaffold
       end
 
       attr_reader :node, :address, :password, :seeds, :keep_seconds, :local_tables, :local_columns, :unique_after_the_fact,
-                  :column_groups, :jsonb_whole
+                  :column_groups, :jsonb_whole, :jobs_owner
 
       def initialize(hash)
         h = hash.transform_keys(&:to_s)
@@ -42,6 +42,7 @@ module VueScaffold
         @unique_after_the_fact = (h['unique_after_the_fact'] || {}).to_h { |table, ixs| [ table.to_s, Array(ixs).map(&:to_s) ] }
         @column_groups = (h['column_groups'] || {}).to_h { |table, groups| [ table.to_s, Array(groups).map { |g| Array(g).map(&:to_s) } ] }
         @jsonb_whole = (h['jsonb_whole'] || {}).to_h { |table, cols| [ table.to_s, Array(cols).map(&:to_s) ] }
+        @jobs_owner = (h['jobs'] || {})['owner']&.to_s # vs_replicated owner jobs without their own (§14)
       end
 
       # How peers reach a node's database: host and port on the mesh, the app's
