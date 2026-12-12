@@ -36,7 +36,7 @@ module VueScaffold
             next
           end
           loop do
-            txs = conn.select_rows("SELECT seq, xid FROM #{SCHEMA}.vs_transactions WHERE origin = #{origin} AND seq > #{from} AND seq <= #{applied} ORDER BY seq LIMIT #{BATCH}")
+            txs = conn.select_rows("SELECT seq, xid::text FROM #{SCHEMA}.vs_transactions WHERE origin = #{origin} AND seq > #{from} AND seq <= #{applied} ORDER BY seq LIMIT #{BATCH}")
             break if txs.empty?
             rows = conn.select_rows(<<~SQL)
               SELECT t.name, c.id, c.op FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl

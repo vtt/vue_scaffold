@@ -18,7 +18,8 @@ module VueScaffold
     class Settings
       DEFAULT_PORT = 5432
 
-      def self.load(path = Rails.root.join('config/replication.yml'), env = Rails.env)
+      # REPLICATION_CONFIG: another file (several nodes on one machine, tests).
+      def self.load(path = ENV['REPLICATION_CONFIG'].presence || Rails.root.join('config/replication.yml'), env = Rails.env)
         return nil unless File.exist?(path)
         all = YAML.safe_load(ERB.new(File.read(path)).result, aliases: true) || {}
         section = all[env.to_s]
@@ -47,9 +48,12 @@ module VueScaffold
 
       # How peers reach a node's database: host and port on the mesh, the app's
       # database name; the role and password are added when connecting.
+      # ("host:port/database": a database of another name, as several nodes on
+      # one machine have.)
       def self.address_conninfo(address, database)
-        host, port = address.split(':')
-        "host=#{host} port=#{port || DEFAULT_PORT} dbname=#{database}"
+        hostport, name = address.split('/', 2)
+        host, port = hostport.split(':')
+        "host=#{host} port=#{port || DEFAULT_PORT} dbname=#{name.presence || database}"
       end
 
       def peer_credentials = "user=#{Schema::PEER_ROLE} password=#{@password}"

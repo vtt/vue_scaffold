@@ -387,7 +387,7 @@ module VueScaffold
           FOR fk IN
             SELECT c.conrelid::regclass::text AS child, a.attname AS col
             FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-            WHERE c.confrelid = p_tbl::regclass AND c.contype = 'f' AND c.confdeltype IN ('r', 'a') AND cardinality(c.conkey) = 1
+            WHERE c.confrelid = p_tbl::regclass AND c.contype = 'f' AND c.conparentid = 0 AND c.confdeltype IN ('r', 'a') AND cardinality(c.conkey) = 1
               AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_tables t WHERE t.name = c.conrelid::regclass::text)
           LOOP
             FOR cid IN EXECUTE format('SELECT id FROM %s WHERE %I = $1', fk.child, fk.col) USING p_id LOOP
@@ -500,7 +500,7 @@ module VueScaffold
             CONTINUE WHEN pid IS NULL;
             SELECT c.confrelid::regclass::text, c.confdeltype INTO ptbl, action
               FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-              WHERE c.conrelid = p_tbl::regclass AND c.contype = 'f' AND cardinality(c.conkey) = 1 AND a.attname = col;
+              WHERE c.conrelid = p_tbl::regclass AND c.contype = 'f' AND c.conparentid = 0 AND cardinality(c.conkey) = 1 AND a.attname = col;
             CONTINUE WHEN ptbl IS NULL;
             pbase := NULL; ptomb := NULL; gone := false;
             SELECT tb.num INTO pnum FROM #{SCHEMA}.vs_tables tb WHERE tb.name = ptbl;

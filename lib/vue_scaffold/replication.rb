@@ -79,6 +79,10 @@ module VueScaffold
     def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {})
       tables = [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: local)
       jsonb_whole = jsonb_whole.merge(Schema::JOBS => [ 'data' ]) # a serialized job is one value
+      if (refs = Attach.local_references(conn, tables)).any?
+        raise ArgumentError, 'replicated tables referencing tables that are not replicated (their rows would point at different things on each node): ' +
+                             refs.map { |t, p| "#{t} -> #{p}" }.join(', ')
+      end
       tables.each { |table| Attach.add_column!(conn, table) } # parents' first: triggers read them
       tables.each do |table|
         # membership's unique origin numbers aren't claimed (a node registers through one seed)

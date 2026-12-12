@@ -6,9 +6,12 @@ module VueScaffold
     module Attach
       module_function
 
+      # Job backends' own tables: local always (§14: the backend stays local).
+      JOB_BACKENDS = /\A(skiplock\.|public\.(solid_queue_|good_job))/
+
       # Every table with a single uuid primary key `id`, in the given schemas
       # (default: all but PostgreSQL's and the gem's replication tables),
-      # except `local` ("schema.table" names).
+      # except `local` ("schema.table" names) and job backends' tables.
       def candidates(conn, schemas: nil, local: [])
         rows = conn.select_rows(<<~SQL)
           SELECT n.nspname || '.' || c.relname
@@ -24,7 +27,7 @@ module VueScaffold
         SQL
         names = rows.map(&:first)
         names = names.select { |name| schemas.include?(name.split('.').first) } if schemas
-        names - local
+        names.reject { |name| name.match?(JOB_BACKENDS) } - local
       end
 
       # Attaches (or re-attaches, after a migration) one table. Its parents
@@ -49,7 +52,7 @@ module VueScaffold
         # check covers them, no subtransaction per applied change (§9.5)
         guard = conn.select_value(<<~SQL)
           SELECT EXISTS (
-            SELECT 1 FROM pg_constraint c WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f'
+            SELECT 1 FROM pg_constraint c WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0
               AND (cardinality(c.conkey) <> 1 OR NOT EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)))
         SQL
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET fk_guard = #{[ true, 't', 'true' ].include?(guard)} WHERE num = #{num}")
@@ -93,6 +96,18 @@ module VueScaffold
         SQL
       end
 
+      # Foreign keys from these tables to tables that aren't replicated: their
+      # rows would point at different things on each node (§4).
+      def local_references(conn, tables)
+        tables.flat_map do |table|
+          conn.select_rows(<<~SQL).map { |(parent)| [ table, parent ] }
+            SELECT n.nspname || '.' || p.relname FROM pg_constraint c
+            JOIN pg_class p ON p.oid = c.confrelid JOIN pg_namespace n ON n.oid = p.relnamespace
+            WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0
+          SQL
+        end.reject { |_, parent| tables.include?(parent) }
+      end
+
       def add_column!(conn, table) = conn.execute("ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS __vs_sync__ jsonb")
 
       # Single-column foreign keys to replicated tables: [column, attnum, parent table, ON DELETE action].
@@ -100,7 +115,7 @@ module VueScaffold
         conn.select_rows(<<~SQL).map { |name, num, parent, action| [ name, num.to_i, parent, action ] }
           SELECT a.attname, a.attnum, c.confrelid::regclass::text, c.confdeltype
           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-          WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND cardinality(c.conkey) = 1
+          WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0 AND cardinality(c.conkey) = 1
             AND EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)
         SQL
       end
