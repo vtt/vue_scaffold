@@ -905,7 +905,10 @@ module VueScaffold
             SELECT (c->>'t') || '.' || key FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c,
                    jsonb_object_keys(coalesce(c->'vals', '{}') || coalesce(c->'blobs', '{}')) key
               WHERE key <> '~' AND EXISTS (SELECT 1 FROM vs_tables WHERE name = c->>'t')
-                AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = (c->>'t')::regclass AND a.attname = ltrim(key, '^') AND NOT a.attisdropped)
+                -- known to replication here (attached), not only in the catalog: a
+                -- column added by a migration still running isn't yet, and a
+                -- value for it would be dropped while the rest applied
+                AND NOT coalesce(vs_attnums((SELECT vt.num FROM vs_tables vt WHERE vt.name = c->>'t')) ? ltrim(key, '^'), false)
           ) x;
           IF missing IS NOT NULL THEN
             RETURN jsonb_build_object('status', 'paused', 'reason', 'unknown: ' || missing, 'positions', vs_positions_json());

@@ -87,4 +87,19 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
   ensure
     peer&.close
   end
+
+  # Found by the soak test: the check asked the catalog, so a column added by
+  # a migration not yet attached (attach runs at its end) let the change
+  # through, its value dropped and the rest applied: lost for good.
+  test 'a column added but not yet attached here pauses delivery too' do
+    @a.exec("SET vs.capture = 'off'; ALTER TABLE app.parents ADD COLUMN rank integer; RESET vs.capture")
+    VueScaffold::Replication.attach_all!(@a.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    id = @a.value("INSERT INTO app.parents (name, rank) VALUES ('Gemini', 4) RETURNING id")
+    @b.exec("SET vs.capture = 'off'; ALTER TABLE app.parents ADD COLUMN rank integer; RESET vs.capture") # (the migration, still running)
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(@a, @b) }
+    assert_match(/app\.parents\.rank/, error.message)
+    VueScaffold::Replication.attach_all!(@b.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    H.deliver(@a, @b)
+    assert_equal '4', @b.value("SELECT rank FROM app.parents WHERE id = '#{id}'")
+  end
 end
