@@ -36,6 +36,16 @@ module VueScaffold
       def hello!
         head = @local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}")
         result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint, $3::bigint)", [ me[:epoch], me[:origin], head ]).getvalue(0, 0))
+        if result['status'] == 'origin_conflict'
+          # the peer's database says it's this node: a copy of it not joined
+          # yet (a database being replaced: rejoin under way): nothing to send
+          raise Refused.new('copy', "peer #{@peer_origin}: a copy of this node, not joined yet") if result['node'] == me[:node]
+          # another node with this node's origin (two joins at once?): every
+          # change of either would be taken for the other's (§12.2); it stops
+          # itself the same way when it says hello here
+          Node.stop!(@local, "#{result['node']} has this node's origin (#{me[:origin]}): two nodes joined with one origin; copy a live node and rejoin each")
+          raise Refused.new('origin_conflict', "peer #{@peer_origin} (#{result['node']}) has this node's origin #{me[:origin]}")
+        end
         if result['status'] == 'restored'
           # the peer holds more of our changes than we do: this database was
           # restored from a backup (§12.3); writing on would reuse their numbers

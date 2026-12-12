@@ -981,6 +981,16 @@ turns the copy into a node.
    copy**, from their logs. Nothing older is applied; it's already in the copy.
    Caught up (lag under a threshold): writable, health ready.
 
+**Origins are unique by care, not by agreement.** The seed gives out an origin
+above every one it knows of in any way (its membership, its own, its positions,
+the transactions it holds: a seed that joined lately may not have its own row
+yet). Two nodes joining at once through two seeds (or during a split) could
+still be given one origin: **join one node at a time**, each after the last has
+reached every node. Should it happen anyway, the two stop at their first
+contact (`vs_hello` answers `origin_conflict`, and both sides stop): each is
+then copied from a live node and rejoins. (A majority claim on the origin would
+make it impossible; not built.)
+
 ### 12.3 A lost database, and restores
 
 A node whose database is lost gets a **new copy of a live node**, as in §12.2,
@@ -1010,6 +1020,17 @@ A legitimate move of an intact database (dumped and restored to a new server wit
 the app stopped, or a major PostgreSQL upgrade, which may change the identifier)
 trips the same check; `bin/rails vue_scaffold:replication:confirm` accepts it after the
 operator confirms nothing was lost. When in doubt, copy a live node and `rejoin`.
+
+
+**The identity includes the database's own OID** (found while writing the
+soak test's lifecycle scenarios): a dump restored in place on the same server
+(DROP DATABASE, then pg_restore) keeps the system identifier and timeline, so
+only the peers would notice, at their next contact; a write before then reused
+the node's transaction numbers, and a peer lagging behind the backup took them
+while one ahead had the originals: apart for good. A re-created database has a
+new OID: its first replicated write is refused (`vs_tx`), and the identity
+check stops the node. A database moved intact on purpose: `confirm`, as for a
+move to another server.
 
 ### 12.4 Every node lost: restart from a backup
 

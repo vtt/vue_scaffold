@@ -76,6 +76,7 @@ module VueScaffold
           system_identifier bigint,
           timeline integer
         );
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS db_oid oid;   -- this database's own (§12.3: a dump restored in its place has another)
         -- membership (§3.1): replicated like the app's tables
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_nodes (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -299,6 +300,12 @@ module VueScaffold
           IF st.state <> 'active' THEN
             RAISE EXCEPTION 'this node does not accept writes (%): %', st.state, coalesce(st.reason, '') USING ERRCODE = 'VS503';
           END IF;
+          -- a dump restored in this database's place (§12.3): writing would reuse
+          -- the node's transaction numbers, and a peer that lags behind the
+          -- backup would take them (the replicator's check then stops the node)
+          IF st.db_oid IS DISTINCT FROM (SELECT oid FROM pg_database WHERE datname = current_database()) AND st.db_oid IS NOT NULL THEN
+            RAISE EXCEPTION 'this node does not accept writes: this database is not the one the node was made in (restored from a dump?): copy a live node and rejoin, or confirm it lost nothing' USING ERRCODE = 'VS503';
+          END IF;
           INSERT INTO #{SCHEMA}.vs_transactions (origin, xid) VALUES (st.origin, pg_current_xact_id());
           PERFORM set_config('vs.tx_origin', st.origin::text, true);
           -- a cluster of one needs no claims (§10)
@@ -344,6 +351,7 @@ module VueScaffold
           IF NOT FOUND THEN RETURN jsonb_build_object('status', 'uninitialized'); END IF;
           status := CASE
             WHEN st.epoch <> p_epoch THEN 'epoch'
+            WHEN p_origin = st.origin THEN 'origin_conflict'   -- the caller's origin: a copy of it, or another node with it (§12.2)
             WHEN EXISTS (SELECT 1 FROM vs_nodes WHERE origin = p_origin AND state = 'gone') THEN 'gone'
             WHEN (SELECT seq FROM vs_positions WHERE origin = p_origin) > coalesce(p_head, 0) THEN 'restored'
             ELSE st.state END;
@@ -363,7 +371,12 @@ module VueScaffold
         DECLARE o smallint;
         BEGIN
           LOCK TABLE vs_nodes IN EXCLUSIVE MODE;
-          SELECT coalesce(max(origin), 0) + 1 INTO o FROM vs_nodes;
+          -- above every origin known here in any way: a seed that joined lately
+          -- (its own registration made on its seed, after its copy) may not
+          -- have its own row yet, nor others' (found by the soak test: two
+          -- nodes given one origin)
+          SELECT greatest((SELECT max(origin) FROM vs_nodes), (SELECT origin FROM vs_state), (SELECT max(origin) FROM vs_positions),
+                          (SELECT max(origin) FROM vs_transactions), 0) + 1 INTO o;
           UPDATE vs_nodes SET state = 'gone' WHERE node = p_node AND state <> 'gone';
           INSERT INTO vs_nodes (origin, node, conninfo) VALUES (o, p_node, p_conninfo);
           RETURN o;
@@ -450,16 +463,21 @@ module VueScaffold
         -- restored into another cluster has another system identifier; a
         -- point-in-time restore, another timeline. Either stops writes.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_identity() RETURNS text LANGUAGE plpgsql AS $$
-        DECLARE st #{SCHEMA}.vs_state; sid bigint; tl integer;
+        DECLARE st #{SCHEMA}.vs_state; sid bigint; tl integer; dbo oid;
         BEGIN
           SELECT * INTO st FROM #{SCHEMA}.vs_state;
           IF NOT FOUND THEN RETURN NULL; END IF;
           SELECT system_identifier INTO sid FROM pg_control_system();
           SELECT timeline_id INTO tl FROM pg_control_checkpoint();
-          IF st.state = 'active' AND (st.system_identifier IS DISTINCT FROM sid OR st.timeline IS DISTINCT FROM tl) THEN
+          SELECT oid INTO dbo FROM pg_database WHERE datname = current_database();
+          IF st.db_oid IS NULL THEN   -- recorded since: a node from before records it now
+            UPDATE #{SCHEMA}.vs_state SET db_oid = dbo;
+            st.db_oid := dbo;
+          END IF;
+          IF st.state = 'active' AND (st.system_identifier IS DISTINCT FROM sid OR st.timeline IS DISTINCT FROM tl OR st.db_oid IS DISTINCT FROM dbo) THEN
             UPDATE #{SCHEMA}.vs_state SET state = 'stopped',
-              reason = format('this database was restored or moved (system %s, timeline %s; was %s, %s): copy a live node and rejoin, or confirm it lost nothing',
-                              sid, tl, st.system_identifier, st.timeline);
+              reason = format('this database was restored or moved (system %s, timeline %s, database %s; was %s, %s, %s): copy a live node and rejoin, or confirm it lost nothing',
+                              sid, tl, dbo, st.system_identifier, st.timeline, st.db_oid);
             RETURN 'stopped';
           END IF;
           RETURN st.state;

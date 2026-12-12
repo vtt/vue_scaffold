@@ -7,7 +7,10 @@ module VueScaffold
     module Node
       module_function
 
-      IDENTITY = "(SELECT system_identifier FROM pg_control_system()), (SELECT timeline_id FROM pg_control_checkpoint())".freeze
+      # system, timeline, and this database's own OID: a database re-created
+      # from a dump on the same server has a new one (§12.3)
+      IDENTITY = "(SELECT system_identifier FROM pg_control_system()), (SELECT timeline_id FROM pg_control_checkpoint()), " \
+                 "(SELECT oid FROM pg_database WHERE datname = current_database())".freeze
 
       def state(conn)
         row = conn.select_rows("SELECT epoch, node, origin, state, reason FROM #{SCHEMA}.vs_state").first
@@ -25,7 +28,7 @@ module VueScaffold
       def init!(conn, node:, conninfo: nil)
         raise ArgumentError, "already a node (#{state(conn)[:node]})" if state(conn)
         conn.execute(<<~SQL)
-          INSERT INTO #{SCHEMA}.vs_state (epoch, node, origin, state, system_identifier, timeline)
+          INSERT INTO #{SCHEMA}.vs_state (epoch, node, origin, state, system_identifier, timeline, db_oid)
             VALUES (gen_random_uuid(), #{conn.quote(node)}, 1, 'active', #{IDENTITY});
           INSERT INTO #{SCHEMA}.vs_nodes (origin, node, conninfo) VALUES (1, #{conn.quote(node)}, #{conn.quote(conninfo)});
         SQL
@@ -52,7 +55,7 @@ module VueScaffold
         head = conn.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{source[:origin]}")
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_state SET node = #{conn.quote(node)}, origin = #{origin}, state = 'active', reason = NULL,
-            (system_identifier, timeline) = (#{IDENTITY});
+            (system_identifier, timeline, db_oid) = (#{IDENTITY});
           #{head ? "INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (#{source[:origin]}, #{head.to_i}) ON CONFLICT (origin) DO UPDATE SET seq = EXCLUDED.seq;" : ''}
           DELETE FROM #{SCHEMA}.vs_peer_positions;
         SQL
@@ -69,7 +72,7 @@ module VueScaffold
 
       # The operator's word that a moved database lost nothing (§12.3).
       def confirm!(conn)
-        conn.execute("UPDATE #{SCHEMA}.vs_state SET state = 'active', reason = NULL, (system_identifier, timeline) = (#{IDENTITY})")
+        conn.execute("UPDATE #{SCHEMA}.vs_state SET state = 'active', reason = NULL, (system_identifier, timeline, db_oid) = (#{IDENTITY})")
         state(conn)
       end
 
@@ -88,7 +91,7 @@ module VueScaffold
           DELETE FROM #{SCHEMA}.vs_staged;
           DELETE FROM #{SCHEMA}.vs_staging;
           DELETE FROM #{SCHEMA}.vs_nodes WHERE origin <> #{me[:origin]};
-          UPDATE #{SCHEMA}.vs_state SET epoch = gen_random_uuid(), state = 'active', reason = NULL, (system_identifier, timeline) = (#{IDENTITY});
+          UPDATE #{SCHEMA}.vs_state SET epoch = gen_random_uuid(), state = 'active', reason = NULL, (system_identifier, timeline, db_oid) = (#{IDENTITY});
           COMMIT;
         SQL
         state(conn)

@@ -121,4 +121,81 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     H.sync(@nodes)
     assert_equal 0, N.prune!(@a.sql, keep_seconds: 3600)
   end
+
+  # Found while writing the soak test's lifecycle scenarios: a node's database
+  # dropped and re-created from a dump on the same server keeps its system and
+  # timeline, so only the peers could notice, at their next contact. Writes
+  # before then reused the node's transaction numbers, and a peer lagging
+  # behind the backup took them (b), while one ahead had the originals (c):
+  # b and c apart for good. The database's own OID is part of the identity
+  # now: the restored database refuses its first write.
+  test 'a dump restored in place on the same server refuses writes before any peer is told' do
+    write = ->(name) { @a.exec("INSERT INTO app.parents (name) VALUES ('#{name}')") }
+    write.('t1')
+    write.('t2')
+    backup = H.copy(@a, 'bak')
+    backup.sql.close
+    write.('t3')
+    H.deliver(@a, @b)                                       # b: a's up to t3
+    %w[t4 t5 t6].each(&write)
+    H.deliver(@a, @c)                                       # c: a's up to t6
+    @a.sql.close
+    H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{@a.db}' AND pid <> pg_backend_pid()")
+    H.admin.execute("DROP DATABASE #{@a.db}")
+    H.admin.execute("CREATE DATABASE #{@a.db} TEMPLATE #{backup.db}") # the backup, restored in place
+    @a.sql = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    error = assert_raises(PG::Error) { write.('written on the restored copy') }
+    assert_equal 'VS503', error.result.error_field(PG::Result::PG_DIAG_SQLSTATE)
+    assert_equal 'stopped', VueScaffold::Replication::Node.check!(@a.sql)
+    2.times { [ [ @c, @b ], [ @b, @c ] ].each { |from, to| H.deliver(from, to, relay_after: 0) } } # (a's, relayed between them)
+    assert_equal H.snapshot(@c), H.snapshot(@b)
+  ensure
+    H.drop("#{H::PREFIX}_bak")
+  end
+
+  # Found by the soak test: a node rejoined through c (origin 4, registered on
+  # c after its copy was taken), then another through it: it didn't yet know
+  # 4 was taken, its own, and gave it out again.
+  test 'a seed that joined lately gives out an origin above its own' do
+    x = H.join(H.copy(@c, 'x'), @c, as: 'x')
+    y = H.join(H.copy(x, 'y'), x, as: 'y')
+    assert_equal 4, x.origin
+    assert_equal 5, y.origin
+  ensure
+    [ x, y ].compact.each { |n| n.sql.close rescue nil }
+    %w[x y].each { |n| H.drop("#{H::PREFIX}_#{n}") }
+  end
+
+  test 'two nodes with one origin: both stop at their first contact' do
+    x = H.join(H.copy(@c, 'x'), @c, as: 'x')
+    y = H.join(H.copy(@b, 'y'), @b, as: 'y')
+    y.sql.execute("UPDATE admin.vs_state SET origin = #{x.origin}") # (two joins at once through two seeds)
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(x, y) }
+    assert_equal 'origin_conflict', error.status
+    assert_raises(VueScaffold::Replication::Refused) { H.deliver(y, x) } # (each stops itself, at its own hello)
+    assert_equal %w[stopped stopped], [ x, y ].map { |n| n.value('SELECT state FROM admin.vs_state') }
+  ensure
+    [ x, y ].compact.each { |n| n.sql.close rescue nil }
+    %w[x y].each { |n| H.drop("#{H::PREFIX}_#{n}") }
+  end
+
+  # Found by the soak test: while a node's database was being replaced (a copy
+  # of a's restored, not yet joined), a said hello at its address, met its own
+  # origin, and both stopped: a live node stopped by an ordinary rejoin.
+  test "a copy of this node at a peer's address, not yet joined: nothing sent, nobody stops" do
+    copy = H.copy(@a, 'x')
+    copy.sql.close
+    @b.sql.close
+    H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{@b.db}' AND pid <> pg_backend_pid()")
+    H.admin.execute("DROP DATABASE #{@b.db}")
+    H.admin.execute("CREATE DATABASE #{@b.db} TEMPLATE #{copy.db}")   # b's database: a copy of a's, being restored
+    @b.sql = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(@a, @b) }
+    assert_equal 'copy', error.status
+    assert_equal 'active', @a.value('SELECT state FROM admin.vs_state')
+    H.join(@b, @c, as: 'b')                                                 # the rejoin finishes
+    H.deliver(@a, @b)
+  ensure
+    H.drop("#{H::PREFIX}_x")
+  end
 end

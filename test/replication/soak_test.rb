@@ -22,7 +22,8 @@ require_relative 'harness'
 # 15-45 minutes (both sides writing), all three cut off from each other for
 # 5-20, a node down (serving no one, its replicator stopped) for 20-60 while
 # the others prune, a link flapping every few seconds for minutes, one
-# direction of a link cut for 10-30.
+# direction of a link cut for 10-30, a node's database lost and replaced by a
+# copy of a live node's taken under load (pg_dump), the node rejoining.
 # Logs, events and, on a failure, the databases (kept) under tmp/soak/.
 class ReplicationSoakTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
@@ -125,10 +126,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @nodes.each do |from|
       @nodes.each do |to|
         next if from.equal?(to)
-        @links[[ from.origin, to.origin ]] = Link.new("#{from.name}->#{to.name}", method(:pg_socket))
+        @links[[ ix(from), ix(to) ]] = Link.new("#{from.name}->#{to.name}", method(:pg_socket))
       end
     end
-    # every node knows each peer by a placeholder port, 9<origin>: each
+    # every node knows each peer by a placeholder port, 9<its index> (an
+    # origin changes when a node rejoins; the index doesn't): each
     # replicator turns it into its own link to that peer
     @nodes.each do |node|
       @nodes.each { |other| R::Node.add_peer!(node.sql, origin: other.origin, node: other.name, conninfo: peer_info(other)) }
@@ -205,11 +207,13 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   def peer_info(node)
-    H.server.merge(host: '127.0.0.1', port: "9#{node.origin}", dbname: node.db).map { |k, v| "#{k}=#{v}" }.join(' ')
+    H.server.merge(host: '127.0.0.1', port: "9#{ix(node)}", dbname: node.db).map { |k, v| "#{k}=#{v}" }.join(' ')
   end
 
   # a node's link to a peer, as a conninfo (for claims)
-  def link_info(from, to) = peer_info(to).sub("port=9#{to.origin}", "port=#{@links[[ from.origin, to.origin ]].port}")
+  def link_info(from, to) = peer_info(to).sub("port=9#{ix(to)}", "port=#{@links[[ ix(from), ix(to) ]].port}")
+
+  def ix(node) = %w[a b c].index(node.name) + 1
 
   def start_replicator(node)
     if (old = @replicators[node.name]) # (never two: a restart scheduled twice)
@@ -225,7 +229,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         Signal.trap('USR1') do # (a diagnosis: where every thread is)
           File.open(log, 'a') { |f| Thread.list.each { |t| f.puts("-- thread #{t.inspect}\n#{t.backtrace&.first(12)&.join("\n")}") } }
         end
-        me = node.origin
+        me = ix(node)
         R::Sql.singleton_class.prepend(Module.new do
           define_method(:connect) { |info| super(info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
         end)
@@ -314,7 +318,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
             when 4 then "body = #{random.rand(2).zero? ? "repeat('y', #{2500 + random.rand(3000)})" : q['short']}" # large, by reference
             else
               col = @columns.sample(random: random)
-              col && conn.select_value("SELECT 1 FROM information_schema.columns WHERE table_schema = 'app' AND table_name = 'parents' AND column_name = '#{col}'") ? "#{col} = #{q["v#{random.rand(99)}"]}" : "tags = '[#{random.rand(9)}]'"
+              # (a new column written once attached here, as an app's new code runs after its migrations)
+              attached = col && conn.select_value("SELECT admin.vs_attnums((SELECT num FROM admin.vs_tables WHERE name = 'app.parents')) ? '#{col}'") == 't'
+              attached ? "#{col} = #{q["v#{random.rand(99)}"]}" : "tags = '[#{random.rand(9)}]'"
             end
       conn.execute("UPDATE app.parents SET #{set} WHERE id = '#{id}'")
     when 55...60
@@ -396,7 +402,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       later(span) { link.release(:cut) }
     when 45...60
       span = @random.rand(20.0..120.0)
-      links = @links.select { |(from, to), _| [ from, to ].include?(node.origin) }.values
+      links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
       event("#{node.name} cut off from the others for #{span.round}s (a regional split)")
       count('splits')
       links.each { |l| l.hold(:cut) }
@@ -409,7 +415,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       link.hold(:stall)
       later(span) { link.release(:stall) }
     when 70...78
-      links = @links.select { |(from, _), _| from == node.origin }.values
+      links = @links.select { |(from, _), _| from == ix(node) }.values
       span = @random.rand(30.0..120.0)
       event("#{node.name}'s links slow for #{span.round}s")
       count('slow links')
@@ -452,13 +458,14 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # ---- the extended profile: long outages, one at a time ----
 
   def long_loop
+    forced = ENV['SOAK_LONG']&.to_i # (one scenario only, sooner: trying it out)
     until @stop
-      wait(@random.rand(60.0..300.0)) or break
+      wait(forced ? @random.rand(15.0..45.0) : @random.rand(60.0..300.0)) or break
       node = @nodes.sample(random: @random)
-      case @random.rand(5)
+      case forced || @random.rand(6)
       when 0
         span = @random.rand(900.0..2700.0)
-        links = @links.select { |(from, to), _| [ from, to ].include?(node.origin) }.values
+        links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
         event("LONG: #{node.name} cut off for #{(span / 60).round} min, both sides writing")
         count('long splits')
         hold(span, links, :cut)
@@ -474,7 +481,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         @offline[node.name] = true
         Process.kill('KILL', @replicators[node.name]) rescue nil
         Process.wait(@replicators[node.name]) rescue nil
-        links = @links.select { |(from, to), _| [ from, to ].include?(node.origin) }.values
+        links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
         hold(span, links, :cut)
         @offline.delete(node.name)
         start_replicator(node)
@@ -492,6 +499,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
           sleep @random.rand(1.0..5.0)
         end
         link.release(:cut) if down
+      when 5
+        rejoin(node)
       else
         link = @links.values.sample(random: @random)
         span = @random.rand(600.0..1800.0)
@@ -500,6 +509,49 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         hold(span, [ link ], :cut)
       end
     end
+  end
+
+  # A node's database lost: a copy of a live node's (pg_dump, writes going
+  # on), restored in its place, and the node rejoins under its name (§12.3:
+  # a new origin; the old one gone).
+  def rejoin(node)
+    seed = (@nodes - [ node ]).reject { |n| @offline[n.name] }.sample(random: @random) or return
+    # the operator's rule (§12.2): one join at a time, once the last has
+    # reached every node (a seed that hasn't heard of it could give its
+    # origin out again); not within 5 minutes (the faults): skipped
+    finish = monotonic + 300
+    until (agreed = @nodes.map { |n| n.value("SELECT string_agg(origin || node || state, ',' ORDER BY origin) FROM admin.vs_nodes") rescue nil }.uniq.size == 1)
+      break if monotonic > finish || @stop
+      sleep 5
+    end
+    unless agreed
+      event("LONG: #{node.name}'s rejoin skipped: membership not the same everywhere yet")
+      count('rejoins skipped')
+      return
+    end
+    event("LONG: #{node.name}'s database lost; a copy of #{seed.name}'s taken under load, and #{node.name} rejoins")
+    count('rejoins')
+    @offline[node.name] = true
+    Process.kill('KILL', @replicators[node.name]) rescue nil
+    Process.wait(@replicators[node.name]) rescue nil
+    dump = File.join(@dir, "copy-of-#{seed.name}.dump")
+    system('pg_dump', '-Fc', '-f', dump, '-d', seed.db, exception: true)
+    node.sql.close rescue nil
+    H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()")
+    H.admin.execute("DROP DATABASE #{node.db}")
+    H.admin.execute("CREATE DATABASE #{node.db}")
+    system('pg_restore', '--no-owner', '-d', node.db, dump, exception: true)
+    node.sql = R::Sql.connect(node.conninfo)
+    seed_conn = R::Sql.connect(seed.conninfo)
+    state = R::Node.join!(node.sql, node: node.name, seed: seed_conn, conninfo: peer_info(node))
+    seed_conn.close
+    node.origin = state[:origin]
+    @offline.delete(node.name)
+    start_replicator(node)
+    event("LONG: #{node.name} rejoined as origin #{node.origin}")
+  rescue StandardError => e
+    event("LONG: rejoining #{node.name} failed: #{e.class}: #{e.message.lines.first&.strip}")
+    raise
   end
 
   # links held in a mode for span (or until the round ends)
