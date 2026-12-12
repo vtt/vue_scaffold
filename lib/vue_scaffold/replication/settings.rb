@@ -12,6 +12,7 @@
 #     column_groups: { app.events: [ [ starts_on, ends_on ] ] }   # won or lost together (multi-column CHECKs are, always)
 #     jsonb_whole: { app.documents: [ layout ] }                  # kept as one value (other jsonb columns merge by key)
 #     alerts_to: [ ops@example.org ]  # alert emails (absent: the site admins; []: none)
+#     check_at: '03:30'               # the daily consistency check with the peers after this node (false: never)
 #
 # Absent file (or no section for the environment): replication is off.
 module VueScaffold
@@ -28,7 +29,7 @@ module VueScaffold
       end
 
       attr_reader :node, :address, :password, :seeds, :keep_seconds, :local_tables, :local_columns, :unique_after_the_fact,
-                  :column_groups, :jsonb_whole, :jobs_owner, :alerts_to
+                  :column_groups, :jsonb_whole, :jobs_owner, :alerts_to, :check_at
 
       def initialize(hash)
         h = hash.transform_keys(&:to_s)
@@ -47,6 +48,9 @@ module VueScaffold
         @jobs_owner = (h['jobs'] || {})['owner']&.to_s # vs_replicated owner jobs without their own (§14)
         # who gets alert emails (§15): absent, the site admins; [] none
         @alerts_to = h.key?('alerts_to') ? Array(h['alerts_to']).map(&:to_s) : nil
+        # the daily consistency check (§15): "HH:MM" (default 03:30), false never
+        @check_at = h['check_at'] == false ? false : h['check_at']&.to_s
+        raise ArgumentError, "replication.yml check_at: HH:MM or false, not #{h['check_at'].inspect}" if @check_at && !@check_at.match?(/\A\d{1,2}:\d{2}\z/)
       end
 
       # How peers reach a node's database: host and port on the mesh, the app's

@@ -1239,6 +1239,26 @@ rows as usual.
   days), emailed when one starts, daily while it lasts, and when it clears: to
   `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
   none). (Not yet: clock skew, not measured yet; log size.)
+- **Consistency check** (built, `Replication::Consistency`): are this node's
+  replicated tables the same as a peer's? For each table, over the columns
+  both replicate (local columns out, `__vs_sync__` in): both nodes hash their
+  rows into 4,096 buckets by the id's last hex digits (65,536 over 20 million
+  rows), an xor of md5s with a count; the rows of differing buckets are hashed
+  one by one; then replication gets time to deliver what was on its way (both
+  nodes at least where either was when the check began, up to 5 minutes), and
+  the rows that differed are compared again: still different and unchanged, a
+  mismatch (table, id, missing here / missing there / which columns differ);
+  changed meanwhile, busy (next time). Each side through peer functions
+  (`vs_check_columns`, `vs_check_buckets`, `vs_check_rows`: `vs_peer` reads
+  hashes, never tables), with the session settings that change how values
+  print pinned (time zone, interval style, float digits, bytea). Each node
+  checks the peers after it, by origin (each pair once), daily at `check_at`
+  (03:30 by default, `false`: never) from the replicator, in a thread of its
+  own; `vue_scaffold:replication:check` (PEER=, TABLES=) on demand. Results in
+  `admin.vs_checks` (the Checks page, 90 days); a mismatch or a failed check is
+  an alert. Each run reads every replicated row of both nodes once. What it
+  doesn't do: repair (a mismatch is fixed by saving the row again on the node
+  whose value is right: the newer version replicates).
 - **Turning it off**: `vue_scaffold:replication:uninstall CONFIRM=yes` takes
   replication out of a database (triggers, version columns, its tables and
   menus); the data stays.

@@ -168,3 +168,42 @@ module VueScaffold::Models::ReplicationAlert
     end
   end
 end
+
+# Consistency checks (admin.vs_checks, §15): this node's tables compared with
+# its peers', newest first.
+module VueScaffold::Models::ReplicationCheck
+  extend ActiveSupport::Concern
+
+  included do
+    self.table_name = "#{VueScaffold::SCHEMA}.vs_checks"
+    def self.vs_config
+      {
+        menu: VueScaffold::Models::ReplicationStatus.menu('checks', 'Checks', 'fa-check-double', 60),
+        actions: VueScaffold::Models::ReplicationStatus.read_only,
+        list: { columns: %i[started_at peer state rows mismatches busy] },
+        show: { columns: %i[peer state started_at finished_at tables rows mismatches busy differences error id] },
+        columns: { differences: { css_class: 'vs-wrap' } },
+        search: { text: %i[peer state] },
+        sorting: { started_at: :desc }
+      }
+    end
+    include VueScaffold::Models::ReplicationStatus
+  end
+
+  def to_label = "#{peer} #{started_at&.strftime('%F %H:%M')}"
+
+  module ScaffoldColumns
+    def replication_check_state_column(record, _config)
+      style = { 'ok' => nil, 'running' => nil, 'unsettled' => 'is-warning', 'unreachable' => 'is-warning' }.fetch(record.state, 'is-danger')
+      { style: style, value: record.state.capitalize }
+    end
+
+    # each row that differs: table, id, how (the first 100)
+    def replication_check_differences_column(record, _config)
+      lines = Array(record.detail).map do |m|
+        "#{m['table']} #{m['id']}: #{m['kind'].tr('_', ' ')}#{" (#{m['columns'].join(', ')})" if m['columns'].present?}"
+      end
+      { style: nil, value: lines.join('; ').presence || '-' }
+    end
+  end
+end

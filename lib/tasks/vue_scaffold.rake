@@ -166,6 +166,22 @@ namespace :vue_scaffold do
       puts "#{name}: removed."
     end
 
+    desc "Compare this node's replicated tables with its peers' (PEER=name: only that one; TABLES=a,b: only those); every peer, not only those after this node"
+    task check: :environment do
+      settings.call
+      conn = VueScaffold::Replication::Sql.connect(VueScaffold::Replication.local_conninfo)
+      peers = VueScaffold::Replication::Node.peers(conn).select { |_, node, info| info && (ENV['PEER'].blank? || node == ENV['PEER']) }
+      abort "No such active peer: #{ENV['PEER']}" if peers.empty? && ENV['PEER'].present?
+      ids = VueScaffold::Replication::Consistency.check!(conn, peers: peers, tables: ENV['TABLES']&.split(','), logger: Logger.new($stdout))
+      conn.select_rows("SELECT peer, state, tables, rows, mismatches, busy, detail, error FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'})").each do |peer, state, tables, rows, mismatches, busy, detail, error|
+        puts "#{peer}: #{state}#{": #{error}" if error} (#{rows} rows in #{tables} tables, #{mismatches} mismatch(es), #{busy} busy)"
+        JSON.parse(detail).each { |m| puts "  #{m['table']} #{m['id']}: #{m['kind']}#{" (#{m['columns'].join(', ')})" if m['columns'].any?}" }
+      end
+      abort if conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'}) AND state <> 'ok'").to_i.positive?
+    ensure
+      conn&.close
+    end
+
     desc 'Delete from the log what every node has and is older than keep (the replicator does it every 10 minutes)'
     task prune: :environment do
       puts "#{VueScaffold::Replication::Node.prune!(ActiveRecord::Base.connection, keep_seconds: settings.call.keep_seconds)} transaction(s) pruned."
@@ -174,13 +190,15 @@ namespace :vue_scaffold do
     desc "Run this node's replicator (in the foreground; one per node)"
     task run: :environment do
       s = settings.call
-      replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: Logger.new($stdout),
+      logger = Logger.new($stdout)
+      replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: logger,
                                                             peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds,
                                                             on_applied: lambda {
                                                               ActiveRecord::Base.connection_pool.with_connection do
                                                                 VueScaffold::Replication::Hooks.run!
                                                                 VueScaffold::Replication::Jobs.tick! # replicated jobs (§14)
                                                                 VueScaffold::Replication::Alerts.check! # (§15)
+                                                                VueScaffold::Replication::Consistency.run_if_due!(VueScaffold::Replication.local_conninfo, logger: logger) # (§15, its own thread)
                                                               end
                                                             })
       %w[INT TERM].each { |signal| trap(signal) { replicator.stop } }

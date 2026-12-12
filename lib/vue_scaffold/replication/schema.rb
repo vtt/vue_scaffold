@@ -19,7 +19,8 @@ module VueScaffold
       # app's own (not callable by PUBLIC).
       PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
-                         'vs_record_exists(text, uuid)' ].freeze
+                         'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
+                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       JOBS = "#{SCHEMA}.vs_jobs".freeze
       JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
@@ -35,7 +36,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[])] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -220,6 +221,20 @@ module VueScaffold
           cleared_at timestamptz
         );
         CREATE UNIQUE INDEX IF NOT EXISTS vs_alerts_active ON #{SCHEMA}.vs_alerts (key) WHERE cleared_at IS NULL;
+        -- consistency checks (§15): this node's tables compared with a peer's
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_checks (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          peer text NOT NULL,
+          state text NOT NULL DEFAULT 'running',   -- running | ok | mismatch | unsettled | unreachable | failed
+          tables integer NOT NULL DEFAULT 0,
+          rows bigint NOT NULL DEFAULT 0,
+          mismatches integer NOT NULL DEFAULT 0,
+          busy integer NOT NULL DEFAULT 0,         -- rows changing while checked: next time
+          detail jsonb NOT NULL DEFAULT '[]',      -- [{table, id, kind, columns}], the first 100
+          error text,
+          started_at timestamptz NOT NULL DEFAULT now(),
+          finished_at timestamptz
+        );
 
         -- how far the app's hooks have seen applied changes, per origin (§9.8)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_hook_positions (
@@ -378,6 +393,55 @@ module VueScaffold
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         BEGIN
           RETURN vs_life((SELECT num FROM vs_tables WHERE name = p_tbl), p_id) IS NOT NULL;
+        END $$;
+
+        -- Consistency check (§15): each node's side of a comparison, the same
+        -- functions here and on the peer. A row's hash is md5 of its jsonb
+        -- (canonical: keys sorted) with only p_cols (the columns both nodes
+        -- replicate, __vs_sync__ included); buckets by the id's last hex
+        -- digits (random in uuid v4 and v7), each an xor of its rows' hashes.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_table(p_epoch uuid, p_tbl text) RETURNS regclass
+        LANGUAGE plpgsql STABLE SET search_path = #{SCHEMA}, pg_catalog AS $$
+        BEGIN
+          IF (SELECT epoch FROM vs_state) IS DISTINCT FROM p_epoch THEN RAISE EXCEPTION 'not this cluster (epoch)'; END IF;
+          IF NOT EXISTS (SELECT 1 FROM vs_tables WHERE name = p_tbl) THEN RAISE EXCEPTION 'not a replicated table: %', p_tbl; END IF;
+          RETURN p_tbl::regclass;
+        END $$;
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_exclude(p_rel regclass, p_cols text[]) RETURNS text[]
+        LANGUAGE sql STABLE AS $$
+          SELECT coalesce(array_agg(attname::text), '{}') FROM pg_attribute
+          WHERE attrelid = p_rel AND attnum > 0 AND NOT attisdropped AND attname::text <> ALL (p_cols)
+        $$;
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_columns(p_epoch uuid, p_tbl text) RETURNS text[]
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+        DECLARE rel regclass := vs_check_table(p_epoch, p_tbl);
+        BEGIN
+          RETURN ARRAY(SELECT attname::text FROM pg_attribute WHERE attrelid = rel AND attnum > 0 AND NOT attisdropped
+                         AND attname::text <> ALL (coalesce((SELECT local_columns FROM vs_tables WHERE name = p_tbl), '{}')) ORDER BY 1);
+        END $$;
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_buckets(p_epoch uuid, p_tbl text, p_cols text[], p_width integer)
+        RETURNS TABLE (bucket text, n bigint, h bigint)
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog
+        SET TimeZone = 'UTC' SET IntervalStyle = 'postgres' SET extra_float_digits = 1 SET bytea_output = 'hex' AS $$
+        DECLARE rel regclass := vs_check_table(p_epoch, p_tbl);
+        BEGIN
+          RETURN QUERY EXECUTE format(
+            'SELECT right(t.id::text, %s), count(*), bit_xor((''x'' || left(md5((to_jsonb(t) - $1)::text), 16))::bit(64)::bigint) FROM %s t GROUP BY 1',
+            greatest(1, least(p_width, 6)), rel) USING vs_check_exclude(rel, p_cols);
+        END $$;
+        -- The rows of some buckets, or of some ids (then with their values):
+        -- id, hash, newest version.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_rows(p_epoch uuid, p_tbl text, p_cols text[], p_width integer, p_buckets text[], p_ids uuid[])
+        RETURNS TABLE (id uuid, h text, v bigint, r jsonb)
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog
+        SET TimeZone = 'UTC' SET IntervalStyle = 'postgres' SET extra_float_digits = 1 SET bytea_output = 'hex' AS $$
+        DECLARE rel regclass := vs_check_table(p_epoch, p_tbl);
+        BEGIN
+          RETURN QUERY EXECUTE format(
+            'SELECT t.id, md5(x::text), vs_sync_max(t.__vs_sync__), CASE WHEN $3 IS NULL THEN NULL ELSE x END
+             FROM %s t, LATERAL (SELECT to_jsonb(t) - $1 AS x) j WHERE %s',
+            rel, CASE WHEN p_ids IS NULL THEN format('right(t.id::text, %s) = ANY ($2)', greatest(1, least(p_width, 6))) ELSE 't.id = ANY ($3)' END)
+            USING vs_check_exclude(rel, p_cols), p_buckets, p_ids;
         END $$;
 
         -- Is this still the database this node was made in (§12.3)? A dump

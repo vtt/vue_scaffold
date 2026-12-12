@@ -5,6 +5,7 @@ en:
       replication_conflict: { one: Conflict, other: Conflicts }
       replication_job: { one: Replicated job, other: Replicated jobs }
       replication_alert: { one: Alert, other: Alerts }
+      replication_check: { one: Consistency check, other: Consistency checks }
     attributes:
       replication_node:
         node: Node
@@ -19,6 +20,17 @@ en:
         record_id: Record
         detail: Detail
         reported: Reported
+      replication_check:
+        peer: Peer
+        state: Result
+        started_at: Started
+        finished_at: Finished
+        tables: Tables
+        rows: Rows compared
+        mismatches: Rows that differ
+        busy: Rows changing
+        differences: Differences
+        error: Error
       replication_alert:
         'on': State
         message: Message

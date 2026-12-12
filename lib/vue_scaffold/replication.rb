@@ -20,6 +20,7 @@ module VueScaffold
     autoload :Jobs, 'vue_scaffold/replication/jobs'
     autoload :Status, 'vue_scaffold/replication/status'
     autoload :Alerts, 'vue_scaffold/replication/alerts'
+    autoload :Consistency, 'vue_scaffold/replication/consistency'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError

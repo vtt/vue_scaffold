@@ -5,7 +5,7 @@ require 'test_helper'
 # registers them, and unregisters them after (other tests see the app as it is).
 class ReplicationStatusPagesTest < ScaffoldTestCase
   R = VueScaffold::Replication
-  MODELS = [ VueScaffold::ReplicationNode, VueScaffold::ReplicationConflict, VueScaffold::ReplicationJob, VueScaffold::ReplicationAlert ].freeze
+  MODELS = [ VueScaffold::ReplicationNode, VueScaffold::ReplicationConflict, VueScaffold::ReplicationJob, VueScaffold::ReplicationAlert, VueScaffold::ReplicationCheck ].freeze
 
   setup do
     conn = ActiveRecord::Base.connection
@@ -21,6 +21,9 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
       INSERT INTO #{VueScaffold::SCHEMA}.vs_peer_status (peer, error, error_at, error_since) VALUES (2, 'could not connect to server', now(), now() - interval '20 minutes');
       INSERT INTO #{VueScaffold::SCHEMA}.vs_alerts (key, message) VALUES ('unreachable:hel', 'hel hasn''t answered for 20 min');
       INSERT INTO #{VueScaffold::SCHEMA}.vs_alerts (key, message, cleared_at) VALUES ('held', '2 changes held', now());
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_checks (peer, state, tables, rows, mismatches, detail, started_at, finished_at) VALUES
+        ('hel', 'mismatch', 69, 1200, 1, '[{"table": "email.aliases", "id": "00000000-0000-0000-0000-000000000001", "kind": "differs", "columns": ["name"]}]', now(), now()),
+        ('ie', 'ok', 69, 1200, 0, '[]', now() - interval '1 day', now() - interval '1 day');
     SQL
     MODELS.each { |m| m.send(:scaffold, :private) }
     VueScaffold::Paths.reset!
@@ -53,6 +56,14 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     as(data.admin)
     alerts = items(scaffold(:get, '/en/replication_alerts'))
     assert_equal [ %w[On hel], %w[Cleared 2] ], alerts.map { |i| [ i.dig('on', 'value'), i.dig('message', 'value').split.first ] }
+  end
+
+  test 'the consistency checks: newest first, with the differences' do
+    as(data.admin)
+    checks = items(scaffold(:get, '/en/replication_checks'))
+    assert_equal [ %w[hel Mismatch], %w[ie Ok] ], checks.map { |i| [ i.dig('peer', 'value'), i.dig('state', 'value') ] }
+    show = scaffold(:get, "/en/replication_checks/#{VueScaffold::ReplicationCheck.find_by(peer: 'hel').id}")
+    assert_includes show.to_json, 'email.aliases 00000000-0000-0000-0000-000000000001: differs (name)'
   end
 
   test 'nobody else sees them' do

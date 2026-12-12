@@ -11,6 +11,9 @@ class ReplicatorTest < ActiveSupport::TestCase
 
   setup do
     @nodes = H.build(3)
+    # (vs_peer is the server's role, shared with every database there, a dev
+    # node's too: its password, as stored, is put back after each test)
+    @saved_password = H.admin.select_value("SELECT rolpassword FROM pg_authid WHERE rolname = 'vs_peer'") rescue nil
     VueScaffold::Replication::Schema.create_role!(H.admin, password: PASSWORD)
     @nodes.each { |node| VueScaffold::Replication::Schema.install!(node.sql) } # grants on each database
     @peer_info = ->(node) { H.server.merge(host: H.server[:host] || 'localhost', user: 'vs_peer', password: PASSWORD, dbname: node.db).map { |k, v| "#{k}=#{v}" }.join(' ') }
@@ -24,7 +27,10 @@ class ReplicatorTest < ActiveSupport::TestCase
     end
   end
 
-  teardown { H.teardown(@nodes) }
+  teardown do
+    H.teardown(@nodes)
+    H.admin.execute("ALTER ROLE vs_peer PASSWORD #{H.admin.quote(@saved_password)}") if @saved_password # (a stored SCRAM verifier: kept as is)
+  end
 
   test 'a peer can call the replication functions and nothing else' do
     peer = VueScaffold::Replication::Sql.connect(@peer_info[@nodes.first])

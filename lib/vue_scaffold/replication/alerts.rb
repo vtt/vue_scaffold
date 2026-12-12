@@ -41,6 +41,16 @@ module VueScaffold
         end
         held = conn.select_value("SELECT count(*) FROM #{s}.vs_held WHERE created_at < now() - interval '#{HELD} seconds'").to_i
         alerts['held'] = "#{held} change(s) held here for over an hour, waiting for a row or parent that hasn't arrived" if held.positive?
+        # each peer's latest consistency check (§15)
+        conn.select_rows(<<~SQL).each do |peer, state, mismatches, error, at|
+          SELECT DISTINCT ON (peer) peer, state, mismatches, error, finished_at FROM #{s}.vs_checks
+          WHERE state NOT IN ('running', 'unsettled', 'unreachable') ORDER BY peer, started_at DESC
+        SQL
+          case state
+          when 'mismatch' then alerts["inconsistent:#{peer}"] = "#{mismatches} row(s) differ between this node and #{peer} (consistency check, #{at.to_s[0, 16]}): the Checks page lists them"
+          when 'failed' then alerts["check_failed:#{peer}"] = "The consistency check with #{peer} failed: #{error}"
+          end
+        end
         failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
         alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
         alerts
