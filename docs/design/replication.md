@@ -124,6 +124,23 @@ production:
    app's database user may create roles; otherwise it prints the SQL to run.
 4. **NTP**: chrony, synchronised, the provider's source first (§5.2).
 
+A node behind NAT, with no port open, starts its tunnels to the public nodes
+itself (they keep no `Endpoint` for it; its keepalive holds the NAT's mapping
+open), and reaches another NAT'd node through a public one that forwards
+between them (its relay); if the relay is down, changes still reach it through
+the other nodes (§7). At least one node must be public.
+
+**With Capistrano** (`bin/rails g vue_scaffold:replication`: the example
+settings, and `require "vue_scaffold/capistrano"` in the Capfile), each node a
+server with `vs_node:` and `mesh:` (and `nat: true`, `relay:`, `endpoint:`,
+`ntp:` as needed): `replication:mesh:plan` shows every node's WireGuard
+config, `replication:mesh` sets it up (each private key made and kept on its
+server) and pings across the mesh, `replication:chrony` and
+`replication:pgsql` do 4 and 2. The replicator's service is stopped when a
+deploy starts and started when it ends (`replication:start/stop/status`); the
+service itself (a systemd unit, its sudo rule) is the app's, as its servers
+run things.
+
 At boot the gem checks what it can (its own address reachable as `vs_peer`, each
 known peer reachable, clock offset) and reports what's missing on the status page
 and in the log.

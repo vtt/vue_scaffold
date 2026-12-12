@@ -1,0 +1,232 @@
+# The servers' side of vue_scaffold's replication (docs/design/replication.md
+# §3): a WireGuard mesh among the stage's nodes, PostgreSQL on it, and time.
+# Loaded by require 'vue_scaffold/capistrano' in the app's Capfile.
+#
+# Each node is a server with two properties in config/deploy/<stage>.rb:
+#
+#   server 'fsn.example.org', user: 'postgrid', roles: [...], vs_node: 'fsn', mesh: '10.77.0.1'
+#   server 'hel.example.org', user: 'postgrid', roles: [...], vs_node: 'hel', mesh: '10.77.0.2'
+#   server 'ie.example.org',  user: 'postgrid', roles: [...], vs_node: 'ie',  mesh: '10.77.0.3', ntp: :aws
+#
+# (endpoint: its public address when the hostname isn't it; ntp: :hetzner,
+# :aws or a list of servers, else detected.) Needs password-less sudo for the
+# deploy user. Each task can be run again: it changes only what differs.
+#
+# A node behind NAT, no port open (Capistrano reaching it some other way, a
+# VPN, say; the other nodes never use that): nat: true. It starts its tunnels
+# to the public nodes itself (its hostname is in no other node's config), and
+# reaches another NAT'd node through a public one, its relay (relay: 'fsn', or
+# the first public node), which forwards between them. At least one node must
+# be public.
+#
+#   cap <stage> replication:mesh:plan    what the mesh would be (touches nothing)
+#   cap <stage> replication:mesh         WireGuard on each node, every other a peer; pings between them
+#   cap <stage> replication:mesh:check   the pings alone
+#   cap <stage> replication:chrony       chrony, the provider's time source first
+#   cap <stage> replication:pgsql        PostgreSQL on the mesh address, the vs_peer line (RESTART=yes to restart it)
+#
+# Settings (set in deploy.rb to change): :mesh_network ('10.77.0.0/24'),
+# :mesh_port (51820).
+namespace :load do
+  task :defaults do
+    set :mesh_network, '10.77.0.0/24'
+    set :mesh_port, 51820
+  end
+end
+
+mesh_nodes = lambda do
+  roles(:all).select { |host| host.properties.fetch(:mesh) }.tap do |nodes|
+    abort 'No server has a mesh: address (config/deploy/<stage>.rb: server ..., vs_node: ..., mesh: 10.77.0.x)' if nodes.empty?
+    names = nodes.map { |h| h.properties.fetch(:mesh) }
+    abort "Mesh addresses used twice: #{names.tally.select { |_, n| n > 1 }.keys.join(', ')}" if names.uniq.size != names.size
+  end
+end
+node_name = ->(host) { host.properties.fetch(:vs_node) || host.hostname }
+nat = ->(host) { host.properties.fetch(:nat) ? true : false }
+# the public node a NAT'd one reaches other NAT'd nodes through
+relay_of = lambda do |host, nodes|
+  public_nodes = nodes.reject(&nat)
+  abort 'Every node is behind NAT (nat: true): at least one must be reachable' if public_nodes.empty?
+  name = host.properties.fetch(:relay)
+  return public_nodes.first unless name
+  public_nodes.find { |n| node_name.call(n) == name.to_s } or abort "#{node_name.call(host)}: relay #{name} isn't a public node of the stage"
+end
+relays = ->(nodes) { nodes.select(&nat).map { |h| relay_of.call(h, nodes) }.uniq }
+prefix = -> { fetch(:mesh_network).split('/').last }
+
+# wg0.conf for one node; its private key is filled in on the server itself
+wg_config = lambda do |host, nodes, keys|
+  # a NAT'd node: the public nodes as peers, the other NAT'd ones through its relay
+  others = nat.call(host) ? (nodes - [ host ]).reject(&nat) : nodes - [ host ]
+  relay = nat.call(host) ? relay_of.call(host, nodes) : nil
+  peers = others.map do |peer|
+    allowed = [ peer.properties.fetch(:mesh) ]
+    allowed += (nodes - [ host ]).select(&nat).map { |n| n.properties.fetch(:mesh) } if peer.equal?(relay)
+    endpoint = nat.call(peer) ? "# (behind NAT: it connects to this node)" : "Endpoint = #{peer.properties.fetch(:endpoint) || peer.hostname}:#{fetch :mesh_port}"
+    <<~PEER
+      [Peer] # #{node_name.call(peer)}#{' (relay to the NAT\'d nodes)' if peer.equal?(relay) && allowed.size > 1}
+      PublicKey = #{keys.fetch(peer.hostname, "<#{node_name.call(peer)}'s public key>")}
+      #{endpoint}
+      AllowedIPs = #{allowed.map { |a| "#{a}/32" }.join(', ')}
+      PersistentKeepalive = 25
+    PEER
+  end
+  forward = relays.call(nodes).include?(host) ? <<~FWD : ''
+    # a relay between NAT'd nodes: forwards mesh traffic
+    PostUp = sysctl -qw net.ipv4.ip_forward=1; iptables -C FORWARD -i %i -o %i -j ACCEPT 2>/dev/null || iptables -I FORWARD -i %i -o %i -j ACCEPT
+    PostDown = iptables -D FORWARD -i %i -o %i -j ACCEPT 2>/dev/null || true
+  FWD
+  <<~CONF
+    # #{node_name.call(host)} in the replication mesh (cap #{fetch :stage} replication:mesh; edits here are overwritten)
+    [Interface]
+    Address = #{host.properties.fetch(:mesh)}/#{prefix.call}
+    ListenPort = #{fetch :mesh_port}
+    PrivateKey = __PRIVATE_KEY__
+    MTU = 1420
+    #{forward}
+    #{peers.join("\n")}
+  CONF
+end
+
+namespace :replication do
+  namespace :mesh do
+    desc 'Show the WireGuard mesh the stage would have (touches no server)'
+    task :plan do
+      nodes = mesh_nodes.call
+      nodes.each do |host|
+        puts "== #{node_name.call(host)} (#{host.hostname})"
+        puts wg_config.call(host, nodes, {})
+      end
+    end
+  end
+
+  desc 'WireGuard on every node of the stage, each the others\' peer; then pings across the mesh'
+  task :mesh do
+    nodes = mesh_nodes.call
+    keys = {}
+    lock = Mutex.new
+    on nodes do |host|
+      sudo 'apt-get -y install wireguard' unless test('command -v wg')
+      unless test(:sudo, 'test -f /etc/wireguard/private.key')
+        info "#{node_name.call(host)}: a new key pair"
+        sudo %(sh -c 'umask 077; wg genkey > /etc/wireguard/private.key')
+      end
+      public_key = capture(:sudo, %(sh -c 'wg pubkey < /etc/wireguard/private.key')).strip # (only the public key leaves the server)
+      lock.synchronize { keys[host.hostname] = public_key }
+    end
+    on nodes do |host|
+      upload!(StringIO.new(wg_config.call(host, nodes, keys)), '/tmp/wg0.conf.template')
+      sudo %(sh -c 'umask 077; sed "s|__PRIVATE_KEY__|$(cat /etc/wireguard/private.key)|" /tmp/wg0.conf.template > /etc/wireguard/wg0.conf.new && mv /etc/wireguard/wg0.conf.new /etc/wireguard/wg0.conf')
+      execute :rm, '-f', '/tmp/wg0.conf.template'
+      if test(:sudo, 'wg show wg0')
+        sudo %(bash -c 'wg syncconf wg0 <(wg-quick strip wg0)') # (live: tunnels stay up)
+      else
+        sudo 'systemctl enable --now wg-quick@wg0'
+      end
+      if relays.call(nodes).include?(host) # (syncconf runs no PostUp: forwarding now, and on every boot)
+        sudo %(sh -c 'echo net.ipv4.ip_forward=1 > /etc/sysctl.d/90-vs-mesh.conf && sysctl -qp /etc/sysctl.d/90-vs-mesh.conf')
+        sudo %(sh -c 'iptables -C FORWARD -i wg0 -o wg0 -j ACCEPT 2>/dev/null || iptables -I FORWARD -i wg0 -o wg0 -j ACCEPT')
+      end
+      sudo "ufw allow #{fetch :mesh_port}/udp" if !nat.call(host) && test(:sudo, 'ufw status | grep -q "Status: active"')
+    end
+    # the NAT'd nodes start their tunnels (the public ones can't)
+    on nodes.select(&nat) do |host|
+      (nodes - [ host ]).each { |peer| test(:ping, '-c', '1', '-W', '3', peer.properties.fetch(:mesh)) }
+    end
+    open = nodes.reject(&nat).map { |h| node_name.call(h) }
+    warn "Open UDP #{fetch :mesh_port} in the provider's firewall of #{open.join(', ')} (Hetzner Cloud firewall, AWS security group): no task reaches those. NAT'd nodes need none, only UDP out."
+    invoke 'replication:mesh:check'
+  end
+
+  namespace :mesh do
+    desc 'Ping every node from every other across the mesh'
+    task :check do
+      nodes = mesh_nodes.call
+      results = {}
+      lock = Mutex.new
+      on nodes do |host|
+        (nodes - [ host ]).each do |peer|
+          out = capture(:ping, '-c', '3', '-q', '-W', '2', peer.properties.fetch(:mesh), raise_on_non_zero_exit: false)
+          rtt = out[%r{= [\d.]+/([\d.]+)/}, 1]
+          lock.synchronize { results[[ node_name.call(host), node_name.call(peer) ]] = rtt ? "#{rtt} ms" : 'NO ANSWER' }
+        end
+      end
+      results.sort.each { |(from, to), rtt| puts format('  %-8s -> %-8s %s', from, to, rtt) }
+      abort 'Some nodes don\'t reach each other across the mesh (UDP port, endpoints, keys?)' if results.value?('NO ANSWER')
+    end
+  end
+
+  desc 'PostgreSQL listening on each node\'s mesh address, the vs_peer pg_hba.conf line, SCRAM passwords (RESTART=yes: restart it when listen_addresses changes)'
+  task :pgsql do
+    nodes = mesh_nodes.call
+    on nodes do |host|
+      psql = ->(sql) { capture(:sudo, '-u', 'postgres', 'psql', '-Atc', %("#{sql}")).strip }
+      database = within(current_path) { with(rails_env: fetch(:rails_env, fetch(:stage))) { capture(:bundle, :exec, :rails, :runner, %('print ActiveRecord::Base.connection_db_config.database')) } }.strip
+      mesh = host.properties.fetch(:mesh)
+      listen = psql.call('SHOW listen_addresses')
+      restart = false
+      if listen.split(',').map(&:strip).include?('*')
+        warn "#{node_name.call(host)}: listen_addresses is '*' (every address, the public one too): set it to 'localhost,#{mesh}'"
+      elsif !listen.split(',').map(&:strip).include?(mesh)
+        psql.call("ALTER SYSTEM SET listen_addresses = '#{[ listen, mesh ].reject(&:empty?).join(',')}'")
+        restart = true
+      end
+      psql.call("ALTER SYSTEM SET password_encryption = 'scram-sha-256'")
+      hba = psql.call('SHOW hba_file')
+      line = "host  #{database}  vs_peer  #{fetch :mesh_network}  scram-sha-256"
+      unless test(:sudo, "grep -qE '^host[[:space:]]+#{database}[[:space:]]+vs_peer[[:space:]]' #{hba}")
+        info "#{node_name.call(host)}: #{line} (#{hba})"
+        sudo %(sh -c 'echo "# replication peers, over the WireGuard mesh only (cap #{fetch :stage} replication:pgsql)\n#{line}" >> #{hba}')
+      end
+      psql.call('SELECT pg_reload_conf()')
+      sudo "ufw allow in on wg0 to any port 5432 proto tcp" if test(:sudo, 'ufw status | grep -q "Status: active"')
+      if restart && ENV['RESTART'] == 'yes'
+        info "#{node_name.call(host)}: restarting PostgreSQL (listen_addresses: #{listen},#{mesh})"
+        sudo 'systemctl restart postgresql'
+      elsif restart
+        warn "#{node_name.call(host)}: listen_addresses set to include #{mesh}; PostgreSQL must restart for it (cap #{fetch :stage} replication:pgsql RESTART=yes, in a quiet moment)"
+      end
+    end
+    # each node reaches every other's PostgreSQL across the mesh
+    on nodes do |host|
+      (nodes - [ host ]).each do |peer|
+        ok = test("pg_isready -q -h #{peer.properties.fetch(:mesh)} -p 5432 -t 3")
+        (ok ? method(:info) : method(:warn)).call("#{node_name.call(host)} -> #{node_name.call(peer)} PostgreSQL: #{ok ? 'ready' : 'NOT REACHABLE (not restarted yet? pg_hba, ufw?)'}")
+      end
+    end
+  end
+
+  desc 'chrony on each node, the provider\'s own time source first (ntp: :hetzner / :aws / [servers], else detected)'
+  task :chrony do
+    sources = {
+      hetzner: %w[ntp1.hetzner.de ntp2.hetzner.com ntp3.hetzner.net],
+      aws: %w[169.254.169.123]
+    }
+    on mesh_nodes.call do |host|
+      sudo 'apt-get -y install chrony' unless test('command -v chronyc')
+      ntp = host.properties.fetch(:ntp)
+      ntp ||= if test("curl -s -m 2 -o /dev/null -w '%{http_code}' http://169.254.169.254/hetzner/v1/metadata | grep -q 200") then :hetzner
+              elsif test("curl -s -m 2 -o /dev/null http://169.254.169.254/latest/meta-data/ || curl -s -m 2 -o /dev/null -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 10'") then :aws
+              end
+      servers = ntp.is_a?(Array) ? ntp : sources[ntp&.to_sym]
+      if servers.nil?
+        warn "#{node_name.call(host)}: provider not known (ntp: :hetzner, :aws or [servers]): chrony's default sources kept"
+      else
+        conf = "# #{node_name.call(host)}: the provider's time first (cap #{fetch :stage} replication:chrony)\n" +
+               servers.map { |s| "server #{s} iburst#{' prefer' if s == servers.first}" }.join("\n") + "\n"
+        upload!(StringIO.new(conf), '/tmp/vs-mesh.sources')
+        if test('grep -q "^sourcedir /etc/chrony/sources.d" /etc/chrony/chrony.conf')
+          sudo 'install -m 644 /tmp/vs-mesh.sources /etc/chrony/sources.d/vs-mesh.sources'
+          sudo 'chronyc reload sources'
+        else
+          sudo %(sh -c 'grep -q "replication:chrony" /etc/chrony/chrony.conf || cat /tmp/vs-mesh.sources >> /etc/chrony/chrony.conf')
+          sudo 'systemctl restart chrony'
+        end
+        execute :rm, '-f', '/tmp/vs-mesh.sources'
+      end
+      sleep 5
+      tracking = capture(:chronyc, 'tracking')
+      info "#{node_name.call(host)}: #{tracking[/Reference ID.*$/]} | #{tracking[/System time.*$/]} | #{tracking[/Leap status.*$/]}"
+    end
+  end
+end

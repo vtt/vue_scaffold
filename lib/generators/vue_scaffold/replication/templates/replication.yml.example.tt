@@ -1,0 +1,17 @@
+# Replication (several nodes, each serving its users from its own database:
+# vue_scaffold's docs/design/replication.md). Each server its own file
+# (shared/config/replication.yml, a linked file); without a section for the
+# environment, replication is off and nothing changes.
+production:
+  node: node1                     # this node: [a-z0-9_], unique in the cluster
+  address: 10.77.0.1              # its PostgreSQL on the WireGuard mesh (host[:port][/dbname])
+  password: <%%= Rails.application.credentials.replication_password %>  # 32+ characters, the same on every node
+  seeds: [ 10.77.0.2 ]            # a node to join through
+  keep: 7d                        # changes kept at least this long (for new nodes)
+  # jobs: { owner: node1 }        # the node running vs_replicated owner jobs without their own
+  # alerts_to: [ ops@example.org ]   # alert emails (absent: the site admins; []: none)
+  # local_tables: [ app.caches ]  # tables not replicated
+  # local_columns:                # columns each node keeps its own
+  #   app.folders: [ unread_count ]
+  # unique_after_the_fact:        # unique indexes not claimed across the cluster before saving
+  #   admin.sessions: [ admin.index_sessions_on_session_id ]
