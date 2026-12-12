@@ -63,12 +63,18 @@ module VueScaffold::Models::ReplicationNode
       me = VueScaffold::Replication::Node.state(conn) or return { style: nil, value: '' }
       s = VueScaffold::SCHEMA
       if record.origin == me[:origin]
-        counts = { held: "#{s}.vs_held", 'arriving in parts': "#{s}.vs_staging", claims: "#{s}.vs_claims", 'conflicts to report': "#{s}.vs_conflicts WHERE NOT reported" }
+        counts = { alerts: "#{s}.vs_alerts WHERE cleared_at IS NULL", held: "#{s}.vs_held", 'arriving in parts': "#{s}.vs_staging",
+                   claims: "#{s}.vs_claims", 'conflicts to report': "#{s}.vs_conflicts WHERE NOT reported" }
                  .transform_values { |from| conn.select_value("SELECT count(*) FROM #{from}").to_i }
         text = "This node: #{me[:state]}#{" (#{me[:reason]})" if me[:reason]}; " + counts.map { |k, v| "#{v} #{k}" }.join(', ')
-        return { style: me[:state] == 'active' ? nil : 'is-danger', value: text }
+        return { style: me[:state] == 'active' && counts[:alerts].zero? ? nil : 'is-danger', value: text }
       end
       return { style: nil, value: 'Gone' } if record.state == 'gone'
+      peer = VueScaffold::Replication::Status.peers(conn)[record.origin.to_i]
+      if peer&.dig(:error)
+        since = peer[:error_since] ? I18n.l(peer[:error_since].in_time_zone, format: :short) : '?'
+        return { style: 'is-danger', value: "Not answering since #{since}: #{peer[:error]}" }
+      end
       head = conn.select_value("SELECT max(seq) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]}").to_i
       acked = conn.select_value("SELECT seq FROM #{s}.vs_peer_positions WHERE peer = #{record.origin.to_i} AND origin = #{me[:origin]}").to_i
       lacking = conn.select_value("SELECT count(*) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]} AND seq > #{acked} AND seq <= #{head}").to_i
@@ -78,8 +84,8 @@ module VueScaffold::Models::ReplicationNode
     def replication_node_last_contact_column(record, _config)
       me = VueScaffold::Replication::Node.state(ActiveRecord::Base.connection)
       return { style: nil, value: '' } if me.nil? || record.origin == me[:origin]
-      at = ActiveRecord::Base.connection.select_value("SELECT max(updated_at) FROM #{VueScaffold::SCHEMA}.vs_peer_positions WHERE peer = #{record.origin.to_i}")
-      { style: nil, value: at ? I18n.l(Time.zone.parse(at.to_s), format: :short) : 'Never' }
+      at = VueScaffold::Replication::Status.peers(ActiveRecord::Base.connection).dig(record.origin.to_i, :contacted_at)
+      { style: nil, value: at ? I18n.l(at.in_time_zone, format: :short) : 'Never' }
     end
 
     def replication_node_address_column(record, _config)
@@ -132,4 +138,33 @@ module VueScaffold::Models::ReplicationJob
   end
 
   def to_label = job_class
+end
+
+# Alerts (admin.vs_alerts, §15): those on first, then those cleared (kept 30 days).
+module VueScaffold::Models::ReplicationAlert
+  extend ActiveSupport::Concern
+
+  included do
+    self.table_name = "#{VueScaffold::SCHEMA}.vs_alerts"
+    def self.vs_config
+      {
+        menu: VueScaffold::Models::ReplicationStatus.menu('alerts', 'Alerts', 'fa-bell', 50),
+        actions: VueScaffold::Models::ReplicationStatus.read_only,
+        list: { columns: %i[on message since notified_at cleared_at] },
+        show: { columns: %i[on message key since notified_at cleared_at id] },
+        columns: { on: { css_class: 'vs-center', sort_sql: '(cleared_at IS NULL)' } },
+        search: { text: %i[message key] },
+        sorting: { on: :desc, since: :desc }
+      }
+    end
+    include VueScaffold::Models::ReplicationStatus
+  end
+
+  def to_label = message.to_s.truncate(60)
+
+  module ScaffoldColumns
+    def replication_alert_on_column(record, _config)
+      record.cleared_at ? { style: nil, value: 'Cleared' } : { style: 'is-danger', value: 'On' }
+    end
+  end
 end

@@ -1,0 +1,7 @@
+Replication on <%= @node %>:
+
+<% @items.each do |message, cleared| -%>
+<%= cleared ? 'Cleared' : 'Alert' %>: <%= message %>
+<% end -%>
+
+The Replication > Alerts page has the details; Replication > Nodes, each node's state.

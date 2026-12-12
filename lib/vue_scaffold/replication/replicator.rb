@@ -137,16 +137,27 @@ module VueScaffold
             remote = Sql.connect([ peer.conninfo, @peer_credentials ].compact.join(' '))
             sender = Sender.new(local, remote, peer_origin: peer.origin)
             sender.hello!
+            Status.contact!(local, peer.origin)
             log("connected to #{peer.node}")
             attempt = 0
             until @stopping || peer.stopping
               sent = sender.deliver!
               log("#{sent} transaction(s) to #{peer.node}") if sent.positive?
+              sender.hello! if sent.zero? # (an idle peer: still in touch, its positions fresh)
+              Status.contact!(local, peer.origin)
               peer.wake.pop(timeout: @poll)
             end
           rescue PG::Error, Refused => e
             @errors << e
             log("#{peer.node}: #{e.message.lines.first&.strip}")
+            begin
+              status_conn = local && !local.pg.finished? ? local : Sql.connect(@local_conninfo)
+              Status.error!(status_conn, peer.origin, e.message.lines.first.to_s.strip)
+            rescue PG::Error
+              nil # this node's own database unreachable: nothing to record it in
+            ensure
+              status_conn&.close unless status_conn.equal?(local)
+            end
             peer.wake.pop(timeout: BACKOFF[[ attempt, BACKOFF.size - 1 ].min])
             attempt += 1
           ensure

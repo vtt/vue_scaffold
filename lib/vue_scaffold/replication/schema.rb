@@ -200,6 +200,27 @@ module VueScaffold
         );
         CREATE INDEX IF NOT EXISTS vs_jobs_pending ON #{SCHEMA}.vs_jobs (scheduled_at) WHERE state = 'pending';
 
+        -- each peer as this node's replicator last found it (§15): when it last
+        -- answered, and the error since when it hasn't
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_peer_status (
+          peer smallint PRIMARY KEY,
+          contacted_at timestamptz,
+          error text,
+          error_at timestamptz,
+          error_since timestamptz
+        );
+        -- alerts (§15): what's wrong now, and what was; emailed when they start,
+        -- daily while they last, and when they clear
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_alerts (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          key text NOT NULL,
+          message text NOT NULL,
+          since timestamptz NOT NULL DEFAULT now(),
+          notified_at timestamptz,
+          cleared_at timestamptz
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS vs_alerts_active ON #{SCHEMA}.vs_alerts (key) WHERE cleared_at IS NULL;
+
         -- how far the app's hooks have seen applied changes, per origin (§9.8)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_hook_positions (
           origin smallint PRIMARY KEY,

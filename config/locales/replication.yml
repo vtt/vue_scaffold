@@ -4,6 +4,7 @@ en:
       replication_node: { one: Node, other: Nodes }
       replication_conflict: { one: Conflict, other: Conflicts }
       replication_job: { one: Replicated job, other: Replicated jobs }
+      replication_alert: { one: Alert, other: Alerts }
     attributes:
       replication_node:
         node: Node
@@ -18,6 +19,13 @@ en:
         record_id: Record
         detail: Detail
         reported: Reported
+      replication_alert:
+        'on': State
+        message: Message
+        key: Key
+        since: Since
+        notified_at: Emailed at
+        cleared_at: Cleared at
       replication_job:
         job_class: Job
         kind: Kind

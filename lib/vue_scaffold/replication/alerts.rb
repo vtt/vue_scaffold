@@ -1,0 +1,100 @@
+# Replication alerts (§15): what's wrong now, checked by the replicator (with
+# its hooks, every poll), kept in admin.vs_alerts (the Alerts page), and
+# emailed when an alert starts, daily while it lasts, and when it clears: to
+# replication.yml's alerts_to, or else the site admins (alerts_to: [] sends
+# none, as in development).
+module VueScaffold
+  module Replication
+    module Alerts
+      module_function
+
+      UNREACHABLE = 10 * 60   # a peer not answering this long
+      LACKING = 15 * 60       # a peer lacking this node's changes this long (while answering)
+      HELD = 60 * 60          # changes waiting here for a row or parent this long
+      REPEAT = 24 * 60 * 60   # an alert still on: emailed again after this
+
+      # {key => message}: what's wrong now.
+      def current(conn, now: Time.now)
+        me = Node.state(conn) or return {}
+        s = SCHEMA
+        alerts = {}
+        alerts['stopped'] = "This node (#{me[:node]}) is #{me[:state]}: #{me[:reason]}" unless me[:state] == 'active'
+        status = Status.peers(conn)
+        head = conn.select_value("SELECT max(seq) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]}").to_i
+        Node.peers(conn).each do |origin, node, _|
+          peer = status[origin] || {}
+          if peer[:error_since] && now - peer[:error_since] >= UNREACHABLE
+            kind = peer[:error].to_s.match?(/\Apeer \d+: paused/) ? 'paused' : 'unreachable'
+            alerts["#{kind}:#{node}"] =
+              if kind == 'paused'
+                "Delivery to #{node} is paused for #{duration(now - peer[:error_since])}: #{peer[:error]}"
+              else
+                "#{node} hasn't answered for #{duration(now - peer[:error_since])}: #{peer[:error]}"
+              end
+            next
+          end
+          acked = conn.select_value("SELECT seq FROM #{s}.vs_peer_positions WHERE peer = #{origin} AND origin = #{me[:origin]}").to_i
+          oldest = conn.select_value("SELECT min(at) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]} AND seq > #{acked} AND seq <= #{head}")
+          next unless oldest && now - Time.parse(oldest.to_s) >= LACKING
+          count = conn.select_value("SELECT count(*) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]} AND seq > #{acked} AND seq <= #{head}").to_i
+          alerts["lacking:#{node}"] = "#{node} lacks #{count} of this node's transactions, the oldest from #{duration(now - Time.parse(oldest.to_s))} ago"
+        end
+        held = conn.select_value("SELECT count(*) FROM #{s}.vs_held WHERE created_at < now() - interval '#{HELD} seconds'").to_i
+        alerts['held'] = "#{held} change(s) held here for over an hour, waiting for a row or parent that hasn't arrived" if held.positive?
+        failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
+        alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
+        alerts
+      end
+
+      # Records what's wrong now, clears what isn't, and emails what's new,
+      # what's still on after REPEAT, and what cleared. Returns the alerts on.
+      def check!(conn = ActiveRecord::Base.connection, now: Time.now)
+        on = current(conn, now: now)
+        s = SCHEMA
+        existing = conn.select_rows("SELECT key, notified_at FROM #{s}.vs_alerts WHERE cleared_at IS NULL").to_h { |k, n| [ k, n && Time.parse(n.to_s) ] }
+        to_send = []
+        on.each do |key, message|
+          if existing.key?(key)
+            conn.execute("UPDATE #{s}.vs_alerts SET message = #{conn.quote(message)} WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
+            to_send << [ key, message, false ] if existing[key].nil? || now - existing[key] >= REPEAT
+          else
+            conn.execute("INSERT INTO #{s}.vs_alerts (key, message) VALUES (#{conn.quote(key)}, #{conn.quote(message)})")
+            to_send << [ key, message, false ]
+          end
+        end
+        (existing.keys - on.keys).each do |key|
+          message = conn.select_value("SELECT message FROM #{s}.vs_alerts WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
+          conn.execute("UPDATE #{s}.vs_alerts SET cleared_at = now() WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
+          to_send << [ key, message, true ]
+        end
+        notify(conn, to_send) if to_send.any?
+        conn.execute("DELETE FROM #{s}.vs_alerts WHERE cleared_at < now() - interval '30 days'")
+        on
+      end
+
+      def notify(conn, alerts)
+        recipients = self.recipients
+        if recipients.any?
+          node = Node.state(conn)&.dig(:node)
+          recipients.each { |email| VueScaffold::ReplicationMailer.alert_notice(email, node, alerts.map { |_, m, cleared| [ m, cleared ] }).deliver_later }
+        end
+        on = alerts.reject { |_, _, cleared| cleared }.map(&:first)
+        conn.execute("UPDATE #{SCHEMA}.vs_alerts SET notified_at = now() WHERE cleared_at IS NULL AND key IN (#{on.map { |k| conn.quote(k) }.join(', ')})") if on.any?
+      end
+
+      # replication.yml's alerts_to (an empty list: none), or the site admins
+      def recipients
+        listed = Replication.settings&.alerts_to
+        return listed unless listed.nil?
+        VueScaffold::User.unscoped.where(admin: true, enabled: true).where.not(email: [ nil, '' ]).pluck(:email)
+      end
+
+      def duration(seconds)
+        seconds = seconds.to_i
+        return "#{seconds / 60} min" if seconds < 2 * 3600
+        return "#{(seconds / 3600.0).round(1)} h" if seconds < 2 * 86_400
+        "#{(seconds / 86_400.0).round(1)} days"
+      end
+    end
+  end
+end

@@ -59,6 +59,8 @@ class ReplicatorTest < ActiveSupport::TestCase
     assert_operator elapsed, :<, 2, "delivered in #{elapsed.round(3)} s"
     errors = replicators.flat_map { |r| Array.new(r.errors.size) { r.errors.pop } }
     assert_empty errors.map(&:message)
+    # each peer's last contact recorded (the status page, the alerts)
+    assert_equal 2, @nodes[0].value('SELECT count(*) FROM admin.vs_peer_status WHERE contacted_at IS NOT NULL AND error IS NULL').to_i
   ensure
     replicators&.each(&:stop)
     threads&.each { |t| t.join(5) }

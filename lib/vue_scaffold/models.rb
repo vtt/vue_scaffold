@@ -22,5 +22,6 @@ module VueScaffold
     autoload :ReplicationNode, 'vue_scaffold/models/replication_status'
     autoload :ReplicationConflict, 'vue_scaffold/models/replication_status'
     autoload :ReplicationJob, 'vue_scaffold/models/replication_status'
+    autoload :ReplicationAlert, 'vue_scaffold/models/replication_status'
   end
 end

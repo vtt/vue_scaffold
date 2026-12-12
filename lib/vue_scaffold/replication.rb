@@ -18,6 +18,8 @@ module VueScaffold
     autoload :Claiming, 'vue_scaffold/replication/claiming'
     autoload :WaitSettled, 'vue_scaffold/replication/wait_settled'
     autoload :Jobs, 'vue_scaffold/replication/jobs'
+    autoload :Status, 'vue_scaffold/replication/status'
+    autoload :Alerts, 'vue_scaffold/replication/alerts'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError
@@ -69,6 +71,33 @@ module VueScaffold
       return true unless enabled?
       local = Sql.new(ActiveRecord::Base.connection.raw_connection)
       Claims.settled?(local, Claiming.peers.to_h) && (record.nil? || record.class.unscoped.exists?(record.id))
+    end
+
+    # Takes replication out of this database (turning it off for good, §12):
+    # every table detached (its triggers gone, its __vs_sync__ column dropped),
+    # then replication's own tables, sequences and functions. The vs_peer role
+    # stays (it's the server's, shared by its databases). The app's data stays.
+    def uninstall!(conn)
+      tables = conn.select_values("SELECT name FROM #{SCHEMA}.vs_tables") rescue []
+      tables.each do |table|
+        next unless conn.select_value("SELECT to_regclass(#{conn.quote(table)}) IS NOT NULL").then { |v| [ true, 't', 'true' ].include?(v) }
+        Attach.detach!(conn, table)
+        conn.execute("ALTER TABLE #{table} DROP COLUMN IF EXISTS __vs_sync__")
+      end
+      conn.select_values(<<~SQL).each { |f| conn.execute("DROP FUNCTION IF EXISTS #{f} CASCADE") }
+        SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = '#{SCHEMA}' AND p.proname LIKE 'vs\\_%' AND p.proname <> 'vs_uuidv7'
+      SQL
+      conn.select_values(<<~SQL).each { |t| conn.execute("DROP TABLE IF EXISTS #{t} CASCADE") }
+        SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = '#{SCHEMA}' AND c.relname LIKE 'vs\\_%' AND c.relkind IN ('r', 'p')
+      SQL
+      %w[vs_seq vs_n].each { |seq| conn.execute("DROP SEQUENCE IF EXISTS #{SCHEMA}.#{seq}") }
+      # the status pages' menus (VueScaffold::Menus made them while it was on)
+      if conn.select_value("SELECT to_regclass('#{SCHEMA}.menus') IS NOT NULL").then { |v| [ true, 't', 'true' ].include?(v) }
+        conn.execute("DELETE FROM #{SCHEMA}.menus WHERE name LIKE 'replication.%'")
+        conn.execute("DELETE FROM #{SCHEMA}.menus WHERE name = 'replication'")
+      end
     end
 
     # Installs the gem's replication tables and functions (idempotent).

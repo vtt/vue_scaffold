@@ -152,6 +152,13 @@ namespace :vue_scaffold do
       puts "#{state[:node]}: a new epoch (#{state[:epoch]}), alone."
     end
 
+    desc "Take replication out of this database for good (CONFIRM=yes): triggers, version columns, replication's own tables; the data stays. Remove the node from the others first (remove)"
+    task uninstall: :environment do
+      abort 'Set CONFIRM=yes: this database stops replicating for good (rejoining means a fresh copy).' unless ENV['CONFIRM'] == 'yes'
+      VueScaffold::Replication.uninstall!(ActiveRecord::Base.connection)
+      puts "Replication removed from this database (the #{VueScaffold::Replication::Schema::PEER_ROLE} role stays; config/replication.yml: remove it too)."
+    end
+
     desc 'Remove a node for good (NAME=...): gone on every node, its calls refused'
     task remove: :environment do
       name = ENV['NAME'].presence or abort 'NAME=<node>'
@@ -173,6 +180,7 @@ namespace :vue_scaffold do
                                                               ActiveRecord::Base.connection_pool.with_connection do
                                                                 VueScaffold::Replication::Hooks.run!
                                                                 VueScaffold::Replication::Jobs.tick! # replicated jobs (§14)
+                                                                VueScaffold::Replication::Alerts.check! # (§15)
                                                               end
                                                             })
       %w[INT TERM].each { |signal| trap(signal) { replicator.stop } }

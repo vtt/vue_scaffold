@@ -5,7 +5,7 @@ require 'test_helper'
 # registers them, and unregisters them after (other tests see the app as it is).
 class ReplicationStatusPagesTest < ScaffoldTestCase
   R = VueScaffold::Replication
-  MODELS = [ VueScaffold::ReplicationNode, VueScaffold::ReplicationConflict, VueScaffold::ReplicationJob ].freeze
+  MODELS = [ VueScaffold::ReplicationNode, VueScaffold::ReplicationConflict, VueScaffold::ReplicationJob, VueScaffold::ReplicationAlert ].freeze
 
   setup do
     conn = ActiveRecord::Base.connection
@@ -18,6 +18,9 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
       INSERT INTO #{VueScaffold::SCHEMA}.vs_peer_positions (peer, origin, seq) VALUES (2, 1, 1);
       INSERT INTO #{VueScaffold::SCHEMA}.vs_conflicts (kind, tbl, record_id, detail) VALUES ('overwritten', 'public.projects', gen_random_uuid(), '{}');
       INSERT INTO #{VueScaffold::SCHEMA}.vs_jobs (id, job_class, data, kind, state, node) VALUES (gen_random_uuid(), 'CrmSyncJob', '{}', 'owner', 'running', 'fsn');
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_peer_status (peer, error, error_at, error_since) VALUES (2, 'could not connect to server', now(), now() - interval '20 minutes');
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_alerts (key, message) VALUES ('unreachable:hel', 'hel hasn''t answered for 20 min');
+      INSERT INTO #{VueScaffold::SCHEMA}.vs_alerts (key, message, cleared_at) VALUES ('held', '2 changes held', now());
     SQL
     MODELS.each { |m| m.send(:scaffold, :private) }
     VueScaffold::Paths.reset!
@@ -34,8 +37,8 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     as(data.admin)
     nodes = items(scaffold(:get, '/en/replication_nodes'))
     assert_equal %w[fsn hel], nodes.map { |i| i.dig('node', 'value') }
-    assert_match(/\AThis node: active; 0 held/, row(nodes, 'fsn').dig('standing', 'value'))
-    assert_equal "Lacks 1 of this node's transactions", row(nodes, 'hel').dig('standing', 'value')
+    assert_match(/\AThis node: active; 1 alerts, 0 held/, row(nodes, 'fsn').dig('standing', 'value'))
+    assert_match(/\ANot answering since .*: could not connect to server\z/, row(nodes, 'hel').dig('standing', 'value'))
     assert_equal 'host=10.77.0.2 port=5432 dbname=app', row(nodes, 'hel').dig('address', 'value')
     assert_equal({ 'update' => false, 'delete' => false }, row(nodes, 'hel')['_actions_'].slice('update', 'delete'), 'read-only')
   end
@@ -44,6 +47,12 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     as(data.admin)
     assert_equal [ 'overwritten' ], items(scaffold(:get, '/en/replication_conflicts')).map { |i| i.dig('kind', 'value') }
     assert_equal [ %w[CrmSyncJob running] ], items(scaffold(:get, '/en/replication_jobs')).map { |i| [ i.dig('job_class', 'value'), i.dig('state', 'value') ] }
+  end
+
+  test 'the alerts: those on first' do
+    as(data.admin)
+    alerts = items(scaffold(:get, '/en/replication_alerts'))
+    assert_equal [ %w[On hel], %w[Cleared 2] ], alerts.map { |i| [ i.dig('on', 'value'), i.dig('message', 'value').split.first ] }
   end
 
   test 'nobody else sees them' do

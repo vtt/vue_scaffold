@@ -19,6 +19,7 @@ module VueScaffold
       def exec_params(sql, params) = @pg.exec_params(sql, params)
       def select_rows(sql) = @pg.exec(sql).values
       def select_value(sql) = @pg.exec(sql).values.dig(0, 0)
+      def select_values(sql) = @pg.exec(sql).values.map(&:first)
       def quote(value) = value.nil? ? 'NULL' : @pg.escape_literal(value.to_s)
       def quote_column_name(name) = @pg.quote_ident(name.to_s)
 

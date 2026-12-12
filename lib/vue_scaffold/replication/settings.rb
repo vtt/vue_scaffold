@@ -11,6 +11,7 @@
 #     unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }
 #     column_groups: { app.events: [ [ starts_on, ends_on ] ] }   # won or lost together (multi-column CHECKs are, always)
 #     jsonb_whole: { app.documents: [ layout ] }                  # kept as one value (other jsonb columns merge by key)
+#     alerts_to: [ ops@example.org ]  # alert emails (absent: the site admins; []: none)
 #
 # Absent file (or no section for the environment): replication is off.
 module VueScaffold
@@ -27,7 +28,7 @@ module VueScaffold
       end
 
       attr_reader :node, :address, :password, :seeds, :keep_seconds, :local_tables, :local_columns, :unique_after_the_fact,
-                  :column_groups, :jsonb_whole, :jobs_owner
+                  :column_groups, :jsonb_whole, :jobs_owner, :alerts_to
 
       def initialize(hash)
         h = hash.transform_keys(&:to_s)
@@ -44,6 +45,8 @@ module VueScaffold
         @column_groups = (h['column_groups'] || {}).to_h { |table, groups| [ table.to_s, Array(groups).map { |g| Array(g).map(&:to_s) } ] }
         @jsonb_whole = (h['jsonb_whole'] || {}).to_h { |table, cols| [ table.to_s, Array(cols).map(&:to_s) ] }
         @jobs_owner = (h['jobs'] || {})['owner']&.to_s # vs_replicated owner jobs without their own (§14)
+        # who gets alert emails (§15): absent, the site admins; [] none
+        @alerts_to = h.key?('alerts_to') ? Array(h['alerts_to']).map(&:to_s) : nil
       end
 
       # How peers reach a node's database: host and port on the mesh, the app's

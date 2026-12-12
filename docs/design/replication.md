@@ -1202,9 +1202,19 @@ rows as usual.
 - **Health**: `GET /_vs/replication/health` (a Rack middleware): 200 when the
   node takes writes, 503 otherwise; the body has the state and why, and per peer
   what it still lacks. For HAProxy and monitoring.
-- **Alerts** through the gem's notifications: a peer unreachable for N minutes, a
-  peer away longer than `alert_after`, log size, a paused delivery, a restored
-  database detected, clock skew, conflicts, a failed setup check.
+- **Alerts** (built, `Replication::Alerts`, checked by the replicator every
+  round): this node stopped; a peer not answering for 10 minutes (the
+  replicator records each peer's last answer and error, `admin.vs_peer_status`,
+  checking in with idle peers every poll); delivery to a peer paused; a peer
+  lacking this node's changes for 15 minutes while answering; changes held for
+  over an hour; replicated jobs failed in the last day. Kept in
+  `admin.vs_alerts` (the Alerts page: those on first, cleared ones kept 30
+  days), emailed when one starts, daily while it lasts, and when it clears: to
+  `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
+  none). (Not yet: clock skew, not measured yet; log size.)
+- **Turning it off**: `vue_scaffold:replication:uninstall CONFIRM=yes` takes
+  replication out of a database (triggers, version columns, its tables and
+  menus); the data stays.
 - **Backups** stay per node, for §12.4 only.
 
 ## 16. Security
