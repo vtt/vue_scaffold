@@ -239,7 +239,7 @@ module VueScaffold
 
       def latest(row) = "coalesce((#{row}.__vs_sync__->>'~')::bigint, #{SCHEMA}.vs_sync_max(#{row}.__vs_sync__), 0)"
 
-      def now_sql = "((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20)"
+      def now_sql = "((floor(extract(epoch FROM #{Schema::CLOCK}) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20)"
 
       # Two functions per table:
       # - vs_capture_N, BEFORE each row (zz_vs_replicate, after the app's own

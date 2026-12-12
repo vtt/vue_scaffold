@@ -9,6 +9,11 @@ module VueScaffold
 
       # 2025-01-01 in Unix milliseconds: versions count from there (§5).
       EPOCH_MS = 1_735_689_600_000
+      # The node's wall clock: clock_timestamp(), moved by vs.clock_offset_ms
+      # when that's set. Only for tests of clock drift (the soak's skew
+      # profile): ALTER DATABASE ... SET vs.clock_offset_ms = '-8000' puts a
+      # node's clock 8 s behind, as a broken time service would.
+      CLOCK = "(clock_timestamp() + coalesce(nullif(current_setting('vs.clock_offset_ms', true), ''), '0')::bigint * interval '1 millisecond')"
       # A changed value this large (bytes, as stored) isn't copied into the
       # log; it's read from the row when sent (§6.2).
       LARGE = 2048
@@ -270,7 +275,7 @@ module VueScaffold
       def functions_sql = <<~SQL
         -- The clock (§5): (ms since 2025, counter, origin) packed in a bigint.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_now() RETURNS bigint LANGUAGE sql VOLATILE AS $$
-          SELECT ((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{EPOCH_MS}) << 20)
+          SELECT ((floor(extract(epoch FROM #{CLOCK}) * 1000)::bigint - #{EPOCH_MS}) << 20)
         $$;
         -- The version of a write after `prev` (a row's newest version, or a
         -- tombstone's): later than both the clock and prev.
@@ -328,7 +333,7 @@ module VueScaffold
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           PERFORM pg_advisory_xact_lock(#{STAMP_LOCK});
-          UPDATE #{SCHEMA}.vs_transactions SET seq = nextval('#{SCHEMA}.vs_seq'), at = clock_timestamp(),
+          UPDATE #{SCHEMA}.vs_transactions SET seq = nextval('#{SCHEMA}.vs_seq'), at = #{CLOCK},
               size = (SELECT count(*) FROM #{SCHEMA}.vs_changes c WHERE c.origin = NEW.origin AND c.xid = NEW.xid),
               splittable = coalesce(current_setting('vs.splittable', true), '') = 'on'
             WHERE origin = NEW.origin AND xid = NEW.xid AND seq IS NULL;

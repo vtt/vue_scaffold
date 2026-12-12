@@ -1363,7 +1363,12 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
 - **Crashes**: kill a replicator or a database mid-apply: nothing applied twice or lost.
 - **Restores**: a node restored from a dump, or point-in-time, is stopped; rejoin
   works; an old epoch is refused.
-- **Clock skew**: a node 5 minutes fast: converged, flagged.
+- **Clock skew**: a node 5 minutes fast: converged, flagged. A node's clock is
+  moved for a test with `vs.clock_offset_ms` (`ALTER DATABASE ... SET
+  vs.clock_offset_ms = '300000'`): the versions a node stamps and its commits'
+  `at` follow it; nothing else reads it, and it's never set outside tests.
+  (The offset measuring and alerts of §5.3 and §5.4 aren't built yet: a skewed
+  node converges, but isn't flagged.)
 - **Rolling migration**: a column added on one node first: paused, then resumed.
 - **Claims**: many nodes claiming the same values (delays, nodes down, a claimant
   killed): never two rows with one value while every serving node reaches every
