@@ -94,9 +94,13 @@ production:
     owner: fsn                      # default owner for `vs_replicated owner:` jobs
 ```
 
-- **Membership is data.** `admin.vs_nodes` (replicated) holds each node's name,
-  mesh address, port, database and state (`joining`, `active`, `gone`). A new node
-  registers through a seed; every node learns the others from the table.
+- **Membership is data.** `admin.vs_nodes` (replicated like the app's tables)
+  holds each node's name, origin number, address (host, port, database; never a
+  password) and state (`active`, `gone`). A new node registers through a seed
+  (`vs_register`, a write of the seed's); every node learns of it by replication,
+  and each replicator starts a sender for it within 30 s. (Two nodes joining at
+  the same moment through two different seeds could take the same origin number;
+  the unique claims of phase 4 will close that.)
 - **Moving a node** to another server or provider: its mesh address stays; the
   new server gets its WireGuard key and the others' WireGuard picks up the new
   public IP from the first handshake. Moving the database itself is §12.3.
@@ -231,13 +235,22 @@ The log is written on every write of the app, so it's designed to cost as little
 possible: no values that didn't change, large values not copied at all, a few
 dozen bytes per row otherwise, and pruning that's a `DROP` rather than a `DELETE`.
 
-### 6.1 The trigger
+### 6.1 The triggers
 
-A `BEFORE INSERT OR UPDATE OR DELETE FOR EACH ROW` trigger on every replicated
-table, named `zz_vs_replicate` so it runs after the table's other BEFORE triggers
-and sees the row as it will be written. Its function is **generated per table**
-when the table is attached (§13), with the table's columns written out, so it
-compares and copies them without dynamic SQL; regenerated after migrations.
+Two triggers on every replicated table, their functions **generated per table**
+when the table is attached (§13), with the table's columns written out, so they
+compare and copy them without dynamic SQL; regenerated after migrations:
+
+- `zz_vs_replicate`, `BEFORE` each row (named to run after the table's other
+  BEFORE triggers, so it sees the row as it will be written): stamps the write's
+  version on the row (§6.4);
+- `_vs_log`, `AFTER` each row (named to run before the app's AFTER triggers, so
+  a row is logged before what its write sets off): writes the change to the log.
+  After, because only then is it known what really happened: an upsert's
+  `BEFORE INSERT` fires even when the row exists and the statement updates it
+  instead, or does nothing.
+
+What is logged:
 
 - **INSERT**: every replicated column.
 - **UPDATE**: only columns whose value changed (`IS DISTINCT FROM`); for a column
@@ -298,8 +311,8 @@ migration histories); the replicator sends names, the receiver maps them back.
 `admin.vs_transactions`, one row per transaction: `(origin, seq)`, `xid`, `size`,
 `schema` (the origin's latest migration), `at`.
 
-Both are **partitioned by day**. Pruning (§7.6) drops whole partitions, so it costs
-nothing at write time and leaves no bloat to vacuum.
+Pruning (§7.6) deletes what every node has. (Partitioning them by day, so pruning
+drops whole partitions, is planned once logs grow large enough to need it.)
 
 **Commit order without gaps.** A sequence number taken during a transaction isn't
 commit order: T1 takes 10, T2 takes 11 and commits first; a sender that has sent "up
@@ -593,7 +606,8 @@ the convergence tests, §17):
 - **Tombstones are dropped** once every node has the delete and everything each
   node wrote before seeing it has arrived here (the replies carry each node's
   latest seq when it acknowledged the delete, §7.3). Until then a late update can
-  still turn up and must find the tombstone.
+  still turn up and must find the tombstone. (Not built yet: tombstones are kept;
+  they're small.)
 
 ### 9.5 Foreign keys
 
@@ -900,9 +914,13 @@ So a restored database is detected and **stopped from writing**:
   another cluster has a different system identifier; a point-in-time restore has a
   new timeline. On a mismatch the node is not writable (`VS503`) and says why. This
   works with no peer reachable.
-- **By its peers**: at `vs_hello`, a peer holding more of this node's origin than
-  the node itself, or a node reporting positions behind what it acknowledged
-  before, means a restore: the node is stopped and its peers stop delivering to it.
+- **By its peers**: `vs_hello` carries the caller's latest transaction. A peer
+  holding more of the caller's origin than that answers `restored`, and the caller
+  stops itself. A peer reporting less of this node's origin than it acknowledged
+  before is refused (`peer_restored`): nothing more is delivered to it. (So each
+  origin's latest transaction is never pruned: it's how far the origin got.)
+- **At boot**: the app checks its identity before serving, and the replicator
+  every 30 s.
 
 A legitimate move of an intact database (dumped and restored to a new server with
 the app stopped, or a major PostgreSQL upgrade, which may change the identifier)
@@ -1091,7 +1109,9 @@ rows as usual.
   epoch and origin; per peer and origin, what's delivered and what's pending
   (changes and seconds); paused deliveries and why; held changes; clock skew;
   conflicts. Also `bin/rails vue_scaffold:replication:status`.
-- **Health**: `GET /_vs/replication/health` (ready / joining / not writable) for HAProxy and monitoring.
+- **Health**: `GET /_vs/replication/health` (a Rack middleware): 200 when the
+  node takes writes, 503 otherwise; the body has the state and why, and per peer
+  what it still lacks. For HAProxy and monitoring.
 - **Alerts** through the gem's notifications: a peer unreachable for N minutes, a
   peer away longer than `alert_after`, log size, a paused delivery, a restored
   database detected, clock skew, conflicts, a failed setup check.
