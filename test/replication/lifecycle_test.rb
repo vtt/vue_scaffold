@@ -40,12 +40,41 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_equal '4', @c.value("SELECT count(*) FROM admin.vs_nodes WHERE state = 'active'"), 'c learned of d through a'
   end
 
+  test 'keep is at least 3 days, wherever it is given' do
+    [ -> { VueScaffold::Replication::Settings.new('node' => 'a', 'address' => '10.0.0.1', 'keep' => '2d') },
+      -> { VueScaffold::Replication::Replicator.new(@a.conninfo, keep_seconds: 86_400) },
+      -> { H.join(H.copy(@a, 'd'), @a, keep_seconds: 3600) } ].each do |make|
+      assert_match(/under 3 days/, assert_raises(ArgumentError) { make.call }.message)
+    end
+    assert_equal 3 * 86_400, VueScaffold::Replication::Settings.new('node' => 'a', 'address' => '10.0.0.1', 'keep' => '3d').keep_seconds
+  ensure
+    H.drop("#{H::PREFIX}_d")
+  end
+
   test 'a copy older than keep is refused' do
     d = H.copy(@a, 'd')
     @nodes << d
     d.exec("UPDATE admin.vs_transactions SET at = at - interval '8 days'")
     error = assert_raises(ArgumentError) { H.join(d, @a, keep_seconds: 7 * 86_400) }
-    assert_match(/older than keep/, error.message)
+    assert_match(/too old to join with keep at/, error.message)
+  end
+
+  # Found by the soak test: the age was checked once, at the start; a join
+  # that then waited (nodes out of reach) completed with a copy past keep.
+  test 'a copy that ages past keep while its join waits is refused' do
+    d = H.copy(@a, 'd')
+    @nodes << d
+    unreachable = ->(info) { info.include?("#{H::PREFIX}_c") ? raise(PG::ConnectionBad, 'c restarting') : VueScaffold::Replication::Sql.connect(info) }
+    aged = ->(_) { d.exec("UPDATE admin.vs_transactions SET at = at - interval '2 days'") }  # (time passing)
+    seed = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    error = assert_raises(ArgumentError) do
+      N.join!(d.sql, node: 'd', seed: seed, conninfo: d.conninfo, keep_seconds: 3 * 86_400, connect: unreachable, confirm: 60,
+                     wait: 30, retry_every: 0.1, on_wait: aged)
+    end
+    assert_match(/too old to join/, error.message)
+    assert_nil @a.value("SELECT origin FROM admin.vs_nodes WHERE node = 'd'"), 'nothing registered'
+  ensure
+    seed&.close
   end
 
   test 'a database restored or moved is stopped from writing until confirmed' do
@@ -195,6 +224,235 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_equal 'active', @a.value('SELECT state FROM admin.vs_state')
     H.join(@b, @c, as: 'b')                                                 # the rejoin finishes
     H.deliver(@a, @b)
+  ensure
+    H.drop("#{H::PREFIX}_x")
+  end
+
+  # Found by the soak test (rejoins under load, keep 120 s): a pruned what every
+  # node it knew of had, while a node joined from a copy that lacked some of it
+  # (taken just before). Sent the next transactions a still held, the new node
+  # took them and skipped the pruned ones for good: a delete among them never
+  # reached it. Now a refuses (the pruned horizon), and the new node gets what
+  # it lacks from a node that still holds it (c, relayed).
+  test 'a node behind what was pruned is not sent past the gap; it gets it from a node that has it' do
+    doomed = insert_parent(@a, 'doomed')
+    H.sync(@nodes)
+    d = H.copy(@c, 'd')                                                     # the copy: before the delete
+    @a.exec("DELETE FROM app.parents WHERE id = '#{doomed}'")
+    insert_parent(@a, 'later')
+    H.sync(@nodes)
+    N.prune!(@a.sql, keep_seconds: 0)                                       # a's log: its latest only
+    assert_operator @a.value("SELECT seq FROM admin.vs_pruned WHERE origin = #{@a.origin}").to_i, :>, 0
+    H.join(d, @c)
+    @nodes << d
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(@a, d) }
+    assert_equal 'pruned', error.status
+    assert_equal 1, d.value("SELECT count(*) FROM app.parents WHERE id = '#{doomed}'").to_i, 'nothing skipped: d still waits for the delete'
+    H.deliver(@c, d, relay_after: 0)
+    H.deliver(@a, d)
+    assert_equal 0, d.value("SELECT count(*) FROM app.parents WHERE id = '#{doomed}'").to_i
+    assert_equal H.snapshot(@a), H.snapshot(d)
+  end
+
+  # The receiver's own check: a sender whose record of the peer is ahead of
+  # what the peer holds (its database replaced since) is told to resume from
+  # where the peer is, instead of the peer skipping what's between.
+  test "a batch that would skip what the peer lacks is refused by the peer: resumed from where it is" do
+    insert_parent(@a, 'one')
+    H.sync(@nodes)
+    held = @c.value("SELECT seq FROM admin.vs_positions WHERE origin = #{@a.origin}").to_i
+    first = insert_parent(@a, 'two')
+    insert_parent(@a, 'three')
+    peer = VueScaffold::Replication::Sql.connect(@c.conninfo)
+    sender = VueScaffold::Replication::Sender.new(@a.sql, peer, peer_origin: @c.origin)
+    sender.hello!
+    head = @a.value("SELECT max(seq) FROM admin.vs_transactions WHERE origin = #{@a.origin}").to_i
+    @a.exec("UPDATE admin.vs_peer_positions SET seq = #{head - 1} WHERE peer = #{@c.origin} AND origin = #{@a.origin}") # (out of date)
+    sender.deliver!
+    assert_equal 1, @c.value("SELECT count(*) FROM app.parents WHERE id = '#{first}'").to_i, 'the skipped transaction came too'
+    assert_operator @c.value("SELECT seq FROM admin.vs_positions WHERE origin = #{@a.origin}").to_i, :>, held
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  ensure
+    peer&.close
+  end
+
+  # Joins one at a time by agreement (§12.2): found by the soak test, where
+  # two joins a minute apart through two seeds were given one origin, and a
+  # registration made on a seed replaced soon after was lost.
+  def connect = ->(info) { VueScaffold::Replication::Sql.connect(info) }
+
+  test 'a join needs every active node to hold the same membership' do
+    N.remove!(@b.sql, 'c')                                                   # a removal not yet everywhere
+    error = assert_raises(VueScaffold::Replication::Refused) { H.join(H.copy(@a, 'd'), @a, connect: connect) }
+    assert_equal 'membership', error.status
+    assert_match(/b differ/, error.message)
+    assert_nil @a.value("SELECT origin FROM admin.vs_nodes WHERE node = 'd'"), 'nothing registered'
+    live = [ @a, @b ]
+    H.sync(live)
+    d = H.join(H.copy(@a, 'd'), @a, connect: connect, poll: -> { H.sync(live) })
+    @nodes << d
+    live.each { |n| assert_equal d.origin.to_s, n.value("SELECT origin FROM admin.vs_nodes WHERE node = 'd' AND state = 'active'"), n.name }
+  end
+
+  test 'a join needs every active node reachable' do
+    @a.exec("UPDATE admin.vs_nodes SET conninfo = 'host=127.0.0.1 port=1 dbname=nowhere connect_timeout=1' WHERE node = 'c'")
+    error = assert_raises(VueScaffold::Replication::Refused) { H.join(H.copy(@a, 'd'), @a, connect: connect) }
+    assert_equal 'membership', error.status
+    assert_match(/c can't be reached/, error.message)
+    assert_nil @a.value("SELECT origin FROM admin.vs_nodes WHERE node = 'd'"), 'nothing registered'
+  ensure
+    H.drop("#{H::PREFIX}_d")
+  end
+
+  # Nodes restarting while a node joins: it waits for them (WAIT), saying
+  # why, and joins once every one answers and agrees; past the wait, refused.
+  test 'a join waits for nodes to come back, then joins; past its wait, refused' do
+    attempts = 0
+    up_after = 3
+    flaky = lambda do |info|
+      raise PG::ConnectionBad, 'c restarting' if info.include?("#{H::PREFIX}_c") && attempts < up_after
+      VueScaffold::Replication::Sql.connect(info)
+    end
+    said = []
+    d = H.copy(@a, 'd')
+    seed = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    state = N.join!(d.sql, node: 'd', seed: seed, conninfo: d.conninfo, connect: flaky, poll: -> { H.sync(@nodes) },
+                           wait: 5, retry_every: 0.2, on_wait: ->(why) { attempts += 1; said << why })
+    assert_equal 'd', state[:node]
+    assert_equal up_after, said.size
+    assert_match(/c can't be reached/, said.first)
+
+    attempts = 0
+    up_after = 1_000
+    e = H.copy(@b, 'e')
+    H.sync(@nodes)
+    error = assert_raises(VueScaffold::Replication::Refused) do
+      N.join!(e.sql, node: 'e', seed: seed, conninfo: e.conninfo, connect: flaky, wait: 1, retry_every: 0.2, on_wait: ->(_) { attempts += 1 })
+    end
+    assert_match(/c can't be reached/, error.message)
+    assert_operator attempts, :>=, 3
+    assert_equal 'b', e.value('SELECT node FROM admin.vs_state'), 'the copy is not made the node'
+  ensure
+    seed&.close
+    [ d, e ].compact.each { |n| n.sql.close rescue nil }
+    %w[d e].each { |n| H.drop("#{H::PREFIX}_#{n}") }
+  end
+
+  # A node (or the seed) out of reach after the registration: asked again
+  # until it's back; out of reach for the whole wait: withdrawn, the copy not
+  # made the node, and a join again later works.
+  test 'a node out of reach while a join confirms: waited for; for too long, the join withdrawn and safe to repeat' do
+    reach = { 'c' => false, 'a' => false }
+    flaky = lambda do |info|
+      down = reach.find { |name, up| !up && info.include?("#{H::PREFIX}_#{name}") }
+      raise PG::ConnectionBad, "#{down.first} out of reach" if down
+      VueScaffold::Replication::Sql.connect(info)
+    end
+    polls = 0
+    d = H.copy(@a, 'd')                                                     # (copying ends a's connections)
+    seed = Object.new # the seed's connection, out of reach while reach['a'] is false
+    seed_sql = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    seed.define_singleton_method(:exec_params) { |*args| seed_sql.exec_params(*args) }
+    seed.define_singleton_method(:select_value) do |sql|
+      raise PG::ConnectionBad, 'the seed out of reach' if !reach['a'] && sql.include?('vs_membership') && polls.positive?
+      seed_sql.select_value(sql)
+    end
+    reach['c'] = true
+    poll = lambda do
+      polls += 1
+      reach['c'] = false if polls == 1                                       # c goes away after the check
+      reach['c'] = reach['a'] = true if polls == 5                          # both back
+      H.sync(@nodes)
+    end
+    state = N.join!(d.sql, node: 'd', seed: seed, conninfo: d.conninfo, connect: flaky, poll: poll, confirm: 60)
+    assert_equal 'd', state[:node]
+    assert_operator polls, :>=, 5, 'it waited for c and the seed'
+
+    # out of reach for the whole wait: withdrawn
+    e = H.copy(@b, 'e')
+    reach['c'] = true
+    H.sync(@nodes + [ d ])                                                   # (d holds the membership too)
+    took = 0
+    error = assert_raises(VueScaffold::Replication::Refused) do
+      N.join!(e.sql, node: 'e', seed: seed_sql, conninfo: e.conninfo, connect: flaky, confirm: 3,
+                     poll: -> { reach['c'] = false; took += 1; H.sync([ @a, @b, d ]); sleep 0.5 })
+    end
+    assert_equal 'membership', error.status
+    assert_match(/didn't reach every node/, error.message)
+    assert_equal 'b', e.value('SELECT node FROM admin.vs_state'), 'the copy is not made the node'
+    assert_equal [ 'gone' ], @a.rows("SELECT state FROM admin.vs_nodes WHERE node = 'e'").flatten
+    reach['c'] = true
+    H.sync([ @a, @b, @c, d ])
+    e = H.join(e, @a, connect: flaky, poll: -> { H.sync([ @a, @b, @c, d ]) })
+    assert_equal [ %w[gone], %w[active] ], @c.rows("SELECT state FROM admin.vs_nodes WHERE node = 'e' ORDER BY origin")
+  ensure
+    seed_sql&.close
+    [ d, e ].compact.each { |n| n.sql.close rescue nil }
+    %w[d e].each { |n| H.drop("#{H::PREFIX}_#{n}") }
+  end
+
+  # Two joins at once through two seeds that haven't heard of each other: the
+  # same origin, settled first-wins (§11.2): one joins, the other is refused.
+  test 'two joins at the same moment through two seeds: one joins, the other is refused' do
+    d = H.copy(@a, 'd')
+    e = H.copy(@b, 'e')
+    lock = Mutex.new
+    registered = Queue.new
+    first_poll = lambda do |name|
+      polled = false
+      lambda do
+        unless polled
+          registered << name
+          sleep 0.1 until registered.size >= 2                              # both registered before any sync
+          polled = true
+        end
+        lock.synchronize { H.sync(@nodes) }
+        sleep 0.2
+      end
+    end
+    results = { 'd' => [ d, @a ], 'e' => [ e, @b ] }.map do |name, (copy, seed)|
+      Thread.new do
+        H.join(copy, seed, connect: connect, poll: first_poll.call(name), confirm: 60)
+        [ name, :joined ]
+      rescue VueScaffold::Replication::Refused => err
+        [ name, err.status ]
+      end
+    end.map(&:value).to_h
+    assert_equal %w[joined origin_conflict], results.values.map(&:to_s).sort, results.inspect
+    winner = results.key(:joined)
+    lock.synchronize { H.sync(@nodes) }
+    @nodes.each do |n|
+      assert_equal [ [ winner, 'active' ] ], n.rows("SELECT node, state FROM admin.vs_nodes WHERE origin = 4"), n.name
+    end
+  ensure
+    [ d, e ].compact.each { |n| n.sql.close rescue nil }
+    %w[d e].each { |n| H.drop("#{H::PREFIX}_#{n}") }
+  end
+
+  # Found by the soak test: b's database replaced by a copy of c (a rejoin
+  # under way, b's address still an active member); a delivered there, the
+  # copy took the batch, settled a unique clash and logged the delete as c,
+  # with a number c had used: every other node skipped it, b differed for good.
+  test 'a copy not yet joined at a peer\'s address: no node delivers to it, nor can call vs_apply as that node' do
+    insert_parent(@a, 'before')
+    H.sync(@nodes)
+    copy = H.copy(@c, 'x')
+    copy.sql.close
+    @b.sql.close
+    H.admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{@b.db}' AND pid <> pg_backend_pid()")
+    H.admin.execute("DROP DATABASE #{@b.db}")
+    H.admin.execute("CREATE DATABASE #{@b.db} TEMPLATE #{copy.db}")   # b's database: a copy of c's, being restored
+    @b.sql = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    insert_parent(@a, 'during')
+    error = assert_raises(VueScaffold::Replication::Refused) { H.deliver(@a, @b) }
+    assert_equal 'copy', error.status
+    epoch = @a.value('SELECT epoch FROM admin.vs_state')
+    status = JSON.parse(@b.value("SELECT admin.vs_apply('#{epoch}', '{\"txs\": []}', '{}')"))['status']
+    assert_equal 'copy', status
+    assert_equal %w[before], @b.rows('SELECT name FROM app.parents ORDER BY name').flatten, 'nothing applied'
+    H.join(@b, @a, as: 'b')                                                 # the rejoin finishes
+    H.sync(@nodes)
+    assert_equal H.snapshot(@a), H.snapshot(@b)
   ensure
     H.drop("#{H::PREFIX}_x")
   end

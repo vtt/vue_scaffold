@@ -40,18 +40,53 @@ module VueScaffold
       # records the membership; every node learns it by replication), and sets
       # the positions from the copy. `seed`: a connection to a live node.
       # Used for a new node and, under the node's own name, to rejoin (§12.3).
-      def join!(conn, node:, seed:, conninfo: nil, keep_seconds: nil)
+      CONFIRM = 300 # seconds a join waits for its registration to reach every node
+
+      # Turns a copy of a live node's database into node `node`, registered
+      # through seed (§12.2). Membership must be the same on every active
+      # node, each reachable, before it registers, and its registration on
+      # every one after (no other node given its origin meanwhile): joins are
+      # one at a time by agreement, not by the operator's care.
+      # connect: conninfo -> Sql, to reach the other nodes (default: as vs_peer,
+      # over the mesh); false: no agreement (a cluster's first join, tests).
+      # poll: called while waiting for the registration to spread.
+      # wait: seconds to keep trying while a node can't be reached or the
+      # membership isn't the same everywhere yet (nodes restarting, a join on
+      # its way), every retry_every seconds, saying why to on_wait.
+      def join!(conn, node:, seed:, conninfo: nil, keep_seconds: nil, connect: nil, confirm: CONFIRM, poll: nil,
+                wait: 0, retry_every: 10, on_wait: nil)
+        Replication.check_keep!(keep_seconds, 'join')
         source = state(conn) or raise ArgumentError, 'not a copy of a node (no vs_state)'
-        if keep_seconds
+        # young enough when the join completes, not only when it starts (it
+        # may wait, then confirm): what the copy lacks must still be in the
+        # logs until every node knows this one (found by the soak test: a
+        # copy aged past keep while its join waited, and nothing held what
+        # it lacked any more)
+        fresh = lambda do
+          return unless keep_seconds
           age = conn.select_value("SELECT extract(epoch FROM now() - max(at)) FROM #{SCHEMA}.vs_transactions").to_f
-          if age > keep_seconds
-            raise ArgumentError, "the copy is #{(age / 3600).round(1)} h old, older than keep (#{(keep_seconds / 3600.0).round(1)} h): " \
-                                 'changes made since may be gone from the logs; take a new copy (or raise keep first)'
-          end
+          return if age + (connect == false ? 0 : confirm) <= keep_seconds
+          raise ArgumentError, "the copy is #{duration(age)} old: too old to join with keep at #{duration(keep_seconds)} " \
+                               "#{connect == false ? '' : "(and #{duration(confirm)} to confirm) "}" \
+                               'changes made since may be gone from the logs; take a new copy (or raise keep first)'
         end
+        fresh.call
         hello = JSON.parse(seed.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, 0::smallint, NULL)", [ source[:epoch] ]).getvalue(0, 0))
         raise Refused.new(hello['status'], "the seed refused: #{hello['status']}") unless hello['status'] == 'active'
-        origin = seed.exec_params("SELECT #{SCHEMA}.vs_register($1, $2)", [ node, conninfo ]).getvalue(0, 0).to_i
+        connect = ->(info) { Sql.peer(info, Replication.settings&.peer_credentials) } if connect.nil?
+        give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + wait
+        begin
+          fresh.call
+          agreement!(seed, node, connect) if connect
+          origin = seed.exec_params("SELECT #{SCHEMA}.vs_register($1, $2)", [ node, conninfo ]).getvalue(0, 0).to_i
+          confirm_join!(seed, node, origin, connect, confirm, poll) if connect
+        rescue Refused => e
+          raise unless %w[membership origin_conflict].include?(e.status) &&
+                       Process.clock_gettime(Process::CLOCK_MONOTONIC) + retry_every <= give_up
+          on_wait&.call(e.message)
+          sleep retry_every
+          retry
+        end
         head = conn.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{source[:origin]}")
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_state SET node = #{conn.quote(node)}, origin = #{origin}, state = 'active', reason = NULL,
@@ -60,6 +95,87 @@ module VueScaffold
           DELETE FROM #{SCHEMA}.vs_peer_positions;
         SQL
         state(conn)
+      end
+
+      def duration(seconds)
+        seconds = seconds.to_f
+        if seconds >= 7200 then "#{(seconds / 3600).round(1)} h"
+        elsif seconds >= 120 then "#{(seconds / 60).round} min"
+        else "#{seconds.round} s"
+        end
+      end
+
+      # {"me" => origin, "nodes" => [[id, origin, node, state, conninfo]]}
+      def membership(sql) = JSON.parse(sql.select_value("SELECT #{SCHEMA}.vs_membership()"))
+
+      # The nodes a join must reach: the seed's active members, but the seed
+      # and the node joining (its old origin's database is the copy).
+      def join_peers(view, node) = view['nodes'].select { |_, origin, name, st, _| st == 'active' && name != node && origin != view['me'] }
+
+      # Each active node's membership, as [name, view] (the seed's first);
+      # raises when one can't be reached.
+      def views(seed, node, connect)
+        seen = membership(seed)
+        [ [ 'the seed', seen ] ] + join_peers(seen, node).map do |_, _, name, _, info|
+          peer = connect.call(info)
+          view = membership(peer)
+          # (its address answered by a copy not joined yet: that node is being
+          # replaced, as good as out of reach)
+          raise Refused.new('membership', "#{name} is being replaced (a copy not joined yet): wait for it, or remove it if it is gone for good") if view['copy']
+          [ name, view ]
+        rescue PG::Error => e
+          raise Refused.new('membership', "#{name} can't be reached (#{e.message.lines.first.to_s.strip}): a join needs every active node; " \
+                                          'wait for it, or remove it if it is gone for good')
+        ensure
+          peer&.close
+        end
+      end
+
+      # Before registering: every active node holds the same membership.
+      def agreement!(seed, node, connect)
+        rows = views(seed, node, connect).map { |name, view| [ name, view['nodes'].map { |id, origin, n, st, _| [ id, origin, n, st ] } ] }
+        return if rows.map(&:last).uniq.size == 1
+        apart = rows.reject { |_, r| r == rows.first.last }.map(&:first)
+        raise Refused.new('membership', "membership isn't the same on every node yet (#{apart.join(', ')} differ from the seed: " \
+                                        'a join or removal still on its way): try again in a minute')
+      end
+
+      # After registering: the registration on every node, and no other node
+      # given the same origin (a join through another seed at the same
+      # moment: the origin is unique, so the later registration of the two is
+      # settled away, first wins, §11.2). A node out of reach meanwhile (the
+      # seed too) is asked again until `seconds` pass; then, or on a clash,
+      # the registration is withdrawn and the join refused: the copy isn't
+      # made the node, and joining again later is safe.
+      def confirm_join!(seed, node, origin, connect, seconds, poll)
+        mine = membership(seed)['nodes'].find { |_, o, n, st, _| o == origin && n == node && st == 'active' }&.first
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+        withdraw = lambda do |status, message|
+          begin
+            seed.exec_params("SELECT #{SCHEMA}.vs_unregister($1::uuid)", [ mine ]) if mine
+          rescue PG::Error
+            nil # (the seed out of reach: a join again marks it gone, §12.2)
+          end
+          raise Refused.new(status, message)
+        end
+        withdraw.call('origin_conflict', "origin #{origin} was settled to another node at once: try again") unless mine
+        loop do
+          views = begin
+            views(seed, node, connect)
+          rescue Refused, PG::Error
+            nil # (one out of reach for a moment: asked again)
+          end
+          if views
+            # settled away at the seed: the other registration came first (a
+            # node still holding the other only hasn't had the settle yet)
+            withdraw.call('origin_conflict', "another node was given origin #{origin} first (a join at the same moment): try again") if views.first.last['nodes'].none? { |id, *| id == mine }
+            return if views.all? { |_, v| v['nodes'].any? { |id, *| id == mine } }
+          end
+          if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+            withdraw.call('membership', "the registration didn't reach every node within #{seconds}s (one out of reach?): withdrawn; try again")
+          end
+          poll ? poll.call : sleep(2)
+        end
       end
 
       # Stops writes when this isn't the database the node was made in (§12.3);
@@ -87,6 +203,7 @@ module VueScaffold
           DELETE FROM #{SCHEMA}.vs_transactions;
           DELETE FROM #{SCHEMA}.vs_positions;
           DELETE FROM #{SCHEMA}.vs_peer_positions;
+          DELETE FROM #{SCHEMA}.vs_pruned;
           DELETE FROM #{SCHEMA}.vs_held;
           DELETE FROM #{SCHEMA}.vs_staged;
           DELETE FROM #{SCHEMA}.vs_staging;
@@ -130,9 +247,13 @@ module VueScaffold
               WHERE origin = #{origin} #{bound} AND at < now() - interval '#{keep_seconds.to_i} seconds'
                 -- each origin's latest stays: it's how far that origin got (vs_hello's head, §12.3)
                 AND seq < (SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{origin})
-              RETURNING origin, xid
+              RETURNING origin, xid, seq
             ), changes AS (
               DELETE FROM #{SCHEMA}.vs_changes c USING gone WHERE c.origin = gone.origin AND c.xid = gone.xid
+            ), horizon AS (
+              -- the log now holds only what's after this (the sender's check)
+              INSERT INTO #{SCHEMA}.vs_pruned (origin, seq) SELECT #{origin}, max(seq) FROM gone HAVING count(*) > 0
+                ON CONFLICT (origin) DO UPDATE SET seq = greatest(#{SCHEMA}.vs_pruned.seq, EXCLUDED.seq)
             )
             SELECT count(*) FROM gone
           SQL

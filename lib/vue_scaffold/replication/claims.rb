@@ -157,15 +157,30 @@ module VueScaffold
         { status: 'granted' }
       end
 
+      # This node's on the save's connection; the peers' in parallel, each
+      # within the timeout as a grant is: a peer gone silent mid-call (its
+      # reply lost) must not hold the save (found by the soak test: a withdraw
+      # waited for ever). Unreachable or too slow: its grant is freed by the
+      # crashed-claimant check.
       def withdraw(id, wanted, answers)
-        ([ [ me[:origin], @local ] ] + @peers).each do |origin, conn|
-          next if answers.dig(origin, :status) == 'down'
+        ask = lambda do |conn|
           wanted.each do |idx, key|
             conn.exec_params("SELECT #{SCHEMA}.vs_claim_withdraw($1, $2::jsonb, $3::uuid)", [ idx, JSON.generate(key), id ])
           end
-        rescue PG::Error
-          nil # unreachable now: its grant is freed by the crashed-claimant check
         end
+        begin
+          ask.call(@local) unless answers.dig(me[:origin], :status) == 'down'
+        rescue PG::Error
+          nil
+        end
+        @peers.reject { |origin, _| answers.dig(origin, :status) == 'down' }.map do |_, conn|
+          Thread.new do
+            Thread.current.report_on_exception = false
+            Timeout.timeout(@timeout) { ask.call(conn) }
+          rescue Timeout::Error, PG::Error
+            conn.pg.cancel rescue nil
+          end
+        end.each(&:join)
       end
     end
   end

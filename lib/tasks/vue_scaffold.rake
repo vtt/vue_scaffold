@@ -118,25 +118,45 @@ namespace :vue_scaffold do
       puts "#{state[:node]}: the first node (origin #{state[:origin]}, epoch #{state[:epoch]})."
     end
 
+    # WAIT (default 15m; 90s, 15m, 2h or seconds): how long join keeps trying
+    # while a node can't be reached or the nodes don't agree on membership yet
+    # (restarting, a previous join still on its way)
+    wait_seconds = lambda do
+      text = ENV['WAIT'].presence || '15m'
+      number = text[/\A\d+/] or abort "WAIT=#{text}: a duration such as 90s, 15m or 2h"
+      number.to_i * { 's' => 1, '' => 1, 'm' => 60, 'h' => 3600 }.fetch(text[/[a-z]*\z/]) { abort "WAIT=#{text}: a duration such as 90s, 15m or 2h" }
+    end
+
     join = lambda do |name|
       s = settings.call
       conn = ActiveRecord::Base.connection
       seed_address = s.seeds.first or abort 'replication.yml: no seeds'
-      seed = VueScaffold::Replication::Sql.connect("#{VueScaffold::Replication::Settings.address_conninfo(seed_address, conn.current_database)} #{s.peer_credentials}")
+      wait = wait_seconds.call
+      give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + wait
+      say = ->(why) { puts "#{Time.now.strftime('%H:%M:%S')} waiting (up to #{ENV['WAIT'].presence || '15m'} in all): #{why}" }
+      begin
+        seed = VueScaffold::Replication::Sql.connect("#{VueScaffold::Replication::Settings.address_conninfo(seed_address, conn.current_database)} #{s.peer_credentials}")
+      rescue PG::ConnectionBad => e
+        raise if Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10 > give_up
+        say.call("the seed (#{seed_address}) can't be reached: #{e.message.lines.first.to_s.strip}")
+        sleep 10
+        retry
+      end
       VueScaffold::Replication.prepare!(conn)
       state = VueScaffold::Replication::Node.join!(conn, node: name || s.node, seed: seed, keep_seconds: s.keep_seconds,
-                                                   conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database))
+                                                   conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database),
+                                                   wait: [ give_up - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max, on_wait: say)
       puts "#{state[:node]}: joined (origin #{state[:origin]})."
-    rescue ArgumentError => e
-      abort e.message
+    rescue ArgumentError, VueScaffold::Replication::Refused, PG::ConnectionBad => e
+      abort "#{name || s&.node}: not joined: #{e.message}"
     ensure
       seed&.close
     end
 
-    desc "Turn this database, a copy of a live node's (younger than keep), into this node, through the first seed"
+    desc "Turn this database, a copy of a live node's (younger than keep), into this node, through the first seed (WAIT=15m: how long to wait for every node to be up and agree)"
     task(join: :environment) { join.call(nil) }
 
-    desc "This node's database was lost: turn a fresh copy of a live node's into this node again (a new origin; what only the lost database had is gone)"
+    desc "This node's database was lost: turn a fresh copy of a live node's into this node again (a new origin; what only the lost database had is gone; WAIT as for join)"
     task(rejoin: :environment) { join.call(nil) }
 
     desc 'This database was moved intact (dumped and restored with the app stopped, or upgraded): let it take writes again'

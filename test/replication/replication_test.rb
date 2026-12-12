@@ -225,6 +225,26 @@ class ReplicationTest < ActiveSupport::TestCase
     assert_equal %w[Apollo 5], @b.rows("SELECT name, rank FROM app.parents WHERE id = '#{id}'").first
   end
 
+  # Found by the soak test (a column added by each rolling deploy): past 50
+  # columns, every insert into the table was refused ("cannot pass more than
+  # 100 arguments to a function": the insert logged its row in one call).
+  test 'a table of many columns replicates: inserts, updates, column groups' do
+    columns = (1..120).map { |i| "c#{i} text" }.join(', ')
+    @nodes.each do |node|
+      node.exec("CREATE TABLE app.wide (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), #{columns})")
+      VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] },
+                                                     column_groups: { 'app.wide' => [ (1..60).map { |i| "c#{i}" } ] })
+    end
+    values = (1..120).map { |i| "'v#{i}'" }.join(', ')
+    id = @a.value("INSERT INTO app.wide (#{(1..120).map { |i| "c#{i}" }.join(', ')}) VALUES (#{values}) RETURNING id")
+    @a.exec("UPDATE app.wide SET c1 = 'x', c90 = 'y' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    row = ->(node) { node.rows("SELECT to_jsonb(w) - 'id', __vs_sync__::text FROM app.wide w WHERE id = '#{id}'") }
+    assert_equal 'x', JSON.parse(row[@c].dig(0, 0))['c1']
+    assert_equal row[@a], row[@b]
+    assert_equal row[@a], row[@c]
+  end
+
   test 'a node cut off from an origin gets its changes relayed by another node' do
     id = insert_parent(@a, name: 'Apollo', body: 'x' * 10_000)
     H.deliver(@a, @b)                                   # a reaches b, but not c

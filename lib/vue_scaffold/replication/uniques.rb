@@ -56,7 +56,7 @@ module VueScaffold
             cond = [ ix.pred && "(#{ix.pred})", present ].compact.join(' AND ')
             "#{q[ix.name]}, CASE WHEN (p_all OR #{ix.claimed}) AND #{cond} THEN jsonb_build_array(#{ix.exprs.map { |e| "to_jsonb(#{e})" }.join(', ')}) END"
           end
-          "IF p_tbl = #{num} THEN\n  SELECT jsonb_strip_nulls(jsonb_build_object(#{pairs.join(', ')})) INTO k FROM jsonb_populate_record(NULL::#{name}, r) x;\nEND IF;"
+          "IF p_tbl = #{num} THEN\n  SELECT jsonb_strip_nulls(#{Attach.jsonb_object(pairs)}) INTO k FROM jsonb_populate_record(NULL::#{name}, r) x;\nEND IF;"
         end.compact
         owner_branches = all.map do |_, ix|
           conds = ix.exprs.each_with_index.map do |e, i|

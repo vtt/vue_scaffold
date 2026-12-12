@@ -89,6 +89,7 @@ module VueScaffold
         sent = 0
         loop do
           position = known_position(origin)
+          return sent unless complete_after?(origin, position)
           txs = @local.exec_params(<<~SQL, [ origin, position, BATCH_TRANSACTIONS ]).values
             SELECT origin, seq, xid::text, at, size, splittable FROM #{SCHEMA}.vs_transactions
             WHERE origin = $1 AND seq > $2 ORDER BY seq LIMIT $3
@@ -100,9 +101,10 @@ module VueScaffold
             next
           end
           small = txs.take_while { |row| row[4].to_i <= @large }
-          batch, blobs, count = build(origin, small)
+          batch, blobs, count = build(origin, small, after: position)
           result = apply(batch, blobs)
           record!(result['positions'])
+          next if result['status'] == 'resume' # (the peer holds less than our record said: from where it is)
           sent += count
           break if count == txs.size && txs.size < BATCH_TRANSACTIONS
         end
@@ -110,6 +112,18 @@ module VueScaffold
       end
 
       private
+
+      # Whether this node's log of origin holds every transaction after
+      # position (§7.6: pruning may have gone past a peer that joined or fell
+      # behind since). This node's own: the peer can't get them from anyone
+      # else, refused (an alert); another origin's: left to the other nodes.
+      def complete_after?(origin, position)
+        pruned = @local.select_value("SELECT seq FROM #{SCHEMA}.vs_pruned WHERE origin = #{origin.to_i}")
+        return true if pruned.nil? || pruned.to_i <= position
+        return false unless origin.to_i == me[:origin]
+        raise Refused.new('pruned', "peer #{@peer_origin}: paused: it lacks this node's transactions up to #{pruned.to_i}, pruned here " \
+                                    "(it has #{position}): copy a live node and rejoin it")
+      end
 
       def known_position(origin)
         @local.select_value("SELECT seq FROM #{SCHEMA}.vs_peer_positions WHERE peer = #{@peer_origin} AND origin = #{origin.to_i}").to_i
@@ -149,6 +163,7 @@ module VueScaffold
         size = size.to_i
         start = received(origin, seq)
         last_n = nil
+        after = known_position(origin)
         while start < size
           rows = if last_n
                    @local.exec_params(<<~SQL, [ origin, xid, last_n, @part ]).values
@@ -165,7 +180,7 @@ module VueScaffold
           blobs = []
           changes = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
           part = { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => size, 'splittable' => splittable == 't',
-                   'part' => { 'at' => start, 'count' => rows.size }, 'changes' => changes }
+                   'after' => after, 'part' => { 'at' => start, 'count' => rows.size }, 'changes' => changes }
           result = apply({ 'txs' => [ part ] }, blobs)
           record!(result['positions'])
           if result['status'] == 'resume'
@@ -181,7 +196,7 @@ module VueScaffold
       end
 
       # Whole transactions, within the batch limits (at least one).
-      def build(origin, txs)
+      def build(origin, txs, after:)
         xids = txs.map { |row| row[2] }
         changes = @local.exec_params(<<~SQL, [ origin, PG::TextEncoder::Array.new.encode(xids) ]).values.group_by(&:first)
           SELECT c.xid::text, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals
@@ -198,7 +213,9 @@ module VueScaffold
           list = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
           size += list.sum { |c| c.to_s.bytesize }
           total += rows.size
-          out << { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => tx_size.to_i, 'splittable' => splittable == 't', 'changes' => list }
+          out << { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => tx_size.to_i, 'splittable' => splittable == 't',
+                   'after' => after.to_i, 'changes' => list }
+          after = seq
         end
         size += blobs.sum(&:bytesize)
         [ { 'txs' => out }, blobs, out.size ]

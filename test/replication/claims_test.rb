@@ -179,4 +179,21 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     lost = @b.rows("SELECT kind, detail->>'kept', detail->'row'->>'login' FROM admin.vs_conflicts WHERE record_id = '#{y}'")
     assert_equal [ [ 'unique_loser', x, 'tin' ] ], lost, 'b, where y was made, records why it went'
   end
+
+  # Found by the soak test: a withdraw asked each peer in turn with no limit,
+  # and a peer gone silent mid-call (its reply lost) held the writer for good.
+  # A withdraw now waits for each peer only as long as a grant does.
+  test 'a withdraw is not held by a peer that never answers' do
+    id = SecureRandom.uuid
+    assert claims(@a).claim('app.accounts', id, { 'id' => id, 'login' => 'slow' }).ok?
+    blocker = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    blocker.execute('BEGIN')
+    blocker.execute('SELECT * FROM admin.vs_claims FOR UPDATE')                # b's withdraw can't finish
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    Timeout.timeout(30) { claims(@a, timeout: 1).withdraw_all(id, { 'app.accounts_login' => [ 'slow' ] }) }
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    assert_equal '0', @c.value('SELECT count(*) FROM admin.vs_claims'), 'the others withdrawn'
+  ensure
+    blocker&.close
+  end
 end

@@ -23,6 +23,17 @@ module VueScaffold
     autoload :Consistency, 'vue_scaffold/replication/consistency'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
+    # The least `keep` (replication.yml) may be: 3 days (decided). Shorter
+    # isn't practical in production: a node away over a long weekend would
+    # need copying anew, and a copy must be joined within keep (§12.2). It
+    # also keeps every join, its waits included, far inside keep.
+    MIN_KEEP = 3 * 86_400
+
+    def self.check_keep!(seconds, where)
+      return if seconds.nil? || seconds >= MIN_KEEP
+      raise ArgumentError, "#{where}: keep #{seconds}s is under 3 days, the least that's practical (a node away longer must be copied anew)"
+    end
+
     class Refused < StandardError
       attr_reader :status
 

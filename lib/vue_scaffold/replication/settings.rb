@@ -5,7 +5,7 @@
 #     address: 10.77.0.1            # this node's PostgreSQL on the mesh (host[:port])
 #     password: <%= Rails.application.credentials.replication_password %>
 #     seeds: [ 10.77.0.2 ]
-#     keep: 7d
+#     keep: 7d                      # at least 3d (MIN_KEEP)
 #     local_tables: [ app.node_cache ]
 #     local_columns: { app.folders: [ total_count, unread_count ] }
 #     unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }
@@ -39,6 +39,7 @@ module VueScaffold
         @password = h['password'].to_s
         @seeds = Array(h['seeds']).map(&:to_s)
         @keep_seconds = duration(h.fetch('keep', '7d'))
+        Replication.check_keep!(@keep_seconds, 'replication.yml')
         @local_tables = Array(h['local_tables']).map(&:to_s)
         @local_columns = (h['local_columns'] || {}).to_h { |table, cols| [ table.to_s, Array(cols).map(&:to_s) ] }
         # unique indexes not claimed (§10): bulk-written ones, settled when changes meet

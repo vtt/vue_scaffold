@@ -24,6 +24,7 @@ module VueScaffold
         @on_applied = on_applied
         @local_conninfo = local_conninfo
         @peer_credentials = peer_credentials
+        Replication.check_keep!(keep_seconds, 'the replicator')
         @keep_seconds = keep_seconds
         @poll = poll
         @logger = logger

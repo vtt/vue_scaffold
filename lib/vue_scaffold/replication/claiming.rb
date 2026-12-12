@@ -125,7 +125,7 @@ module VueScaffold
         RETRY_AFTER = 10
 
         def initialize(conninfo, credentials)
-          @conninfo = [ conninfo, credentials, 'connect_timeout=2 keepalives_idle=10 keepalives_interval=5 keepalives_count=3' ].compact.join(' ')
+          @conninfo = [ conninfo, credentials, 'connect_timeout=2 keepalives_idle=10 keepalives_interval=5 keepalives_count=3 tcp_user_timeout=10000' ].compact.join(' ')
           @lock = Mutex.new
         end
 

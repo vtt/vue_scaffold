@@ -20,6 +20,7 @@ module VueScaffold
       # What a peer may call (§7.1); every other replication function is the
       # app's own (not callable by PUBLIC).
       PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)',
+                         'vs_membership()', 'vs_unregister(uuid)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
                          'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
                          'vs_check_rows(uuid, text, text[], integer, text[], uuid[])' ].freeze
@@ -38,7 +39,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb)] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb)] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -204,6 +205,15 @@ module VueScaffold
         );
         CREATE INDEX IF NOT EXISTS vs_jobs_pending ON #{SCHEMA}.vs_jobs (scheduled_at) WHERE state = 'pending';
 
+        -- how far pruning went, per origin (§7.6): this node's log of origin
+        -- holds every transaction after seq. A peer behind it can't be sent
+        -- origin's transactions from here: the next ones it would get skip
+        -- what was pruned (the sender refuses; vs_apply's 'after' too)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_pruned (
+          origin smallint PRIMARY KEY,
+          seq bigint NOT NULL
+        );
+
         -- each peer as this node's replicator last found it (§15): when it last
         -- answered, and the error since when it hasn't
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_peer_status (
@@ -343,6 +353,21 @@ module VueScaffold
         -- latest transaction; holding more of its origin than that means the
         -- caller's database was restored from a backup (§12.3).
         DROP FUNCTION IF EXISTS #{SCHEMA}.vs_hello(uuid, smallint);
+        -- Is this the database the node was made in (§12.3)? Not when it's a
+        -- copy of a node not joined yet (restored at a lost node's address,
+        -- the address still an active member), nor a dump restored in place:
+        -- it neither answers nor takes changes as that node (found by the soak
+        -- test: a copy not yet joined took a peer's batches and logged a
+        -- settled delete as the node it was copied from, a number that node
+        -- had used; skipped by every other node, for good).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_same_database() RETURNS boolean
+        LANGUAGE sql STABLE SET search_path = #{SCHEMA}, pg_catalog AS $$
+          SELECT st.system_identifier IS NOT DISTINCT FROM (SELECT system_identifier FROM pg_control_system())
+             AND st.timeline IS NOT DISTINCT FROM (SELECT timeline_id FROM pg_control_checkpoint())
+             AND (st.db_oid IS NULL OR st.db_oid = (SELECT oid FROM pg_database WHERE datname = current_database()))
+          FROM vs_state st;
+        $$;
+
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_hello(p_epoch uuid, p_origin smallint, p_head bigint) RETURNS jsonb
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE st vs_state; status text;
@@ -351,6 +376,7 @@ module VueScaffold
           IF NOT FOUND THEN RETURN jsonb_build_object('status', 'uninitialized'); END IF;
           status := CASE
             WHEN st.epoch <> p_epoch THEN 'epoch'
+            WHEN NOT vs_same_database() THEN 'copy'           -- not joined yet, or restored: nothing to it
             WHEN p_origin = st.origin THEN 'origin_conflict'   -- the caller's origin: a copy of it, or another node with it (§12.2)
             WHEN EXISTS (SELECT 1 FROM vs_nodes WHERE origin = p_origin AND state = 'gone') THEN 'gone'
             WHEN (SELECT seq FROM vs_positions WHERE origin = p_origin) > coalesce(p_head, 0) THEN 'restored'
@@ -381,6 +407,21 @@ module VueScaffold
           INSERT INTO vs_nodes (origin, node, conninfo) VALUES (o, p_node, p_conninfo);
           RETURN o;
         END $$;
+
+        -- Membership as this node holds it (§12.2: a join checks every node
+        -- agrees, before and after registering): its own origin, and every row.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_membership() RETURNS jsonb
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          SELECT jsonb_build_object('me', (SELECT origin FROM vs_state), 'copy', NOT coalesce(vs_same_database(), true),
+            'nodes', coalesce((SELECT jsonb_agg(jsonb_build_array(id, origin, node, state, conninfo) ORDER BY origin, id) FROM vs_nodes), '[]'));
+        $$;
+
+        -- A registration withdrawn (a join that found another node given its
+        -- origin, or couldn't confirm it everywhere): gone, as a removal is.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_unregister(p_id uuid) RETURNS void
+        LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          UPDATE vs_nodes SET state = 'gone' WHERE id = p_id AND state <> 'gone';
+        $$;
 
         -- A claim (§10): node p_node's record p_record wants key p_key of unique
         -- index p_idx. Granted unless a row here has the value (another
@@ -914,6 +955,9 @@ module VueScaffold
           IF st.state <> 'active' THEN
             RETURN jsonb_build_object('status', st.state, 'reason', st.reason);
           END IF;
+          IF NOT vs_same_database() THEN
+            RETURN jsonb_build_object('status', 'copy', 'reason', 'a copy of ' || st.node || ', not joined yet (or restored)');
+          END IF;
 
           -- a table or column this node doesn't have: pause (§13), before applying anything
           SELECT string_agg(DISTINCT m, ', ') INTO missing FROM (
@@ -940,6 +984,13 @@ module VueScaffold
             xid_ := (tx->>'xid')::xid8;
             SELECT p.seq INTO pos FROM vs_positions p WHERE p.origin = o;
             CONTINUE WHEN pos IS NOT NULL AND seq_ <= pos;   -- already here
+            -- the sender takes this node to hold origin's transactions up to
+            -- 'after' and holds none between: if this node has less (its record
+            -- of this node out of date: the database replaced; or the sender's
+            -- log pruned past it), applying would skip what's between, for good
+            IF tx ? 'after' AND coalesce(pos, 0) < (tx->>'after')::bigint THEN
+              RETURN jsonb_build_object('status', 'resume', 'positions', vs_positions_json(), 'staging', vs_staging_json());
+            END IF;
 
             IF tx ? 'part' THEN
               SELECT * INTO stg FROM vs_staging s WHERE s.origin = o AND s.seq = seq_;

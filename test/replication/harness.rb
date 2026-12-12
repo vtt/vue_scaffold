@@ -90,7 +90,7 @@ module ReplicationHarness
     seed = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a"))
     names.each do |name|
       sql = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_#{name}"))
-      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("#{PREFIX}_#{name}")) unless name == 'a'
+      VueScaffold::Replication::Node.join!(sql, node: name, seed: seed, conninfo: conninfo("#{PREFIX}_#{name}"), connect: false) unless name == 'a'
       state = VueScaffold::Replication::Node.state(sql)
       nodes << Node.new(name: name, db: "#{PREFIX}_#{name}", conninfo: conninfo("#{PREFIX}_#{name}"), origin: state[:origin], sql: sql)
     end
@@ -112,9 +112,12 @@ module ReplicationHarness
   end
 
   # Makes a copy a node, joining through seed.
-  def join(copy, seed, keep_seconds: nil, as: copy.name)
+  # (connect: false: membership agreement not checked, the tests' default:
+  # nothing delivers a registration here but sync; poll: what does)
+  def join(copy, seed, keep_seconds: nil, as: copy.name, connect: false, poll: nil, confirm: 30)
     seed_conn = VueScaffold::Replication::Sql.connect(seed.conninfo)
-    state = VueScaffold::Replication::Node.join!(copy.sql, node: as, seed: seed_conn, conninfo: copy.conninfo, keep_seconds: keep_seconds)
+    state = VueScaffold::Replication::Node.join!(copy.sql, node: as, seed: seed_conn, conninfo: copy.conninfo, keep_seconds: keep_seconds,
+                                                           connect: connect, poll: poll, confirm: confirm)
     copy.origin = state[:origin]
     copy
   ensure

@@ -561,7 +561,9 @@ The same transaction arriving by two routes is skipped by position.
 
 A day's partition of the log (own and relayed transactions) is dropped when **both**:
 
-- the whole day is older than `keep` (default 7 days, configurable), and
+- the whole day is older than `keep` (default 7 days; **at least 3 days**,
+  enforced: shorter isn't practical, since a node away longer must be copied anew,
+  and it keeps every join, its waits included, far inside `keep`), and
 - every node in `vs_nodes` that isn't `gone` has acknowledged every transaction in it.
 
 The minimum is for **new nodes** (§12.2): a copy of a live node's database can be
@@ -571,6 +573,19 @@ it is still in the logs.
 Waiting for every node is for nodes that are **away**: nothing is dropped for age
 while a member still lacks it, so a node away for long holds the others' logs
 growing. `alert_after` warns; removing the node (§12.6) releases them.
+
+**Never past a gap.** "Every node" is every node this node knows of: one joined
+moments ago through another seed isn't known here yet, and its copy may lack
+what was just pruned. So each node records how far it pruned each origin
+(`vs_pruned`), and:
+
+- a sender never sends an origin's transactions to a peer behind that horizon
+  (the next it holds would skip the pruned ones): its own are refused (a
+  `paused` alert: the peer is copied anew), others' left to nodes that still
+  hold them (relayed, §7.5);
+- each transaction sent says what the sender takes the peer to hold of its
+  origin already (`after`); a peer holding less (its database replaced since
+  the sender's record) answers `resume` and is sent from where it is.
 
 ## 8. Routing
 
@@ -968,8 +983,11 @@ turns the copy into a node.
    node starts **not writable** (`VS503`): the copy still says it's the node it
    came from.
 4. `bin/rails vue_scaffold:replication:join` turns the copy into this node:
-   - checks the copy's age against `keep` (from the latest commit time in its log);
-     too old → refused, saying by how much;
+   - checks the copy's age against `keep` (from the latest commit time in its log),
+     on every attempt while it waits and with room for its confirmation: what the
+     copy lacks must still be in the logs until every node knows the new one (found
+     by the soak test: a copy aged past `keep` while its join waited); too old →
+     refused, saying by how much;
    - clears what belonged to the source node (its claims, its record of peer
      positions, its clock log) and takes a new origin;
    - sets this node's positions from the copy: for the source's own origin, the
@@ -981,17 +999,42 @@ turns the copy into a node.
    copy**, from their logs. Nothing older is applied; it's already in the copy.
    Caught up (lag under a threshold): writable, health ready.
 
-**Origins are unique by care, not by agreement.** The seed gives out an origin
-above every one it knows of in any way (its membership, its own, its positions,
-the transactions it holds: a seed that joined lately may not have its own row
-yet). Two nodes joining at once through two seeds (or during a split) could
-still be given one origin: **join one node at a time**, each after the last has
-reached every node. Should it happen anyway, the two stop at their first
-contact (`vs_hello` answers `origin_conflict`, and both sides stop): each is
-then copied from a live node and rejoins. (A majority claim on the origin would
-make it impossible; not built.)
+**Joins are one at a time by agreement.** The seed gives out an origin above
+every one it knows of in any way (its membership, its own, its positions, the
+transactions it holds). That alone can't stop two joins at once through two
+seeds from being given one origin, nor a registration from being lost with a
+seed replaced right after it (both found by the soak test, when the soak's own
+wait for agreement failed). So `join` itself, reaching every node over the mesh
+as `vs_peer` (`vs_membership()`):
+
+1. **Before registering**: every active node (but the one being replaced) must
+   answer, and all must hold the same membership as the seed; otherwise
+   refused, nothing registered ("not the same on every node yet": a join or
+   removal still on its way; "can't be reached": wait for it, or `remove` a
+   node gone for good). **Joining needs every active node up.**
+2. **After registering**: it waits (up to 5 minutes) until every node holds its
+   registration. A node out of reach meanwhile, the seed too, is asked again.
+   The origin is unique in `vs_nodes`, so two registrations of one origin are
+   settled first-wins as any unique value is (§11.2): the later one is deleted
+   everywhere, and the join whose registration is gone from its seed is
+   refused. Not confirmed in time: the registration is withdrawn
+   (`vs_unregister`), refused.
+
+While nodes are restarting, or a previous join is still spreading, `join`
+keeps trying (every 10 s, saying what it waits for) up to `WAIT` (default 15
+minutes). Only then is the copy made the node; a refused join leaves it as it
+was, and joining again later is safe (a join marks earlier registrations of its name
+gone). Should two nodes still end with one origin (a node restored from
+before the check), they stop at their first contact (`vs_hello` answers
+`origin_conflict`): each is copied from a live node and rejoins.
 
 ### 12.3 A lost database, and restores
+
+Until it's joined, a copy restored at a node's address is nobody: it says it's
+the node it was copied from, but it isn't the database that node was made in
+(system identifier, timeline, database OID), so peers saying hello there are
+told `copy` and deliver nothing, `vs_apply` refuses, and the app can't write
+(VS503).
 
 A node whose database is lost gets a **new copy of a live node**, as in §12.2,
 then `bin/rails vue_scaffold:replication:rejoin` (the same as `join`, keeping the node's name
@@ -1356,7 +1399,31 @@ a test that fails without the fix:
   fell back to the poll;
 - peer calls could wait for ever: keepalives and a TCP user timeout, a
   statement timeout at the peer and a deadline here;
-- a failed peer was retried on every commit, not after its backoff.
+- a failed peer was retried on every commit, not after its backoff;
+- a node pruned what every node it knew of had, while another joined from a
+  copy lacking it; sent the next transactions, the new node skipped the pruned
+  ones (a delete among them) for good: the pruned horizon and `after` (§7.6);
+- a table past 50 columns refused every insert (its row logged in one
+  `jsonb_build_object`, and a function takes at most 100 arguments): built in
+  calls of 50 pairs;
+- two joins a minute apart through two seeds were given one origin, and a
+  registration was lost with a seed replaced soon after: joins are one at a
+  time by agreement (§12.2);
+- a copy not yet joined, restored at a lost node's address (still an active
+  member), took a peer's batches and logged a settled delete as the node it
+  was copied from, under a number that node had used: skipped by every other
+  node for good. A database that isn't the one its node was made in (a copy
+  not joined, a dump restored) now answers `copy` to `vs_hello` and refuses
+  `vs_apply` (`vs_same_database()`), and a join counts it as out of reach;
+- a copy's age was checked once, when its join began; a join that then waited
+  completed with a copy past `keep`, and what it lacked was pruned everywhere;
+- a claim's withdraw (a save that failed) asked each peer in turn with no
+  limit: a peer gone silent mid-call held the save for good; now in parallel,
+  each within the claim timeout.
+
+The soak fails on any write refused that the load doesn't expect (a
+foreign-key race, a deadlock, a node mid-rejoin): the wide-table refusals were
+only counted at first.
 
 ## 18. Phases
 

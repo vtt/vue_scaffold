@@ -228,6 +228,15 @@ module VueScaffold
 
       # The latest version on a row ('~'; rows written before it existed: the
       # newest of its versions).
+      # jsonb_build_object over pairs (["key, value", ...]), in calls of at most
+      # 50 pairs joined by ||: a function takes at most 100 arguments, and a
+      # table may have more than 50 columns (found by the soak test: a table
+      # past 50 columns refused every insert)
+      def jsonb_object(pairs)
+        return "'{}'::jsonb" if pairs.empty?
+        pairs.each_slice(50).map { |slice| "jsonb_build_object(#{slice.join(', ')})" }.join(' || ')
+      end
+
       def latest(row) = "coalesce((#{row}.__vs_sync__->>'~')::bigint, #{SCHEMA}.vs_sync_max(#{row}.__vs_sync__), 0)"
 
       def now_sql = "((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20)"
@@ -270,7 +279,7 @@ module VueScaffold
         all_cols = "'{#{cols.map(&:last).join(',')}}'::int2[]"
         all_small = cols.map { |name, _| is_small[name] }.reject { |c| c == 'true' }.join(' AND ')
         all_small = 'true' if all_small.empty?
-        build_all = cols.empty? ? "'{}'::jsonb" : "jsonb_build_object(#{cols.map { |name, attnum| "'#{attnum}', NEW.#{q[name]}" }.join(', ')})"
+        build_all = jsonb_object(cols.map { |name, attnum| "'#{attnum}', NEW.#{q[name]}" })
         parents_all = fks.map { |name, _, _, _| parent[name] }.join(' ')
         on_insert = <<~PLPGSQL.strip
           cols := #{all_cols};
@@ -310,7 +319,7 @@ module VueScaffold
         # stamping an update: a group's columns together; a merged column's keys
         # each (an object of versions, '*' the version of keys without their own)
         stamp = groups.map do |g|
-          "IF #{g.map { |n| changed[n] }.join(' OR ')} THEN s := s || jsonb_build_object(#{g.map { |n| "#{conn.quote(n)}, v" }.join(', ')}); END IF;"
+          "IF #{g.map { |n| changed[n] }.join(' OR ')} THEN s := s || #{jsonb_object(g.map { |n| "#{conn.quote(n)}, v" })}; END IF;"
         end
         stamp += cols.reject { |name, _| grouped.include?(name) }.map do |name, _|
           if merged.include?(name)
