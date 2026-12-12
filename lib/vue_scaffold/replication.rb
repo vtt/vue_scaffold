@@ -11,6 +11,7 @@ module VueScaffold
     autoload :Sender, 'vue_scaffold/replication/sender'
     autoload :Replicator, 'vue_scaffold/replication/replicator'
     autoload :Settings, 'vue_scaffold/replication/settings'
+    autoload :Health, 'vue_scaffold/replication/health'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     class Refused < StandardError
@@ -59,7 +60,7 @@ module VueScaffold
     # Attaches every replicated table (§4): uuid-keyed tables except `local`.
     # local_columns: { "schema.table" => [columns] }.
     def attach_all!(conn, schemas: nil, local: [], local_columns: {})
-      tables = Attach.candidates(conn, schemas: schemas, local: local)
+      tables = [ Schema::MEMBERSHIP ] + Attach.candidates(conn, schemas: schemas, local: local)
       tables.each { |table| Attach.add_column!(conn, table) } # parents' first: triggers read them
       tables.each { |table| Attach.attach!(conn, table, local_columns: local_columns.fetch(table, []), dispatch: false) }
       Attach.dispatch!(conn)

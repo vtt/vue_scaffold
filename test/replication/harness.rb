@@ -79,10 +79,30 @@ module ReplicationHarness
       nodes << Node.new(name: name, db: "vs_rep_#{name}", conninfo: conninfo("vs_rep_#{name}"), origin: state[:origin], sql: sql)
     end
     seed.close
-    nodes.each do |node|
-      nodes.each { |other| VueScaffold::Replication::Node.add_peer!(node.sql, origin: other.origin, node: other.name, conninfo: other.conninfo) }
-    end
+    sync(nodes) # the membership the seed recorded reaches every node
     nodes
+  end
+
+  # A copy of node's database (as an operator's pg_dump/pg_restore would
+  # make), as database vs_rep_<name>; not yet a node of its own.
+  def copy(node, name)
+    db = "vs_rep_#{name}"
+    drop(db)
+    node.sql.close
+    admin.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = #{admin.quote(node.db)} AND pid <> pg_backend_pid()")
+    admin.execute("CREATE DATABASE #{db} TEMPLATE #{node.db}")
+    node.sql = VueScaffold::Replication::Sql.connect(node.conninfo)
+    Node.new(name: name, db: db, conninfo: conninfo(db), sql: VueScaffold::Replication::Sql.connect(conninfo(db)))
+  end
+
+  # Makes a copy a node, joining through seed.
+  def join(copy, seed, keep_seconds: nil, as: copy.name)
+    seed_conn = VueScaffold::Replication::Sql.connect(seed.conninfo)
+    state = VueScaffold::Replication::Node.join!(copy.sql, node: as, seed: seed_conn, conninfo: copy.conninfo, keep_seconds: keep_seconds)
+    copy.origin = state[:origin]
+    copy
+  ensure
+    seed_conn&.close
   end
 
   def teardown(nodes)

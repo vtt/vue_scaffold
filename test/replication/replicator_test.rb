@@ -29,7 +29,7 @@ class ReplicatorTest < ActiveSupport::TestCase
   test 'a peer can call the replication functions and nothing else' do
     peer = VueScaffold::Replication::Sql.connect(@peer_info[@nodes.first])
     epoch = @nodes.first.value('SELECT epoch FROM admin.vs_state')
-    hello = JSON.parse(peer.exec_params('SELECT admin.vs_hello($1::uuid, 2::smallint)', [ epoch ]).getvalue(0, 0))
+    hello = JSON.parse(peer.exec_params('SELECT admin.vs_hello($1::uuid, 2::smallint, NULL)', [ epoch ]).getvalue(0, 0))
     assert_equal 'active', hello['status']
     [
       'SELECT * FROM app.parents',
@@ -45,14 +45,14 @@ class ReplicatorTest < ActiveSupport::TestCase
   end
 
   test 'the replicator delivers a commit to every peer within moments' do
-    replicators = @nodes.map { |node| VueScaffold::Replication::Replicator.new(node.conninfo) }
+    replicators = @nodes.map { |node| VueScaffold::Replication::Replicator.new(node.conninfo, poll: 1) }
     threads = replicators.map { |r| Thread.new { r.run } }
     sleep 0.5 # connected
     id = @nodes[0].value("INSERT INTO app.parents (name) VALUES ('Apollo') RETURNING id")
     @nodes[2].exec("UPDATE app.parents SET n = 1 WHERE id = '#{id}'") rescue nil # may not be there yet: then nothing
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     until @nodes.all? { |node| node.value("SELECT name FROM app.parents WHERE id = '#{id}'") == 'Apollo' }
-      flunk 'not delivered within 5 s' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 5
+      flunk "not delivered within 5 s: #{replicators.flat_map { |r| Array.new(r.errors.size) { r.errors.pop.message } }.uniq.inspect}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 5
       sleep 0.01
     end
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
@@ -62,5 +62,31 @@ class ReplicatorTest < ActiveSupport::TestCase
   ensure
     replicators&.each(&:stop)
     threads&.each { |t| t.join(5) }
+  end
+
+  test 'a running replicator drops a removed peer and picks membership up by itself' do
+    log = StringIO.new
+    replicator = VueScaffold::Replication::Replicator.new(@nodes[0].conninfo, poll: 1, logger: Logger.new(log))
+    thread = Thread.new { replicator.run }
+    sleep 1.5
+    assert_match(/connected to b/, log.string)
+    VueScaffold::Replication::Node.remove!(@nodes[0].sql, 'c')
+    sleep 2
+    assert_match(/c left/, log.string)
+  ensure
+    replicator&.stop
+    thread&.join(5)
+  end
+
+  test 'the health report: active, and what each peer lacks' do
+    a = @nodes[0]
+    a.exec("INSERT INTO app.parents (name) VALUES ('x')")
+    report = VueScaffold::Replication::Health.report(a.sql)
+    assert_equal 'active', report[:status]
+    assert_equal %w[b c], report[:peers].map { |p| p[:node] }
+    assert(report[:peers].all? { |p| p[:pending] >= 1 })
+    a.exec('UPDATE admin.vs_state SET system_identifier = 1')
+    VueScaffold::Replication::Node.check!(a.sql)
+    assert_equal 'stopped', VueScaffold::Replication::Health.report(a.sql)[:status]
   end
 end

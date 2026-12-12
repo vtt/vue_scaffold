@@ -50,6 +50,25 @@ module VueScaffold
       ActiveSupport.on_load(:action_view) { include VueScaffold::ViewHelper }
     end
 
+    # Replication (config/replication.yml): the health endpoint, and at boot the
+    # check that this is still the database the node was made in (a restored
+    # one is stopped from writing before it serves anyone, §12.3).
+    initializer 'vue_scaffold.replication' do |app|
+      app.middleware.use VueScaffold::Replication::Health
+    end
+
+    config.after_initialize do
+      if VueScaffold::Replication.enabled?
+        begin
+          ActiveRecord::Base.connection_pool.with_connection do |conn|
+            VueScaffold::Replication::Node.check!(conn) if conn.table_exists?("#{VueScaffold::SCHEMA}.vs_state")
+          end
+        rescue ActiveRecord::ActiveRecordError => e
+          Rails.logger.warn("vue_scaffold replication: identity check skipped (#{e.class})")
+        end
+      end
+    end
+
     initializer 'vue_scaffold.model_macro' do
       ActiveSupport.on_load(:active_record) do
         extend VueScaffold::Model::Macro

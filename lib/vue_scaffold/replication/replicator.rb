@@ -1,87 +1,130 @@
 # A node's replicator (§7.1): one sender per peer, woken by this node's
 # commits (NOTIFY vs_committed) and every 30 s, reconnecting with backoff.
-# `bundle exec vs-replicate` runs one; tests drive senders directly.
+# Every 30 s it also checks the database is still the one the node was made in
+# (§12.3) and looks for new or removed peers (membership replicates, §3.1);
+# every 10 minutes it prunes the log (§7.6).
+# `bin/rails vue_scaffold:replication:run` runs one; tests drive senders directly.
 module VueScaffold
   module Replication
     class Replicator
       POLL = 30
+      PRUNE_EVERY = 600
       BACKOFF = [ 1, 2, 5, 10, 30 ].freeze
+
+      Peer = Struct.new(:origin, :node, :conninfo, :wake, :thread, :stopping, keyword_init: true)
 
       attr_reader :errors
 
       # local_conninfo: this node's database; peers come from vs_nodes (their
       # address), logged in with peer_credentials ("user=vs_peer password=...").
-      def initialize(local_conninfo, logger: nil, peer_credentials: nil)
+      def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL)
         @local_conninfo = local_conninfo
         @peer_credentials = peer_credentials
+        @keep_seconds = keep_seconds
+        @poll = poll
         @logger = logger
-        @wakes = []
+        @peers = {}
         @stopping = false
         @errors = Queue.new
+        @tick = Queue.new
       end
 
       def run
-        local = Sql.connect(@local_conninfo)
-        me = Node.state(local) or raise 'not a node: run vs:replication:init or join first'
-        peers = local.select_rows("SELECT origin, node, conninfo FROM #{SCHEMA}.vs_nodes WHERE origin <> #{me[:origin]} AND state = 'active' AND conninfo IS NOT NULL")
-        local.close
-        @threads = peers.map do |origin, node, conninfo|
-          wake = Queue.new
-          @wakes << wake
-          Thread.new { peer_loop(origin.to_i, node, conninfo, wake) }
+        listener = Thread.new { listen_loop }
+        last_prune = 0
+        until @stopping
+          local = Sql.connect(@local_conninfo)
+          begin
+            raise 'not a node: run vue_scaffold:replication:init or join first' unless Node.state(local)
+            state = Node.check!(local)
+            log("stopped: #{Node.state(local)[:reason]}") if state == 'stopped' && @reported != state
+            @reported = state
+            refresh_peers(local)
+            if @keep_seconds && Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_prune > PRUNE_EVERY
+              pruned = Node.prune!(local, keep_seconds: @keep_seconds)
+              log("pruned #{pruned} transaction(s)") if pruned.positive?
+              last_prune = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            end
+          rescue PG::Error => e
+            @errors << e
+            log("local database: #{e.message.lines.first&.strip}")
+          ensure
+            local.close
+          end
+          @tick.pop(timeout: @poll)
         end
-        @threads << Thread.new { listen_loop }
-        @threads.each(&:join)
+        @peers.each_value { |peer| peer.thread.join(5) }
+        listener.join(5)
       end
 
       def stop
         @stopping = true
-        @wakes.each { |wake| wake << :stop }
+        @tick << :stop
+        @peers.each_value { |peer| peer.wake << :stop }
       end
 
       private
 
       def log(message) = @logger&.info("[vs-replicate] #{message}")
 
+      # A sender for each active peer; a removed one's stops.
+      def refresh_peers(local)
+        current = Node.peers(local).select { |_, _, info| info }.to_h { |origin, node, info| [ origin, [ node, info ] ] }
+        (@peers.keys - current.keys).each do |origin|
+          peer = @peers.delete(origin)
+          peer.stopping = true
+          peer.wake << :stop
+          log("#{peer.node} left")
+        end
+        current.each do |origin, (node, info)|
+          next if @peers.key?(origin) && @peers[origin].conninfo == info
+          if (old = @peers.delete(origin))
+            old.stopping = true
+            old.wake << :stop
+          end
+          peer = Peer.new(origin: origin, node: node, conninfo: info, wake: Queue.new, stopping: false)
+          peer.thread = Thread.new { peer_loop(peer) }
+          @peers[origin] = peer
+        end
+      end
+
       def listen_loop
         conn = Sql.connect(@local_conninfo)
         conn.execute('LISTEN vs_committed')
         until @stopping
-          conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt; senders poll on their own)
-          @wakes.each { |wake| wake << :commit if wake.empty? }
+          next unless conn.pg.wait_for_notify(1) # (a second at most, so stop is prompt)
+          @peers.each_value { |peer| peer.wake << :commit if peer.wake.empty? }
         end
       ensure
         conn&.close
       end
 
-      def peer_loop(origin, node, conninfo, wake)
+      def peer_loop(peer)
         attempt = 0
-        until @stopping
+        until @stopping || peer.stopping
           begin
             local = Sql.connect(@local_conninfo)
-            peer = Sql.connect([ conninfo, @peer_credentials ].compact.join(' '))
-            sender = Sender.new(local, peer, peer_origin: origin)
+            remote = Sql.connect([ peer.conninfo, @peer_credentials ].compact.join(' '))
+            sender = Sender.new(local, remote, peer_origin: peer.origin)
             sender.hello!
-            log("connected to #{node}")
+            log("connected to #{peer.node}")
             attempt = 0
-            until @stopping
+            until @stopping || peer.stopping
               sent = sender.deliver!
-              log("#{sent} transaction(s) to #{node}") if sent.positive?
-              wait(wake, POLL)
+              log("#{sent} transaction(s) to #{peer.node}") if sent.positive?
+              peer.wake.pop(timeout: @poll)
             end
           rescue PG::Error, Refused => e
             @errors << e
-            log("#{node}: #{e.message.lines.first&.strip}")
-            wait(wake, BACKOFF[[ attempt, BACKOFF.size - 1 ].min])
+            log("#{peer.node}: #{e.message.lines.first&.strip}")
+            peer.wake.pop(timeout: BACKOFF[[ attempt, BACKOFF.size - 1 ].min])
             attempt += 1
           ensure
             local&.close
-            peer&.close
+            remote&.close
           end
         end
       end
-
-      def wait(wake, seconds) = wake.pop(timeout: seconds)
     end
   end
 end

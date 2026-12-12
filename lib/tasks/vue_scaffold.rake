@@ -118,23 +118,57 @@ namespace :vue_scaffold do
       puts "#{state[:node]}: the first node (origin #{state[:origin]}, epoch #{state[:epoch]})."
     end
 
-    desc "Turn this database, a copy of a live node's (younger than keep), into this node; through the first seed"
-    task join: :environment do
+    join = lambda do |name|
       s = settings.call
       conn = ActiveRecord::Base.connection
       seed_address = s.seeds.first or abort 'replication.yml: no seeds'
       seed = VueScaffold::Replication::Sql.connect("#{VueScaffold::Replication::Settings.address_conninfo(seed_address, conn.current_database)} #{s.peer_credentials}")
       VueScaffold::Replication.prepare!(conn)
-      state = VueScaffold::Replication::Node.join!(conn, node: s.node, seed: seed, conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database))
+      state = VueScaffold::Replication::Node.join!(conn, node: name || s.node, seed: seed, keep_seconds: s.keep_seconds,
+                                                   conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database))
       puts "#{state[:node]}: joined (origin #{state[:origin]})."
+    rescue ArgumentError => e
+      abort e.message
     ensure
       seed&.close
+    end
+
+    desc "Turn this database, a copy of a live node's (younger than keep), into this node, through the first seed"
+    task(join: :environment) { join.call(nil) }
+
+    desc "This node's database was lost: turn a fresh copy of a live node's into this node again (a new origin; what only the lost database had is gone)"
+    task(rejoin: :environment) { join.call(nil) }
+
+    desc 'This database was moved intact (dumped and restored with the app stopped, or upgraded): let it take writes again'
+    task confirm: :environment do
+      state = VueScaffold::Replication::Node.confirm!(ActiveRecord::Base.connection)
+      puts "#{state[:node]}: #{state[:state]}."
+    end
+
+    desc 'Every node was lost and this database is restored from a backup: start a new epoch with this node alone (the others are copied from it and rejoin)'
+    task reset: :environment do
+      abort 'Set CONFIRM=yes: every other node will have to be copied from this one and rejoin.' unless ENV['CONFIRM'] == 'yes'
+      state = VueScaffold::Replication::Node.reset!(ActiveRecord::Base.connection)
+      puts "#{state[:node]}: a new epoch (#{state[:epoch]}), alone."
+    end
+
+    desc 'Remove a node for good (NAME=...): gone on every node, its calls refused'
+    task remove: :environment do
+      name = ENV['NAME'].presence or abort 'NAME=<node>'
+      VueScaffold::Replication::Node.remove!(ActiveRecord::Base.connection, name)
+      puts "#{name}: removed."
+    end
+
+    desc 'Delete from the log what every node has and is older than keep (the replicator does it every 10 minutes)'
+    task prune: :environment do
+      puts "#{VueScaffold::Replication::Node.prune!(ActiveRecord::Base.connection, keep_seconds: settings.call.keep_seconds)} transaction(s) pruned."
     end
 
     desc "Run this node's replicator (in the foreground; one per node)"
     task run: :environment do
       s = settings.call
-      replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: Logger.new($stdout), peer_credentials: s.peer_credentials)
+      replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: Logger.new($stdout),
+                                                            peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds)
       %w[INT TERM].each { |signal| trap(signal) { replicator.stop } }
       replicator.run
     end

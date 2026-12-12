@@ -1,4 +1,5 @@
-# Delivers this node's changes to one peer (§7.2–7.4): reads the transactions
+# Delivers to one peer (§7.2–7.5): this node's own changes, and those of other
+# origins the peer has been missing for a while (relay). Reads the transactions
 # after the peer's position from the local log, turns column numbers into
 # names, reads large values from their rows, and calls vs_apply on the peer.
 module VueScaffold
@@ -10,16 +11,21 @@ module VueScaffold
       # A transaction with more changes than this is sent alone, in parts (§7.4).
       LARGE = 10_000
       PART = 2_000
+      # Another origin's changes are relayed to a peer that has lacked them
+      # this long (it's probably cut off from their origin, §7.5).
+      RELAY_AFTER = 10
 
       attr_reader :peer_origin
 
       # local, peer: Sql connections; peer_origin: the peer's origin number.
-      def initialize(local, peer, peer_origin:, large: LARGE, part: PART)
+      def initialize(local, peer, peer_origin:, large: LARGE, part: PART, relay_after: RELAY_AFTER)
         @local = local
         @peer = peer
         @peer_origin = peer_origin.to_i
         @large = large
         @part = part
+        @relay_after = relay_after
+        @behind_since = {}
         @names = {}
         @staging = {}
       end
@@ -28,20 +34,52 @@ module VueScaffold
 
       # The peer's own account of what it holds (§7.3); refreshes our record.
       def hello!
-        result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint)", [ me[:epoch], me[:origin] ]).getvalue(0, 0))
+        head = @local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}")
+        result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint, $3::bigint)", [ me[:epoch], me[:origin], head ]).getvalue(0, 0))
+        if result['status'] == 'restored'
+          # the peer holds more of our changes than we do: this database was
+          # restored from a backup (§12.3); writing on would reuse their numbers
+          Node.stop!(@local, "restored from a backup: #{result['node']} holds transactions of this node this database doesn't have; copy a live node and rejoin")
+        end
         raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']}") unless result['status'] == 'active'
+        if result.dig('positions', me[:origin].to_s).to_i < known_position(me[:origin])
+          # the peer holds less of ours than it acknowledged: it was restored
+          raise Refused.new('peer_restored', "peer #{@peer_origin} (#{result['node']}) holds less than it acknowledged: restored from a backup? not delivering to it")
+        end
         record!(result['positions'])
         @staging = result['staging'] || {}
         result
       end
 
-      # Sends batches until the peer has everything; returns the number of
-      # transactions sent.
+      # Sends this node's changes until the peer has them all, then relays
+      # other origins' the peer has lacked for relay_after seconds; returns
+      # the number of transactions sent.
       def deliver!
+        deliver_origin(me[:origin]) + relay!
+      end
+
+      # Other origins' transactions this node holds and the peer lacks (§7.5):
+      # sent once the peer has lacked them for relay_after seconds (a peer
+      # still connected to their origin gets them from there meanwhile).
+      def relay!
+        ours = @local.select_rows("SELECT origin, seq FROM #{SCHEMA}.vs_positions WHERE origin NOT IN (#{me[:origin]}, #{@peer_origin})")
+        ours.sum do |origin, seq|
+          origin = origin.to_i
+          if known_position(origin) >= seq.to_i
+            @behind_since.delete(origin)
+            next 0
+          end
+          since = (@behind_since[origin] ||= Process.clock_gettime(Process::CLOCK_MONOTONIC))
+          next 0 if Process.clock_gettime(Process::CLOCK_MONOTONIC) - since < @relay_after
+          deliver_origin(origin)
+        end
+      end
+
+      def deliver_origin(origin)
         sent = 0
         loop do
-          position = known_position(me[:origin])
-          txs = @local.exec_params(<<~SQL, [ me[:origin], position, BATCH_TRANSACTIONS ]).values
+          position = known_position(origin)
+          txs = @local.exec_params(<<~SQL, [ origin, position, BATCH_TRANSACTIONS ]).values
             SELECT origin, seq, xid::text, at, size, splittable FROM #{SCHEMA}.vs_transactions
             WHERE origin = $1 AND seq > $2 ORDER BY seq LIMIT $3
           SQL
@@ -52,7 +90,7 @@ module VueScaffold
             next
           end
           small = txs.take_while { |row| row[4].to_i <= @large }
-          batch, blobs, count = build(small)
+          batch, blobs, count = build(origin, small)
           result = apply(batch, blobs)
           record!(result['positions'])
           sent += count
@@ -133,9 +171,9 @@ module VueScaffold
       end
 
       # Whole transactions, within the batch limits (at least one).
-      def build(txs)
+      def build(origin, txs)
         xids = txs.map { |row| row[2] }
-        changes = @local.exec_params(<<~SQL, [ me[:origin], PG::TextEncoder::Array.new.encode(xids) ]).values.group_by(&:first)
+        changes = @local.exec_params(<<~SQL, [ origin, PG::TextEncoder::Array.new.encode(xids) ]).values.group_by(&:first)
           SELECT c.xid::text, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals
           FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
           WHERE c.origin = $1 AND c.xid = ANY($2::xid8[]) ORDER BY c.xid, c.n
@@ -169,7 +207,14 @@ module VueScaffold
         return entry if large.empty?
         large_names = large.map { |attnum| names.fetch(attnum) }
         row = read_large(table, id, large_names)
-        return nil unless row # deleted since: the delete is in the log
+        unless row
+          # a change held here (relayed before its row arrived): its values are
+          # in vs_held; otherwise the row was deleted since, and the delete is in the log
+          held = @local.exec_params("SELECT vals::text FROM #{SCHEMA}.vs_held WHERE tbl = $1 AND id = $2 AND v = $3 LIMIT 1", [ table, id, v ]).values.dig(0, 0)
+          return nil unless held
+          entry['vals'] = JSON.parse(held).reject { |key, _| key.start_with?('^') }.merge(entry['vals'])
+          return entry
+        end
         sync = JSON.parse(row.shift || '{}')
         # another life of the row (deleted and restored since): this change's
         # life is over, its delete is in the log, and the restore carries its own

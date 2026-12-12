@@ -65,7 +65,7 @@ class ReplicationTest < ActiveSupport::TestCase
     @nodes.each do |node|
       node.sql.transaction do
         node.exec("SET LOCAL vs.applying = 'on'")
-        node.exec("UPDATE app.parents SET n = 2, __vs_sync__ = __vs_sync__ || jsonb_build_object('n', #{ahead}) WHERE id = '#{id}'")
+        node.exec("UPDATE app.parents SET n = 2, __vs_sync__ = __vs_sync__ || jsonb_build_object('n', #{ahead}, '~', #{ahead}) WHERE id = '#{id}'")
       end
     end
     @a.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'") # after the row's newest version, not the clock
@@ -127,7 +127,7 @@ class ReplicationTest < ActiveSupport::TestCase
   test 'large values are read from the row and sent as blobs; a later write carries its own' do
     big = 'x' * 50_000
     id = insert_parent(@a, name: 'Apollo', body: big)
-    assert_nil @a.value("SELECT vals->>(SELECT attnum::text FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = 'body') FROM admin.vs_changes")
+    assert_nil @a.value("SELECT c.vals->>(SELECT attnum::text FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = 'body') FROM admin.vs_changes c JOIN admin.vs_tables t ON t.num = c.tbl WHERE t.name = 'app.parents'")
     @a.exec("UPDATE app.parents SET body = '#{'y' * 40_000}' WHERE id = '#{id}'")
     @a.exec("UPDATE app.parents SET tags = '#{JSON.generate('k' => 'v' * 5000)}' WHERE id = '#{id}'")
     H.sync(@nodes)
@@ -225,6 +225,40 @@ class ReplicationTest < ActiveSupport::TestCase
     assert_equal %w[Apollo 5], @b.rows("SELECT name, rank FROM app.parents WHERE id = '#{id}'").first
   end
 
+  test 'a node cut off from an origin gets its changes relayed by another node' do
+    id = insert_parent(@a, name: 'Apollo', body: 'x' * 10_000)
+    H.deliver(@a, @b)                                   # a reaches b, but not c
+    assert_equal 0, H.deliver(@b, @c, relay_after: 3600), 'not yet: c may still reach a'
+    assert_nil parent(@c, id)
+    assert_equal 1, H.deliver(@b, @c, relay_after: 0)  # c has lacked them long enough
+    assert_equal [ 'Apollo', '1', 'x' * 10_000, '0' ], parent(@c, id)
+    assert_equal 0, H.deliver(@a, @c), 'a has nothing more to give c (skipped by position)'
+    H.sync(@nodes)
+    assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  test 'an origin lost after reaching one node: the others get its changes from that node' do
+    id = insert_parent(@a, name: 'Apollo')
+    @a.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")
+    H.deliver(@a, @b)
+    @a.sql.close                                        # a is gone for good
+    H.drop(@a.db)
+    H.deliver(@b, @c, relay_after: 0)
+    assert_equal %w[Apollo 2], parent(@c, id).first(2)
+    @nodes = [ @b, @c ]
+  end
+
+  test 'an upsert logs what it did: an update when the row exists, nothing when it does nothing' do
+    id = insert_parent(@a, name: 'Apollo')
+    before = @a.value('SELECT count(*) FROM admin.vs_changes').to_i
+    @a.exec("INSERT INTO app.parents (id, name) VALUES ('#{id}', 'Apollo 11') ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name")
+    @a.exec("INSERT INTO app.parents (id, name) VALUES ('#{id}', 'ignored') ON CONFLICT (id) DO NOTHING")
+    assert_equal [ 'U' ], @a.rows("SELECT op FROM admin.vs_changes ORDER BY n OFFSET #{before}").flatten
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal 'Apollo 11', parent(node, id).first, node.name }
+    assert_equal H.snapshot(@a), H.snapshot(@b)
+  end
+
   test 'transactions are sent in commit order, none skipped (concurrent writers)' do
     threads = 4.times.map do |i|
       Thread.new do
@@ -243,7 +277,7 @@ class ReplicationTest < ActiveSupport::TestCase
     threads.each(&:join)
     deliveries.join
     H.deliver(@a, @b)
-    seqs = @a.rows("SELECT seq FROM admin.vs_transactions WHERE origin = #{@a.origin} ORDER BY seq").flatten.map(&:to_i)
+    seqs = @a.rows("SELECT t.seq FROM admin.vs_transactions t WHERE t.origin = #{@a.origin} AND EXISTS (SELECT 1 FROM admin.vs_changes c JOIN admin.vs_tables b ON b.num = c.tbl WHERE c.origin = t.origin AND c.xid = t.xid AND b.name = 'app.parents') ORDER BY seq").flatten.map(&:to_i)
     assert_equal 80, seqs.size
     assert_equal '80', @b.value('SELECT count(*) FROM app.parents')
   end

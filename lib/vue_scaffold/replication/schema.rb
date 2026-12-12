@@ -17,7 +17,8 @@ module VueScaffold
 
       # What a peer may call (§7.1); every other replication function is the
       # app's own (not callable by PUBLIC).
-      PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)' ].freeze
+      PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)' ].freeze
+      MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       PEER_ROLE = 'vs_peer'
 
       def install!(conn)
@@ -30,7 +31,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json()] + PEER_FUNCTIONS
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
@@ -68,8 +69,10 @@ module VueScaffold
           system_identifier bigint,
           timeline integer
         );
+        -- membership (§3.1): replicated like the app's tables
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_nodes (
-          origin smallint PRIMARY KEY,
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          origin smallint NOT NULL UNIQUE,
           node text NOT NULL,
           conninfo text,
           state text NOT NULL DEFAULT 'active',      -- active | gone
@@ -228,30 +231,60 @@ module VueScaffold
           SELECT coalesce(jsonb_object_agg(origin::text, jsonb_build_object('seq', seq, 'received', received)), '{}') FROM #{SCHEMA}.vs_staging
         $$;
 
-        -- What a peer learns on (re)connecting (§7.3).
-        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_hello(p_epoch uuid, p_origin smallint) RETURNS jsonb
+        -- What a peer learns on (re)connecting (§7.3). p_head: the caller's own
+        -- latest transaction; holding more of its origin than that means the
+        -- caller's database was restored from a backup (§12.3).
+        DROP FUNCTION IF EXISTS #{SCHEMA}.vs_hello(uuid, smallint);
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_hello(p_epoch uuid, p_origin smallint, p_head bigint) RETURNS jsonb
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
-        DECLARE st vs_state;
+        DECLARE st vs_state; status text;
         BEGIN
           SELECT * INTO st FROM vs_state;
           IF NOT FOUND THEN RETURN jsonb_build_object('status', 'uninitialized'); END IF;
+          status := CASE
+            WHEN st.epoch <> p_epoch THEN 'epoch'
+            WHEN EXISTS (SELECT 1 FROM vs_nodes WHERE origin = p_origin AND state = 'gone') THEN 'gone'
+            WHEN (SELECT seq FROM vs_positions WHERE origin = p_origin) > coalesce(p_head, 0) THEN 'restored'
+            ELSE st.state END;
           RETURN jsonb_build_object(
-            'status', CASE WHEN st.epoch <> p_epoch THEN 'epoch' ELSE st.state END,
+            'status', status,
             'epoch', st.epoch, 'node', st.node, 'origin', st.origin,
             'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
             'now', vs_now());
         END $$;
 
-        -- A node joining through this one (§12.2): its new origin number.
+        -- A node joining through this one (§12.2): a new origin number, and its
+        -- membership row (a write of this node, replicated to every other). A
+        -- node rejoining under its name: its earlier origin is gone.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_register(p_node text, p_conninfo text) RETURNS smallint
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE o smallint;
         BEGIN
           LOCK TABLE vs_nodes IN EXCLUSIVE MODE;
           SELECT coalesce(max(origin), 0) + 1 INTO o FROM vs_nodes;
+          UPDATE vs_nodes SET state = 'gone' WHERE node = p_node AND state <> 'gone';
           INSERT INTO vs_nodes (origin, node, conninfo) VALUES (o, p_node, p_conninfo);
           RETURN o;
+        END $$;
+
+        -- Is this still the database this node was made in (§12.3)? A dump
+        -- restored into another cluster has another system identifier; a
+        -- point-in-time restore, another timeline. Either stops writes.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_identity() RETURNS text LANGUAGE plpgsql AS $$
+        DECLARE st #{SCHEMA}.vs_state; sid bigint; tl integer;
+        BEGIN
+          SELECT * INTO st FROM #{SCHEMA}.vs_state;
+          IF NOT FOUND THEN RETURN NULL; END IF;
+          SELECT system_identifier INTO sid FROM pg_control_system();
+          SELECT timeline_id INTO tl FROM pg_control_checkpoint();
+          IF st.state = 'active' AND (st.system_identifier IS DISTINCT FROM sid OR st.timeline IS DISTINCT FROM tl) THEN
+            UPDATE #{SCHEMA}.vs_state SET state = 'stopped',
+              reason = format('this database was restored or moved (system %s, timeline %s; was %s, %s): copy a live node and rejoin, or confirm it lost nothing',
+                              sid, tl, st.system_identifier, st.timeline);
+            RETURN 'stopped';
+          END IF;
+          RETURN st.state;
         END $$;
 
         -- Deletes a row while applying (§9.4, §9.5): its children by RESTRICT or
@@ -370,7 +403,7 @@ module VueScaffold
           END IF;
 
           IF s IS NULL THEN
-            r := p_vals || jsonb_build_object('id', p_id, '__vs_sync__', jsonb_build_object('_', p_v));
+            r := p_vals || jsonb_build_object('id', p_id, '__vs_sync__', jsonb_build_object('_', p_v, '~', p_v));
             PERFORM set_config('vs.row', r::text, true);
             IF NOT #{SCHEMA}.vs_insert_row(p_num, r) THEN
               -- a column the origin doesn't have yet (an older schema): only the
@@ -393,6 +426,7 @@ module VueScaffold
             END IF;
           END LOOP;
           IF win = '{}' THEN RETURN 'stale'; END IF;
+          s := s || jsonb_build_object('~', greatest(coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s)), p_v));
           r := win || jsonb_build_object('__vs_sync__', s);
           PERFORM set_config('vs.row', r::text, true);
           PERFORM #{SCHEMA}.vs_update_row(p_num, p_id, r);

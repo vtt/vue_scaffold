@@ -46,6 +46,9 @@ module VueScaffold
           DROP TRIGGER IF EXISTS zz_vs_replicate ON #{table};
           CREATE TRIGGER zz_vs_replicate BEFORE INSERT OR UPDATE OR DELETE ON #{table}
             FOR EACH ROW EXECUTE FUNCTION #{SCHEMA}.vs_capture_#{num}();
+          DROP TRIGGER IF EXISTS _vs_log ON #{table};
+          CREATE TRIGGER _vs_log AFTER INSERT OR UPDATE OR DELETE ON #{table}
+            FOR EACH ROW EXECUTE FUNCTION #{SCHEMA}.vs_log_#{num}();
         SQL
         dispatch!(conn) if dispatch
         num
@@ -66,8 +69,8 @@ module VueScaffold
       def detach!(conn, table)
         num = conn.select_value("SELECT num FROM #{SCHEMA}.vs_tables WHERE name = #{conn.quote(table)}")
         return unless num
-        conn.execute("DROP TRIGGER IF EXISTS zz_vs_replicate ON #{table}")
-        conn.execute("DROP FUNCTION IF EXISTS #{SCHEMA}.vs_capture_#{num}()")
+        %w[zz_vs_replicate _vs_log].each { |t| conn.execute("DROP TRIGGER IF EXISTS #{t} ON #{table}") }
+        %W[vs_capture_#{num} vs_log_#{num}].each { |f| conn.execute("DROP FUNCTION IF EXISTS #{SCHEMA}.#{f}()") }
       end
 
       # Functions dispatching on a table's number to static statements, one
@@ -138,6 +141,13 @@ module VueScaffold
         SQL
       end
 
+      def column_types(conn, table)
+        conn.select_rows(<<~SQL).to_h
+          SELECT a.attname, format_type(a.atttypid, NULL) FROM pg_attribute a
+          WHERE a.attrelid = #{conn.quote(table)}::regclass AND a.attnum > 0 AND NOT a.attisdropped
+        SQL
+      end
+
       # The replicated columns: [name, attnum], without id, __vs_sync__,
       # generated columns and the local ones.
       def columns(conn, table, local_columns)
@@ -149,11 +159,37 @@ module VueScaffold
         SQL
       end
 
+      # The latest version on a row ('~'; rows written before it existed: the
+      # newest of its versions).
+      def latest(row) = "coalesce((#{row}.__vs_sync__->>'~')::bigint, #{SCHEMA}.vs_sync_max(#{row}.__vs_sync__), 0)"
+
+      def now_sql = "((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20)"
+
+      # Two functions per table:
+      # - vs_capture_N, BEFORE each row (zz_vs_replicate, after the app's own
+      #   BEFORE triggers): stamps the write's version on the row; while
+      #   applying a peer's change, makes the row exactly the change (§9.9);
+      # - vs_log_N, AFTER each row (_vs_log, before the app's AFTER triggers,
+      #   so a row is logged before what its write sets off): writes the
+      #   change to the log. AFTER, because only then is it known what really
+      #   happened: an upsert's BEFORE INSERT fires even when the row exists
+      #   and it becomes an update, or nothing.
       def function_sql(conn, table, num, local_columns)
         cols = columns(conn, table, local_columns)
         fks = parents(conn, table).select { |name, _, _, _| cols.any? { |c, _| c == name } }
         q = ->(name) { conn.quote_column_name(name) }
-        small = ->(name, attnum) { "IF NEW.#{q[name]} IS NULL OR pg_column_size(NEW.#{q[name]}) < #{Schema::LARGE} THEN vals := vals || jsonb_build_object('#{attnum}', NEW.#{q[name]}); END IF;" }
+        types = column_types(conn, table)
+        # a value's real size (in an AFTER trigger the row is stored: pg_column_size
+        # would be the compressed size); fixed-size types are never large
+        size_of = lambda do |name|
+          case types[name]
+          when 'text', 'bytea', 'character varying', 'character', 'xml', 'citext' then "octet_length(NEW.#{q[name]})"
+          when 'json', 'jsonb' then "octet_length(NEW.#{q[name]}::text)"
+          when /\[\]\z/ then "pg_column_size(NEW.#{q[name]})"
+          end
+        end
+        is_small = ->(name) { (size = size_of[name]) ? "(NEW.#{q[name]} IS NULL OR #{size} < #{Schema::LARGE})" : 'true' }
+        small = ->(name, attnum) { "IF #{is_small[name]} THEN vals := vals || jsonb_build_object('#{attnum}', NEW.#{q[name]}); END IF;" }
         # the life of the parent row the writer sees through a foreign key (§9.5)
         parent = lambda do |name|
           fk = fks.find { |c, _, _, _| c == name } or return ''
@@ -165,7 +201,7 @@ module VueScaffold
         # an insert logs every column: its column list is fixed, and when none of
         # its values is large (nearly always) one jsonb_build_object makes them all
         all_cols = "'{#{cols.map(&:last).join(',')}}'::int2[]"
-        all_small = cols.map { |name, _| "(NEW.#{q[name]} IS NULL OR pg_column_size(NEW.#{q[name]}) < #{Schema::LARGE})" }.join(' AND ')
+        all_small = cols.map { |name, _| is_small[name] }.reject { |c| c == 'true' }.join(' AND ')
         all_small = 'true' if all_small.empty?
         build_all = cols.empty? ? "'{}'::jsonb" : "jsonb_build_object(#{cols.map { |name, attnum| "'#{attnum}', NEW.#{q[name]}" }.join(', ')})"
         parents_all = fks.map { |name, _, _, _| parent[name] }.join(' ')
@@ -179,9 +215,9 @@ module VueScaffold
                 #{parents_all}
         PLPGSQL
         on_update = cols.map do |name, attnum|
-          "IF NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]} THEN cols := cols || #{attnum}::int2; s := s || jsonb_build_object(#{conn.quote(name)}, v); " \
-            "#{small[name, attnum]} #{parent[name]} END IF;"
+          "IF NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]} THEN cols := cols || #{attnum}::int2; #{small[name, attnum]} #{parent[name]} END IF;"
         end.join("\n      ")
+        stamp = cols.map { |name, _| "IF NEW.#{q[name]} IS DISTINCT FROM OLD.#{q[name]} THEN s := s || jsonb_build_object(#{conn.quote(name)}, v); END IF;" }.join("\n          ")
         keep_old = cols.map { |name, _| "IF NOT r ? #{conn.quote(name)} THEN NEW.#{q[name]} := OLD.#{q[name]}; END IF;" }.join("\n          ")
         # a side effect of an apply (another table's trigger, a cascade) changes
         # only local columns, and SET NULL foreign keys (each node's cascade)
@@ -190,16 +226,16 @@ module VueScaffold
         <<~SQL
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_capture_#{num}() RETURNS trigger LANGUAGE plpgsql AS $fn$
           DECLARE
-            o smallint; v bigint; b bigint; tv bigint; pb bigint; s jsonb; r jsonb; cols int2[] := '{}'; vals jsonb := '{}';
+            o smallint; v bigint; tv bigint; s jsonb; r jsonb;
           BEGIN
             IF current_setting('vs.applying', true) = 'on' THEN
-              -- applying a peer's change: nothing logged, and the row ends up
-              -- exactly as the change says, whatever other triggers did (§9.9)
+              -- applying a peer's change: the row ends up exactly as the change
+              -- says, whatever other triggers did (§9.9)
               IF current_setting('vs.row_tbl', true) IS DISTINCT FROM '#{num}' OR current_setting('vs.row_id', true) IS DISTINCT FROM coalesce(NEW.id, OLD.id)::text THEN
                 -- a side effect: the same on every node, so kept local
                 IF TG_OP = 'DELETE' THEN
                   INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v)
-                    VALUES (#{num}, OLD.id, coalesce((OLD.__vs_sync__->>'_')::bigint, 0), greatest(current_setting('vs.row_v')::bigint, #{SCHEMA}.vs_sync_max(OLD.__vs_sync__)))
+                    VALUES (#{num}, OLD.id, coalesce((OLD.__vs_sync__->>'_')::bigint, 0), greatest(current_setting('vs.row_v')::bigint, #{latest('OLD')}))
                     ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
                   RETURN OLD;
                 ELSIF TG_OP = 'UPDATE' THEN
@@ -225,31 +261,49 @@ module VueScaffold
               o := #{SCHEMA}.vs_tx();
               IF o IS NULL THEN RETURN coalesce(NEW, OLD); END IF;
             END IF;
-
             IF TG_OP = 'DELETE' THEN
-              v := greatest(((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20), ((coalesce(#{SCHEMA}.vs_sync_max(OLD.__vs_sync__), 0) >> 10) + 1) << 10) | o;
+              RETURN OLD;                     -- logged after (vs_log)
+            ELSIF TG_OP = 'INSERT' THEN
+              SELECT t.v INTO tv FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = #{num} AND t.id = NEW.id;
+              v := greatest(#{now_sql}, ((coalesce(tv, 0) >> 10) + 1) << 10) | o;
+              NEW.__vs_sync__ := jsonb_build_object('_', v, '~', v);
+            ELSE
+              s := coalesce(OLD.__vs_sync__, '{}');
+              v := greatest(#{now_sql}, ((#{latest('OLD')} >> 10) + 1) << 10) | o;
+              #{stamp}
+              NEW.__vs_sync__ := s || jsonb_build_object('~', v);
+            END IF;
+            RETURN NEW;
+          END $fn$;
+
+          CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_log_#{num}() RETURNS trigger LANGUAGE plpgsql AS $fn$
+          DECLARE
+            o smallint; v bigint; b bigint; pb bigint; cols int2[] := '{}'; vals jsonb := '{}';
+          BEGIN
+            IF current_setting('vs.applying', true) = 'on' THEN RETURN NULL; END IF;
+            o := nullif(current_setting('vs.tx_origin', true), '')::smallint;
+            IF o IS NULL THEN RETURN NULL; END IF;   -- capture off (a migration), or replication not set up
+            IF TG_OP = 'DELETE' THEN
+              v := greatest(#{now_sql}, ((#{latest('OLD')} >> 10) + 1) << 10) | o;
               b := coalesce((OLD.__vs_sync__->>'_')::bigint, 0);
               INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b) VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), #{num}, OLD.id, 'D', v, b);
               INSERT INTO #{SCHEMA}.vs_tombstones (tbl, id, life, v) VALUES (#{num}, OLD.id, b, v)
                 ON CONFLICT (tbl, id) DO UPDATE SET life = greatest(#{SCHEMA}.vs_tombstones.life, EXCLUDED.life), v = greatest(#{SCHEMA}.vs_tombstones.v, EXCLUDED.v);
-              RETURN OLD;
+              RETURN NULL;
             ELSIF TG_OP = 'INSERT' THEN
-              SELECT t.v INTO tv FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = #{num} AND t.id = NEW.id;
-              v := greatest(((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20), ((coalesce(tv, 0) >> 10) + 1) << 10) | o;
+              v := (NEW.__vs_sync__->>'_')::bigint;
               b := v;
               #{on_insert}
-              NEW.__vs_sync__ := jsonb_build_object('_', v);
             ELSE
-              s := coalesce(OLD.__vs_sync__, '{}');
-              v := greatest(((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - #{Schema::EPOCH_MS}) << 20), ((coalesce(#{SCHEMA}.vs_sync_max(s), 0) >> 10) + 1) << 10) | o;
-              b := coalesce((s->>'_')::bigint, 0);
+              IF NEW.__vs_sync__ IS NOT DISTINCT FROM OLD.__vs_sync__ THEN RETURN NULL; END IF;   -- nothing stamped: nothing changed
               #{on_update}
-              IF cardinality(cols) = 0 THEN RETURN NEW; END IF;
-              NEW.__vs_sync__ := s;
+              IF cardinality(cols) = 0 THEN RETURN NULL; END IF;
+              v := (NEW.__vs_sync__->>'~')::bigint;
+              b := coalesce((OLD.__vs_sync__->>'_')::bigint, 0);
             END IF;
             INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
               VALUES (o, pg_current_xact_id(), nextval('#{SCHEMA}.vs_n'), #{num}, NEW.id, left(TG_OP, 1), v, b, cols, vals);
-            RETURN NEW;
+            RETURN NULL;
           END $fn$;
         SQL
       end
