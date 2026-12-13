@@ -38,9 +38,10 @@ require 'etc'
 #
 # Besides converged and the same everywhere, each round checks the ledger
 # (every parent insert and delete acknowledged to the load holds on every
-# node, but for what a lost database alone had), and that no alert is left;
-# a node out of reach past the alert threshold must be alerted about by the
-# others. metrics.jsonl: each node's log, held changes, database size and
+# node, but for what a lost database alone had), and that no alert is left
+# (SOAK_SKEW: but a's and c's clocks', which must be there, and splits'
+# whose clocks were apart); a node out of reach past the alert threshold must
+# be alerted about by the others. metrics.jsonl: each node's log, held changes, database size and
 # replicator memory, a line a minute.
 # Logs, events and, on a failure, the databases (kept) under tmp/soak/.
 class ReplicationSoakTest < ActiveSupport::TestCase
@@ -894,12 +895,27 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   def expect_no_alerts(number)
     left = nil
     12.times do
-      left = @nodes.to_h { |node| [ node.name, R::Alerts.current(node.sql) ] }.reject { |_, a| a.empty? }
+      left = @nodes.to_h { |node| [ node.name, unexpected_alerts(node) ] }.reject { |_, a| a.empty? }
       break if left.empty?
       sleep 5
     end
+    count('clock alerts as expected') if left.empty? && ENV['SOAK_SKEW'].to_i >= R::Clock::ALERT_MS
     return if left.empty?
-    flunk "round #{number}: alerts left after converging: #{left.map { |n, a| "#{n}: #{a.values.join('; ')}" }.join(' / ')} (#{@dir})"
+    flunk "round #{number}: alerts left after converging (or a clock alert missing): #{left.map { |n, a| "#{n}: #{a.values.join('; ')}" }.join(' / ')} (#{@dir})"
+  end
+
+  # A node's alerts but those its clock should raise (SOAK_SKEW: a and c off
+  # from the others' median, §5.3; splits whose clocks were apart, a day, §5.4),
+  # and any of those missing. Without skew no clock alert is expected at all.
+  def unexpected_alerts(node)
+    alerts = R::Alerts.current(node.sql)
+    skew = ENV['SOAK_SKEW'].to_i
+    return alerts if skew.zero?
+    alerts = alerts.reject { |key, _| key.start_with?('clock_split:') }
+    key = skew >= R::Clock::FAULT_MS ? 'clock_fault' : 'clock' if skew >= R::Clock::ALERT_MS
+    return alerts if key.nil? || node.name == 'b'
+    return alerts.merge('missing' => "no #{key} alert for #{node.name}'s clock, #{skew} ms off") unless alerts.key?(key)
+    alerts.except(key)
   end
 
   # ---- metrics: a line a minute in metrics.jsonl, per node (a slow leak or

@@ -30,12 +30,20 @@ module VueScaffold
         @staging = {}
       end
 
+      # The peer's clock minus this node's (ms), as last measured (§5.3).
+      attr_reader :clock_offset
+
       def me = (@me ||= Node.state(@local))
 
       # The peer's own account of what it holds (§7.3); refreshes our record.
       def hello!
         head = @local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}")
-        result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint, $3::bigint)", [ me[:epoch], me[:origin], head ]).getvalue(0, 0))
+        @local_clock = Clock.local_offset(@local) # (this node's database clock against this host's: the reference)
+        result = nil
+        clock = Clock.measure do
+          result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, $2::smallint, $3::bigint)", [ me[:epoch], me[:origin], head ]).getvalue(0, 0))
+          result['now']
+        end
         if result['status'] == 'origin_conflict'
           # the peer's database says it's this node: a copy of it not joined
           # yet (a database being replaced: rejoin under way): nothing to send
@@ -52,14 +60,19 @@ module VueScaffold
           Node.stop!(@local, "restored from a backup: #{result['node']} holds transactions of this node this database doesn't have; copy a live node and rejoin")
         end
         raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']}") unless result['status'] == 'active'
+        clock!(clock)
         if result.dig('positions', me[:origin].to_s).to_i < known_position(me[:origin])
           # the peer holds less of ours than it acknowledged: it was restored
           raise Refused.new('peer_restored', "peer #{@peer_origin} (#{result['node']}) holds less than it acknowledged: restored from a backup? not delivering to it")
         end
         record!(result['positions'])
         @staging = result['staging'] || {}
+        @hello_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result
       end
+
+      # Seconds since the last hello (a busy peer: one now and then still, for its clock).
+      def hello_age = @hello_at ? Process.clock_gettime(Process::CLOCK_MONOTONIC) - @hello_at : Float::INFINITY
 
       # Sends this node's changes until the peer has them all, then relays
       # other origins' the peer has lacked for relay_after seconds; returns
@@ -148,6 +161,18 @@ module VueScaffold
         end
         @staging = result['staging'] if result['staging']
         result
+      end
+
+      # A hello's measurement of the peer's clock (§5.3), [against this host's,
+      # round trip], kept unless the round trip was too slow to tell. (Only
+      # hellos: a quick call reads it halfway, within half the round trip; an
+      # apply reads it after its work, and a link slowed since the last
+      # hello would be taken for the clock. A busy sender says hello every
+      # minute still.)
+      def clock!(clock)
+        return unless clock && @local_clock && clock[1] <= Clock::MAX_RTT_MS
+        @clock_offset = clock[0] - @local_clock
+        Clock.record!(@local, @peer_origin, @clock_offset, clock[1])
       end
 
       # How much of origin's transaction seq the peer already holds (parts).

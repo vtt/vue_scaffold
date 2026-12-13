@@ -233,7 +233,12 @@ namespace :vue_scaffold do
       head = conn.select_value("SELECT max(seq) FROM #{VueScaffold::SCHEMA}.vs_transactions WHERE origin = #{state[:origin]}").to_i
       conn.select_rows("SELECT origin, node, conninfo, state FROM #{VueScaffold::SCHEMA}.vs_nodes WHERE origin <> #{state[:origin]} ORDER BY origin").each do |origin, node, info, st|
         acked = conn.select_value("SELECT seq FROM #{VueScaffold::SCHEMA}.vs_peer_positions WHERE peer = #{origin} AND origin = #{state[:origin]}").to_i
-        puts "  #{node} (origin #{origin}, #{st}) #{info}: has #{acked} of our #{head} transaction(s)"
+        offset = VueScaffold::Replication::Clock.offsets(conn)[origin.to_i]
+        clock = offset ? ", clock #{offset.negative? ? '-' : '+'}#{VueScaffold::Replication::Clock.span(offset)}" : ''
+        puts "  #{node} (origin #{origin}, #{st}) #{info}: has #{acked} of our #{head} transaction(s)#{clock}"
+      end
+      if (own = VueScaffold::Replication::Clock.own(conn))
+        puts "  clock: #{VueScaffold::Replication::Clock.span(own[:offset])} #{own[:offset].negative? ? 'behind' : 'ahead of'} the others' (#{own[:nodes]} nodes)"
       end
       puts "  positions here: #{conn.select_value("SELECT #{VueScaffold::SCHEMA}.vs_positions_json()")}"
       puts "  held changes: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_held")}, conflicts: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_conflicts")}"

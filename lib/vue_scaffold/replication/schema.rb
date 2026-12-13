@@ -270,6 +270,32 @@ module VueScaffold
           created_at timestamptz NOT NULL DEFAULT now()
         );
         ALTER TABLE #{SCHEMA}.vs_conflicts ADD COLUMN IF NOT EXISTS reported boolean NOT NULL DEFAULT false;
+        -- a conflict decided by clocks found apart after the split it came from (§5.4)
+        ALTER TABLE #{SCHEMA}.vs_conflicts ADD COLUMN IF NOT EXISTS clock_note text;
+
+        -- each peer's clock as this node's replicator measures it (§5.3): its
+        -- offset from this node's (ms, positive: the peer's ahead), within half the round trip
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_offset_ms integer;
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_rtt_ms integer;
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_at timestamptz;
+        -- the time service here, every minute while a peer is cut off (§5.4)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_clock_log (
+          id bigserial PRIMARY KEY,
+          at timestamptz NOT NULL DEFAULT now(),
+          synchronised boolean,            -- NULL: no time service found to ask
+          source text,                     -- what it follows
+          service_offset_ms double precision, -- its own estimate of how far off it is (chrony's)
+          db_offset_ms integer             -- the database's clock (what stamps versions) minus the replicator host's
+        );
+        -- clocks found apart on reconnecting after a split (§5.4)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_clock_events (
+          id bigserial PRIMARY KEY,
+          peer smallint NOT NULL,
+          split_from timestamptz NOT NULL,  -- the peer's last answer before
+          reconnected_at timestamptz NOT NULL DEFAULT now(),
+          offset_ms integer NOT NULL,       -- the peer's clock minus this node's
+          service text                      -- this node's time service during the split
+        );
       SQL
 
       def functions_sql = <<~SQL
@@ -630,7 +656,7 @@ module VueScaffold
           -- a write of this node's the writer hadn't seen, overwritten or deleted,
           -- is a conflict, recorded here, where that write was made (§9.7)
           prev bigint := (p_vals->>'~')::bigint; me bigint := nullif(current_setting('vs.me', true), '')::bigint; latest bigint;
-          lost jsonb := '{}'; guard boolean; cname text; csch text; tries int := 0;
+          lost jsonb := '{}'; lost_v bigint := 0; guard boolean; cname text; csch text; tries int := 0;
           tgroups jsonb; tmerge text[]; g jsonb; members text[]; done text[] := '{}'; m text;
           rj jsonb; cur jsonb; vm jsonb; dflt bigint; hit boolean; mk text; mv jsonb; kv bigint;
         BEGIN
@@ -762,6 +788,7 @@ module VueScaffold
             IF p_v > lv THEN
               IF (lv & 1023) = me AND lv > coalesce(prev, 0) THEN
                 lost := lost || (SELECT jsonb_object_agg(x, p_vals->x) FROM unnest(members) x WHERE p_vals ? x);
+                lost_v := greatest(lost_v, lv);
               END IF;
               FOREACH m IN ARRAY members LOOP
                 CONTINUE WHEN NOT p_vals ? m;
@@ -787,7 +814,7 @@ module VueScaffold
                 FOR mk, mv IN SELECT * FROM jsonb_each(coalesce(val->'$merge', '{}')) LOOP
                   kv := coalesce((vm->>mk)::bigint, dflt);
                   IF p_v > kv THEN
-                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, mv); END IF;
+                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, mv); lost_v := greatest(lost_v, kv); END IF;
                     cur := cur || jsonb_build_object(mk, mv);
                     vm := vm || jsonb_build_object(mk, p_v);
                     hit := true;
@@ -805,7 +832,7 @@ module VueScaffold
                 FOR mk IN SELECT x FROM jsonb_object_keys(cur) x UNION SELECT x FROM jsonb_object_keys(CASE WHEN jsonb_typeof(val) = 'object' THEN val ELSE '{}' END) x LOOP
                   kv := coalesce((vm->>mk)::bigint, dflt);
                   IF p_v > kv THEN
-                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, val->mk); END IF;
+                    IF (kv & 1023) = me AND kv > coalesce(prev, 0) THEN lost := lost || jsonb_build_object(k || '.' || mk, val->mk); lost_v := greatest(lost_v, kv); END IF;
                     cur := CASE WHEN jsonb_typeof(val) = 'object' AND val ? mk THEN cur || jsonb_build_object(mk, val->mk) ELSE cur - mk END;
                     vm := vm - mk;                -- its version now p_v: the new '*'
                   END IF;
@@ -830,6 +857,7 @@ module VueScaffold
             IF p_v > lv THEN
               IF (lv & 1023) = me AND lv > coalesce(prev, 0) THEN
                 lost := lost || jsonb_build_object(k, val);   -- this node's edit of k, overwritten by one that hadn't seen it
+                lost_v := greatest(lost_v, lv);
               END IF;
               win := win || jsonb_build_object(k, val);
               s := s || jsonb_build_object(k, p_v);
@@ -837,7 +865,7 @@ module VueScaffold
           END LOOP;
           IF lost <> '{}' THEN
             INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
-              VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('values', lost, 'version', p_v));
+              VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('values', lost, 'version', p_v, 'lost_version', lost_v));
           END IF;
           IF win = '{}' THEN RETURN 'stale'; END IF;
           s := s || jsonb_build_object('~', greatest(coalesce((s->>'~')::bigint, #{SCHEMA}.vs_sync_max(s)), p_v));

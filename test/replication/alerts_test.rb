@@ -25,7 +25,7 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
   test 'a peer not answering for 10 minutes: an alert, emailed when it starts and when it clears, not on every check' do
     R::Status.error!(@a.sql, @c.origin, 'could not connect to server')
     assert_empty Alerts.current(@a.sql), 'not yet: it may be a blip'
-    @a.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes'")
+    @a.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes' WHERE peer = #{@c.origin}")
     assert_enqueued_emails(1) { Alerts.check!(@a.sql) }
     assert_equal [ 'unreachable:c' ], on
     assert_match(/c hasn't answered for 20 min: could not connect/, @a.value('SELECT message FROM admin.vs_alerts'))
@@ -41,7 +41,7 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     @a.exec("UPDATE admin.vs_transactions SET at = now() - interval '20 minutes' WHERE origin = #{@a.origin}")
     assert_equal %w[lacking:b lacking:c], Alerts.current(@a.sql).keys.sort
     R::Status.error!(@a.sql, @b.origin, "peer #{@b.origin}: paused unknown: app.parents.rank")
-    @a.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes'")
+    @a.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes' WHERE peer = #{@b.origin}")
     assert_match(/Delivery to b is paused/, Alerts.current(@a.sql)['paused:b'])
   end
 

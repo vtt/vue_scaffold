@@ -67,7 +67,13 @@ module VueScaffold::Models::ReplicationNode
                    claims: "#{s}.vs_claims", 'conflicts to report': "#{s}.vs_conflicts WHERE NOT reported" }
                  .transform_values { |from| conn.select_value("SELECT count(*) FROM #{from}").to_i }
         text = "This node: #{me[:state]}#{" (#{me[:reason]})" if me[:reason]}; " + counts.map { |k, v| "#{v} #{k}" }.join(', ')
-        return { style: me[:state] == 'active' && counts[:alerts].zero? ? nil : 'is-danger', value: text }
+        style = me[:state] == 'active' && counts[:alerts].zero? ? nil : 'is-danger'
+        if (clock = VueScaffold::Replication::Clock.own(conn))
+          # (§5.3: over 100 ms a warning here; over 1 s an alert)
+          text += "; clock #{clock[:offset].zero? ? 'with' : "#{VueScaffold::Replication::Clock.span(clock[:offset])} #{clock[:offset].positive? ? 'ahead of' : 'behind'}"} the others'"
+          style ||= 'is-warning' if clock[:offset].abs >= VueScaffold::Replication::Clock::WARN_MS
+        end
+        return { style: style, value: text }
       end
       return { style: nil, value: 'Gone' } if record.state == 'gone'
       peer = VueScaffold::Replication::Status.peers(conn)[record.origin.to_i]
@@ -78,7 +84,10 @@ module VueScaffold::Models::ReplicationNode
       head = conn.select_value("SELECT max(seq) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]}").to_i
       acked = conn.select_value("SELECT seq FROM #{s}.vs_peer_positions WHERE peer = #{record.origin.to_i} AND origin = #{me[:origin]}").to_i
       lacking = conn.select_value("SELECT count(*) FROM #{s}.vs_transactions WHERE origin = #{me[:origin]} AND seq > #{acked} AND seq <= #{head}").to_i
-      { style: lacking.zero? ? nil : 'is-warning', value: lacking.zero? ? 'Up to date' : "Lacks #{lacking} of this node's transactions" }
+      text = lacking.zero? ? 'Up to date' : "Lacks #{lacking} of this node's transactions"
+      offset = VueScaffold::Replication::Clock.offsets(conn)[record.origin.to_i]
+      text += "; clock #{offset.negative? ? '-' : '+'}#{VueScaffold::Replication::Clock.span(offset)} from this node's" if offset
+      { style: lacking.zero? ? nil : 'is-warning', value: text }
     end
 
     def replication_node_last_contact_column(record, _config)
@@ -106,7 +115,7 @@ module VueScaffold::Models::ReplicationConflict
         menu: VueScaffold::Models::ReplicationStatus.menu('conflicts', 'Conflicts', 'fa-code-branch', 200),
         actions: VueScaffold::Models::ReplicationStatus.read_only,
         list: { columns: %i[created_at kind tbl record_id reported] },
-        show: { columns: %i[created_at kind tbl record_id detail reported id] },
+        show: { columns: %i[created_at kind tbl record_id detail reported clock_note id] },
         search: { text: %i[kind tbl] },
         sorting: { created_at: :desc }
       }

@@ -2,12 +2,16 @@
 # commits (NOTIFY vs_committed) and every 30 s, reconnecting with backoff.
 # Every 30 s it also checks the database is still the one the node was made in
 # (§12.3) and looks for new or removed peers (membership replicates, §3.1);
-# every 10 minutes it prunes the log (§7.6).
+# every 10 minutes it prunes the log (§7.6). Senders measure the peers'
+# clocks (§5.3); while a peer is cut off the time service is logged every
+# minute, and clocks found apart on reconnecting are recorded (§5.4).
 # `bin/rails vue_scaffold:replication:run` runs one; tests drive senders directly.
 module VueScaffold
   module Replication
     class Replicator
       POLL = 30
+      HELLO_EVERY = 60 # a hello even while delivering, for the peer's clock (§5.3)
+      CLOCK_EVERY = 60 # the clock log while a peer is cut off, conflicts of a split marked (§5.4)
       PRUNE_EVERY = 600
       LISTEN_RETRY = 2
       BACKOFF = [ 1, 2, 5, 10, 30 ].freeze
@@ -37,6 +41,7 @@ module VueScaffold
       def run
         listener = Thread.new { listen_loop }
         last_prune = 0
+        last_clock = 0
         until @stopping
           local = Sql.connect(@local_conninfo)
           begin
@@ -47,6 +52,12 @@ module VueScaffold
             refresh_peers(local)
             run_hooks
             free_claims(local)
+            if Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_clock > CLOCK_EVERY
+              Clock.log!(local) if Clock.cut_off?(local)
+              marked = Clock.mark_conflicts!(local)
+              log("#{marked} conflict(s) marked: clocks apart in the split they came from") if marked.positive?
+              last_clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            end
             if @keep_seconds && Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_prune > PRUNE_EVERY
               pruned = Node.prune!(local, keep_seconds: @keep_seconds)
               log("pruned #{pruned} transaction(s)") if pruned.positive?
@@ -155,14 +166,18 @@ module VueScaffold
             local = Sql.connect(@local_conninfo)
             remote = Sql.peer(peer.conninfo, @peer_credentials)
             sender = Sender.new(local, remote, peer_origin: peer.origin)
-            sender.hello!
+            silent = Clock.silent_for(local, peer.origin) # (since its last answer: before this one is recorded)
+            sender.hello! # (measures its clock before the backlogs are exchanged, §5.4)
+            if Clock.reconnected!(local, peer.origin, silent, sender.clock_offset)
+              log("#{peer.node}'s clock is #{Clock.span(sender.clock_offset)} #{sender.clock_offset.positive? ? 'ahead of' : 'behind'} this node's on reconnecting after #{Alerts.duration(silent)}")
+            end
             Status.contact!(local, peer.origin)
             log("connected to #{peer.node}")
             attempt = 0
             until @stopping || peer.stopping
               sent = sender.deliver!
               log("#{sent} transaction(s) to #{peer.node}") if sent.positive?
-              sender.hello! if sent.zero? # (an idle peer: still in touch, its positions fresh)
+              sender.hello! if sent.zero? || sender.hello_age > HELLO_EVERY # (an idle peer: still in touch, its positions fresh; a busy one: its clock)
               Status.contact!(local, peer.origin)
               peer.wake.pop(timeout: @poll)
             end

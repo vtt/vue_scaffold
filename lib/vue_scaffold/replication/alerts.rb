@@ -51,9 +51,38 @@ module VueScaffold
           when 'failed' then alerts["check_failed:#{peer}"] = "The consistency check with #{peer} failed: #{error}"
           end
         end
+        clock_alerts(conn, alerts)
         failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
         alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
         alerts
+      end
+
+      # This node's clock against the others' (§5.3: the median, so the node
+      # that's wrong is the one flagged; two nodes: both, since which can't be
+      # told), and splits whose clocks were found apart on reconnecting (§5.4).
+      def clock_alerts(conn, alerts)
+        if (clock = Clock.own(conn)) && clock[:offset].abs >= Clock::ALERT_MS
+          off = Clock.span(clock[:offset])
+          where = clock[:offset].positive? ? 'ahead of' : 'behind'
+          said = if clock[:pair]
+                   peer = conn.select_value("SELECT node FROM #{SCHEMA}.vs_nodes WHERE origin = #{Clock.offsets(conn).keys.first}")
+                   "This node's clock and #{peer}'s are #{off} apart (two nodes: which is wrong can't be told)"
+                 else
+                   "This node's clock is #{off} #{where} the others' (the median of #{clock[:nodes]} nodes)"
+                 end
+          consequence = "concurrent writes less than #{off} apart may be decided the wrong way; check its time service (chronyc tracking)"
+          if clock[:offset].abs >= Clock::FAULT_MS
+            alerts['clock_fault'] = "#{said}: a fault: changes are still applied, but #{consequence}"
+          else
+            alerts['clock'] = "#{said}: #{consequence}"
+          end
+        end
+        Clock.events(conn).each do |node, from, to, offset, service|
+          alerts["clock_split:#{node}"] =
+            "This node's and #{node}'s clocks were #{Clock.span(offset.to_i)} apart on reconnecting at #{Time.parse(to.to_s).utc.strftime('%F %H:%M')} UTC " \
+            "after a split since #{Time.parse(from.to_s).utc.strftime('%F %H:%M')} UTC: conflicts from that split between writes less than " \
+            "#{Clock.span(offset.to_i)} apart may have been decided the wrong way (marked on the Conflicts page); here, #{service}"
+        end
       end
 
       # Records what's wrong now, clears what isn't, and emails what's new,

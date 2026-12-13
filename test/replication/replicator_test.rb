@@ -105,6 +105,29 @@ class ReplicatorTest < ActiveSupport::TestCase
     thread&.join(5)
   end
 
+  test 'the replicator measures each peer\'s clock, and records clocks apart on reconnecting after a split (§5.3, §5.4)' do
+    a, b, = @nodes
+    H.admin.execute("ALTER DATABASE #{b.db} SET vs.clock_offset_ms = '5000'") # b 5 s ahead (new sessions: the peers')
+    VueScaffold::Replication::Status.contact!(a.sql, b.origin)
+    a.exec("UPDATE admin.vs_peer_status SET contacted_at = now() - interval '10 minutes' WHERE peer = #{b.origin}") # b silent since
+    a.exec('UPDATE admin.vs_peer_status SET clock_at = NULL, clock_offset_ms = NULL') # (the harness's deliveries measured too)
+    log = StringIO.new
+    replicator = VueScaffold::Replication::Replicator.new(a.conninfo, poll: 1, logger: Logger.new(log))
+    thread = Thread.new { replicator.run }
+    deadline = Time.now + 10
+    sleep 0.2 until (a.value('SELECT count(*) FROM admin.vs_peer_status WHERE clock_at IS NOT NULL').to_i == 2 && log.string.include?('connected to b')) || Time.now > deadline
+    offsets = VueScaffold::Replication::Clock.offsets(a.sql)
+    assert_in_delta 5_000, offsets[b.origin], 100
+    assert_in_delta 0, offsets[@nodes[2].origin], 100
+    assert_match(/b's clock is 5\.0 s ahead of this node's on reconnecting after 10 min/, log.string)
+    assert_equal 1, a.value('SELECT count(*) FROM admin.vs_clock_events').to_i
+    assert_match(/time service/, a.value('SELECT service FROM admin.vs_clock_events')) # (logged meanwhile, or no record: timing)
+    assert_match(/clock_split:b/, VueScaffold::Replication::Alerts.current(a.sql).keys.join(' '))
+  ensure
+    replicator&.stop
+    thread&.join(5)
+  end
+
   test 'the health report: active, and what each peer lacks' do
     a = @nodes[0]
     a.exec("INSERT INTO app.parents (name) VALUES ('x')")

@@ -243,6 +243,24 @@ thinks it's right.
 The offset is measured against the others' median, so the node that's wrong is
 the one flagged.
 
+As built (`Replication::Clock`): measured on hellos only. `vs_hello` returns
+the peer's `vs_now()` (the clock that stamps its versions,
+`vs.clock_offset_ms` included), read halfway through a quick call: offset =
+its clock minus the call's midpoint, within half the round trip. (`vs_apply`
+returns it too, but reads it after its work: a link slowed since the last
+hello would pass for a clock off, so applies aren't used.) A sender says hello
+at least once a minute while delivering, so a busy peer is measured too. The
+offset is against this node's database clock (measured on every hello), not
+the replicator host's, so a database on its own server is measured right.
+Kept per peer in `admin.vs_peer_status` (`clock_offset_ms`, `clock_rtt_ms`,
+`clock_at`); a round trip over 500 ms isn't kept. The node's own offset: minus the median of {0} and its peers' offsets
+measured in the last 5 minutes (with an even count, the middle two
+averaged); two nodes only: the whole gap, both flagged, since which is wrong
+can't be told. Alerts `clock` (over 1 s) and `clock_fault` (over 60 s); the
+Nodes page shows each peer's offset and this node's (a warning over 100 ms),
+and so does `vue_scaffold:replication:status`. Nothing measured lately (all
+peers cut off): nothing said.
+
 ### 5.4 During a split, and after
 
 Offsets can't be measured across a split, and a node can't correct its timestamps
@@ -261,6 +279,22 @@ the bad case visible:
   check.
 - The merge itself goes ahead: holding it back would keep the sides apart and make
   more conflicts, not fewer.
+
+As built: the replicator logs `admin.vs_clock_log` every minute while a peer
+hasn't answered for a minute (`chronyc -c tracking`: synchronised, source,
+chrony's own offset; else `timedatectl`'s NTPSynchronized; else nothing known;
+and the database's clock against the replicator host's), kept 30 days. On
+connecting to a peer silent for over a minute, the first hello measures its
+clock before anything is delivered; clocks 1 s or more apart are recorded in
+`admin.vs_clock_events` (the split's start: the peer's last answer before;
+the offset; what the clock log says of this node's time service meanwhile),
+and the alert `clock_split:<peer>` stays on for a day, on both sides (a pair
+can't tell which clock was wrong; the `clock` alert, if still on, does). Every
+minute the conflicts recorded here from the split's start to an hour after
+reconnecting are marked (`vs_conflicts.clock_note`, on the Conflicts page)
+when the two writes' versions are closer than the offset (`overwritten`
+records the lost write's version, `lost_version`; `edit_lost_to_delete` both),
+or always when the versions aren't known (`unique_loser`, older rows).
 
 ## 6. Capturing changes
 
@@ -1288,8 +1322,9 @@ rows as usual.
   - **Jobs**: the replicated jobs (§14): state, where they run or ran, attempts,
     the last error.
 
-  Also `bin/rails vue_scaffold:replication:status`. (Not on the pages yet:
-  clock offsets, which aren't measured yet, §5.3; per-origin lag in seconds.)
+  Also `bin/rails vue_scaffold:replication:status`. Each peer's clock offset
+  and this node's against the others' (§5.3) are shown with each node.
+  (Not on the pages yet: per-origin lag in seconds.)
 - **Health**: `GET /_vs/replication/health` (a Rack middleware): 200 when the
   node takes writes, 503 otherwise; the body has the state and why, and per peer
   what it still lacks. For HAProxy and monitoring.
@@ -1302,7 +1337,9 @@ rows as usual.
   `admin.vs_alerts` (the Alerts page: those on first, cleared ones kept 30
   days), emailed when one starts, daily while it lasts, and when it clears: to
   `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
-  none). (Not yet: clock skew, not measured yet; log size.)
+  none). Also this node's clock off from the others' (`clock`, over 1 s;
+  `clock_fault`, over 60 s; §5.3) and, for a day, a split whose clocks were
+  found apart on reconnecting (`clock_split:<peer>`, §5.4). (Not yet: log size.)
 - **Consistency check** (built, `Replication::Consistency`): are this node's
   replicated tables the same as a peer's? For each table, over the columns
   both replicate (local columns out, `__vs_sync__` in): both nodes hash their
@@ -1367,8 +1404,11 @@ machine, connected over localhost as `vs_peer`, links cut through a proxy
   moved for a test with `vs.clock_offset_ms` (`ALTER DATABASE ... SET
   vs.clock_offset_ms = '300000'`): the versions a node stamps and its commits'
   `at` follow it; nothing else reads it, and it's never set outside tests.
-  (The offset measuring and alerts of §5.3 and §5.4 aren't built yet: a skewed
-  node converges, but isn't flagged.)
+  The node off is flagged (`clock`/`clock_fault`) and the others aren't; two
+  nodes: both; a split's clocks apart on reconnecting: recorded, an alert for
+  a day, its close conflicts marked (`clock_test.rb`, and the replicator's in
+  `replicator_test.rb`). The soak with `SOAK_SKEW` requires a's and c's clock
+  alerts after every round, and none without skew.
 - **Rolling migration**: a column added on one node first: paused, then resumed.
 - **Claims**: many nodes claiming the same values (delays, nodes down, a claimant
   killed): never two rows with one value while every serving node reaches every
