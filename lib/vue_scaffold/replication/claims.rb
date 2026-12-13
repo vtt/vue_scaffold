@@ -139,7 +139,7 @@ module VueScaffold
           Thread.new do
             Thread.current.report_on_exception = false
             [ origin, Timeout.timeout(@timeout) { grant(conn, table, id, wanted, clock) } ]
-          rescue Timeout::Error, PG::Error
+          rescue StandardError # (any failure asking it, a bug included: that node counts as down, never the claim's caller failing)
             conn.pg.cancel rescue nil
             [ origin, { status: 'down' } ]
           end
@@ -177,7 +177,7 @@ module VueScaffold
           Thread.new do
             Thread.current.report_on_exception = false
             Timeout.timeout(@timeout) { ask.call(conn) }
-          rescue Timeout::Error, PG::Error
+          rescue StandardError # (as above: the others still asked)
             conn.pg.cancel rescue nil
           end
         end.each(&:join)

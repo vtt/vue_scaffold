@@ -43,8 +43,15 @@ module VueScaffold
         last_prune = 0
         last_clock = 0
         until @stopping
-          local = Sql.connect(@local_conninfo)
+          unless listener.alive? # (never expected: it rescues everything; a safeguard, as for the senders)
+            log('listener ended; started again')
+            listener = Thread.new { listen_loop }
+          end
+          local = nil
           begin
+            # (inside the rescue: the node's own server down at a tick is
+            # waited out, not the replicator's end; found by the soak test)
+            local = Sql.connect(@local_conninfo)
             raise 'not a node: run vue_scaffold:replication:init or join first' unless Node.state(local)
             state = Node.check!(local)
             log("stopped: #{Node.state(local)[:reason]}") if state == 'stopped' && @reported != state
@@ -63,11 +70,10 @@ module VueScaffold
               log("pruned #{pruned} transaction(s)") if pruned.positive?
               last_prune = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             end
-          rescue PG::Error => e
-            @errors << e
-            log("local database: #{e.message.lines.first&.strip}")
+          rescue StandardError => e # (the replicator never ends on an error: logged, and tried again next poll)
+            failed!(e, 'local database')
           ensure
-            local.close
+            local&.close
           end
           @tick.pop(timeout: @poll)
         end
@@ -85,6 +91,24 @@ module VueScaffold
 
       def log(message) = @logger&.info("[vs-replicate] #{message}")
 
+      ERRORS_KEPT = 100
+
+      # An error survived: logged (a bug's backtrace too, once while it
+      # repeats) and kept for tests (the latest few: the process runs for months).
+      def failed!(error, where)
+        @errors << error
+        @errors.pop(true) while @errors.size > ERRORS_KEPT
+        expected = error.is_a?(PG::Error) || error.is_a?(Refused)
+        text = expected ? error.message.lines.first.to_s.strip : "#{error.class}: #{error.message.lines.first.to_s.strip}"
+        log("#{where}: #{text}")
+        @traced ||= {} # (each thread its own place: one's errors don't bring another's backtrace back)
+        log(error.backtrace.to_a.first(5).join("\n")) unless expected || @traced[where] == text
+        @traced[where] = expected ? nil : text
+        text
+      rescue StandardError
+        nil # (the logger itself failing: nothing more to do)
+      end
+
       # Claims left by crashed claimants (§10): asked of their nodes, briefly connected.
       def free_claims(local)
         return if local.select_value("SELECT count(*) FROM #{SCHEMA}.vs_claims WHERE created_at < now() - interval '#{Claims::STALE} seconds'").to_i.zero?
@@ -100,8 +124,7 @@ module VueScaffold
       def run_hooks
         @on_applied&.call
       rescue StandardError => e
-        @errors << e
-        log("hooks: #{e.class}: #{e.message.lines.first&.strip}")
+        failed!(e, 'hooks')
       end
 
       # A sender for each active peer; a removed one's stops.
@@ -118,6 +141,7 @@ module VueScaffold
           if (old = @peers.delete(origin))
             old.stopping = true
             old.wake << :stop
+            log("#{node}'s sender ended; started again") unless old.thread&.alive? # (never expected: a safeguard)
           end
           peer = Peer.new(origin: origin, node: node, conninfo: info, wake: Queue.new, stopping: false)
           peer.thread = Thread.new { peer_loop(peer) }
@@ -144,8 +168,8 @@ module VueScaffold
                 @tick << :applied if @tick.empty? # the main loop runs the hooks
               end
             end
-          rescue PG::Error => e
-            log("listening: #{e.message.lines.first&.strip}; again in #{LISTEN_RETRY}s")
+          rescue StandardError => e # (a bug included: listening again, never the wake-ups gone for good)
+            failed!(e, "listening (again in #{LISTEN_RETRY}s)")
             sleep LISTEN_RETRY unless @stopping
           ensure
             conn&.close rescue nil
@@ -182,14 +206,11 @@ module VueScaffold
               peer.wake.pop(timeout: @poll)
             end
           rescue StandardError => e # (a bug included: logged, retried; never this peer's sender gone for good)
-            @errors << e
-            text = e.is_a?(PG::Error) || e.is_a?(Refused) ? e.message.lines.first.to_s.strip : "#{e.class}: #{e.message.lines.first.to_s.strip}"
-            log("#{peer.node}: #{text}")
-            log(e.backtrace.first(5).join("\n")) unless e.is_a?(PG::Error) || e.is_a?(Refused)
+            text = failed!(e, peer.node).to_s
             begin
               status_conn = local && !local.pg.finished? ? local : Sql.connect(@local_conninfo)
               Status.error!(status_conn, peer.origin, text)
-            rescue PG::Error
+            rescue StandardError
               nil # this node's own database unreachable: nothing to record it in
             ensure
               status_conn&.close unless status_conn.equal?(local)

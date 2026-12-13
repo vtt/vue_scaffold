@@ -57,7 +57,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
 
   # A TCP proxy: one node's replicator (and claims) to another's PostgreSQL.
   class Link
-    attr_reader :port, :name
+    attr_reader :port, :name, :failures
 
     def initialize(name, target)
       @name = name
@@ -68,6 +68,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       @mode = :up
       @pairs = []
       @lock = Mutex.new
+      @failures = Queue.new # (unexpected errors: the soak fails on any, §check_threads!)
       Thread.new { accept_loop }
     end
 
@@ -97,26 +98,38 @@ class ReplicationSoakTest < ActiveSupport::TestCase
 
     private
 
+    # Ends only when the link is closed: one connection's failure (its
+    # target refusing, a bug) is that connection's, never the link's (a
+    # link whose loop ended would hang every connection for the rest of the soak)
     def accept_loop
-      loop do
-        client = @server.accept
-        if mode == :cut
-          client.close
-          next
+      until @server.closed?
+        client = nil
+        begin
+          client = @server.accept
+          if mode == :cut
+            client.close
+            next
+          end
+          upstream = begin
+            @target.call
+          rescue SystemCallError, SocketError
+            client.close
+            next
+          end
+          pair = [ client, upstream ]
+          @lock.synchronize { @pairs << pair }
+          # (the sockets as arguments: the loop's variables change before a thread may start)
+          Thread.new(client, upstream, pair) { |c, u, p| pump(c, u, p) }
+          Thread.new(client, upstream, pair) { |c, u, p| pump(u, c, p) }
+        rescue IOError, SystemCallError
+          break if @server.closed?
+          client&.close rescue nil # (accept itself failing: a moment, then again)
+          sleep 0.1
+        rescue StandardError => e
+          client&.close rescue nil
+          @failures << "#{@name} accepting: #{e.class}: #{e.message.lines.first&.strip} at #{e.backtrace&.first}"
         end
-        upstream = begin
-          @target.call
-        rescue SystemCallError
-          client.close
-          next
-        end
-        pair = [ client, upstream ]
-        @lock.synchronize { @pairs << pair }
-        Thread.new { pump(client, upstream, pair) }
-        Thread.new { pump(upstream, client, pair) }
       end
-    rescue IOError, SystemCallError
-      nil # closed
     end
 
     def pump(from, to, pair)
@@ -129,6 +142,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
     rescue EOFError, IOError, SystemCallError
       nil
+    rescue StandardError => e
+      @failures << "#{@name} relaying: #{e.class}: #{e.message.lines.first&.strip} at #{e.backtrace&.first}"
     ensure
       pair.each { |s| s.close rescue nil }
       @lock.synchronize { @pairs.delete(pair) }
@@ -315,6 +330,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         replicator.run
       rescue Exception => e # rubocop:disable Lint/RescueException
         File.write(log, "#{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}\n", mode: 'a')
+        # a replicator never ends on its own (kill -9 can't be rescued; TERM
+        # is a stop): the round fails at once, saying so
+        File.write(File.join(@dir, 'replicator-exits.log'), "#{Time.now.strftime('%T.%L')} #{node.name}: #{e.class}: #{e.message.lines.first&.strip}\n", mode: 'a')
       ensure
         exit!(0)
       end
@@ -345,7 +363,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     faults = Thread.new { fault_loop }
     long = profile == 'extended' ? Thread.new { long_loop } : nil
     @stopped_at = nil
-    sleep seconds
+    ends = monotonic + seconds
+    while (left = ends - monotonic).positive?
+      sleep [ left, 5 ].min
+      check_threads!([ faults, long ] + threads)
+    end
     @stopped_at = monotonic
     @stop = true
     # every thread ends within minutes of the stop (a fault's span, a rolling
@@ -353,6 +375,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # instead of hanging
     finish = monotonic + JOIN_LIMIT
     ([ faults, long ] + threads + (@pending || []) + @extra_writers).compact.each do |t|
+      check_threads!([ faults, long ] + threads)
       next if t.join([ finish - monotonic, 0 ].max)
       dump_threads('stuck')
       flunk "the soak's own threads didn't end within #{JOIN_LIMIT}s of the round's end (stuck: #{t.inspect}); threads in #{@dir}/threads.txt"
@@ -362,6 +385,30 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   JOIN_LIMIT = 900
+
+  # Every few seconds of a round, and while it ends and converges: the soak
+  # fails at once, saying where, when any of its own threads ended on an
+  # error (a fault, a writer, a deploy, a rejoin, a scheduled restart), a
+  # link failed, or a replicator ended on its own (it never should: it waits
+  # out any fault). Expected errors are handled where they happen; anything
+  # reaching here is a bug in the soak or the gem, never waited out for the
+  # rest of the round.
+  def check_threads!(threads = [])
+    exits = File.join(@dir, 'replicator-exits.log')
+    flunk "a replicator ended on its own (a bug: it should wait out any fault):\n#{File.read(exits)}see #{@dir}/replicator-*.log" if File.exist?(exits)
+    failures = @links.values.flat_map { |link| Array.new(link.failures.size) { link.failures.pop } }
+    flunk "a link failed (the soak's proxy): #{failures.join('; ')}" if failures.any?
+    (threads + (@pending || []).dup + (@extra_writers || []).dup).compact.each do |t|
+      next unless t.status.nil? # (nil: ended by an exception; false: ended as it should)
+      begin
+        t.join
+      rescue Exception => e # rubocop:disable Lint/RescueException
+        event("FAILED: a soak thread: #{e.class}: #{e.message.lines.first&.strip}")
+        dump_threads("a thread failed: #{e.class}")
+        raise
+      end
+    end
+  end
 
   def dump_threads(why)
     File.open(File.join(@dir, 'threads.txt'), 'a') do |f|
@@ -948,6 +995,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     stable = 0
     last = nil
     until stable >= 3
+      check_threads!
       state = convergence
       stable = state == last && state[:converged] ? stable + 1 : 0
       last = state
@@ -1032,11 +1080,15 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     File.open(File.join(@dir, 'metrics.jsonl'), 'a') do |f|
       f.sync = true
       loop do
-        f.puts(JSON.generate(at: Time.now.utc.iso8601, nodes: @nodes.to_h { |node| [ node.name, metrics_of(node) ] }))
+        begin
+          f.puts(JSON.generate(at: Time.now.utc.iso8601, nodes: @nodes.dup.to_h { |node| [ node.name, metrics_of(node) ] }))
+        rescue StandardError => e # (a sample lost, never the metrics: logged, the next in a minute)
+          event("metrics: a sample failed: #{e.class}: #{e.message.lines.first&.strip}")
+        end
         sleep 60
       end
     end
-  rescue StandardError => e
+  rescue StandardError => e # (the file itself: nothing to write to)
     event("metrics stopped: #{e.class}: #{e.message.lines.first}")
   end
 
@@ -1056,7 +1108,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   rescue PG::Error => e
     { 'error' => e.message.lines.first.to_s.strip, 'offline' => @offline[node.name] }
   ensure
-    conn&.close
+    conn&.close rescue nil
   end
 
   # ---- the ledger ----

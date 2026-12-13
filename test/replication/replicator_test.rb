@@ -91,6 +91,67 @@ class ReplicatorTest < ActiveSupport::TestCase
     threads&.each { |t| t.join(5) }
   end
 
+  # (found by the soak test: the node's server down at a tick, the connect
+  # raised out of the main loop and the replicator exited; nothing it should
+  # have delivered went until it was started again)
+  test 'its own database refusing connections for a while, the replicator waits, then goes on' do
+    log = StringIO.new
+    local = @nodes[0].conninfo
+    down = true
+    stub = Module.new do
+      define_method(:connect) do |info|
+        raise PG::ConnectionBad, 'connection refused (the server down)' if down && info == local
+        super(info)
+      end
+    end
+    VueScaffold::Replication::Sql.singleton_class.prepend(stub)
+    replicator = VueScaffold::Replication::Replicator.new(local, poll: 1, logger: Logger.new(log))
+    thread = Thread.new { replicator.run }
+    sleep 2.5 # (ticks with the server down)
+    assert thread.alive?, "the replicator exited: #{log.string.lines.last}"
+    down = false
+    id = @nodes[0].value("INSERT INTO app.parents (name) VALUES ('after the server came back') RETURNING id")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    until @nodes.all? { |node| node.value("SELECT name FROM app.parents WHERE id = '#{id}'") }
+      flunk "not delivered within 10 s: #{log.string.lines.last(3).join}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 10
+      sleep 0.1
+    end
+    assert_match(/local database: connection refused/, log.string)
+  ensure
+    down = false
+    replicator&.stop
+    thread&.join(5)
+  end
+
+  test 'a bug raising in the main loop or the listener is logged, and the replicator goes on' do
+    log = StringIO.new
+    broken = true
+    stub = Module.new do
+      define_method(:cut_off?) { |*args| broken ? raise(NoMethodError, 'a bug in the clock log') : super(*args) }
+    end
+    VueScaffold::Replication::Clock.singleton_class.prepend(stub)
+    replicator = VueScaffold::Replication::Replicator.new(@nodes[0].conninfo, poll: 1, logger: Logger.new(log))
+    def replicator.wake_all = raise(ArgumentError, 'a bug in the listener') # (raised each time it listens again)
+    thread = Thread.new { replicator.run }
+    sleep 3
+    assert thread.alive?, "the replicator exited: #{log.string.lines.last}"
+    assert_match(/local database: NoMethodError: a bug in the clock log/, log.string)
+    assert_match(/listening \(again in 2s\): ArgumentError: a bug in the listener/, log.string)
+    assert_equal 1, log.string.scan(/a bug in the clock log\n.*replicator_test\.rb/).size, 'its backtrace logged once while it repeats'
+    broken = false
+    replicator.singleton_class.remove_method(:wake_all)
+    id = @nodes[0].value("INSERT INTO app.parents (name) VALUES ('after the bugs') RETURNING id")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    until @nodes.all? { |node| node.value("SELECT name FROM app.parents WHERE id = '#{id}'") }
+      flunk "not delivered within 10 s: #{log.string.lines.last(3).join}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 10
+      sleep 0.1
+    end
+  ensure
+    broken = false
+    replicator&.stop
+    thread&.join(5)
+  end
+
   test 'a running replicator drops a removed peer and picks membership up by itself' do
     log = StringIO.new
     replicator = VueScaffold::Replication::Replicator.new(@nodes[0].conninfo, poll: 1, logger: Logger.new(log))

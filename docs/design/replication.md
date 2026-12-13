@@ -462,6 +462,19 @@ local Unix socket (claims). TCP keepalives on every connection
 claims 2 s; a broken connection is reopened at once, then with backoff. A peer
 whose connections can't be opened is **down** for this node until they can.
 
+**The replicator never ends on an error** (as built). Its main loop, its
+listener and each peer's sender rescue every error, its own database's
+included (the server down, restarting, or a bug): it's logged (a bug's
+backtrace once while it repeats), recorded on the status page where it's a
+peer's, and tried again on the next poll or after the backoff. A listener or
+sender thread found ended anyway is started again by the main loop. Only a stop
+(TERM, INT) or the process killed ends it; systemd's restart is the last
+safeguard, not the way faults are handled. (Found by the soak test: a node's
+server down at a tick ended its replicator, and nothing it held went out until
+it was started again; a join waiting on its registration reaching every node
+waited for ever.) Claims (§10) treat any failure asking a node, a bug
+included, as that node down.
+
 **What a peer may do.** `vs_peer` has no table access. It may call only these
 functions (`SECURITY DEFINER`, in the gem's schema):
 

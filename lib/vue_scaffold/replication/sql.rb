@@ -66,7 +66,13 @@ module VueScaffold
         raise
       end
 
-      def close = (@pg.close unless @pg.finished?)
+      # (never raises: called from ensure blocks, where an error would hide the
+      # first one or end a sender's thread)
+      def close
+        @pg.close unless @pg.finished?
+      rescue StandardError
+        nil
+      end
     end
   end
 end
