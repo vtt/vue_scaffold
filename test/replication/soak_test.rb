@@ -595,11 +595,21 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         end
       end
     when 88...94
+      return if @offline[node.name]
       event("#{node.name}: a 12,000-row transaction (delivered in parts)")
       count('large transactions')
       @pending << Thread.new do
-        conn = R::Sql.connect(node.conninfo)
-        conn.execute("INSERT INTO app.parents (name, n) SELECT 'large ' || g, g FROM generate_series(1, 12000) g")
+        conn = nil
+        # as the app's writes: only while the node serves, and never into
+        # its database while it's being replaced (found: one inserted into a
+        # copy mid-restore, before pg_restore made the capture triggers, was
+        # never logged; later updates of its rows were held everywhere else
+        # for good). The lock: a loss waits for it to finish.
+        @write_locks[node.name].synchronize do
+          next event("#{node.name}: the 12,000-row transaction not made (#{@offline[node.name]})") if @offline[node.name]
+          conn = R::Sql.connect(node.conninfo)
+          conn.execute("INSERT INTO app.parents (name, n) SELECT 'large ' || g, g FROM generate_series(1, 12000) g")
+        end
       rescue PG::Error => e
         event("large transaction on #{node.name}: #{e.message.lines.first&.strip}")
       ensure
