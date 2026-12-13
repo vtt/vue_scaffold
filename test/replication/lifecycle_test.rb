@@ -99,6 +99,31 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_match(/restored from a backup/, N.state(@a.sql)[:reason])
   end
 
+  # Found by the soak test: a's hello to b waited on a stalled link while c
+  # relayed a's newer transactions to b; b, comparing with the head a read
+  # before, took a for restored and a stopped itself.
+  test 'a hello whose head went stale on the way (the peer took more by a relay) does not stop the node' do
+    insert_parent(@a, 'one')
+    H.deliver(@a, @b)
+    peer = VueScaffold::Replication::Sql.connect(@b.conninfo)
+    relayed = false
+    a, b = @a, @b
+    lifecycle = self
+    peer.define_singleton_method(:exec_params) do |*args|
+      unless relayed # (a's head read: a commits more, which reaches b by a relay before this hello does)
+        relayed = true
+        lifecycle.insert_parent(a, 'two')
+        H.deliver(a, b)
+      end
+      super(*args)
+    end
+    sender = VueScaffold::Replication::Sender.new(@a.sql, peer, peer_origin: @b.origin)
+    assert_equal 'active', sender.hello!['status']
+    assert_equal 'active', N.state(@a.sql)[:state]
+  ensure
+    peer&.close
+  end
+
   test 'a peer holding less than it acknowledged gets nothing more' do
     insert_parent(@a, 'one')
     H.deliver(@a, @b)

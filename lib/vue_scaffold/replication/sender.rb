@@ -36,8 +36,8 @@ module VueScaffold
       def me = (@me ||= Node.state(@local))
 
       # The peer's own account of what it holds (§7.3); refreshes our record.
-      def hello!
-        head = @local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}")
+      def hello!(tries = 3)
+        head = own_head
         @local_clock = Clock.local_offset(@local) # (this node's database clock against this host's: the reference)
         result = nil
         clock = Clock.measure do
@@ -53,6 +53,13 @@ module VueScaffold
           # itself the same way when it says hello here
           Node.stop!(@local, "#{result['node']} has this node's origin (#{me[:origin]}): two nodes joined with one origin; copy a live node and rejoin each")
           raise Refused.new('origin_conflict', "peer #{@peer_origin} (#{result['node']}) has this node's origin #{me[:origin]}")
+        end
+        if result['status'] == 'restored' && result.dig('positions', me[:origin].to_s).to_i <= own_head.to_i
+          # the head sent was stale, not this database: the peer took more of
+          # ours by another way (relayed) while the hello waited on a slow link
+          # (found by the soak test: a node stopped for nothing); asked again
+          raise Refused.new('stale_head', "peer #{@peer_origin}: took more of this node's changes while the hello waited; again later") if tries <= 1
+          return hello!(tries - 1)
         end
         if result['status'] == 'restored'
           # the peer holds more of our changes than we do: this database was
@@ -70,6 +77,8 @@ module VueScaffold
         @hello_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result
       end
+
+      def own_head = @local.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}")
 
       # Seconds since the last hello (a busy peer: one now and then still, for its clock).
       def hello_age = @hello_at ? Process.clock_gettime(Process::CLOCK_MONOTONIC) - @hello_at : Float::INFINITY

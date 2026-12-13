@@ -1110,7 +1110,11 @@ So a restored database is detected and **stopped from writing**:
   works with no peer reachable.
 - **By its peers**: `vs_hello` carries the caller's latest transaction. A peer
   holding more of the caller's origin than that answers `restored`, and the caller
-  stops itself. A peer reporting less of this node's origin than it acknowledged
+  stops itself, but only once its latest transaction, read again after the
+  answer, is still behind the peer. The head it sent may simply have gone stale:
+  while the hello waited on a slow link, the node committed more and another
+  node relayed it to the peer. The soak test found a node stopped for nothing
+  this way. If so, the hello is asked again. A peer reporting less of this node's origin than it acknowledged
   before is refused (`peer_restored`): nothing more is delivered to it. (So each
   origin's latest transaction is never pruned: it's how far the origin got.)
 - **At boot**: the app checks its identity before serving, and the replicator
