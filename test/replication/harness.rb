@@ -32,6 +32,9 @@ module ReplicationHarness
       parent_id uuid NOT NULL REFERENCES app.parents ON DELETE CASCADE,
       name text
     );
+    -- (as an app's: without it each parent's delete scans every child; the
+    -- soak test's catch-ups grew slower with the table until one ran out of time)
+    CREATE INDEX children_parent_id ON app.children (parent_id);
     CREATE TABLE app.accounts (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       login text NOT NULL,
