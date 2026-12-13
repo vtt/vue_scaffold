@@ -1130,10 +1130,22 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
   end
 
+  # ids (of parents) among those given whose delete the node holds: a
+  # tombstone (never pruned within a soak)
+  def tombstoned(conn, ids)
+    ids.each_slice(5000).flat_map do |slice|
+      conn.select_values("SELECT t.id FROM admin.vs_tombstones t JOIN admin.vs_tables tb ON tb.num = t.tbl " \
+                         "WHERE tb.name = 'app.parents' AND t.id = ANY('{#{slice.join(',')}}'::uuid[])")
+    end
+  end
+
   # node's database is about to be lost: what it alone had goes with it
   # (whichever node's write it was: it may have been relayed only to this
-  # one). An insert on no other node is lost; a delete on no other node (the
-  # row still on each) is undone. A node out of reach could hold either: unsure.
+  # one). An insert on no other node is lost; a delete on no other node (no
+  # tombstone on any) is undone. Not "the row still on each": a row of a
+  # transaction still on its way (one in parts) is on none yet, its delete
+  # neither, and arrives later without it (found by the soak test). A node
+  # out of reach could hold either: unsure.
   def ledger_loss(node)
     inserted, deleted = @ledger_lock.synchronize do
       aside = @ledger[:lost] | @ledger[:unsure]
@@ -1141,12 +1153,12 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         @ledger[:deleted].keys.reject { |id| aside.include?(id) } ]
     end
     found = Set.new
-    still = Hash.new(0)
+    kept = Set.new
     reached = 0
     (@nodes - [ node ]).each do |other|
       conn = R::Sql.connect("#{other.conninfo} connect_timeout=5")
       found.merge(holding(conn, inserted))
-      holding(conn, deleted).each { |id| still[id] += 1 }
+      kept.merge(tombstoned(conn, deleted))
       reached += 1
     rescue PG::Error
       nil
@@ -1155,7 +1167,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
     everyone = reached == @nodes.size - 1
     missing = inserted.reject { |id| found.include?(id) }
-    undone = deleted.select { |id| still[id] == reached }
+    undone = deleted.reject { |id| kept.include?(id) }
     @ledger_lock.synchronize { (everyone ? @ledger[:lost] : @ledger[:unsure]).merge(missing + undone) }
     event("LONG: #{node.name}'s loss (ledger): #{missing.size} insert(s) and #{undone.size} delete(s) on no other node: " \
           "#{everyone ? 'lost with it' : "unsure (#{@nodes.size - 1 - reached} node(s) out of reach)"}")
