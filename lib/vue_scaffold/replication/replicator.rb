@@ -59,6 +59,8 @@ module VueScaffold
             refresh_peers(local)
             run_hooks
             free_claims(local)
+            dropped = Node.drop_unfinishable!(local)
+            log("dropped #{dropped} transaction(s) staged in part from a gone node: no node holds the rest (lost with its database)") if dropped.positive?
             if Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_clock > CLOCK_EVERY
               Clock.log!(local) if Clock.cut_off?(local)
               marked = Clock.mark_conflicts!(local)

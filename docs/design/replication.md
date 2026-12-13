@@ -575,6 +575,16 @@ Either way, the receiver's relay copy and position are written only when the
 transaction is complete, so it is relayed whole. A transaction of up to 10,000
 changes is always applied at once, whatever it's marked.
 
+**One whose rest can never come** (as built): its origin gone (the database
+lost mid-delivery, and the node rejoined under a new origin, or removed) and
+no active node known to hold it (each peer's positions, from its hellos). The
+replicator drops it from staging at its next poll (`Node.drop_unfinishable!`,
+under the apply lock): an all-or-nothing one applied nothing, and is lost with
+its origin's database like the transactions after it; a splittable one's
+applied parts stay, as from a split. If a node does hold it (what was known of
+its positions out of date), it relays it again whole, from its first part.
+(Found by the soak test: such a leftover kept the cluster from converging.)
+
 **Speed (measured, phase 1).** Applying a change is done by `vs_apply_change`
 through functions generated per attached table (`vs_row_sync`, `vs_life`,
 `vs_insert_row`, `vs_update_row`, `vs_attnums`): static statements whose plans

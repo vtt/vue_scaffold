@@ -262,6 +262,37 @@ module VueScaffold
         end
       end
 
+      # A large transaction staged here in part (§7.4) whose origin is gone
+      # (its database lost, or removed) and that no active node is known to
+      # hold: its other parts can never come. Dropped, with its staged
+      # changes: an all-or-nothing one applied nothing (it's lost with its
+      # origin's database, as its later transactions are); a splittable one's
+      # applied parts stay, as from a split. If a node holds it after all
+      # (what's known of its positions out of date), it is sent again whole,
+      # from its first part. Under the apply lock: never while a part
+      # arrives. Returns the transactions dropped. (Found by the soak test: a
+      # rejoined node's database lost again mid-delivery left one staged on a
+      # peer for good, and the cluster never converged.)
+      def drop_unfinishable!(conn)
+        conn.transaction do
+          conn.execute("SELECT pg_advisory_xact_lock(#{Schema::APPLY_LOCK})")
+          conn.select_value(<<~SQL).to_i
+            WITH doomed AS (
+              DELETE FROM #{SCHEMA}.vs_staging s
+              WHERE EXISTS (SELECT 1 FROM #{SCHEMA}.vs_nodes n WHERE n.origin = s.origin AND n.state = 'gone')
+                AND NOT EXISTS (
+                  SELECT 1 FROM #{SCHEMA}.vs_peer_positions p
+                  JOIN #{SCHEMA}.vs_nodes n ON n.origin = p.peer AND n.state = 'active'
+                  WHERE p.origin = s.origin AND p.seq >= s.seq)
+              RETURNING s.origin, s.seq
+            ), staged AS (
+              DELETE FROM #{SCHEMA}.vs_staged x USING doomed d WHERE x.origin = d.origin AND x.seq = d.seq
+            )
+            SELECT count(*) FROM doomed
+          SQL
+        end
+      end
+
       # A node leaves for good (§12.6): gone everywhere (the change replicates);
       # it no longer holds back pruning, and its calls are refused.
       def remove!(conn, node)

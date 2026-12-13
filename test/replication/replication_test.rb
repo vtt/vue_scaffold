@@ -173,9 +173,9 @@ class ReplicationTest < ActiveSupport::TestCase
 
   # A sender of large transactions in parts of 20 (beyond 50 changes) that
   # loses its connection after `parts` parts; returns the parts it sent.
-  def deliver_parts(from, to, stop_after: nil)
+  def deliver_parts(from, to, stop_after: nil, relay_after: VueScaffold::Replication::Sender::RELAY_AFTER)
     peer = VueScaffold::Replication::Sql.connect(to.conninfo)
-    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin, large: 50, part: 20)
+    sender = VueScaffold::Replication::Sender.new(from.sql, peer, peer_origin: to.origin, large: 50, part: 20, relay_after: relay_after)
     parts = []
     sender.define_singleton_method(:apply) do |batch, blobs|
       raise PG::ConnectionBad, 'cut' if stop_after && parts.size >= stop_after
@@ -206,6 +206,38 @@ class ReplicationTest < ActiveSupport::TestCase
     H.sync(@nodes)
     assert_equal H.snapshot(@a), H.snapshot(@b)
     assert_equal H.snapshot(@a), H.snapshot(@c)
+  end
+
+  # (found by the soak test: a rejoined node's database lost again while one
+  # of its large transactions was on its way left the parts a peer had
+  # staged there for good, and the cluster never converged)
+  test 'a large transaction in part from a node now gone, held by no node: dropped' do
+    n = VueScaffold::Replication::Node
+    @a.exec("INSERT INTO app.parents (name, n) SELECT 'p' || g, g FROM generate_series(1, 120) g")
+    deliver_parts(@a, @b, stop_after: 2)
+    assert_equal [ %w[40 120] ], @b.rows('SELECT received, total FROM admin.vs_staging')
+    assert_equal 0, n.drop_unfinishable!(@b.sql), 'its node active: the rest may still come'
+    n.remove!(@b.sql, 'a') # (a's database lost: gone, as a rejoin under a new origin marks it)
+    assert_equal 1, n.drop_unfinishable!(@b.sql)
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staging')
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staged')
+    assert_equal '0', @b.value('SELECT count(*) FROM app.parents'), 'nothing of it applied'
+  end
+
+  test 'a large transaction in part from a node now gone, held whole by another: kept, and the rest sent by it' do
+    n = VueScaffold::Replication::Node
+    @a.exec("INSERT INTO app.parents (name, n) SELECT 'p' || g, g FROM generate_series(1, 120) g")
+    deliver_parts(@a, @b, stop_after: 2)
+    deliver_parts(@a, @c)
+    peer = VueScaffold::Replication::Sql.connect(@c.conninfo)
+    VueScaffold::Replication::Sender.new(@b.sql, peer, peer_origin: @c.origin).hello! # (b learns c's positions)
+    peer.close
+    n.remove!(@b.sql, 'a')
+    assert_equal 0, n.drop_unfinishable!(@b.sql), 'c holds it'
+    assert_equal [ %w[40 120] ], @b.rows('SELECT received, total FROM admin.vs_staging')
+    deliver_parts(@c, @b, relay_after: 0) # (relayed: a's, from c)
+    assert_equal '120', @b.value('SELECT count(*) FROM app.parents')
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_staging')
   end
 
   test 'a splittable large transaction is applied part by part' do
