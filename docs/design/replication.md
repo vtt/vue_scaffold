@@ -1132,7 +1132,12 @@ Nothing special: its peers deliver what it missed, it delivers what it wrote, an
 `bin/rails vue_scaffold:replication:remove[name]` marks it `gone`: it stops holding back
 pruning, and calls from its origin are refused. Its name can be used again later
 with a new origin (`rejoin`). If it still holds unsent changes and is reachable,
-`remove --drain` first waits for its log to be delivered.
+`remove DRAIN=1` first waits for its log to be delivered (`Node.drain!`: its
+head, by its own `vs_hello`, held by every other active node, each asked the
+same way; up to `WAIT` seconds, 900, then refused, saying who lacks what).
+Writes on it are stopped first (traffic routed away): what it commits during
+or after the drain isn't waited for. The soak test (§17) adds a fourth node
+and removes it this way.
 
 ## 13. Schema changes and rolling deploys
 

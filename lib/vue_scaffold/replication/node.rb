@@ -214,6 +214,54 @@ module VueScaffold
         state(conn)
       end
 
+      # Before removing a node that's still reachable (§12.6): waits until
+      # every other active node holds all of its transactions (its head, by its
+      # own account), each asked with vs_hello as a peer would (this node's own
+      # positions read here). Writes on it must have stopped first (traffic
+      # routed away): what it commits later isn't waited for. Raises Refused
+      # after `wait` seconds, saying who lacks what (or can't be reached);
+      # on_wait hears it every poll meanwhile.
+      def drain!(conn, node, connect: nil, wait: CONFIRM, poll: 5, on_wait: nil)
+        me = state(conn) or raise ArgumentError, 'not a node'
+        nodes = conn.select_rows("SELECT origin, node, conninfo FROM #{SCHEMA}.vs_nodes WHERE state = 'active' ORDER BY origin")
+        target = nodes.find { |_, name, _| name == node } or raise ArgumentError, "no active node #{node}"
+        origin, _, info = target
+        origin = origin.to_i
+        connect = ->(i) { Sql.peer(i, Replication.settings&.peer_credentials) } if connect.nil?
+        ask = lambda do |o, i| # [head of `origin` it holds, its own head]
+          if o.to_i == me[:origin]
+            [ conn.select_value("SELECT seq FROM #{SCHEMA}.vs_positions WHERE origin = #{origin}").to_i,
+              conn.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]}").to_i ]
+          else
+            peer = connect.call(i)
+            hello = JSON.parse(peer.exec_params("SELECT #{SCHEMA}.vs_hello($1::uuid, 0::smallint, NULL)", [ me[:epoch] ]).getvalue(0, 0))
+            raise Refused.new(hello['status'], "#{hello['status']}") unless hello['status'] == 'active'
+            [ hello.dig('positions', origin.to_s).to_i, hello['head'].to_i ]
+          end
+        ensure
+          peer&.close
+        end
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + wait
+        loop do
+          lacking = begin
+            head = ask.call(origin, info).last
+            nodes.reject { |o, _, _| o.to_i == origin }.filter_map do |o, name, i|
+              held = ask.call(o, i).first
+              "#{name} lacks #{head - held}" if held < head
+            rescue PG::Error, Refused => e
+              "#{name} can't be reached (#{e.message.lines.first.to_s.strip})"
+            end
+          rescue PG::Error, Refused => e
+            [ "#{node} can't be reached (#{e.message.lines.first.to_s.strip}): remove it without draining if it's gone for good" ]
+          end
+          return true if lacking.empty?
+          message = "#{node} not drained: #{lacking.join('; ')}"
+          raise Refused.new('draining', "#{message} (after #{duration(wait)})") if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+          on_wait&.call(message)
+          sleep poll
+        end
+      end
+
       # A node leaves for good (§12.6): gone everywhere (the change replicates);
       # it no longer holds back pruning, and its calls are refused.
       def remove!(conn, node)

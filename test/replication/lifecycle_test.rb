@@ -133,6 +133,29 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_equal 'gone', error.status
   end
 
+  test 'draining a node before removing it: every other node holds all it wrote, each asked; unreachable or behind: refused, saying who' do
+    connect = ->(info) { VueScaffold::Replication::Sql.connect(info) }
+    insert_parent(@c, 'written on c')
+    H.deliver(@c, @a)
+    said = []
+    error = assert_raises(VueScaffold::Replication::Refused) { N.drain!(@a.sql, 'c', connect: connect, wait: 0, on_wait: ->(m) { said << m }) }
+    assert_equal 'draining', error.status
+    assert_match(/c not drained: b lacks \d+/, error.message)
+    refute_match(/a lacks/, error.message)
+    # asked from c itself too (its own head, the others by hello)
+    assert_match(/b lacks \d+/, assert_raises(VueScaffold::Replication::Refused) { N.drain!(@c.sql, 'c', connect: connect, wait: 0) }.message)
+    # waits (on_wait told why) until delivered
+    waiter = Thread.new { N.drain!(@a.sql, 'c', connect: connect, wait: 30, poll: 0.2, on_wait: ->(m) { said << m }) }
+    sleep 0.5
+    H.deliver(@c, @b)
+    assert waiter.value
+    assert_match(/b lacks \d+/, said.first)
+    N.remove!(@a.sql, 'c')
+    assert_raises(ArgumentError) { N.drain!(@a.sql, 'c', connect: connect) }
+    unreachable = ->(_) { raise PG::ConnectionBad, 'could not connect' }
+    assert_match(/b not drained: b can't be reached .*remove it without draining/, assert_raises(VueScaffold::Replication::Refused) { N.drain!(@a.sql, 'b', connect: unreachable, wait: 0) }.message)
+  end
+
   test 'pruning keeps what a node still lacks and each origin\'s latest' do
     3.times { |i| insert_parent(@a, "p#{i}") }
     H.sync(@nodes)

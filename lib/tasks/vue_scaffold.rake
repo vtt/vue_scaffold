@@ -179,9 +179,18 @@ namespace :vue_scaffold do
       puts "Replication removed from this database (the #{VueScaffold::Replication::Schema::PEER_ROLE} role stays; config/replication.yml: remove it too)."
     end
 
-    desc 'Remove a node for good (NAME=...): gone on every node, its calls refused'
+    desc 'Remove a node for good (NAME=...): gone on every node, its calls refused. DRAIN=1: first wait (WAIT seconds, 900) until every node holds all it wrote (stop its writes first)'
     task remove: :environment do
       name = ENV['NAME'].presence or abort 'NAME=<node>'
+      if ENV['DRAIN'].present? # (writes on it stopped first: every node to hold all it wrote, §12.6)
+        settings.call
+        begin
+          VueScaffold::Replication::Node.drain!(ActiveRecord::Base.connection, name, wait: ENV['WAIT'].presence&.to_i || 900,
+                                                on_wait: ->(why) { puts "#{why}; waiting" })
+        rescue VueScaffold::Replication::Refused => e
+          abort "Not removed: #{e.message}"
+        end
+      end
       VueScaffold::Replication::Node.remove!(ActiveRecord::Base.connection, name)
       puts "#{name}: removed."
     end

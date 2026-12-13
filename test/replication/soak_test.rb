@@ -4,7 +4,7 @@ require_relative 'harness'
 require_relative 'clusters'
 require 'etc'
 
-# The soak test (§17): three nodes with real replicator processes, an app-like
+# The soak test (§17): three nodes (four at times) with real replicator processes, an app-like
 # write load on each, and faults injected for as long as asked; every round,
 # the faults healed, the nodes left to converge, and every pair compared (the
 # consistency check, and every row and version). Not part of the suite:
@@ -34,7 +34,10 @@ require 'etc'
 # the others prune, a link flapping every few seconds for minutes, one
 # direction of a link cut for 10-30, a node's database lost and replaced by a
 # copy of a live node's taken under load (pg_dump), the node rejoining, every
-# node restarted at once and back one by one.
+# node restarted at once and back one by one, a fourth node (d) joining from
+# such a copy and staying for rounds (faults, checks and all), and later
+# leaving: its writes stopped, drained (Node.drain!: every node holds all it
+# wrote) and removed, its database dropped. SOAK_LONG=<n> forces one of them.
 #
 # Besides converged and the same everywhere, each round checks the ledger
 # (every parent insert and delete acknowledged to the load holds on every
@@ -146,11 +149,14 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
     @nodes = H.build(3, servers: @servers&.transform_values { |srv| on(srv) })
     @socket_dir = H.admin.select_value('SHOW unix_socket_directories').split(',').first.strip unless @servers # (once: the links' threads share nothing)
+    # links between every two of a, b, c and d (a fourth node that joins and
+    # leaves, the extended profile: its links lead nowhere while it's out),
+    # all made now so every replicator's map of them is whole from the start
     @links = {}
-    @nodes.each do |from|
-      @nodes.each do |to|
-        next if from.equal?(to)
-        @links[[ ix(from), ix(to) ]] = Link.new("#{from.name}->#{to.name}", -> { pg_socket(to) })
+    NAMES.each do |from|
+      NAMES.each do |to|
+        next if from == to
+        @links[[ NAMES.index(from) + 1, NAMES.index(to) + 1 ]] = Link.new("#{from}->#{to}", -> { pg_socket(to) })
       end
     end
     # every node knows each peer by a placeholder port, 9<its index> (an
@@ -167,7 +173,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @counts_lock = Mutex.new
     @columns = [] # added by the rolling deploys so far (each on every node by the end of its round)
     @deployed = Hash.new { |h, k| h[k] = [] } # node name => the columns its deploys added
-    @offline = {} # node name => :down (its server off) or :replacing (its database lost, rejoining)
+    # node name => :down (its server off), :replacing (its database lost,
+    # rejoining), :joining (d being added), :leaving (d drained, then removed),
+    # :gone (d removed)
+    @offline = {}
+    @extra_writers = [] # (d's, when it joins mid-round)
     @deploy_lock = Mutex.new
     # the ledger: every parent a node's insert or delete was acknowledged for
     # (id => node), checked against every node after each round: what was
@@ -253,8 +263,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     conn.close if server_of(node) && conn
   end
 
-  # the node's PostgreSQL, as its own connections reach it (socket or TCP)
-  def pg_socket(node)
+  # the node's PostgreSQL, as its own connections reach it (socket or TCP);
+  # a node not in the cluster now (d, out): refused
+  def pg_socket(name)
+    node = @nodes.find { |n| n.name == name } or raise Errno::ECONNREFUSED, name
     return server_of(node).socket if server_of(node)
     host, port = H.server[:host], (H.server[:port] || 5432).to_i
     if host && !host.start_with?('/')
@@ -272,7 +284,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # a node's link to a peer, as a conninfo (for claims)
   def link_info(from, to) = peer_info(to).sub("port=9#{ix(to)}", "port=#{@links[[ ix(from), ix(to) ]].port}")
 
-  def ix(node) = %w[a b c].index(node.name) + 1
+  def ix(node) = NAMES.index(node.name) + 1
+
+  NAMES = %w[a b c d].freeze
 
   def start_replicator(node)
     if (old = @replicators[node.name]) # (never two: a restart scheduled twice)
@@ -311,6 +325,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # would): nothing is pruned within a soak (pruning: lifecycle_test)
   KEEP = VueScaffold::Replication::MIN_KEEP
 
+  # whether the node's replicator should be running (stopped: its server
+  # down, its database being replaced, d not joined yet or removed; d
+  # leaving keeps it, to deliver what it wrote)
+  def replicating?(node) = !%i[down replacing joining gone].include?(@offline[node.name])
+
   def replicator_alive?(node)
     pid = @replicators[node.name] or return false
     Process.waitpid(pid, Process::WNOHANG).nil?
@@ -333,12 +352,13 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # deploy, a rejoin): one that doesn't is stuck, and the soak says where
     # instead of hanging
     finish = monotonic + JOIN_LIMIT
-    ([ faults, long ] + threads + (@pending || [])).compact.each do |t|
+    ([ faults, long ] + threads + (@pending || []) + @extra_writers).compact.each do |t|
       next if t.join([ finish - monotonic, 0 ].max)
       dump_threads('stuck')
       flunk "the soak's own threads didn't end within #{JOIN_LIMIT}s of the round's end (stuck: #{t.inspect}); threads in #{@dir}/threads.txt"
     end
     @pending = []
+    @extra_writers = []
   end
 
   JOIN_LIMIT = 900
@@ -354,6 +374,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     random = Random.new(@random.rand(1 << 30))
     conn = nil
     until @stop
+      break if @offline[node.name] == :gone
       if @offline[node.name]
         sleep 1
         next
@@ -440,7 +461,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     id = SecureRandom.uuid
     login = "user#{random.rand(300)}"
     email = random.rand(3).zero? ? "#{login}@example.org" : nil
-    peers = (@nodes - [ node ]).filter_map do |other|
+    peers = (@nodes - [ node ]).reject { |other| %i[joining gone].include?(@offline[other.name]) }.filter_map do |other|
       [ other.origin, R::Sql.connect("#{link_info(node, other)} connect_timeout=2") ]
     rescue PG::Error
       nil
@@ -480,7 +501,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       down = @random.rand(1.0..15.0)
       event("kill -9 #{node.name}'s replicator; back in #{down.round}s")
       count('replicators killed')
-      later(down) { start_replicator(node) unless @offline[node.name] }
+      later(down) { start_replicator(node) if replicating?(node) }
     when 25...45
       link = @links.values.sample(random: @random)
       span = @random.rand(5.0..60.0)
@@ -539,9 +560,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
     else
       return if @pending.any? { |t| t[:migration] && t.alive? }
-      column = "extra_#{@columns.size + 1}"
-      @columns << column
-      order = @nodes.shuffle(random: @random)
+      column, order = @deploy_lock.synchronize do
+        c = "extra_#{@columns.size + 1}"
+        @columns << c
+        [ c, @nodes.shuffle(random: @random) ]
+      end
       gaps = order.map { @random.rand(5.0..40.0) }
       event("rolling deploy: #{column} added on #{order.map(&:name).join(', ')}, #{gaps.map(&:round).join('s, ')}s apart")
       count('rolling deploys')
@@ -563,7 +586,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     until @stop
       wait(forced ? @random.rand(15.0..45.0) : @random.rand(60.0..300.0)) or break
       node = @nodes.sample(random: @random)
-      case forced || @random.rand(7)
+      case forced || @random.rand(8)
       when 0
         span = @random.rand(900.0..2700.0)
         links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
@@ -606,6 +629,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         rejoin(node)
       when 6
         restart_all
+      when 7
+        @nodes.any? { |n| n.name == 'd' } ? remove_node : add_node
       else
         link = @links.values.sample(random: @random)
         span = @random.rand(600.0..1800.0)
@@ -621,7 +646,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   def skew!(node)
     skew = ENV['SOAK_SKEW'].to_i
     return if skew.zero?
-    offset = { 'a' => skew, 'b' => 0, 'c' => -skew }.fetch(node.name)
+    offset = { 'a' => skew, 'b' => 0, 'c' => -skew, 'd' => 0 }.fetch(node.name)
     with_admin(node) { |c| c.execute("ALTER DATABASE #{node.db} SET vs.clock_offset_ms = '#{offset}'") }
     event("#{node.name}'s clock #{offset.positive? ? 'ahead' : 'behind'} by #{offset.abs} ms") unless offset.zero?
   end
@@ -669,6 +694,18 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     Process.kill('KILL', @replicators[node.name]) rescue nil
     Process.wait(@replicators[node.name]) rescue nil
     @write_locks[node.name].synchronize { ledger_loss(node) } # (its replicator gone: nothing more leaves it)
+    copy_and_join(node, seed)
+    event("LONG: #{node.name} rejoined as origin #{node.origin}")
+  rescue StandardError => e
+    event("LONG: rejoining #{node.name} failed: #{e.class}: #{e.message.lines.first&.strip}")
+    raise
+  end
+
+  # node's database made a copy of seed's (pg_dump under load), its deploys
+  # run, and the node joined under its name through seed (the others reached
+  # through its links); then the deploys that came meanwhile, and its
+  # replicator started. Shared by a rejoin and d's first join.
+  def copy_and_join(node, seed)
     # the other nodes reached as the node would: through its links (faults and all)
     via_links = ->(info) { R::Sql.connect("#{info.gsub(/port=9(\d+)/) { "port=#{@links.fetch([ ix(node), Regexp.last_match(1).to_i ]).port}" }} connect_timeout=5") }
     # an operator waits while the network is this unsettled (faults every few
@@ -731,9 +768,78 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       missing.each { |column| migrate(node, column, rebuild: true) }
     end
     start_replicator(node)
-    event("LONG: #{node.name} rejoined as origin #{node.origin}")
+  end
+
+  # ---- a fourth node: joins (a copy of a live node's, taken under load) and
+  # stays for rounds, faults and all; later leaves: its writes stopped (traffic
+  # routed away), drained (every node holding all it wrote, Node.drain!), and
+  # removed; its database dropped ----
+
+  def add_node
+    seed = @nodes.reject { |n| @offline[n.name] }.sample(random: @random) or return
+    event("LONG: d joins: a copy of #{seed.name}'s taken under load")
+    count('nodes added')
+    if @servers
+      @server_lock.synchronize { @servers['d'] = SoakClusters.create(File.join(@dir, 'clusters'), 'd') }
+    else
+      H.drop("#{H::PREFIX}_d")
+    end
+    with_admin_on = @servers ? on(@servers['d']) : H.server
+    d = H::Node.new(name: 'd', db: "#{H::PREFIX}_d", conninfo: H.conninfo("#{H::PREFIX}_d", on: with_admin_on), origin: nil, sql: nil)
+    @write_locks.delete('d')
+    @offline['d'] = :joining
+    # its deploy: every column deployed anywhere so far; a deploy starting
+    # from now on finds it among the nodes (and leaves the column to its join)
+    @deploy_lock.synchronize do
+      @deployed['d'] = @columns.dup
+      @nodes += [ d ]
+    end
+    with_admin(d) { |c| c.execute("CREATE DATABASE #{d.db}") } # (dropped again and made by the copy)
+    @extra_writers << Thread.new { write_loop(d) }
+    copy_and_join(d, seed)
+    event("LONG: d joined as origin #{d.origin}")
   rescue StandardError => e
-    event("LONG: rejoining #{node.name} failed: #{e.class}: #{e.message.lines.first&.strip}")
+    event("LONG: adding d failed: #{e.class}: #{e.message.lines.first&.strip}")
+    raise
+  end
+
+  def remove_node
+    d = @nodes.find { |n| n.name == 'd' } or return
+    return if @offline['d'] # (mid-fault: left for the next time)
+    asker = @nodes.reject { |n| n.equal?(d) || @offline[n.name] }.sample(random: @random) or return
+    event("LONG: d leaves: its writes stopped, drained (asked from #{asker.name}), removed")
+    count('nodes removed')
+    @offline['d'] = :leaving
+    @write_locks['d'].synchronize { nil } # (the write in progress: done, acknowledged)
+    via_links = ->(info) { R::Sql.connect("#{info.gsub(/port=9(\d+)/) { "port=#{@links.fetch([ ix(asker), Regexp.last_match(1).to_i ]).port}" }} connect_timeout=5") }
+    begin
+      conn = R::Sql.connect(asker.conninfo)
+      R::Node.drain!(conn, 'd', connect: via_links, wait: 120, poll: 5)
+      R::Node.remove!(conn, 'd')
+    rescue R::Refused, PG::Error => e
+      raise if @stopped_at && monotonic > @stopped_at + 600
+      event("LONG: d not drained yet (#{e.message.lines.first&.strip}); again in 20s")
+      count('drains waited')
+      sleep 20
+      retry
+    ensure
+      conn&.close
+    end
+    # its replicator stopped, the removal everywhere, then the node out of the soak
+    @offline['d'] = :gone
+    Process.kill('KILL', @replicators['d']) rescue nil
+    Process.wait(@replicators['d']) rescue nil
+    @replicators.delete('d')
+    @deploy_lock.synchronize { @nodes -= [ d ] }
+    d.sql&.close rescue nil
+    if @servers
+      @server_lock.synchronize { SoakClusters.destroy(@servers.delete('d')) }
+    else
+      H.drop(d.db)
+    end
+    event("LONG: d removed")
+  rescue StandardError => e
+    event("LONG: removing d failed: #{e.class}: #{e.message.lines.first&.strip}")
     raise
   end
 
@@ -796,8 +902,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   def migrate(node, column, rebuild: false)
     unless rebuild
       sleep 1 while @offline[node.name] == :down
-      left = @deploy_lock.synchronize { (@deployed[node.name] |= [ column ]) if @offline[node.name] == :replacing }
-      return event("#{node.name}: #{column} left to its rejoin (its database being replaced)") if left
+      left = @deploy_lock.synchronize { (@deployed[node.name] |= [ column ]) if %i[replacing joining].include?(@offline[node.name]) }
+      return event("#{node.name}: #{column} left to its (re)join (its database being made)") if left
+      return event("#{node.name}: #{column} not deployed (it's leaving)") if %i[leaving gone].include?(@offline[node.name])
     end
     conn = R::Sql.connect(node.conninfo)
     conn.execute("SET vs.capture = 'off'")
@@ -913,7 +1020,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     return alerts if skew.zero?
     alerts = alerts.reject { |key, _| key.start_with?('clock_split:') }
     key = skew >= R::Clock::FAULT_MS ? 'clock_fault' : 'clock' if skew >= R::Clock::ALERT_MS
-    return alerts if key.nil? || node.name == 'b'
+    return alerts if key.nil? || %w[b d].include?(node.name)
     return alerts.merge('missing' => "no #{key} alert for #{node.name}'s clock, #{skew} ms off") unless alerts.key?(key)
     alerts.except(key)
   end
