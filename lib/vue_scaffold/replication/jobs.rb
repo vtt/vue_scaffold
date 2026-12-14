@@ -71,8 +71,10 @@ module VueScaffold
       class RunJob < ActiveJob::Base
         def perform(vs_job_id)
           conn = ActiveRecord::Base.connection
-          row = conn.select_one("SELECT data, state FROM #{SCHEMA}.vs_jobs WHERE id = #{conn.quote(vs_job_id)}")
-          return unless row && row['state'] == 'running'
+          row = conn.select_one("SELECT data, state, node FROM #{SCHEMA}.vs_jobs WHERE id = #{conn.quote(vs_job_id)}")
+          # running here only: a new node's database is a copy of another's,
+          # its backend's queue too, with RunJobs of the jobs that one took
+          return unless row && row['state'] == 'running' && row['node'] == Node.state(conn)&.dig(:node)
           begin
             ActiveJob::Base.execute(JSON.parse(row['data']))
           rescue StandardError => e
@@ -102,11 +104,35 @@ module VueScaffold
       def tick!(conn = ActiveRecord::Base.connection)
         me = Node.state(conn) or return 0
         return 0 unless me[:state] == 'active'
+        release_gone!(conn)
         cron!(conn)
         dispatch!(conn, me)
       end
 
+      # Jobs running on a node removed for good (every row of its name gone):
+      # its backend went with it, so they're the cluster's again (an any-node
+      # job: another node claims it; an owner job waits for its owner). A name
+      # not known here yet (its membership on its way) is left alone.
+      def release_gone!(conn)
+        conn.execute(<<~SQL)
+          UPDATE #{SCHEMA}.vs_jobs j SET state = 'pending', node = NULL, started_at = NULL
+          WHERE j.state = 'running' AND j.node IS NOT NULL
+            AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_nodes n WHERE n.node = j.node)
+            AND NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_nodes n WHERE n.node = j.node AND n.state <> 'gone')
+        SQL
+      end
+
+      # A node (re)joined under its name: the jobs its lost database was
+      # running are the cluster's again (its backend's queue went with it).
+      def release_node!(conn, node)
+        conn.execute(<<~SQL)
+          UPDATE #{SCHEMA}.vs_jobs SET state = 'pending', node = NULL, started_at = NULL
+          WHERE state = 'running' AND node = #{conn.quote(node)}
+        SQL
+      end
+
       def dispatch!(conn, me)
+        skip_missed_slots!(conn)
         due = conn.select_rows(<<~SQL)
           SELECT id, kind, owner FROM #{SCHEMA}.vs_jobs
           WHERE state = 'pending' AND (scheduled_at IS NULL OR scheduled_at <= now()) ORDER BY scheduled_at NULLS FIRST, created_at LIMIT 100
@@ -139,6 +165,29 @@ module VueScaffold
         true
       end
 
+      # A cron job's slots still pending behind a later one of its class (its
+      # owner was away, or nothing could run it): skipped, as a node that was
+      # down doesn't make up missed slots (§14.4); only the latest runs.
+      # (Found in postgrid: 568 sync slots waiting, all to run one by one.)
+      # A cron slot is told from the class's other jobs by its id.
+      def skip_missed_slots!(conn)
+        names = cron_classes.map(&:name)
+        return if names.empty?
+        rows = conn.select_rows(<<~SQL)
+          SELECT id, job_class, created_at FROM #{SCHEMA}.vs_jobs
+          WHERE state = 'pending' AND job_class IN (#{names.map { |n| conn.quote(n) }.join(', ')})
+        SQL
+        slots = rows.select do |id, klass, at|
+          id == Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_cron:#{klass}:#{Time.parse(at.to_s).utc.iso8601}")
+        end
+        missed = slots.group_by { |_, klass, _| klass }.flat_map { |_, same| same.sort_by { |_, _, at| Time.parse(at.to_s) }[0...-1].map(&:first) }
+        return if missed.empty?
+        conn.execute("UPDATE #{SCHEMA}.vs_jobs SET state = 'skipped', finished_at = now() WHERE state = 'pending' AND id IN (#{missed.map { |id| conn.quote(id) }.join(', ')})")
+      end
+
+      # An owner job's node: the class's own, else replication.yml's jobs.owner.
+      def owner_of(owner) = (owner.presence || Replication.settings&.jobs_owner).presence&.to_s
+
       # Each node inserts the current slot of every vs_cron job, with an id and
       # a version made from the class and the slot: the copies are one row.
       def cron!(conn, now = Time.now.utc)
@@ -151,6 +200,16 @@ module VueScaffold
           job = klass.new
           job.job_id = id
           kind, owner = klass.vs_replicated_as
+          if kind == :owner
+            # the class's owner, else jobs.owner (found in postgrid: neither was
+            # read, every slot's owner empty, none ever dispatched). Without
+            # either, each node would name itself: none for the cluster to agree on
+            owner = owner_of(owner)
+            unless owner
+              Rails.logger&.error("vue_scaffold replication: #{klass.name}: a cron owner job without an owner (vs_replicated owner: or replication.yml jobs.owner): not scheduled") if defined?(Rails)
+              next
+            end
+          end
           ActiveRecord::Base.transaction do
             conn.execute("SET LOCAL vs.version = '#{version}'")
             conn.exec_query(<<~SQL, 'vs_jobs', [ id, klass.name, JSON.generate(job.serialize), kind.to_s, owner ])

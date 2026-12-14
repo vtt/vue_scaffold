@@ -132,6 +132,17 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_equal 'peer_restored', error.status
   end
 
+  # Its lost database's backend had the jobs it was running: gone with it.
+  test 'a node rejoining under its name gives back the jobs its lost database was running' do
+    id = SecureRandom.uuid
+    @a.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind, state, node, started_at) VALUES ('#{id}', 'X', '{}', 'any', 'running', 'c', now())")
+    H.deliver(@a, @b)
+    fresh = H.join(H.copy(@b, 'c2'), @a, as: 'c')
+    assert_equal [ [ 'pending', nil ] ], fresh.rows("SELECT state, node FROM admin.vs_jobs WHERE id = '#{id}'")
+  ensure
+    @nodes << fresh if fresh
+  end
+
   test 'a node rejoining under its name takes a new origin; its old one is gone everywhere' do
     old = @c.origin
     fresh = H.join(H.copy(@b, 'c2'), @a, as: 'c')

@@ -94,6 +94,8 @@ module VueScaffold
           #{head ? "INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (#{source[:origin]}, #{head.to_i}) ON CONFLICT (origin) DO UPDATE SET seq = EXCLUDED.seq;" : ''}
           DELETE FROM #{SCHEMA}.vs_peer_positions;
         SQL
+        # rejoining: what the lost database was running is the cluster's again
+        Jobs.release_node!(conn, node)
         state(conn)
       end
 

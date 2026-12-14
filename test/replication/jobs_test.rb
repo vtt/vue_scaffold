@@ -35,6 +35,12 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     def perform = nil
   end
 
+  class OwnerCronJob < ActiveJob::Base
+    vs_replicated # the owner from replication.yml (jobs.owner: here)
+    vs_cron '0 0 1 1 *' # (yearly: never the slot of a test's own tick)
+    def perform = nil
+  end
+
   setup do
     conn = ActiveRecord::Base.connection
     R.install!(conn)
@@ -97,6 +103,58 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     assert_equal [ [ Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_cron:#{CronJob.name}:#{slot.iso8601}"), CronJob.name ] ], rows
     Jobs.cron!(ActiveRecord::Base.connection, Time.utc(2026, 12, 11, 10, 31))
     assert_equal 1, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_jobs").to_i, '10:31 is no slot'
+  end
+
+  # Found in postgrid: an owner cron job (vs_replicated, the owner from
+  # replication.yml) had every slot's owner empty: none ever dispatched; then
+  # its 568 waiting slots would all have run, one by one.
+  test 'an owner cron job: its slots on jobs.owner; missed slots skipped, only the latest run' do
+    conn = ActiveRecord::Base.connection
+    slots = [ Time.utc(2024, 1, 1), Time.utc(2025, 1, 1), Time.utc(2026, 1, 1) ]
+    slots.each { |slot| Jobs.cron!(conn, slot) }
+    rows = conn.select_rows("SELECT owner, kind FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE job_class = '#{OwnerCronJob.name}'")
+    assert_equal [ [ 'here', 'owner' ] ] * 3, rows
+    other = OwnerCronJob.perform_later # (not a slot: queued by hand, never skipped)
+    # its latest slot, the job queued by hand, and CronJob's latest (its */15 matches these slots too)
+    assert_equal 3, Jobs.dispatch!(conn, R::Node.state(conn))
+    states = conn.select_rows("SELECT created_at, state FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE job_class = '#{OwnerCronJob.name}' AND id <> '#{other.job_id}' ORDER BY created_at")
+    assert_equal %w[skipped skipped running], states.map(&:last)
+    assert_equal 'running', row(other.job_id)['state']
+  end
+
+  test 'an owner cron job with no owner anywhere: not scheduled' do
+    R.instance_variable_set(:@settings, R::Settings.new('node' => 'here', 'address' => '127.0.0.1', 'password' => 'x'))
+    Jobs.cron!(ActiveRecord::Base.connection, Time.utc(2026, 1, 1))
+    assert_equal 0, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE job_class = '#{OwnerCronJob.name}'").to_i
+  end
+
+  def running_on(node, conn = ActiveRecord::Base.connection)
+    id = SecureRandom.uuid
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_jobs (id, job_class, data, kind, state, node, started_at) " \
+                 "VALUES ('#{id}', '#{AnyJob.name}', '{}', 'any', 'running', #{node ? "'#{node}'" : 'NULL'}, now())")
+    id
+  end
+
+  # A removed node's backend went with it: what it was running would stay
+  # running for good (found in postgrid: a job left running on a node removed).
+  test 'jobs running on a node removed for good are the cluster\'s again; a node not known yet is left alone' do
+    conn = ActiveRecord::Base.connection
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_nodes (origin, node, state) VALUES (2, 'gone_one', 'gone'), (3, 'back', 'gone'), (4, 'back', 'active')")
+    gone, back, unknown, here = running_on('gone_one'), running_on('back'), running_on('not_yet'), running_on('here')
+    Jobs.release_gone!(conn)
+    assert_equal({ 'state' => 'pending', 'node' => nil, 'kind' => 'any', 'owner' => nil }, row(gone))
+    assert_equal 'running', row(back)['state'], 'its name is active again (rejoined): its own to release'
+    assert_equal 'running', row(unknown)['state']
+    assert_equal 'running', row(here)['state']
+  end
+
+  # A new node's database is a copy of another's, its backend's queue too.
+  test 'a RunJob for a job running on another node does nothing' do
+    id = running_on('elsewhere')
+    ActiveRecord::Base.connection.execute("UPDATE #{VueScaffold::SCHEMA}.vs_jobs SET data = '#{JSON.generate(AnyJob.new(5).serialize)}' WHERE id = '#{id}'")
+    Jobs::RunJob.perform_now(id)
+    assert_equal [], AnyJob.ran
+    assert_equal({ 'state' => 'running', 'node' => 'elsewhere', 'kind' => 'any', 'owner' => nil }, row(id))
   end
 
   test 'cron expressions' do

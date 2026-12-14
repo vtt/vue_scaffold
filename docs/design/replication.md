@@ -1253,6 +1253,10 @@ Retries and crashes use the backend's own mechanisms, unchanged:
   node restarts, the backend resets and reruns it (skiplock's start-up `flush`), as
   on a single server. Meanwhile the row is `running` on that node and its claim is
   held, so no other node starts it.
+- **The node's database is lost**: its backend's queue went with it. Rejoining
+  under its name puts the jobs `running` on it back to `pending` (`join!`). Its
+  new database is a copy of another node's, that node's queue included, so
+  `RunJob` runs a job only when the row says it's running on this node.
 
 ### 14.3 Any-node jobs: the claim
 
@@ -1267,7 +1271,11 @@ A claim on the job's id (`vs_jobs:<id>`, §10's claims) that needs grants from a
   the majority is both, so one down and these jobs wait (as owner jobs do);
 - removing a crashed node (`vue_scaffold:replication:remove`) releases its grants and its
   `running` jobs go back to `pending`; another node runs them, possibly partly twice,
-  which is the price of removing a node mid-job.
+  which is the price of removing a node mid-job. As built: each replicator's turn
+  (`Jobs.release_gone!`) puts back the jobs running on a name whose every
+  membership row is gone. A name not known yet, its membership still on its way,
+  is left alone. This wasn't built at first: postgrid found a job left `running`
+  on a removed node.
 
 `vs_wait_settled` isn't used for this: "settled" needs every node reachable (one node
 down would stop every any-node job) and every node would see the job settled and run
@@ -1289,7 +1297,13 @@ and is left as it is. For a job that should run once per slot for the whole clus
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;
 - a node only inserts the current slot (a node that was down doesn't make up missed
-  slots; the others ran them);
+  slots; the others ran them). Slots still pending behind a later slot of their
+  class are skipped when jobs are dispatched (state `skipped`), so only the latest
+  runs. Without this, an owner job's slots pile up while its owner is away and
+  then all run one by one; postgrid once had 568;
+- an owner job's slot names the class's owner, else `jobs.owner` from
+  replication.yml (as a job queued the usual way). With neither, the slot isn't
+  scheduled and an error is logged: each node would name itself;
 - the expression is the usual five fields (minute hour day month weekday: `*`,
   numbers, ranges, lists, `/step`), read by the gem itself (no cron library).
 
