@@ -51,6 +51,11 @@ module VueScaffold
           when 'failed' then alerts["check_failed:#{peer}"] = "The consistency check with #{peer} failed: #{error}"
           end
         end
+        if (catching = Node.catching_up(conn)) && now - catching[:since] >= Node::CATCH_UP_ALERT
+          behind = catching[:behind] ? "#{catching[:behind]} transactions behind the others" : 'no peer reached yet'
+          alerts['catching_up'] = "This node has been catching up for #{duration(now - catching[:since])} (#{behind})" +
+                                  (catching[:serving] ? ': taking users all the same' : ': its health answers 503, users kept on the others')
+        end
         clock_alerts(conn, alerts)
         if (keys = Attach.unindexed_foreign_keys(conn)).any?
           alerts['unindexed_fk'] = "#{keys.size} foreign key(s) of replicated tables have no index: #{Attach.describe_foreign_keys(keys)}. " \

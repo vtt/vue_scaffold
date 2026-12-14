@@ -1377,8 +1377,37 @@ rows as usual.
   and this node's against the others' (§5.3) are shown with each node.
   (Not on the pages yet: per-origin lag in seconds.)
 - **Health**: `GET /_vs/replication/health` (a Rack middleware): 200 when the
-  node takes writes, 503 otherwise; the body has the state and why, and per peer
-  what it still lacks. For HAProxy and monitoring.
+  node takes writes and is current, 503 otherwise; the body has the state and
+  why, and per peer what it still lacks. For a load balancer (HAProxy,
+  Cloudflare Load Balancing) and monitoring.
+  - **Catching up** (status `catching_up`, 503, as built): a node back from an
+    outage holds less than its peers, and users sent there would see stale data
+    until it caught up. Its replicator compares what the peers it reached in the
+    last 2 minutes hold with what it holds. Each hello records the peer's own
+    latest transaction too, since that's what a returning node lacks most.
+  - It counts only a peer that holds nearly everything it holds: one lacking
+    under a tenth as much of this node's as this node lacks of the peer's. So a
+    returning node, which wrote nothing while away, steps aside.
+  - After a split heals, two sides that both wrote each lack the other's
+    writes, so neither steps aside, and both serve while they exchange, as
+    during the split. (Stepping aside on any lag would take every node out at
+    once: with two nodes, or with three after one was split from two.) A side
+    that wrote far less than the other does step aside.
+  - Counts are exact because each origin's transactions are numbered from 1:
+    `join` restarts the counter, which a copy inherits from its source.
+  - It's catching up above 100 transactions behind and current again at 10 or
+    fewer, so the lag of ordinary work never trips it. The state lives in
+    `vs_state` (`behind`, `behind_at`, `catching_up_since`).
+  - A starting replicator counts as catching up until it has heard from every
+    peer, a minute at most, so an app up before its replicator doesn't answer 200
+    at once.
+  - Peers out of reach don't count, so a node cut off from all of them serves
+    its side of a split. After a whole-cluster restart the nodes are briefly
+    behind each other, for seconds.
+  - Limits: catching up for 15 minutes raises the `catching_up` alert. After 30
+    minutes health answers 200 all the same, so a node stuck behind still
+    serves. A replicator that hasn't looked in 2 minutes (stopped) doesn't count
+    as catching up.
 - **Alerts** (built, `Replication::Alerts`, checked by the replicator every
   round): this node stopped; a peer not answering for 10 minutes (the
   replicator records each peer's last answer and error, `admin.vs_peer_status`,

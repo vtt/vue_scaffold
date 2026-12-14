@@ -1,6 +1,8 @@
 # GET /_vs/replication/health (§15): for load balancers and monitoring. 200
-# when this node takes writes, 503 otherwise (joining, stopped: restored from a
-# backup, ...); the body says why, and what each peer still lacks.
+# when this node takes writes and is current, 503 otherwise (joining, stopped:
+# restored from a backup, ...; catching_up: back from an outage, behind its
+# peers, so users stay on the others until it's current); the body says why,
+# and what each peer still lacks.
 module VueScaffold
   module Replication
     class Health
@@ -26,7 +28,10 @@ module VueScaffold
           pending = conn.select_value("SELECT count(*) FROM #{SCHEMA}.vs_transactions WHERE origin = #{me[:origin]} AND seq > #{acked.to_i}").to_i
           { node: node, origin: origin, pending: pending, acknowledged_at: at }
         end
-        { status: me[:state], reason: me[:reason], node: me[:node], origin: me[:origin], head: head, peers: peers,
+        catching = me[:state] == 'active' ? Node.catching_up(conn) : nil
+        status = catching && !catching[:serving] ? 'catching_up' : me[:state]
+        { status: status, reason: me[:reason], node: me[:node], origin: me[:origin], head: head, peers: peers,
+          behind: catching&.dig(:behind), catching_up_since: catching&.dig(:since)&.utc&.iso8601,
           held: conn.select_value("SELECT count(*) FROM #{SCHEMA}.vs_held").to_i,
           staging: conn.select_value("SELECT count(*) FROM #{SCHEMA}.vs_staging").to_i }.compact
       end

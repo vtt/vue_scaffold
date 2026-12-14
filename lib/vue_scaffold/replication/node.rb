@@ -17,6 +17,83 @@ module VueScaffold
         row && { epoch: row[0], node: row[1], origin: row[2].to_i, state: row[3], reason: row[4] }
       end
 
+      # Catching up (§15): a node back from an outage holds less than its peers;
+      # its health answers 503 meanwhile, so a load balancer keeps users away
+      # until it's current. On above HIGH transactions behind the peers it
+      # reached, off at LOW or fewer (no flapping on the lag of ordinary work).
+      CATCH_UP_HIGH = 100
+      CATCH_UP_LOW = 10
+      CATCH_UP_FRESH = 120         # a peer counts if reached this recently (and since the replicator started)
+      CATCH_UP_STARTING = 60       # a replicator just started, no peer reached yet: catching up this long at most
+      CATCH_UP_ALERT = 15 * 60     # catching up this long: an alert
+      CATCH_UP_MOST = 30 * 60      # then health answers 200 all the same (a node stuck behind still serves)
+
+      # [peers reached, active peers, transactions behind]. Behind: what a
+      # reached peer holds that this node lacks, counted only for a peer that
+      # holds nearly all this node holds (lacking under a tenth as much of it).
+      # So a node back from an outage is behind; after a split healed, two
+      # sides that both wrote are behind neither (each lacks the other's: both
+      # serve while they exchange, as during the split); a side that wrote far
+      # less is. Peers out of reach don't count: a node cut off from all of
+      # them serves its side.
+      def lag(conn, since: nil)
+        reach = "s.contacted_at > now() - interval '#{CATCH_UP_FRESH} seconds'"
+        reach += " AND s.contacted_at >= '#{since.utc.strftime('%F %T.%6N')}+00'" if since
+        reached, active, behind = conn.select_rows(<<~SQL).first
+          WITH me AS (SELECT origin FROM #{SCHEMA}.vs_state),
+          mine AS (  -- what this node holds of each origin, its own included
+            SELECT origin, seq FROM #{SCHEMA}.vs_positions WHERE origin <> (SELECT origin FROM me)
+            UNION ALL
+            SELECT origin, coalesce((SELECT max(seq) FROM #{SCHEMA}.vs_transactions t WHERE t.origin = me.origin), 0) FROM me
+          ), reachable AS (
+            SELECT s.peer FROM #{SCHEMA}.vs_peer_status s JOIN #{SCHEMA}.vs_nodes n ON n.origin = s.peer AND n.state = 'active' WHERE #{reach}
+          ), theirs AS (
+            SELECT p.peer, p.origin, p.seq FROM #{SCHEMA}.vs_peer_positions p JOIN reachable r ON r.peer = p.peer
+          ), ahead AS (   -- what each holds that this node lacks
+            SELECT t.peer, sum(greatest(t.seq - coalesce(m.seq, 0), 0)) AS n FROM theirs t LEFT JOIN mine m ON m.origin = t.origin GROUP BY t.peer
+          ), lacking AS ( -- what this node holds that each lacks
+            SELECT r.peer, sum(greatest(m.seq - coalesce(t.seq, 0), 0)) AS n
+            FROM reachable r CROSS JOIN mine m LEFT JOIN theirs t ON t.peer = r.peer AND t.origin = m.origin GROUP BY r.peer
+          )
+          SELECT (SELECT count(*) FROM reachable),
+                 (SELECT count(*) FROM #{SCHEMA}.vs_nodes WHERE state = 'active' AND origin <> (SELECT origin FROM me)),
+                 coalesce(max(a.n) FILTER (WHERE coalesce(l.n, 0) * 10 < a.n), 0)
+          FROM ahead a LEFT JOIN lacking l ON l.peer = a.peer
+        SQL
+        [ reached.to_i, active.to_i, behind.to_i ]
+      end
+
+      # The replicator's turn: this node's lag recorded, catching up turned on
+      # or off. started_at: when the replicator started (first: true on its
+      # first turn). Starting, it's catching up until it has heard from every
+      # peer, CATCH_UP_STARTING at most: an app up before then would answer
+      # 200 at once, or compare itself with a peer no further ahead.
+      # Returns [catching up?, transactions behind or nil].
+      def catch_up!(conn, started_at:, first: false, high: CATCH_UP_HIGH, low: CATCH_UP_LOW, now: Time.now)
+        reached, active, behind = lag(conn, since: started_at)
+        set = if reached < active && now - started_at < CATCH_UP_STARTING
+                "behind = NULL, catching_up_since = #{first ? 'now()' : 'coalesce(catching_up_since, now())'}"
+              elsif behind > high then "behind = #{behind}, catching_up_since = #{first ? 'now()' : 'coalesce(catching_up_since, now())'}"
+              elsif behind <= low then "behind = #{behind}, catching_up_since = NULL"
+              else "behind = #{behind}#{', catching_up_since = now()' if first}"
+              end
+        row = conn.select_rows("UPDATE #{SCHEMA}.vs_state SET #{set}, behind_at = now() RETURNING catching_up_since IS NOT NULL, behind").first
+        [ [ true, 't', 'true' ].include?(row[0]), row[1]&.to_i ]
+      end
+
+      # {since:, behind:, serving:} while this node is catching up, else nil.
+      # serving: past CATCH_UP_MOST, answering 200 all the same. A replicator
+      # that hasn't looked lately (stopped) isn't taken for catching up.
+      def catching_up(conn)
+        since, behind, fresh, over = conn.select_rows(<<~SQL).first
+          SELECT catching_up_since, behind, behind_at > now() - interval '#{CATCH_UP_FRESH} seconds',
+                 catching_up_since < now() - interval '#{CATCH_UP_MOST} seconds'
+          FROM #{SCHEMA}.vs_state
+        SQL
+        return nil unless since && [ true, 't', 'true' ].include?(fresh)
+        { since: Time.parse(since.to_s), behind: behind&.to_i, serving: [ true, 't', 'true' ].include?(over) }
+      end
+
       # The other active nodes: [origin, node, conninfo].
       def peers(conn)
         me = state(conn) or return []
@@ -93,6 +170,9 @@ module VueScaffold
             (system_identifier, timeline, db_oid) = (#{IDENTITY});
           #{head ? "INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (#{source[:origin]}, #{head.to_i}) ON CONFLICT (origin) DO UPDATE SET seq = EXCLUDED.seq;" : ''}
           DELETE FROM #{SCHEMA}.vs_peer_positions;
+          -- this origin's transactions numbered from 1 (the copy's counter is
+          -- its source's): gapless, so a count of what a peer lacks is exact (§15)
+          SELECT setval('#{SCHEMA}.vs_seq', 1, false);
         SQL
         # rejoining: what the lost database was running is the cluster's again
         Jobs.release_node!(conn, node)

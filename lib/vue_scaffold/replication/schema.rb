@@ -83,6 +83,11 @@ module VueScaffold
           timeline integer
         );
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS db_oid oid;   -- this database's own (§12.3: a dump restored in its place has another)
+        -- catching up (§15): how far behind the peers it reached this node is,
+        -- when the replicator last looked, and since when it's been catching up
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind bigint;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind_at timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS catching_up_since timestamptz;
         -- membership (§3.1): replicated like the app's tables
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_nodes (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

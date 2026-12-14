@@ -163,6 +163,22 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     seed&.close
   end
 
+  # The copy's counter was its source's: the new origin's first transaction
+  # was numbered after it, and a count of what a peer lacked of it was off by
+  # as much (§15: catching up).
+  test 'a joined node numbers its own transactions from 1' do
+    insert_parent(@a, 'more') # (a's counter past its first)
+    copy = H.copy(@a, 'd')
+    @nodes << copy
+    seed = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    N.join!(copy.sql, node: 'd', seed: seed, conninfo: copy.conninfo, connect: false)
+    copy.origin = N.state(copy.sql)[:origin]
+    insert_parent(copy, 'first')
+    assert_equal '1', copy.value("SELECT max(seq) FROM admin.vs_transactions WHERE origin = #{copy.origin}")
+  ensure
+    seed&.close
+  end
+
   test 'a node rejoining under its name takes a new origin; its old one is gone everywhere' do
     old = @c.origin
     fresh = H.join(H.copy(@b, 'c2'), @a, as: 'c')

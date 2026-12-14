@@ -61,6 +61,7 @@ module VueScaffold
             free_claims(local)
             dropped = Node.drop_unfinishable!(local)
             log("dropped #{dropped} transaction(s) staged in part from a gone node: no node holds the rest (lost with its database)") if dropped.positive?
+            catch_up(local)
             if Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_clock > CLOCK_EVERY
               Clock.log!(local) if Clock.cut_off?(local)
               marked = Clock.mark_conflicts!(local)
@@ -92,6 +93,17 @@ module VueScaffold
       private
 
       def log(message) = @logger&.info("[vs-replicate] #{message}")
+
+      # This node's lag, and catching up on and off (§15: its health answers
+      # 503 meanwhile); from the first turn on, until it has heard from its peers.
+      def catch_up(local)
+        first = @started_at.nil?
+        @started_at ||= Time.now
+        catching, behind = Node.catch_up!(local, started_at: @started_at, first: first)
+        log(behind ? "catching up: #{behind} transaction(s) behind the others" : 'catching up: until the peers are reached') if catching && !@catching
+        log('caught up') if !catching && @catching
+        @catching = catching
+      end
 
       ERRORS_KEPT = 100
 
