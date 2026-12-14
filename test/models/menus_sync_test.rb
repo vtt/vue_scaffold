@@ -34,6 +34,28 @@ class MenusSyncTest < ActiveSupport::TestCase
     assert_equal 'our.own.key', users.reload.i18n
   end
 
+  # Found in postgrid: five replication pages each declared their parent menu
+  # with itself as its link; every boot rewrote it five times (five audits,
+  # with replication on sent to every node).
+  test 'a menu declared by several models: the first is kept, and a boot changes nothing' do
+    models = [ Project, VueScaffold::Group ]
+    assert models.all? { |m| VueScaffold::Paths.registry.values.include?(m) }
+    originals = models.to_h { |m| [ m, m.method(:vs_config) ] }
+    models.each do |m|
+      own = originals[m].call
+      m.define_singleton_method(:vs_config) { own.merge(menu: Array.wrap(own[:menu]) + [ { name: 'work', label: 'Work' } ]) }
+    end
+    begin
+      works = VueScaffold::Menus.definitions.select { |d| d.name == 'work' }
+      assert_equal 1, works.size
+      VueScaffold::Menus.sync!
+      assert_equal [], VueScaffold::Menus.sync!, 'a second boot changes nothing'
+      assert_equal works.first.link, menu('work').link
+    ensure
+      originals.each { |m, original| m.define_singleton_method(:vs_config, original) }
+    end
+  end
+
   test 'a deleted menu comes back with its children' do
     menu('work').destroy!
     assert_not VueScaffold::Menu.unscoped.exists?(name: 'work.tasks')

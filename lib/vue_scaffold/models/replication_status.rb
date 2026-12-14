@@ -13,10 +13,14 @@ module VueScaffold::Models::ReplicationStatus
 
   def self.read_only = { create: false, update: false, delete: false, mark: false }
 
-  def self.menu(name, label, icon, order) = [
-    { name: 'replication', i18n: 'replication.menu', label: 'Replication', icon: 'fa-network-wired', order: 7500 },
-    { name: "replication.#{name}", parent: 'replication', i18n: "activerecord.models.replication_#{name.chomp('s')},2", label: label, icon: icon, order: order }
-  ]
+  # A page's menu under Replication; the Nodes page also declares Replication
+  # itself (one model only: each declaring it set its link to itself, the
+  # menu rewritten five times at every boot).
+  def self.menu(name, label, icon, order)
+    entry = { name: "replication.#{name}", parent: 'replication', i18n: "activerecord.models.replication_#{name.chomp('s')},2", label: label, icon: icon, order: order }
+    return [ entry ] unless name == 'nodes'
+    [ { name: 'replication', i18n: 'replication.menu', label: 'Replication', icon: 'fa-network-wired', order: 7500 }, entry ]
+  end
 
   # (the class's own methods, defined on it: scaffolding includes the gem's
   # Model module later, whose defaults would otherwise win)

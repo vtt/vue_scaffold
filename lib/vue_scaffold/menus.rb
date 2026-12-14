@@ -76,11 +76,21 @@ module VueScaffold::Menus
     changed
   end
 
+  # Every declared menu, once: a name declared by several models (a shared
+  # parent each declares) is the first one's, with a warning. Each restoring
+  # its own link would rewrite the menu once per model at every boot, each an
+  # audited update (and, with replication on, a change sent to every node).
   def definitions
-    VueScaffold::Paths.registry.values.flat_map do |model|
+    all = VueScaffold::Paths.registry.values.flat_map do |model|
       config = model.vs_config
       entries = config.is_a?(Hash) ? (config[:menu] || config['menu']) : nil
       Array.wrap(entries).map { |entry| definition(model, entry) }
+    end
+    all.group_by(&:name).map do |name, same|
+      if same.map(&:link).uniq.size > 1
+        Rails.logger.warn("vue_scaffold: menu #{name} declared by #{same.map { |d| d.model.name }.join(', ')}: #{same.first.model.name}'s kept")
+      end
+      same.first
     end
   end
 
