@@ -147,6 +147,8 @@ namespace :vue_scaffold do
                                                    conninfo: VueScaffold::Replication::Settings.address_conninfo(s.address, conn.current_database),
                                                    wait: [ give_up - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max, on_wait: say)
       puts "#{state[:node]}: joined (origin #{state[:origin]})."
+      cleared = state[:cleared_jobs].to_h.select { |_, n| n.positive? }
+      puts "The job queue copied from the seed's database emptied (#{cleared.map { |t, n| "#{t}: #{n}" }.join(', ')}): its jobs are the seed's to run." if cleared.any?
     rescue ArgumentError, VueScaffold::Replication::Refused, PG::ConnectionBad => e
       abort "#{name || s&.node}: not joined: #{e.message}"
     ensure

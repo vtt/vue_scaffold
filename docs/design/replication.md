@@ -1035,7 +1035,12 @@ turns the copy into a node.
    physical copy (`pg_basebackup`). Any consistent copy will do; both of these are.
    **It must be younger than `keep` when it's brought online** (step 4): if copying
    a large database across sites takes a long time, raise `keep` on the nodes
-   *before* taking the copy (and lower it afterwards).
+   *before* taking the copy (and lower it afterwards). The copy holds the source
+   node's local job queue too (its backend's tables, §14). That queue is the
+   source's to run, and here a waiting mail would go out twice. `join` and
+   `rejoin` empty it (`Jobs.clear_backend!`: skiplock, Solid Queue, GoodJob),
+   and say how many jobs it held. A `pg_dump` can also leave the queue's
+   rows out (`--exclude-table-data`).
 3. Deploy the app with `node`, `address`, `password`, `seeds`; migrations run. The
    node starts **not writable** (`VS503`): the copy still says it's the node it
    came from.

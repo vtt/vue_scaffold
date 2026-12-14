@@ -143,6 +143,26 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     @nodes << fresh if fresh
   end
 
+  # The copy is the whole database: the seed's own local job queue too.
+  test 'a new node made from a copy starts with the job backend\'s queue empty; the seed keeps its own' do
+    @b.exec(<<~SQL)
+      CREATE SCHEMA skiplock;
+      CREATE TABLE skiplock.jobs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), job_class text);
+      CREATE TABLE skiplock.workers (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+      INSERT INTO skiplock.jobs (job_class) VALUES ('Email::OutboundJob'), ('Email::OutboundJob');
+      INSERT INTO skiplock.workers DEFAULT VALUES;
+    SQL
+    copy = H.copy(@b, 'd')
+    @nodes << copy
+    seed = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    state = N.join!(copy.sql, node: 'd', seed: seed, conninfo: copy.conninfo, connect: false)
+    assert_equal({ 'skiplock.jobs' => 2, 'skiplock.workers' => 1 }, state[:cleared_jobs])
+    assert_equal [ '0', '0' ], [ copy.value('SELECT count(*) FROM skiplock.jobs'), copy.value('SELECT count(*) FROM skiplock.workers') ]
+    assert_equal '2', @b.value('SELECT count(*) FROM skiplock.jobs')
+  ensure
+    seed&.close
+  end
+
   test 'a node rejoining under its name takes a new origin; its old one is gone everywhere' do
     old = @c.origin
     fresh = H.join(H.copy(@b, 'c2'), @a, as: 'c')

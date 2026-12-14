@@ -96,7 +96,9 @@ module VueScaffold
         SQL
         # rejoining: what the lost database was running is the cluster's again
         Jobs.release_node!(conn, node)
-        state(conn)
+        # the copied node's local job queue isn't this one's (§12.2)
+        cleared = Jobs.clear_backend!(conn)
+        state(conn).merge(cleared_jobs: cleared)
       end
 
       def duration(seconds)

@@ -122,6 +122,28 @@ module VueScaffold
         SQL
       end
 
+      # The job backends' queues, local to each node (§14): their tables that
+      # hold jobs and the processes running them.
+      BACKEND_QUEUES = %w[skiplock.jobs skiplock.workers
+                          public.solid_queue_jobs public.solid_queue_processes
+                          public.good_jobs public.good_job_executions public.good_job_processes public.good_job_batches].freeze
+
+      # A copy of another node's database becoming a node (join, rejoin): its
+      # backend's queue is that node's local jobs, waiting or running there,
+      # copied with the rest, and not this node's to run: one queued to send a
+      # mail would send it twice. Emptied before the app starts here. Returns
+      # {table => jobs it held}.
+      def clear_backend!(conn)
+        tables = conn.select_values(<<~SQL)
+          SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'p') AND n.nspname || '.' || c.relname IN (#{BACKEND_QUEUES.map { |t| "'#{t}'" }.join(', ')})
+        SQL
+        return {} if tables.empty?
+        counts = tables.to_h { |table| [ table, conn.select_values("SELECT count(*) FROM #{table}").first.to_i ] }
+        conn.execute("TRUNCATE #{tables.join(', ')} CASCADE")
+        counts
+      end
+
       # A node (re)joined under its name: the jobs its lost database was
       # running are the cluster's again (its backend's queue went with it).
       def release_node!(conn, node)
