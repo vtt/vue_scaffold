@@ -180,6 +180,50 @@ the credentials). `bin/rails vue_scaffold:replication:setup` prints it.
   `reads` says, so its users don't see stale data. Its health answers 200:
   in this mode catching up doesn't take a node out of service.
 
+### 4.3 A request the primary dropped
+
+The primary can go away under a request: its server stops, the mesh link
+drops, the database restarts. The replicators choose another primary only
+after `switch_after` (15 s, §3.2). Meanwhile, a request is retried once, where
+that can't make a write twice (as pg_lww_sync's middleware does):
+
+- **Only connection failures** count: `ActiveRecord::ConnectionNotEstablished`,
+  `ActiveRecord::ConnectionFailed`, `PG::ConnectionBad`, SQLSTATE class 08
+  (connection exception) and 57P01–57P03 (the server shutting down or
+  starting). Any other error is the request's own and is raised as it is.
+- **Never sent** (`ConnectionNotEstablished`: the connection failed before
+  the query went out): retried whatever the method, since nothing reached the
+  database.
+- **Possibly sent** (the connection dropped during a query or a transaction):
+  retried only for GET, HEAD and OPTIONS. Their writes, if any, go to the
+  node's own database (§4.2) and are safe to make twice (a last-seen time).
+  A POST, PATCH, PUT or DELETE isn't retried: its transaction may have
+  committed before the connection dropped. It answers 503 with
+  `Retry-After: 15` and a translatable message
+  (`vue_scaffold.replication.primary_lost`: "The server lost its connection
+  to the database. Please check whether your change was saved, and try
+  again."). Retrying a request that carries an `Idempotency-Key` header is
+  possible later (§12).
+- **Where to**: the node's own database, always reachable while the node
+  serves (its health answers 503 otherwise). The retry runs there as a
+  local-mode request: its writes replicate as in local mode, and lock-guarded
+  work is refused (`exclusive!` checks that the connection is the voted
+  primary's, §5.4).
+- **Until the vote changes**: the process marks the primary unreachable for
+  `switch_after`, so requests starting meanwhile go straight to the node's own
+  database instead of each waiting on the dead connection. As soon as
+  `vs_state` names a primary the process reaches (the new one, or the old one
+  back), requests go there again. Users are served through the switch, reads
+  a few seconds stale at worst, and see an error only for a write cut off
+  mid-way.
+- **ActionCable commands** follow the same rule (a command is a request: a
+  read retried, a write answered with the message). **Jobs** don't retry
+  here: they fail as with any database outage, and Active Job's own retries
+  run them again after the switch.
+- Logged once per process and switch (`primary <name> unreachable: serving
+  from the local database until the vote changes`); the replicator's alerts
+  cover the rest.
+
 ## 5. Exclusive: when locks hold
 
 ### 5.1 The rule
@@ -374,7 +418,7 @@ most users are.
 
 | What happens | What the nodes do |
 |---|---|
-| The primary's PostgreSQL stops | out of reach for everyone: after 15 s the next in priority; back and caught up for 5 min, failback |
+| The primary's PostgreSQL stops | out of reach for everyone: after 15 s the next in priority; meanwhile requests served from each node's own database, reads retried, writes cut off mid-way answered 503 (§4.3); back and caught up for 5 min, failback |
 | The primary's app server stops, its database still up | nothing changes: the others use its database |
 | A link flaps | the primary is kept while reachable; failback needs 5 min of steady reach |
 | A link works one way | votes count only from nodes reached; exclusivity holds only where a majority agrees (§5.1) |
@@ -470,13 +514,18 @@ PostgreSQL witness needs nothing new on the nodes' side.
 4. **ActionCable**: the shard per command (§7). Closed.
 5. **Job backends**: enqueue after commit, the job's work on the primary, the
    queue local (§7).
+6. **Retrying writes cut off mid-way** (later, if asked for): a request with
+   an `Idempotency-Key` header, its key and answer kept (replicated) for a
+   day, could be retried on any node and answered from the record when it
+   had committed (§4.3).
 
 ## 13. Phases
 
 1. Settings, the vote (`vs_state`, hellos), the candidate rule, leases,
    `exclusive_until`; alerts, status, health. Unit tests.
 2. Shards per node, the middleware, ActionCable and job wrappers, reads and
-   `read_your_writes`, catching up through the primary.
+   `read_your_writes`, catching up through the primary, the retry of a
+   dropped request (§4.3).
 3. `exclusive?`/`exclusive!`/`on_primary`, `NotExclusive` and its handling,
    `vs_exclusive` jobs, `guard_locks`.
 4. Harness tests, the soak profile and its lock invariant; postgrid on it,
