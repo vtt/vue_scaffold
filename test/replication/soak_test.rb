@@ -270,12 +270,15 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # the node's server (SOAK_CLUSTERS), else nil: the test server's
   def server_of(node) = @servers&.fetch(node.name)
 
-  # a connection to the node's server, not to a database of its (closed after)
+  # a connection to the node's server, not to a database of its (closed
+  # after): always its own (found: the fault thread and the long one on the
+  # harness's one shared connection at once, the fault's query waiting for
+  # good on a result the other had taken)
   def with_admin(node)
-    conn = server_of(node) ? H.admin_on(on(server_of(node))) : H.admin
+    conn = H.admin_on(server_of(node) ? on(server_of(node)) : H.server)
     yield conn
   ensure
-    conn.close if server_of(node) && conn
+    conn&.close
   end
 
   # the node's PostgreSQL, as its own connections reach it (socket or TCP);
@@ -508,9 +511,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     id = SecureRandom.uuid
     login = "user#{random.rand(300)}"
     email = random.rand(3).zero? ? "#{login}@example.org" : nil
-    peers = (@nodes - [ node ]).reject { |other| %i[joining gone].include?(@offline[other.name]) }.filter_map do |other|
+    peers = (@nodes - [ node ]).reject { |other| %i[joining leaving gone].include?(@offline[other.name]) }.filter_map do |other|
       [ other.origin, R::Sql.connect("#{link_info(node, other)} connect_timeout=2") ]
-    rescue PG::Error
+    rescue PG::Error, KeyError # (KeyError: d removed meanwhile, its server gone with it: found by the soak test)
       nil
     end
     result = R::Claims.new(conn, peers).claim('app.accounts', id, { 'id' => id, 'login' => login, 'email' => email })
@@ -839,7 +842,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     if @servers
       @server_lock.synchronize { @servers['d'] = SoakClusters.create(File.join(@dir, 'clusters'), 'd') }
     else
-      H.drop("#{H::PREFIX}_d")
+      H.drop("#{H::PREFIX}_d", on: H.server) # (its own connection: see with_admin)
     end
     with_admin_on = @servers ? on(@servers['d']) : H.server
     d = H::Node.new(name: 'd', db: "#{H::PREFIX}_d", conninfo: H.conninfo("#{H::PREFIX}_d", on: with_admin_on), origin: nil, sql: nil)
@@ -892,7 +895,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     if @servers
       @server_lock.synchronize { SoakClusters.destroy(@servers.delete('d')) }
     else
-      H.drop(d.db)
+      H.drop(d.db, on: H.server)
     end
     event("LONG: d removed")
   rescue StandardError => e
