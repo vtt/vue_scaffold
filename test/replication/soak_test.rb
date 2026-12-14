@@ -16,6 +16,8 @@ require 'etc'
 #   VS_REP_PREFIX=vs_soak ...                            # databases of its own (beside the suite)
 #   SOAK_CLUSTERS=1 ...                                  # each node on a PostgreSQL server of its own
 #   SOAK_SKEW=300000 ...                                 # clocks apart: a this many ms ahead, c behind
+#   SOAK_ROWS=500000 ...                                 # the parents a node holds at most (the default): above it,
+#                                                        #   inserts become deletes, a large insert a large delete
 #   MALLOC_ARENA_MAX=2 ...                               # long runs: glibc's malloc arenas, few (the soak's many
 #                                                        #   short threads otherwise hold far more memory than they use)
 #
@@ -203,7 +205,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # inserted and not deleted is on every node, what was deleted on none.
     # What a lost database alone had is set aside when it's lost (lost: on no
     # other node; unsure: a node holding it was out of reach to ask).
+    # Ids kept packed (16 bytes, not a 36-character string): a 5-day run
+    # holds millions.
     @ledger = { inserted: {}, deleted: {}, lost: Set.new, unsure: Set.new }
+    @sizes = {} # node name => [ parents, children ], from the metrics (SOAK_ROWS)
     @ledger_lock = Mutex.new
     @write_locks = Hash.new { |h, k| h[k] = Mutex.new }
     @alert_misses = []
@@ -453,15 +458,28 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     conn.select_value("SELECT id FROM #{table} WHERE id >= gen_random_uuid() ORDER BY id LIMIT 1") || conn.select_value("SELECT id FROM #{table} ORDER BY id LIMIT 1")
   end
 
+  # the parents a node holds at most (SOAK_ROWS): above it, the writes that
+  # add rows remove them instead, so a long run's tables (and its checks,
+  # its ledger, the cache) stop growing; children at most twice as many
+  ROWS = (ENV['SOAK_ROWS'].presence || 500_000).to_i
+
+  def full?(node, children: false)
+    parents, kids = @sizes[node.name]
+    children ? kids.to_i > ROWS * 2 : parents.to_i > ROWS
+  end
+
   def write(node, conn, random)
     q = ->(v) { conn.quote(v) }
-    case random.rand(100)
+    roll = random.rand(100)
+    roll = 55 if roll < 25 && full?(node) # (full: a delete instead of an insert)
+    roll = 78 if (60...78).cover?(roll) && full?(node, children: true)
+    case roll
     when 0...25
       a = random.rand(100)
       id = conn.select_value("INSERT INTO app.parents (name, n, tags, prefs, starts_on, ends_on, body) VALUES (#{q["p#{random.rand(1_000_000)}"]}, #{random.rand(1000)}, " \
                              "'[#{random.rand(9)}]', '{\"k#{random.rand(5)}\": #{random.rand(9)}}', #{a}, #{a + random.rand(50)}, " \
                              "#{random.rand(10).zero? ? "repeat('x', 3000)" : 'NULL'}) RETURNING id")
-      @ledger_lock.synchronize { @ledger[:inserted][id] = node.name }
+      @ledger_lock.synchronize { @ledger[:inserted][pack(id)] = node.name }
     when 25...55
       id = pick(conn, 'app.parents') or return
       set = case random.rand(6)
@@ -480,7 +498,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     when 55...60
       id = pick(conn, 'app.parents') or return
       deleted = conn.select_value("DELETE FROM app.parents WHERE id = '#{id}' RETURNING id")
-      @ledger_lock.synchronize { @ledger[:deleted][id] = node.name } if deleted
+      @ledger_lock.synchronize { @ledger[:deleted][pack(id)] = node.name } if deleted
     when 60...78
       id = pick(conn, 'app.parents') or return
       conn.execute("INSERT INTO app.children (parent_id, name) VALUES ('#{id}', #{q["c#{random.rand(1000)}"]})")
@@ -605,7 +623,14 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         @write_locks[node.name].synchronize do
           next event("#{node.name}: the 12,000-row transaction not made (#{@offline[node.name]})") if @offline[node.name]
           conn = R::Sql.connect(node.conninfo)
-          conn.execute("INSERT INTO app.parents (name, n) SELECT 'large ' || g, g FROM generate_series(1, 12000) g")
+          if full?(node)
+            # (full: as large a delete, of rows large inserts made: those the ledger doesn't follow)
+            gone = conn.select_value("WITH d AS (DELETE FROM app.parents WHERE id IN (SELECT id FROM app.parents WHERE name LIKE 'large %' LIMIT 12000) RETURNING 1) SELECT count(*) FROM d").to_i
+            count('large deletes')
+            event("#{node.name}: the large transaction a delete instead (full): #{gone} rows")
+          else
+            conn.execute("INSERT INTO app.parents (name, n) SELECT 'large ' || g, g FROM generate_series(1, 12000) g")
+          end
         end
       rescue PG::Error => e
         event("large transaction on #{node.name}: #{e.message.lines.first&.strip}")
@@ -1091,16 +1116,22 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # ---- metrics: a line a minute in metrics.jsonl, per node (a slow leak or
   # a growing log shows over hours) ----
 
+  # a sample a minute; every 5 in runs over 10 hours (each counts every
+  # node's log, millions of rows by then)
+  METRICS_EVERY = ENV['SOAK'].to_f > 600 ? 300 : 60
+
   def metrics_loop
     File.open(File.join(@dir, 'metrics.jsonl'), 'a') do |f|
       f.sync = true
       loop do
         begin
-          f.puts(JSON.generate(at: Time.now.utc.iso8601, soak: own_metrics, nodes: @nodes.dup.to_h { |node| [ node.name, metrics_of(node) ] }))
+          nodes = @nodes.dup.to_h { |node| [ node.name, metrics_of(node) ] }
+          nodes.each { |name, m| @sizes[name] = [ m['parents'], m['children'] ] if m['parents'] }
+          f.puts(JSON.generate(at: Time.now.utc.iso8601, soak: own_metrics, nodes: nodes))
         rescue StandardError => e # (a sample lost, never the metrics: logged, the next in a minute)
           event("metrics: a sample failed: #{e.class}: #{e.message.lines.first&.strip}")
         end
-        sleep 60
+        sleep METRICS_EVERY
       end
     end
   rescue StandardError => e # (the file itself: nothing to write to)
@@ -1131,10 +1162,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       SELECT (SELECT count(*) FROM admin.vs_transactions), (SELECT count(*) FROM admin.vs_changes),
              (SELECT count(*) FROM admin.vs_held), (SELECT count(*) FROM admin.vs_staging),
              (SELECT count(*) FROM admin.vs_conflicts), (SELECT count(*) FROM admin.vs_tombstones),
-             (SELECT count(*) FROM app.parents), pg_database_size(current_database()),
+             (SELECT count(*) FROM app.parents), (SELECT count(*) FROM app.children), pg_database_size(current_database()),
              (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database())
     SQL
-    %w[transactions changes held staging conflicts tombstones parents db_bytes connections].zip(row.map(&:to_i)).to_h
+    %w[transactions changes held staging conflicts tombstones parents children db_bytes connections].zip(row.map(&:to_i)).to_h
       .merge('replicator_rss_kb' => rss, 'offline' => @offline[node.name])
   rescue PG::Error => e
     { 'error' => e.message.lines.first.to_s.strip, 'offline' => @offline[node.name] }
@@ -1169,9 +1200,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # out of reach could hold either: unsure.
   def ledger_loss(node)
     inserted, deleted = @ledger_lock.synchronize do
-      aside = @ledger[:lost] | @ledger[:unsure]
-      [ @ledger[:inserted].keys.reject { |id| @ledger[:deleted].key?(id) || aside.include?(id) },
-        @ledger[:deleted].keys.reject { |id| aside.include?(id) } ]
+      ledger_open
     end
     found = Set.new
     kept = Set.new
@@ -1189,19 +1218,32 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     everyone = reached == @nodes.size - 1
     missing = inserted.reject { |id| found.include?(id) }
     undone = deleted.reject { |id| kept.include?(id) }
-    @ledger_lock.synchronize { (everyone ? @ledger[:lost] : @ledger[:unsure]).merge(missing + undone) }
+    @ledger_lock.synchronize { (everyone ? @ledger[:lost] : @ledger[:unsure]).merge((missing + undone).map { |id| pack(id) }) }
     event("LONG: #{node.name}'s loss (ledger): #{missing.size} insert(s) and #{undone.size} delete(s) on no other node: " \
           "#{everyone ? 'lost with it' : "unsure (#{@nodes.size - 1 - reached} node(s) out of reach)"}")
     count('ledger: writes lost with a database', missing.size + undone.size) if everyone
+  end
+
+  # the ledger's inserts not deleted and its deletes, neither set aside
+  # (unpacked: as the queries want them; under @ledger_lock)
+  def ledger_open
+    aside = @ledger[:lost] | @ledger[:unsure]
+    [ @ledger[:inserted].each_key.filter_map { |id| unpack(id) unless @ledger[:deleted].key?(id) || aside.include?(id) },
+      @ledger[:deleted].each_key.filter_map { |id| unpack(id) unless aside.include?(id) } ]
+  end
+
+  def pack(id) = [ id.delete('-') ].pack('H*')
+
+  def unpack(bytes)
+    h = bytes.unpack1('H*')
+    "#{h[0, 8]}-#{h[8, 4]}-#{h[12, 4]}-#{h[16, 4]}-#{h[20, 12]}"
   end
 
   # after a round: every insert in the ledger that wasn't deleted is on every
   # node; every delete holds everywhere
   def ledger_check(number)
     kept, gone = @ledger_lock.synchronize do
-      set_aside = @ledger[:lost] | @ledger[:unsure]
-      [ @ledger[:inserted].keys.reject { |id| @ledger[:deleted].key?(id) || set_aside.include?(id) },
-        @ledger[:deleted].keys.reject { |id| set_aside.include?(id) } ]
+      ledger_open
     end
     @nodes.each do |node|
       missing = kept - holding(node.sql, kept)
