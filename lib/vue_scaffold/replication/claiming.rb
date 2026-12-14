@@ -72,18 +72,37 @@ module VueScaffold
         VueScaffold.debug("replication: withdrawing claims failed (#{e.class}); the crashed-claimant check frees them")
       end
 
-      # A record's columns as stored (values serialized for the database).
+      # A record's columns as stored (values serialized for the database), for
+      # vs_keys (as JSON): only those its table's unique indexes read (their
+      # columns, expressions and conditions), and the id; the others aren't
+      # needed for the keys, and were sent with every save (found: postgrid's
+      # o365.attachments, a file's whole content, twice: the new row and the
+      # old; and one not UTF-8 couldn't be made JSON, its mirror failing).
+      # Values as PostgreSQL reads them from JSON text: an array as its
+      # literal (the adapter's Array::Data became its inspect string: found
+      # with o365.messages.mentions, every save of a mirrored message
+      # failing), bytea as hex.
       def row(record)
-        record.class.columns.to_h do |column|
+        used = table_columns(record.class.vs_replicated_table)
+        record.class.columns.each_with_object({}) do |column, row|
+          next unless column.name == 'id' || used.nil? || used.include?(column.name)
           value = record.class.type_for_attribute(column.name).serialize(yield(column.name))
-          [ column.name, value.is_a?(ActiveModel::Type::Binary::Data) ? value.to_s : value ]
+          row[column.name] = case value
+                             when ActiveModel::Type::Binary::Data then "\\x#{value.to_s.unpack1('H*')}"
+                             when array_data then value.encoder.encode(value.values)
+                             else value
+                             end
         end
       end
+
+      def array_data = (defined?(ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array::Data) ? ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array::Data : Class.new)
 
       # Tables with claimed unique indexes, and the columns of each index
       # (cached for REFRESH seconds per process).
       def claimed?(table) = info[:claimed].include?(table)
       def index_columns(index) = info[:columns].fetch(index, [])
+      # the columns a table's unique indexes read (nil: not known, all of them)
+      def table_columns(table) = info[:tables][table]
 
       def info
         @info_lock ||= Mutex.new
@@ -91,12 +110,14 @@ module VueScaffold
           return @info if @info && Process.clock_gettime(Process::CLOCK_MONOTONIC) - @info_at < REFRESH
           conn = ActiveRecord::Base.connection
           claimed = conn.select_values("SELECT name FROM #{SCHEMA}.vs_tables WHERE claimed")
-          columns = claimed.flat_map { |t| Uniques.indexes(conn, t).map { |ix| [ ix.name, ix.columns ] } }.to_h
+          indexes = claimed.to_h { |t| [ t, Uniques.indexes(conn, t) ] }
+          columns = indexes.values.flatten.to_h { |ix| [ ix.name, ix.columns ] }
+          tables = indexes.transform_values { |ixs| ixs.flat_map(&:columns).uniq }
           @info_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          @info = { claimed: claimed, columns: columns }
+          @info = { claimed: claimed, columns: columns, tables: tables }
         end
       rescue ActiveRecord::StatementInvalid
-        { claimed: [], columns: {} } # replication not installed yet
+        { claimed: [], columns: {}, tables: {} } # replication not installed yet
       end
 
       # This process's connections to the live peers: [[origin, conn]], kept
