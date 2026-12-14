@@ -16,4 +16,16 @@ class TranslationsRefreshTest < ActiveSupport::TestCase
     close = row('scaffold.buttons.close')
     assert_equal close.created_at, close.updated_at # still untouched: it keeps following the file
   end
+
+  # Every node seeds the same rows at boot (replication): a row's id comes
+  # from its (code, key), so two nodes seeding a key make one row; written
+  # unclaimed, as a claim round per boot would refuse it.
+  test 'seeded rows: the id from (code, key), the same every time; an existing key left as it is' do
+    VueScaffold::Translation.unscoped.where(code: 'en', key: 'scaffold.buttons.close').delete_all
+    VueScaffold::Translations.to_database
+    id = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, 'vs_translation:en:scaffold.buttons.close')
+    assert_equal id, row('scaffold.buttons.close').id
+    VueScaffold::Translation.seed!([ { code: 'en', key: 'scaffold.buttons.close', value: 'Another' } ])
+    assert_equal [ id, 'Close' ], [ row('scaffold.buttons.close').id, row('scaffold.buttons.close').value ]
+  end
 end

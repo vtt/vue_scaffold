@@ -52,6 +52,11 @@ module VueScaffold
           end
         end
         clock_alerts(conn, alerts)
+        if (keys = Attach.unindexed_foreign_keys(conn)).any?
+          alerts['unindexed_fk'] = "#{keys.size} foreign key(s) of replicated tables have no index: #{Attach.describe_foreign_keys(keys)}. " \
+                                   'Each delete of a parent row, here or applied from a peer, scans the whole child table, ' \
+                                   'so catching up after a split slows as tables grow: add an index on each'
+        end
         failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
         alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
         alerts

@@ -20,6 +20,22 @@ module VueScaffold::Models::Translation
   end
 
   class_methods do
+    # Rows from the locale files, and missing keys as they're found: the same
+    # on every node, which each seeds itself at boot. So each row's id comes
+    # from its (code, key): two nodes seeding a key make one row, not two
+    # clashing on (code, key). They're written unclaimed (replication §10: a
+    # bulk insert skips the claims a save makes, and was refused, so every
+    # page failed once a gem update added a key); a real clash is settled
+    # after the fact. Existing (code, key)s are left as they are.
+    def seed!(rows)
+      return if rows.empty?
+      rows = rows.map { |row| row.merge(id: Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_translation:#{row[:code]}:#{row[:key]}")) }
+      transaction do
+        connection.execute("SET LOCAL vs.unclaimed = 'on'")
+        import(rows, ignore: true, validate: false)
+      end
+    end
+
     def vs_download_actions = %w[download] # (the YAML file, a link the browser opens)
 
     # the YAML download of all translations: admins (menu and download)

@@ -74,7 +74,7 @@ module VueScaffold::Translations
       I18n.backend.flatten_translations(locale, I18n.backend.translations[locale], nil, nil).each do |key, value|
         data << { code: locale, key: key, value: value } if value.is_a?(String)
       end
-      VueScaffold::Translation.import(data, ignore: true, validate: false) # existing translation keys will ignore on conflict
+      VueScaffold::Translation.seed!(data) # (existing keys left as they are)
       refresh_untouched(locale, data)
     end
   end

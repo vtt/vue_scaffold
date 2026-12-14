@@ -48,12 +48,14 @@ module VueScaffold
             claimed = #{ixs.any?(&:claimed)}, unique_guard = #{ixs.any?} WHERE num = #{num}
         SQL
         add_column!(conn, table)
-        # every foreign key single-column to a replicated table: the parent
-        # check covers them, no subtransaction per applied change (§9.5)
+        # every foreign key single-column to a replicated table's id: the
+        # parent check covers them, no subtransaction per applied change (§9.5);
+        # one to another column (translations.code -> languages.code) isn't
         guard = conn.select_value(<<~SQL)
           SELECT EXISTS (
             SELECT 1 FROM pg_constraint c WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0
-              AND (cardinality(c.conkey) <> 1 OR NOT EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)))
+              AND (cardinality(c.conkey) <> 1 OR NOT EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)
+                   OR NOT coalesce(c.confkey[1] = (SELECT r.attnum FROM pg_attribute r WHERE r.attrelid = c.confrelid AND r.attname = 'id' AND NOT r.attisdropped), false)))
         SQL
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET fk_guard = #{[ true, 't', 'true' ].include?(guard)} WHERE num = #{num}")
         conn.execute(function_sql(conn, table, num, local_columns))
@@ -68,6 +70,37 @@ module VueScaffold
         dispatch!(conn) if dispatch
         num
       end
+
+      # Foreign keys of replicated tables with no index on their columns (as
+      # the index's first columns, any order; an invalid index doesn't count,
+      # nor a partial one unless only on the key being set: `col IS NOT NULL`,
+      # which the delete's lookup `col = $1` implies): each delete of a parent row, here or applied from a
+      # peer, then scans the whole child table, for PostgreSQL's ON DELETE
+      # action and for vs_delete_row's (§9.4). Slow catch-ups after a split
+      # grow slower as the table grows (found by the soak test). Returns
+      # [[table, [columns], parent]].
+      def unindexed_foreign_keys(conn)
+        conn.select_rows(<<~SQL).map { |table, cols, parent| [ table, PG::TextDecoder::Array.new.decode(cols), parent ] }
+          SELECT c.conrelid::regclass::text, array_agg(a.attname ORDER BY k.n), c.confrelid::regclass::text
+          FROM pg_constraint c
+          JOIN #{SCHEMA}.vs_tables t ON t.name = c.conrelid::regclass::text
+          CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY k(attnum, n)
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+          WHERE c.contype = 'f' AND c.conparentid = 0
+            AND NOT EXISTS (
+              SELECT 1 FROM pg_index i
+              WHERE i.indrelid = c.conrelid AND i.indisvalid
+                AND (i.indpred IS NULL OR (cardinality(c.conkey) = 1
+                  AND pg_get_expr(i.indpred, i.indrelid) = format('(%I IS NOT NULL)', (SELECT p.attname FROM pg_attribute p WHERE p.attrelid = c.conrelid AND p.attnum = c.conkey[1]))))
+                AND (string_to_array(i.indkey::text, ' ')::smallint[])[1:cardinality(c.conkey)] @> c.conkey
+                AND (string_to_array(i.indkey::text, ' ')::smallint[])[1:cardinality(c.conkey)] <@ c.conkey)
+          GROUP BY c.oid, c.conrelid, c.confrelid
+          ORDER BY 1, 2
+        SQL
+      end
+
+      # "table (columns) -> parent" for each, for messages.
+      def describe_foreign_keys(keys) = keys.map { |table, cols, parent| "#{table} (#{cols.join(', ')}) -> #{parent}" }.join('; ')
 
       # The table's merged jsonb columns and its column groups, in vs_tables.
       def configure_columns!(conn, table, num, local_columns, declared, whole)
@@ -111,12 +144,15 @@ module VueScaffold
       def add_column!(conn, table) = conn.execute("ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS __vs_sync__ jsonb")
 
       # Single-column foreign keys to replicated tables: [column, attnum, parent table, ON DELETE action].
+      # Single-column foreign keys to a replicated table's id (§9.5: the parent
+      # life a write saw); keys to other columns are left to fk_guard.
       def parents(conn, table)
         conn.select_rows(<<~SQL).map { |name, num, parent, action| [ name, num.to_i, parent, action ] }
           SELECT a.attname, a.attnum, c.confrelid::regclass::text, c.confdeltype
           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
           WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0 AND cardinality(c.conkey) = 1
             AND EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)
+            AND c.confkey[1] = (SELECT r.attnum FROM pg_attribute r WHERE r.attrelid = c.confrelid AND r.attname = 'id' AND NOT r.attisdropped)
         SQL
       end
 

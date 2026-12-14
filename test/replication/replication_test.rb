@@ -294,6 +294,36 @@ class ReplicationTest < ActiveSupport::TestCase
     assert_equal row[@a], row[@c]
   end
 
+  # Found in postgrid (admin.translations.code -> admin.languages.code): the
+  # gem took every foreign key for one to the parent's id, and every insert
+  # into such a table failed (uuid = character varying). A key to another
+  # column is left to fk_guard: a child arriving before its parent is held.
+  test 'a foreign key to a column other than id: writes, replicates, waits for its parent' do
+    @nodes.each do |node|
+      node.exec(<<~SQL)
+        CREATE TABLE app.langs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE);
+        CREATE TABLE app.words (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL REFERENCES app.langs (code) ON DELETE CASCADE, word text);
+        CREATE INDEX words_code ON app.words (code);
+      SQL
+      VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] },
+                                                     unique_opt_out: { 'app.langs' => :all })
+    end
+    assert_equal 't', @a.value("SELECT fk_guard FROM admin.vs_tables WHERE name = 'app.words'")
+    @a.exec("INSERT INTO app.langs (code) VALUES ('vi')")
+    @a.exec("INSERT INTO app.words (code, word) VALUES ('vi', 'xin chào')")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal [ [ 'vi', 'xin chào' ] ], node.rows('SELECT code, word FROM app.words'), node.name }
+    # b's word for a language from c that hasn't reached a yet: held, then applied
+    @c.exec("INSERT INTO app.langs (code) VALUES ('pi')")
+    H.deliver(@c, @b)
+    @b.exec("INSERT INTO app.words (code, word) VALUES ('pi', 'dhamma')")
+    H.deliver(@b, @a)
+    assert_equal '0', @a.value("SELECT count(*) FROM app.words WHERE code = 'pi'")
+    H.sync(@nodes)
+    @nodes.each { |node| assert_equal [ [ 'pi', 'dhamma' ], [ 'vi', 'xin chào' ] ], node.rows('SELECT code, word FROM app.words ORDER BY code'), node.name }
+    assert_equal '0', @a.value('SELECT count(*) FROM admin.vs_held')
+  end
+
   test 'a node cut off from an origin gets its changes relayed by another node' do
     id = insert_parent(@a, name: 'Apollo', body: 'x' * 10_000)
     H.deliver(@a, @b)                                   # a reaches b, but not c

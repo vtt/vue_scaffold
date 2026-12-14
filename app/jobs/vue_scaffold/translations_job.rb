@@ -18,7 +18,7 @@ class VueScaffold::TranslationsJob < ActiveJob::Base
       else
         translations << { code: code, key: key, value: value }
       end
-      VueScaffold::Translation.import(translations, ignore: true, validate: false)
+      VueScaffold::Translation.seed!(translations)
     end
   end
 end

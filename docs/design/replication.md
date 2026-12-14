@@ -1371,7 +1371,15 @@ rows as usual.
   `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
   none). Also this node's clock off from the others' (`clock`, over 1 s;
   `clock_fault`, over 60 s; §5.3) and, for a day, a split whose clocks were
-  found apart on reconnecting (`clock_split:<peer>`, §5.4). (Not yet: log size.)
+  found apart on reconnecting (`clock_split:<peer>`, §5.4). Also foreign keys of
+  replicated tables with no index on their columns (`unindexed_fk`). Without
+  one, each delete of a parent row, local or applied from a peer, scans the
+  whole child table, so catching up after a split slows as tables grow. The soak
+  test found this in its own schema. A partial index counts only when its one
+  condition is that the key isn't null (`col IS NOT NULL`), which the delete's
+  lookup implies. Attaching
+  tables (`prepare!`, after migrations) warns about the same keys. (Not yet:
+  log size.)
 - **Consistency check** (built, `Replication::Consistency`): are this node's
   replicated tables the same as a peer's? For each table, over the columns
   both replicate (local columns out, `__vs_sync__` in): both nodes hash their

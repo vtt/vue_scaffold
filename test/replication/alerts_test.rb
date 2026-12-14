@@ -54,6 +54,27 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     assert_match(/This node \(a\) is stopped: restored from a backup/, alerts['stopped'])
   end
 
+  test 'a foreign key of a replicated table with no index: an alert naming it, cleared by an index; a warning when attaching' do
+    assert_empty R::Attach.unindexed_foreign_keys(@a.sql)
+    @a.exec('DROP INDEX app.children_parent_id')
+    assert_equal [ [ 'app.children', [ 'parent_id' ], 'app.parents' ] ], R::Attach.unindexed_foreign_keys(@a.sql)
+    assert_match(/1 foreign key\(s\) of replicated tables have no index: app\.children \(parent_id\) -> app\.parents/, Alerts.current(@a.sql)['unindexed_fk'])
+    _, err = capture_io { R.prepare!(@a.sql) }
+    assert_match(/foreign key\(s\) without an index: app\.children \(parent_id\) -> app\.parents/, err)
+    # a partial index doesn't count, unless only on the key being set; one led
+    # by the column does, whatever follows
+    @a.exec("CREATE INDEX children_some ON app.children (parent_id) WHERE name IS NOT NULL")
+    assert_equal 1, R::Attach.unindexed_foreign_keys(@a.sql).size
+    @a.exec("CREATE INDEX children_set ON app.children (parent_id) WHERE parent_id IS NOT NULL")
+    assert_empty R::Attach.unindexed_foreign_keys(@a.sql)
+    @a.exec('DROP INDEX app.children_set')
+    @a.exec('CREATE INDEX children_parent_name ON app.children (parent_id, name)')
+    assert_empty R::Attach.unindexed_foreign_keys(@a.sql)
+    assert_nil Alerts.current(@a.sql)['unindexed_fk']
+    _, err = capture_io { R.prepare!(@a.sql) }
+    assert_no_match(/without an index/, err)
+  end
+
   test 'uninstall: no triggers, no version columns, no replication tables; the data stays and writes go on' do
     id = @a.value("INSERT INTO app.parents (name) VALUES ('kept') RETURNING id")
     R.uninstall!(@a.sql)

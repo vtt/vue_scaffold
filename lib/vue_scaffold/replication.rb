@@ -133,6 +133,12 @@ module VueScaffold
                                     column_groups: column_groups.fetch(table, []), jsonb_whole: jsonb_whole.fetch(table, []))
       end
       Attach.dispatch!(conn)
+      if (keys = Attach.unindexed_foreign_keys(conn)).any?
+        message = "vue_scaffold replication: foreign key(s) without an index: #{Attach.describe_foreign_keys(keys)}. " \
+                  'Each delete of a parent row (here or applied from a peer) scans the whole child table: add an index on each.'
+        Rails.logger&.warn(message) if defined?(Rails)
+        Kernel.warn(message)
+      end
     end
   end
 end
