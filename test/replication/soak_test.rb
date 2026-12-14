@@ -2,6 +2,7 @@ require 'test_helper'
 require 'socket'
 require_relative 'harness'
 require_relative 'clusters'
+require_relative 'fork_server'
 require 'etc'
 
 # The soak test (§17): three nodes (four at times) with real replicator processes, an app-like
@@ -15,6 +16,8 @@ require 'etc'
 #   VS_REP_PREFIX=vs_soak ...                            # databases of its own (beside the suite)
 #   SOAK_CLUSTERS=1 ...                                  # each node on a PostgreSQL server of its own
 #   SOAK_SKEW=300000 ...                                 # clocks apart: a this many ms ahead, c behind
+#   MALLOC_ARENA_MAX=2 ...                               # long runs: glibc's malloc arenas, few (the soak's many
+#                                                        #   short threads otherwise hold far more memory than they use)
 #
 # With SOAK_CLUSTERS, each node's database is on a server of its own (initdb
 # under the soak's directory, clusters.rb): copies are pg_dump/pg_restore
@@ -157,6 +160,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @dir = Rails.root.join('tmp/soak', Time.now.strftime('%Y%m%d-%H%M%S')).to_s
     FileUtils.mkdir_p(@dir)
     @events = File.open(File.join(@dir, 'events.log'), 'a').tap { |f| f.sync = true }
+    @forks = ForkServer.new # (the replicators' parent: made while this process is still small)
     if ENV['SOAK_CLUSTERS'].present?
       skip 'SOAK_CLUSTERS: no PostgreSQL server binaries (initdb) under /usr/lib/postgresql' unless SoakClusters.available?
       @servers = %w[a b c].to_h { |name| [ name, SoakClusters.create(File.join(@dir, 'clusters'), name) ] }
@@ -212,7 +216,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         exit!(1)
       end
     end
-    event("seed #{@seed}; profile #{profile}; databases #{@nodes.map(&:db).join(', ')}; logs #{@dir}")
+    event("seed #{@seed}; profile #{profile}; databases #{@nodes.map(&:db).join(', ')}; logs #{@dir}; MALLOC_ARENA_MAX #{ENV['MALLOC_ARENA_MAX'] || 'unset'}")
     @metrics = Thread.new { metrics_loop }
   end
 
@@ -220,7 +224,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @metrics&.kill
     next unless @nodes
     @replicators&.each_value { |pid| Process.kill('KILL', pid) rescue nil }
-    @replicators&.each_value { |pid| Process.wait(pid) rescue nil }
+    @replicators&.each_value { |pid| ForkServer.stop(pid) }
+    @forks&.close
     @links&.each_value(&:close)
     if passed? && @servers
       @nodes.each { |node| node.sql.close rescue nil }
@@ -307,38 +312,34 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   NAMES = %w[a b c d].freeze
 
   def start_replicator(node)
-    if (old = @replicators[node.name]) # (never two: a restart scheduled twice)
-      Process.kill('KILL', old) rescue nil
-      Process.wait(old) rescue nil
-    end
+    ForkServer.stop(@replicators[node.name]) # (never two: a restart scheduled twice)
     ports = @links.to_h { |(from, to), link| [ [ from, to ], link.port ] }
-    log = File.join(@dir, "replicator-#{node.name}.log")
-    parent = Process.pid
-    @replicators[node.name] = fork do
-      begin
-        # the proxies' sockets, inherited: a copy left open here keeps a
-        # connection the soak's proxy closed (a cut) open, with no FIN; its
-        # client then waits for ever (found: a writer stuck for good)
-        ObjectSpace.each_object(BasicSocket) { |s| s.close rescue nil }
-        Thread.new { loop { exit!(0) if Process.ppid != parent; sleep 1 } } # (the soak gone: so is this)
-        Signal.trap('USR1') do # (a diagnosis: where every thread is)
-          File.open(log, 'a') { |f| Thread.list.each { |t| f.puts("-- thread #{t.inspect}\n#{t.backtrace&.first(12)&.join("\n")}") } }
-        end
-        me = ix(node)
-        R::Sql.singleton_class.prepend(Module.new do
-          define_method(:connect) { |info| super(info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
-        end)
-        replicator = R::Replicator.new(node.conninfo, logger: Logger.new(log), poll: 2, keep_seconds: KEEP)
-        Signal.trap('TERM') { replicator.stop }
-        replicator.run
-      rescue Exception => e # rubocop:disable Lint/RescueException
-        File.write(log, "#{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}\n", mode: 'a')
-        # a replicator never ends on its own (kill -9 can't be rescued; TERM
-        # is a stop): the round fails at once, saying so
-        File.write(File.join(@dir, 'replicator-exits.log'), "#{Time.now.strftime('%T.%L')} #{node.name}: #{e.class}: #{e.message.lines.first&.strip}\n", mode: 'a')
-      ensure
-        exit!(0)
+    @replicators[node.name] = @forks.start(:replicator, node.name, node.conninfo, ports, ix(node), @dir)
+  end
+
+  # a replicator, in a child of the fork server (see fork_server.rb)
+  ForkServer.job(:replicator) do |name, conninfo, ports, me, dir|
+    log = File.join(dir, "replicator-#{name}.log")
+    begin
+      # the proxies' sockets, inherited: a copy left open here keeps a
+      # connection the soak's proxy closed (a cut) open, with no FIN; its
+      # client then waits for ever (found: a writer stuck for good). (The
+      # fork server was made before the proxies: none now, kept as a guard.)
+      ObjectSpace.each_object(BasicSocket) { |s| s.close rescue nil }
+      Signal.trap('USR1') do # (a diagnosis: where every thread is)
+        File.open(log, 'a') { |f| Thread.list.each { |t| f.puts("-- thread #{t.inspect}\n#{t.backtrace&.first(12)&.join("\n")}") } }
       end
+      R::Sql.singleton_class.prepend(Module.new do
+        define_method(:connect) { |info| super(info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
+      end)
+      replicator = R::Replicator.new(conninfo, logger: Logger.new(log), poll: 2, keep_seconds: KEEP)
+      Signal.trap('TERM') { replicator.stop }
+      replicator.run
+    rescue Exception => e # rubocop:disable Lint/RescueException
+      File.write(log, "#{e.class}: #{e.message}\n#{e.backtrace&.first(5)&.join("\n")}\n", mode: 'a')
+      # a replicator never ends on its own (kill -9 can't be rescued; TERM
+      # is a stop): the round fails at once, saying so
+      File.write(File.join(dir, 'replicator-exits.log'), "#{Time.now.strftime('%T.%L')} #{name}: #{e.class}: #{e.message.lines.first&.strip}\n", mode: 'a')
     end
   end
 
@@ -351,12 +352,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # leaving keeps it, to deliver what it wrote)
   def replicating?(node) = !%i[down replacing joining gone].include?(@offline[node.name])
 
-  def replicator_alive?(node)
-    pid = @replicators[node.name] or return false
-    Process.waitpid(pid, Process::WNOHANG).nil?
-  rescue Errno::ECHILD
-    false
-  end
+  def replicator_alive?(node) = ForkServer.alive?(@replicators[node.name])
 
   # ---- a round: load on every node, faults among them ----
 
@@ -545,9 +541,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     case roll
     when 0...25
       return if @offline[node.name]
-      pid = @replicators[node.name]
-      Process.kill('KILL', pid) rescue nil
-      Process.wait(pid) rescue nil
+      ForkServer.stop(@replicators[node.name])
       down = @random.rand(1.0..15.0)
       event("kill -9 #{node.name}'s replicator; back in #{down.round}s")
       count('replicators killed')
@@ -663,8 +657,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         event("LONG: #{node.name} down for #{(span / 60).round} min (serving no one, replicator stopped)")
         count('nodes down')
         @offline[node.name] = :down
-        Process.kill('KILL', @replicators[node.name]) rescue nil
-        Process.wait(@replicators[node.name]) rescue nil
+        ForkServer.stop(@replicators[node.name])
         crash(node) if server_of(node) # (its server off too: a machine down)
         links = @links.select { |(from, to), _| [ from, to ].include?(ix(node)) }.values
         hold(span, links, :cut, alerting: node)
@@ -722,8 +715,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     count('whole-cluster restarts')
     @nodes.each do |node|
       @offline[node.name] = :down
-      Process.kill('KILL', @replicators[node.name]) rescue nil
-      Process.wait(@replicators[node.name]) rescue nil
+      ForkServer.stop(@replicators[node.name])
       if server_of(node)
         crash(node)
       else
@@ -751,8 +743,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     event("LONG: #{node.name}'s database lost; a copy of #{seed.name}'s taken under load, and #{node.name} rejoins")
     count('rejoins')
     @offline[node.name] = :replacing
-    Process.kill('KILL', @replicators[node.name]) rescue nil
-    Process.wait(@replicators[node.name]) rescue nil
+    ForkServer.stop(@replicators[node.name])
     @write_locks[node.name].synchronize { ledger_loss(node) } # (its replicator gone: nothing more leaves it)
     copy_and_join(node, seed)
     event("LONG: #{node.name} rejoined as origin #{node.origin}")
@@ -887,8 +878,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
     # its replicator stopped, the removal everywhere, then the node out of the soak
     @offline['d'] = :gone
-    Process.kill('KILL', @replicators['d']) rescue nil
-    Process.wait(@replicators['d']) rescue nil
+    ForkServer.stop(@replicators['d'])
     @replicators.delete('d')
     @deploy_lock.synchronize { @nodes -= [ d ] }
     d.sql&.close rescue nil
@@ -1106,7 +1096,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       f.sync = true
       loop do
         begin
-          f.puts(JSON.generate(at: Time.now.utc.iso8601, nodes: @nodes.dup.to_h { |node| [ node.name, metrics_of(node) ] }))
+          f.puts(JSON.generate(at: Time.now.utc.iso8601, soak: own_metrics, nodes: @nodes.dup.to_h { |node| [ node.name, metrics_of(node) ] }))
         rescue StandardError => e # (a sample lost, never the metrics: logged, the next in a minute)
           event("metrics: a sample failed: #{e.class}: #{e.message.lines.first&.strip}")
         end
@@ -1115,6 +1105,22 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
   rescue StandardError => e # (the file itself: nothing to write to)
     event("metrics stopped: #{e.class}: #{e.message.lines.first}")
+  end
+
+  # the soak's own process: what grows, if it does (found: 9 GB after 12
+  # hours): its memory, Ruby's heap and what it allocated outside it, its
+  # threads, its open connections and sockets
+  def own_metrics
+    status = File.read('/proc/self/status')
+    gc = GC.stat
+    {
+      'rss_kb' => status[/VmRSS:\s+(\d+)/, 1].to_i, 'swap_kb' => status[/VmSwap:\s+(\d+)/, 1].to_i,
+      'heap_live_slots' => gc[:heap_live_slots], 'heap_pages' => gc[:heap_allocated_pages], 'malloc_increase_bytes' => gc[:malloc_increase_bytes],
+      'oldmalloc_increase_bytes' => gc[:oldmalloc_increase_bytes], 'major_gcs' => gc[:major_gc_count],
+      'threads' => Thread.list.size, 'pg_connections' => ObjectSpace.each_object(PG::Connection).count { |c| !c.finished? },
+      'sockets' => ObjectSpace.each_object(BasicSocket).count { |s| !s.closed? }, 'fds' => (Dir.children('/proc/self/fd').size rescue nil),
+      'ledger' => @ledger_lock.synchronize { @ledger[:inserted].size + @ledger[:deleted].size }
+    }
   end
 
   def metrics_of(node)
