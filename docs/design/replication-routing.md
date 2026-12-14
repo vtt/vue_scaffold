@@ -52,7 +52,8 @@ design, §11). So:
 
 - Synchronous commit. A write committed on the primary reaches the others
   about one round trip later, as in local mode. Lost forever before that
-  only if the primary's database is lost in that window (§9).
+  only if the primary's database is lost in that window (§9). Writes that
+  matter can wait for a peer's copy before answering (`wait_delivered`, §6.1).
 - Locks during a split. They're refused on the minority and both sides of a
   tie; the majority keeps them.
 - Replacing the engine. Last write wins and claims stay, for splits.
@@ -191,8 +192,9 @@ A node is **exclusive** when:
    have a valid vote for `P` (§5.2), as this node knows directly from their
    hellos (never relayed: a vote counts only from a node this one reaches).
 
-Strict majority of the active members (leaving and removed nodes don't
-count): 2 of 3, 3 of 4, 3 of 5. A tie (2 of 4, 1 of 2) is not a majority.
+Strict majority of the active members and witnesses (§11; leaving and
+removed nodes don't count): 2 of 3, 3 of 4, 3 of 5. A tie (2 of 4, 1 of 2)
+is not a majority.
 
 | Situation | Reads and writes | Lock-dependent work |
 |---|---|---|
@@ -260,7 +262,16 @@ as primary. It's cheap and is made only on the lock paths (§6).
 VueScaffold::Replication.exclusive?   # => true / false
 VueScaffold::Replication.exclusive!   # raises Replication::NotExclusive unless exclusive
 VueScaffold::Replication.on_primary { … }  # this block on the primary, whatever the request's reads
+VueScaffold::Replication.wait_delivered(timeout: 5.seconds)  # true once a peer holds this session's last transaction
 ```
+
+`wait_delivered` doesn't make a commit synchronous (a commit can't be
+undone); it holds the answer until a peer has applied the session's last
+transaction, from the positions the replicator already tracks (design §7.3).
+For the writes an app can't afford to lose with the primary's disk (a
+payment, an issued certificate). It matters most during a split: then
+nothing the primary writes leaves it, and `false` after the timeout lets the
+app say so ("saved, not yet copied").
 
 - Replication off, or a cluster of one: always exclusive.
 - `routing: local` with more than one node: `exclusive!` raises
@@ -303,12 +314,31 @@ to the gem: call `exclusive!` first. The docs list the common gems.
 
 ## 7. What changes in the rest of the design
 
-- **Unique claims** (design §10): while a node is exclusive, the primary's own
-  unique indexes already enforce uniqueness for every exclusive writer, so a
-  save could skip the claim round. Saves outside exclusivity (a minority, a
-  tie) claim as now. An optimisation for later (§11), not needed at first.
+- **Unique claims** (design §10): unchanged at first. Later, measured first:
+  skipping them on the primary while it's exclusive (§12.1).
 - **Any-node jobs** (design §14.3): unchanged. Their majority claim already
-  gives the same "one side only" guarantee.
+  gives the same "one side only" guarantee. (A witness could grant those
+  claims too, later.)
+- **Job backends** (design §14): the backend's queue stays on the local
+  database and the backend is used as is (skiplock's models inherit from
+  `ActiveRecord::Base`, not the app's connection class, so they stay local).
+  Two things follow, and the gem handles both in this mode:
+  - enqueueing is no longer in the data's transaction (the data commits on
+    the primary, the job row locally): the gem turns on Active Job's
+    `enqueue_after_transaction_commit`, so a job is queued only once the
+    primary's transaction committed, and a rolled-back one queues nothing;
+  - a job's own database work runs on the primary (`around_perform`, §4.1), so
+    it never reads a local copy the write hasn't reached yet.
+
+  A crash between the primary's commit and the enqueue loses that job, as
+  with any queue outside the data's transaction. Work that must not be lost
+  is a replicated job (`vs_jobs`, written in the data's transaction).
+- **ActionCable**: each command checks out its connection per action, so the
+  wrapper (§4.1) chooses the shard per command, as for a request; a command
+  started just before a switch is a request in flight (it fails if the old
+  primary is gone; its locks are checked by `exclusive!`). Broadcasts go from
+  the app process through the node's own cable adapter (Redis), not the
+  database: routing doesn't change them.
 - **Health** (design §15): no 503 for catching up in this mode (§4.2); the
   body gains `primary`, `exclusive`, `exclusive_until` and each peer's vote.
   503 only when the node can reach neither its own database nor the primary.
@@ -354,9 +384,9 @@ most users are.
 | A node's clock wrong | votes don't compare clocks (§5.2); last write wins does (design §5) |
 
 **Durability.** A write committed on the primary and lost with its database
-before the primary delivered it (a round trip, normally) is lost, as a local
-write is in local mode. A `sync: 1` setting (commit returns once one peer has
-applied it) is possible later (§11).
+before the primary delivered it (a round trip, normally; the whole split,
+during one) is lost, as a local write is in local mode. `wait_delivered`
+(§6.1) is for the writes that matter.
 
 ## 10. Testing
 
@@ -373,26 +403,75 @@ applied it) is possible later (§11).
   exclusive is ever lost. Refusals during splits are counted, not failures.
   Plus the existing faults and convergence checks.
 
-## 11. Open questions
+## 11. The witness
 
-1. **Ties with two nodes**: every split of two nodes is a tie, so lock work
-   stops on both sides until they reconnect. Documented: run three or more.
-   A **witness** (a member that only answers hellos and votes: a small
-   PostgreSQL with the admin schema and no app data, no users) would make two
-   data nodes a majority with it. Later, if asked for.
-2. **Skipping claims while exclusive** (§7): fewer round trips per save; needs
-   care for a save that starts exclusive and commits after it isn't.
-3. **`sync: 1`**: wait for one peer's apply before a commit returns, for apps
-   that can't lose an acknowledged write with the primary's disk.
-4. **ActionCable**: commands on one connection over a long time. The shard is
-   chosen per command, but a command started just before a switch runs on the
-   old primary.
-5. **Background job backends**: skiplock and others hold their own
-   connections; jobs' database work follows the primary through
-   `around_perform`, but the backend's own queue stays on the local database
-   (design §14), as now.
+A cluster of two data nodes has a tie in every split, so lock-dependent work
+stops on both sides until they reconnect. A **witness** is a third member
+that only votes: with it, one side holds 2 of 3.
 
-## 12. Phases
+**No program of its own: a small PostgreSQL on the mesh.** Votes are read
+through PostgreSQL already (a replicator calls the peer's `vs_hello`). A data
+node judges who is primary because it reaches the others and serves users;
+a witness does neither, so it doesn't judge: it gives its one vote
+consistently, and that's a SQL function.
+
+- **Its vote is a lease that nodes ask for**:
+  `vs_witness_vote(primary, node)`. Granted when the witness holds no vote,
+  when its vote has expired (unrenewed for `lease`, on the witness's own
+  database clock), or when asked for the primary it already backs; then it
+  renews. Asked for another primary while its vote is live: refused, with the
+  primary it backs. Each replicator that reaches it asks every round for its
+  own vote's primary.
+- Read like any vote (§5.2): the asker counts it valid until the moment it
+  sent the request plus `lease`; the witness stamps `vote_read_at` and keeps
+  its vote at least `lease` after the last grant or read.
+- **A split of one from one**: the side that reaches the witness holds its
+  vote, 2 of 3; the other isn't exclusive. Both sides reach it but not each
+  other: the first keeps it while it renews, the other is refused, one
+  majority. Neither reaches it: both wait, as a tie does.
+- **Setup**: any small server in a third place (a cheap VPS, or a server
+  already running PostgreSQL), with WireGuard and PostgreSQL; the `vs_peer`
+  role and `pg_hba.conf` line as for a node (design §3.2).
+  `bin/rails vue_scaffold:replication:witness HOST=… ` (run from any node)
+  installs one schema (`admin.vs_witness`: the vote; two functions) and
+  registers it in membership with `state: witness`, its address and no
+  origin. No Ruby, no app, no data there; nothing to deploy when the app
+  changes.
+- It counts as a member only for majorities (§5.1): never sent changes,
+  never a primary, not in `priority`. Its own alerts are a data node's: a
+  witness not answering for 10 minutes. Removing it is removing a node
+  (design §12.6).
+- Later, if wanted: granting any-node job claims (design §14.3), so two data
+  nodes and a witness run those jobs with one data node down.
+
+A standalone service (in Go, as maild is) would do the same, but the
+replicators would then speak a second protocol besides PostgreSQL's; the
+PostgreSQL witness needs nothing new on the nodes' side.
+
+## 12. Settled questions
+
+1. **Skipping unique claims while exclusive** (later, measured first). A save
+   setting a unique value asks every live node first: one parallel round
+   trip (25–45 ms). On the exclusive primary, its unique index already
+   serialises every writer of the majority; a write on another primary (a
+   minority, a switch) still claims, and the primary refuses that claim for a
+   committed row with the value. The gap: a row not committed yet when the
+   other primary's claim arrives, settled after the fact as a split is, and
+   possible only while two primaries reach each other (the seconds of a
+   switch). When built: the capture trigger skips the claim check only when
+   its database is the primary and its own `exclusive_until` is at least
+   `lock_max` away, the transaction kept within by `transaction_timeout`.
+   Worth it only for apps that set unique values often (postgrid: aliases,
+   mailboxes, logins, rarely).
+2. **No `sync` setting**: `wait_delivered` per call (§6.1). A commit can't be
+   made synchronous after the fact, and the real exposure is a split, not a
+   round trip.
+3. **The witness**: a PostgreSQL with one schema, no service (§11).
+4. **ActionCable**: the shard per command (§7). Closed.
+5. **Job backends**: enqueue after commit, the job's work on the primary, the
+   queue local (§7).
+
+## 13. Phases
 
 1. Settings, the vote (`vs_state`, hellos), the candidate rule, leases,
    `exclusive_until`; alerts, status, health. Unit tests.
@@ -402,3 +481,5 @@ applied it) is possible later (§11).
    `vs_exclusive` jobs, `guard_locks`.
 4. Harness tests, the soak profile and its lock invariant; postgrid on it,
    three nodes locally, then staging.
+5. The witness (§11) and `wait_delivered` (§6.1).
+6. Skipping claims while exclusive (§12.1), if measurements call for it.
