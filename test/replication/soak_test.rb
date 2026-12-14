@@ -945,8 +945,20 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   # each node runs its own migration, capture off, then the column attached (§13)
+  # (a connection of its own each time, tried again: a fault may end any
+  # connection, and node.sql was once ended mid-rejoin, failing the soak)
   def columns_of(node)
-    node.sql.select_values("SELECT attname FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attnum > 0 AND NOT attisdropped")
+    conn = R::Sql.connect(node.conninfo)
+    conn.select_values("SELECT attname FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attnum > 0 AND NOT attisdropped")
+  rescue PG::Error => e
+    conn&.close
+    conn = nil
+    raise if @stopped_at && monotonic > @stopped_at + 600
+    event("#{node.name}: reading its columns failed: #{e.message.lines.first&.strip}; retried")
+    sleep 2
+    retry
+  ensure
+    conn&.close
   end
 
   # rebuild: from rejoin itself. Otherwise a deploy to a node whose database
