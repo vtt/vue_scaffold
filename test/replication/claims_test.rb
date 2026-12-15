@@ -147,6 +147,19 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'b holds it: a gets 1 of 3'
   end
 
+  test 'an any-node job already run (its row running or done there): refused, so a node behind never runs it again' do
+    job = SecureRandom.uuid
+    @nodes.each { |n| n.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind) VALUES ('#{job}', 'X', '{}', 'any')") }
+    assert claims(@b).claim_job('admin.vs_jobs', job, 3)
+    [ @b, @c ].each { |n| n.exec("UPDATE admin.vs_jobs SET state = 'done' WHERE id = '#{job}'") } # (run on b; a hasn't heard)
+    claims(@b).withdraw_all(job, { 'vs_jobs' => [ job ] })
+    assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'b and c know it ran: a gets 1 of 3'
+    @c.exec("UPDATE admin.vs_jobs SET state = 'pending' WHERE id = '#{job}'") # (queued again: its own retry)
+    @b.exec("UPDATE admin.vs_jobs SET state = 'running' WHERE id = '#{job}'")
+    assert_not claims(@a, peers: [ @b ]).claim_job('admin.vs_jobs', job, 3), 'running on b: b refuses'
+    assert claims(@a, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3), 'pending again: granted'
+  end
+
   test 'a row every node inserts alike (a cron slot) is one row, not lives of it' do
     id = SecureRandom.uuid
     version = @a.value('SELECT admin.vs_now()').to_i # origin 0

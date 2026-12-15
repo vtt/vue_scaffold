@@ -485,6 +485,7 @@ module VueScaffold
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         BEGIN
           RETURN vs_life((SELECT num FROM vs_tables WHERE name = p_tbl), p_id) IS NOT NULL;
+          IF p_idx = '#{JOB_CLAIMS}' AND EXISTS (SELECT 1 FROM vs_jobs WHERE id = p_record AND state <> 'pending') THEN RETURN 'taken'; END IF;
         END $$;
 
         -- Consistency check (§15): each node's side of a comparison, the same

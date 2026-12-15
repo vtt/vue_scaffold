@@ -1237,7 +1237,10 @@ business effects also wait with `vs_wait_settled` (§11.3).
 2. **Dispatched.** The replicator (§7.1), woken by the row's NOTIFY, looks at due
    `pending` jobs it may run:
    - an owner job, only on its owner node;
-   - an any-node job, on any node, after a **claim** (§14.3).
+   - an any-node job, on any node, after a **claim** (§14.3);
+   - none while the node is catching up (health `catching_up`, §15): its rows
+     of the jobs are stale, and so is the data a job would work on. Past
+     `CATCH_UP_MOST` it serves again, and dispatches again.
 3. **Handed to the local backend.** In one local transaction the replicator marks the
    row `running` on this node (replicated, so the others know) and enqueues a local
    job, `VueScaffold::Replication::RunJob(vs_job_id)`, through the app's ordinary
@@ -1292,6 +1295,11 @@ it. The majority claim alone gives exactly once and survives a node down.
 
 ### 14.4 Cron for replicated jobs
 
+- **A worker gone without its host** (the node's machine rebuilt or renamed,
+  its database kept): skiplock frees a dead worker's jobs only on its own
+  host by default (host-affine), so the old hostname's would be held for
+  good. A node's queue is only its own, so set skiplock's `stale_worker`
+  (seconds without a heartbeat, any host; in skiplock's next release) on every node.
 The backend's cron (skiplock's `CRON` constant) is local: on a cluster every node
 would run every cron job. That's right for local work (cleaning a node's own tables)
 and is left as it is. For a job that should run once per slot for the whole cluster,
@@ -1302,6 +1310,12 @@ and is left as it is. For a job that should run once per slot for the whole clus
   0: the same on every node; an insert takes a given version under `SET LOCAL
   vs.version`). The nodes' rows are the same row of the same life, so they merge
   into one; later changes (`running`, `done`) have later versions and win over any
+- a voter whose row of the job is `running` or `done` (any state but `pending`)
+  refuses (`taken`). The claim is released when the job ends, so without this a
+  node behind, its row still `pending`, could claim the job again and run it
+  twice; now the nodes that know it ran refuse, and it can't get a majority.
+  (The dispatch's gap, found later, whatever the backend: the backend only runs
+  what it's handed);
   late copy;
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;

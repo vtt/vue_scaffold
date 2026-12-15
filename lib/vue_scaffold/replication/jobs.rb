@@ -100,10 +100,14 @@ module VueScaffold
       end
 
       # The replicator's turn (every poll, and when changes arrive): cron
-      # slots, then the jobs due that this node may run.
+      # slots, then the jobs due that this node may run. None while it
+      # catches up (back from an outage, far behind): its rows of the jobs
+      # are stale, and so is the data a job would work on (past
+      # CATCH_UP_MOST it serves all the same, and runs them).
       def tick!(conn = ActiveRecord::Base.connection)
         me = Node.state(conn) or return 0
         return 0 unless me[:state] == 'active'
+        return 0 if (catching = Node.catching_up(conn)) && !catching[:serving]
         release_gone!(conn)
         cron!(conn)
         dispatch!(conn, me)

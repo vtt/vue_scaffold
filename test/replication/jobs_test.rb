@@ -88,6 +88,16 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     assert_equal 0, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_claims").to_i, 'its grant withdrawn'
   end
 
+  test 'none dispatched while the node catches up; past CATCH_UP_MOST, as it serves again' do
+    conn = ActiveRecord::Base.connection
+    job = HereJob.perform_later
+    conn.execute("UPDATE #{VueScaffold::SCHEMA}.vs_state SET catching_up_since = now(), behind = 5000, behind_at = now()")
+    assert_equal 0, Jobs.tick!
+    assert_equal 'pending', row(job.job_id)['state']
+    conn.execute("UPDATE #{VueScaffold::SCHEMA}.vs_state SET catching_up_since = now() - interval '#{R::Node::CATCH_UP_MOST + 1} seconds'")
+    assert_equal 1, Jobs.tick!
+  end
+
   test 'a job\'s own retry queues it again for the cluster, any node may take it' do
     job = RetryingJob.perform_later
     Jobs.tick!
