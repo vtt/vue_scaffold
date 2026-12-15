@@ -236,7 +236,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       @nodes.each { |node| node.sql.close rescue nil }
       @servers.each_value { |srv| SoakClusters.destroy(srv) }
     elsif passed?
-      H.teardown(@nodes)
+      @nodes.each { |node| node.sql.close rescue nil }
+      @nodes.each { |node| H.drop(node.db, on: H.server) } # (its own connection: the shared one may be long gone, its server restarted)
     else
       @nodes.each { |node| node.sql.close rescue nil }
       @servers&.each_value { |srv| SoakClusters.stop(srv) }
