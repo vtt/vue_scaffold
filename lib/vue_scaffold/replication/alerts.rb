@@ -62,9 +62,43 @@ module VueScaffold
                                    'Each delete of a parent row, here or applied from a peer, scans the whole child table, ' \
                                    'so catching up after a split slows as tables grow: add an index on each'
         end
+        refusal_alerts(conn, alerts, now)
+        settings_alerts(conn, alerts)
         failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
         alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
         alerts
+      end
+
+      # Writes refused for a unique value not claimed (Refusals), one alert
+      # per index refused in the last day: what wrote it, and the ways out.
+      def refusal_alerts(conn, alerts, now)
+        Refusals.recent(conn).each do |table, index, count, first_at, last_at, source|
+          last = now - Time.parse(last_at.to_s)
+          alerts["refused:#{table}:#{index}"] =
+            "#{count} write(s) to #{table} refused since #{Time.parse(first_at.to_s).utc.strftime('%F %H:%M')} UTC (the last #{duration(last)} ago): " \
+            "a value of its unique index #{index} not claimed across the cluster, by a write that skips claims (insert_all, upsert_all, update_all, raw SQL)" \
+            "#{", at #{source}" if source}. If a duplicate there just merges (a join table, a sync's copy), declare it on the model " \
+            "(vs_unique_after_the_fact :#{index.split('.').last}), deploy and attach (bin/rails vue_scaffold:replication:attach); else claim the value first " \
+            '(Replication::Claiming.claim!) or save the record through Active Record. (Replication::WriteCheck in the tests finds such writes before they ship)'
+        end
+      end
+
+      # Each peer's table settings that differ from this node's, from the
+      # latest consistency check with it (§15): the app's declarations as
+      # attaching left them, so a node running other code, or not attached
+      # since a deploy.
+      def settings_alerts(conn, alerts)
+        conn.select_rows(<<~SQL).each do |peer, settings|
+          SELECT DISTINCT ON (peer) peer, settings FROM #{SCHEMA}.vs_checks
+          WHERE state NOT IN ('running', 'unreachable') ORDER BY peer, started_at DESC
+        SQL
+          differences = JSON.parse(settings.to_s.presence || '[]')
+          next if differences.empty?
+          alerts["settings:#{peer}"] = "This node's replication settings differ from #{peer}'s (consistency check): " \
+                                       "#{differences.map { |d| Consistency.describe_setting(d) }.join('; ')}. Every node must run the same code, " \
+                                       'attached since its deploy (bin/rails vue_scaffold:replication:attach), or values one node claims another takes unclaimed, ' \
+                                       'and columns one keeps local another overwrites'
+        end
       end
 
       # This node's clock against the others' (§5.3: the median, so the node

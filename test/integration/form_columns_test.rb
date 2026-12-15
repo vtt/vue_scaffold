@@ -15,7 +15,7 @@ class FormColumnsTest < ScaffoldTestCase
     project = data[:project]
     all = scaffold(:get, "/en/projects/#{project.id}/edit").body.dig('_panel_', 'components').map { |c| c['column'] }
     assert_includes all, 'description'
-    project.update_columns(name: 'Name only', description: 'kept')
+    VueScaffold::Replication::WriteCheck.unchecked { project.update_columns(name: 'Name only', description: 'kept') } # (a fixture)
     assert_equal %w[name], scaffold(:get, "/en/projects/#{project.id}/edit").body.dig('_panel_', 'components').map { |c| c['column'] }
     assert_equal 200, scaffold(:put, "/en/projects/#{project.id}", { name: 'Renamed', description: 'sent anyway', lock_version: project.reload.lock_version }).status
     assert_equal [ 'Renamed', 'kept' ], project.reload.values_at(:name, :description)

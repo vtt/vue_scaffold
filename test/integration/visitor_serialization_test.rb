@@ -45,7 +45,7 @@ class VisitorSerializationTest < ScaffoldTestCase
     visit!
     get "/en/projects/#{project.id}/serialize"
     assert_response :ok
-    project.update_columns(name: 'Renamed since the export')                     # (the import: a change to write back)
+    VueScaffold::Replication::WriteCheck.unchecked { project.update_columns(name: 'Renamed since the export') } # (the import: a change to write back)
     token = queue(@file)
     assert token
     key = session_key

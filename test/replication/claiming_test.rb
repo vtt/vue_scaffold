@@ -23,6 +23,7 @@ class ReplicationClaimingTest < ActiveSupport::TestCase
 
   teardown do
     R.remove_instance_variable(:@settings)
+    Project.reset_column_information # (the replication columns added here went with the test's transaction)
     R::Claiming.reset!
     R::Claiming.limit = R::Claims::LIMIT
   end
@@ -77,5 +78,18 @@ class ReplicationClaimingTest < ActiveSupport::TestCase
     assert_not project.save
     assert_match(/other sites/, project.errors[:base].first)
     assert_not Project.exists?(name: 'Held')
+  end
+
+  test "records written without their own saves (the recycle bin's recovery): each claimed as its save would; one taken: refused, the claims before it withdrawn" do
+    Project.create!(name: 'Kept')
+    back = Project.new(id: SecureRandom.uuid_v7, name: 'Back')
+    result = R::Claiming.claim_records!(Project, [ back ])
+    assert_equal [ back.id ], result[:claims].map(&:first)
+    Project.insert_all([ { id: back.id, name: 'Back', created_at: Time.current, updated_at: Time.current } ]) # (claimed: the database takes it)
+    again = Project.new(id: SecureRandom.uuid_v7, name: 'Again')
+    clash = Project.new(id: SecureRandom.uuid_v7, name: 'Kept')
+    refused = R::Claiming.claim_records!(Project, [ again, clash ])
+    assert_equal [ clash, :taken ], refused.values_at(:refused, :status)
+    assert_equal 0, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_claims WHERE record_id = '#{again.id}'").to_i
   end
 end

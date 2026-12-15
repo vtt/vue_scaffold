@@ -210,7 +210,7 @@ class SerializationTest < ScaffoldTestCase
 
   test 'a tree bigger than a chunk streams out in chunks and comes back whole, its progress sent to the socket' do
     rows = (1..2500).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Bulk #{i}", priority: i % 5, created_at: Time.now, updated_at: Time.now } }
-    Task.insert_all(rows)
+    VueScaffold::Replication::WriteCheck.unchecked { Task.insert_all(rows) } # (a fixture)
     sign_in(data.admin)
     file = export_file("/en/projects/#{project.id}/serialize")
     lines = file.lines
@@ -225,7 +225,7 @@ class SerializationTest < ScaffoldTestCase
   end
 
   test 'a dump with one bad chunk is refused whole: nothing is imported, not even the chunks before it' do
-    Task.insert_all((1..2500).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Bulk #{i}", created_at: Time.now, updated_at: Time.now } })
+    VueScaffold::Replication::WriteCheck.unchecked { Task.insert_all((1..2500).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Bulk #{i}", created_at: Time.now, updated_at: Time.now } }) } # (a fixture)
     sign_in(data.admin)
     lines = export_file("/en/projects/#{project.id}/serialize").lines # header, schema, 3 record chunks, end
     VueScaffold::Audit.disable { Task.where(project_id: project.id).delete_all }
@@ -349,7 +349,7 @@ class SerializationTest < ScaffoldTestCase
 
   test 'chunks close at about 8 MB as well as at 1,000 records, and come back whole' do
     long = 'x' * 200_000
-    Task.insert_all((1..60).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Long #{i} #{long}", created_at: Time.now, updated_at: Time.now } })
+    VueScaffold::Replication::WriteCheck.unchecked { Task.insert_all((1..60).map { |i| { id: SecureRandom.uuid, project_id: project.id, name: "Long #{i} #{long}", created_at: Time.now, updated_at: Time.now } }) } # (a fixture)
     sign_in(data.admin)
     lines = export_file("/en/projects/#{project.id}/serialize").lines
     assert_operator lines.size - 3, :>=, 2                                     # 12 MB of tasks: two record chunks, not one
@@ -636,7 +636,7 @@ class SerializationTest < ScaffoldTestCase
     get "/en/projects/#{project.id}/serialize"
     file = response.body
     assert unseal(file)['records'].first.dig('_children_', 'tasks').any?
-    VueScaffold::Audit.disable { Task.where(id: data[:task].id).update_all(name: 'changed since') }
+    VueScaffold::Audit.disable { VueScaffold::Replication::WriteCheck.unchecked { Task.where(id: data[:task].id).update_all(name: 'changed since') } } # (a fixture)
     assert_equal 'is-success', import_file('/en/projects/deserialize_overwrite', file).dig('_message_', 'css_class')
     assert_equal 'Launch', data[:task].reload.name
   ensure

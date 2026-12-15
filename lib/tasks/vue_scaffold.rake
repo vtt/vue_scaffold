@@ -100,7 +100,7 @@ namespace :vue_scaffold do
         puts VueScaffold::Replication::Schema.role_sql(conn, '<the replication password>')
       end
       VueScaffold::Replication.prepare!(conn)
-      puts "Prepared: #{VueScaffold::Replication::Attach.candidates(conn, local: s.local_tables).size} replicated table(s)."
+      puts "Prepared: #{VueScaffold::Replication::Attach.candidates(conn, local: VueScaffold::Replication::Declarations.lists[:local]).size} replicated table(s)."
     end
 
     desc 'Re-attach the replicated tables (after migrations: new tables, columns, foreign keys)'
@@ -197,18 +197,23 @@ namespace :vue_scaffold do
       puts "#{name}: removed."
     end
 
-    desc "Compare this node's replicated tables with its peers' (PEER=name: only that one; TABLES=a,b: only those); every peer, not only those after this node"
+    desc "Compare this node's replicated tables and their settings with its peers' (PEER=name: only that one; TABLES=a,b: only those), every peer, not only those after this node"
     task check: :environment do
       settings.call
       conn = VueScaffold::Replication::Sql.connect(VueScaffold::Replication.local_conninfo)
       peers = VueScaffold::Replication::Node.peers(conn).select { |_, node, info| info && (ENV['PEER'].blank? || node == ENV['PEER']) }
       abort "No such active peer: #{ENV['PEER']}" if peers.empty? && ENV['PEER'].present?
+      settings.call
       ids = VueScaffold::Replication::Consistency.check!(conn, peers: peers, tables: ENV['TABLES']&.split(','), logger: Logger.new($stdout))
-      conn.select_rows("SELECT peer, state, tables, rows, mismatches, busy, detail, error FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'})").each do |peer, state, tables, rows, mismatches, busy, detail, error|
+      differ = false
+      conn.select_rows("SELECT peer, state, tables, rows, mismatches, busy, detail, error, settings FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'})").each do |peer, state, tables, rows, mismatches, busy, detail, error, differences|
         puts "#{peer}: #{state}#{": #{error}" if error} (#{rows} rows in #{tables} tables, #{mismatches} mismatch(es), #{busy} busy)"
         JSON.parse(detail).each { |m| puts "  #{m['table']} #{m['id']}: #{m['kind']}#{" (#{m['columns'].join(', ')})" if m['columns'].any?}" }
+        differences = JSON.parse(differences.to_s.presence || '[]')
+        puts "  settings that differ from #{peer}'s:", *differences.map { |d| "    #{VueScaffold::Replication::Consistency.describe_setting(d)}" } if differences.any?
+        differ ||= differences.any?
       end
-      abort if conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'}) AND state <> 'ok'").to_i.positive?
+      abort if differ || conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_checks WHERE id IN (#{ids.map { |i| conn.quote(i) }.join(', ').presence || 'NULL'}) AND state <> 'ok'").to_i.positive?
     ensure
       conn&.close
     end

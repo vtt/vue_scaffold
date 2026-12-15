@@ -370,9 +370,17 @@ module VueScaffold
           return { error: record.errors.full_messages.to_sentence, label: record.to_label } if record.errors.any?
         end
         records = {}
+        claims = [] # (replication: each record's unique values claimed across the cluster first, as its save would)
+        committed = false
         ActiveRecord::Base.transaction(requires_new: true) do
           recycle_insert_order(by_model.keys).each do |model|
             list = by_model[model]
+            claimed = VueScaffold::Replication::Claiming.claim_records!(model, list.map { |e| recycle_record(model, e) })
+            if (refused = claimed[:refused])
+              claimed[:status] == :taken ? (@recover_conflict = refused.to_label) : (@recover_busy = refused.to_label)
+              raise ActiveRecord::Rollback
+            end
+            claims.concat(claimed[:claims])
             result = model.import(list.map { |e| VueScaffold::Attachments.restore_attributes(model, (e.data['attributes'] || {}).slice(*model.column_names)) }, on_duplicate_key_ignore: true, validate: false, timestamps: false)
             if result.ids.count < list.count # an index conflict the validations did not see
               missing = list.find { |e| !result.ids.map(&:to_s).include?(e.item_id.to_s) }
@@ -396,6 +404,12 @@ module VueScaffold
             @recover_refused = VueScaffold.refusal_label(refused, @user)
             raise ActiveRecord::Rollback
           end
+          committed = true
+        end
+        claims.each { |id, wanted| VueScaffold::Replication::Claiming.withdraw!(id, wanted) } unless committed
+        if @recover_busy
+          label, @recover_busy = @recover_busy, nil
+          return { error: I18n.t('replication.claim_busy', default: "Couldn't check this with the other sites; try again."), label: label }
         end
         if @recover_refused
           label, @recover_refused = @recover_refused, nil

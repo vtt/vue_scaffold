@@ -57,6 +57,10 @@ module VueScaffold
       app.middleware.use VueScaffold::Replication::Health
       # saves claim their unique values across the cluster first (§10)
       ActiveSupport.on_load(:active_record) { include VueScaffold::Replication::Claiming if VueScaffold::Replication.enabled? }
+      # writes refused for a unique value not claimed: kept, for the alerts (§15)
+      # (and the models' replication declarations: vs_local_columns, vs_unique_after_the_fact, ...)
+      ActiveSupport.on_load(:active_record) { extend VueScaffold::Replication::Declarations::Macros }
+      ActiveSupport.on_load(:active_record) { VueScaffold::Replication::Refusals.subscribe! if VueScaffold::Replication.enabled? }
       ActiveSupport.on_load(:active_job) do
         include VueScaffold::Replication::WaitSettled
         include VueScaffold::Replication::Jobs::Declarations # vs_replicated, vs_cron (§14)

@@ -34,3 +34,6 @@ VueScaffold.config.import_queue_adapter = nil # imports on the app's (test) adap
 VueScaffold.config.export_queue_adapter = nil # exports likewise
 at_exit { FileUtils.rm_rf(VueScaffold.config.attachment_cache_path) if VueScaffold.config.attachment_cache_path.to_s.include?('vs_files') }
 VueScaffold::Menus.sync! # the declared menus (the host's boot does this; the test database is new)
+# replication: a write a cluster would refuse (a unique value set without a
+# claim) fails its test, the gem's own code included (Replication::WriteCheck)
+VueScaffold::Replication::WriteCheck.enable!

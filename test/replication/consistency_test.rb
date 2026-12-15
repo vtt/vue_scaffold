@@ -108,6 +108,23 @@ class ReplicationConsistencyTest < ActiveSupport::TestCase
     assert_match(/The consistency check with c failed: .*not a replicated table/, R::Alerts.current(@a.sql)['check_failed:c'])
   end
 
+  test "settings that differ from the peer's: kept with the check, an alert naming each; the same: none" do
+    @b.exec("UPDATE admin.vs_tables SET unique_opt_out = ARRAY['app.accounts_email'] WHERE name = 'app.accounts'")
+    @b.exec("UPDATE admin.vs_tables SET local_columns = '{}' WHERE name = 'app.parents'")
+    assert_equal 'ok', check(@a, @b)[:state], 'the rows still agree'
+    differences = JSON.parse(@a.value('SELECT settings FROM admin.vs_checks ORDER BY started_at DESC LIMIT 1'))
+    assert_equal [ { 'table' => 'app.accounts', 'setting' => 'vs_unique_after_the_fact', 'here' => [], 'there' => [ 'app.accounts_email' ] },
+                   { 'table' => 'app.parents', 'setting' => 'vs_local_columns', 'here' => [ 'child_count' ], 'there' => [] } ], differences
+    alert = R::Alerts.current(@a.sql)['settings:b']
+    assert_match(/differ from b's .*app.accounts vs_unique_after_the_fact: here none; there app.accounts_email; app.parents vs_local_columns: here child_count; there none/, alert)
+    check(@a, @c)
+    assert_equal '[]', @a.value("SELECT settings::text FROM admin.vs_checks WHERE peer = 'c'")
+    assert_nil R::Alerts.current(@a.sql)['settings:c']
+    @b.exec('DROP FUNCTION admin.vs_table_settings()') # (a peer of an older version, mid-deploy: not compared)
+    check(@a, @b)
+    assert_nil R::Alerts.current(@a.sql)['settings:b']
+  end
+
   # (vs_peer is the server's role, shared with every database there: its
   # password is never touched here; a superuser connection takes the role)
   test 'as vs_peer: the check functions are granted, the tables not' do
@@ -118,6 +135,7 @@ class ReplicationConsistencyTest < ActiveSupport::TestCase
     assert_equal 'ok', @a.value("SELECT state FROM admin.vs_checks WHERE id = '#{id}'"), @a.value("SELECT error FROM admin.vs_checks WHERE id = '#{id}'")
     peer = as_peer.call(@b.conninfo)
     assert_raises(PG::InsufficientPrivilege) { peer.select_value('SELECT count(*) FROM app.parents') }
+    assert_operator peer.select_rows('SELECT * FROM admin.vs_table_settings()').size, :>, 0, 'its settings too'
   ensure
     peer&.close
   end

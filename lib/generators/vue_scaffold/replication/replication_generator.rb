@@ -6,7 +6,8 @@ module VueScaffold
     #
     #   bin/rails generate vue_scaffold:replication
     #
-    # config/replication.yml.example, the Capistrano tasks in the Capfile
+    # config/replication.yml.example, the tests' check of the writes a cluster
+    # would refuse (test/test_helper.rb), the Capistrano tasks in the Capfile
     # (require 'vue_scaffold/capistrano'), and what's left for the app's own
     # deploy code: the stage's node properties, the linked file, migrations on
     # every node, the replicator's systemd unit.
@@ -23,6 +24,22 @@ module VueScaffold
         return unless File.exist?(File.join(destination_root, '.gitignore'))
         return if File.read(File.join(destination_root, '.gitignore')).match?(%r{^/?config/replication\.yml$})
         append_to_file '.gitignore', "\n# each server its own (from config/replication.yml.example)\n/config/replication.yml\n"
+      end
+
+      # the tests find the writes a cluster would refuse (Replication::WriteCheck)
+      def write_check
+        path = File.join(destination_root, 'test/test_helper.rb')
+        unless File.exist?(path)
+          say_status :skip, 'no test/test_helper.rb: call VueScaffold::Replication::WriteCheck.enable! once the test database is loaded', :yellow
+          return
+        end
+        return if File.read(path).include?('WriteCheck.enable!')
+        append_to_file 'test/test_helper.rb', <<~RUBY
+
+          # replication: a write a cluster would refuse (a unique value set without a claim: insert_all,
+          # upsert_all, update_all, update_columns, raw SQL) fails its test (vue_scaffold's Replication::WriteCheck)
+          VueScaffold::Replication::WriteCheck.enable!
+        RUBY
       end
 
       def capfile

@@ -68,7 +68,7 @@ class AppUsersExampleTest < ActiveSupport::TestCase
     SQL
 
     Object.class_eval(MOVE)
-    ActiveRecord::Migration.suppress_messages { MoveUsersToVueScaffold.new.migrate(:up) }
+    ActiveRecord::Migration.suppress_messages { VueScaffold::Replication::WriteCheck.unchecked { MoveUsersToVueScaffold.new.migrate(:up) } } # (a migration before replication is set up: one database)
     VueScaffold::User.reset_column_information
 
     jane = VueScaffold::User.find_by!(login: 'jane')

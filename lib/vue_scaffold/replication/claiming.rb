@@ -61,8 +61,32 @@ module VueScaffold
       # Claims on this node (the save's own connection, so they go with its
       # transaction) and on every live peer (this process's connections).
       def claim!(table, id, row, old = nil)
+        WriteCheck.claimed!(table) # (the tests: this table's writes in this transaction claimed)
         local = Sql.new(ActiveRecord::Base.connection.raw_connection)
         Claims.new(local, peers, limit: limit).claim(table, id, row, old)
+      end
+
+      # Claims the unique values of records written without their own saves
+      # (a bulk insert of them: the recycle bin's recovery), each as its save
+      # would: { claims: [[id, wanted]] } (withdrawn by the caller if its
+      # transaction rolls back), or { refused: record, status: :taken | :busy }
+      # (those claimed before it withdrawn). Replication off: nothing to claim.
+      def claim_records!(model, records)
+        table = model.table_name.to_s.include?('.') ? model.table_name.to_s : "public.#{model.table_name}"
+        WriteCheck.claimed!(table) # (the tests: these writes claimed)
+        return { claims: [] } unless Replication.enabled? && claimed?(table) && model.primary_key == 'id'
+        claims = []
+        records.each do |record|
+          record.id ||= SecureRandom.uuid_v7
+          result = claim!(table, record.id, row(record) { |attr| record[attr] })
+          if result.ok?
+            claims << [ record.id, result.wanted ]
+          else
+            claims.each { |id, wanted| withdraw!(id, wanted) }
+            return { refused: record, status: result.status == :taken ? :taken : :busy }
+          end
+        end
+        { claims: claims }
       end
 
       def withdraw!(id, wanted)

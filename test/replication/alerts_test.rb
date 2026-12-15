@@ -22,6 +22,33 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
 
   def on(node = @a) = node.rows('SELECT key FROM admin.vs_alerts WHERE cleared_at IS NULL ORDER BY key').flatten
 
+  # Active Record on node a's database (the app's writes there)
+  class NodeRecord < ActiveRecord::Base
+    self.abstract_class = true
+  end
+
+  class Account < NodeRecord
+    self.table_name = 'app.accounts'
+  end
+
+  test 'a write that skips claims, refused: kept with the line that wrote it; an alert saying what to do, gone a day after the last' do
+    NodeRecord.establish_connection(ActiveRecord::Base.connection_db_config.configuration_hash.merge(database: @a.db))
+    R::Refusals.subscribe!
+    2.times { assert_raises(ActiveRecord::StatementInvalid) { Account.insert_all([ { login: 'ann' } ]) } }
+    table, index, count, source = @a.rows('SELECT tbl, idx, refusals, source FROM admin.vs_refusals').first
+    assert_equal [ 'app.accounts', 'app.accounts_login', '2' ], [ table, index, count ]
+    assert_match(%r{test/replication/alerts_test\.rb:\d+}, source, 'the app\'s line, not the gem\'s nor Rails\'')
+    alert = Alerts.current(@a.sql)['refused:app.accounts:app.accounts_login']
+    assert_match(/2 write\(s\) to app.accounts refused since .* unique index app.accounts_login not claimed .* at \S*alerts_test\.rb:\d+.*declare it on the model \(vs_unique_after_the_fact :accounts_login\)/, alert)
+    @a.exec("UPDATE admin.vs_refusals SET last_at = now() - interval '2 days'")
+    assert_nil Alerts.current(@a.sql)['refused:app.accounts:app.accounts_login'], 'none for a day: cleared'
+    assert_raises(ActiveRecord::StatementInvalid) { Account.insert_all([ { login: 'cat' } ]) }
+    assert_equal '1', @a.value('SELECT refusals FROM admin.vs_refusals'), 'refused again after that: counted anew'
+  ensure
+    NodeRecord.remove_connection
+    R::Refusals.reset!
+  end
+
   test 'a peer not answering for 10 minutes: an alert, emailed when it starts and when it clears, not on every check' do
     R::Status.error!(@a.sql, @c.origin, 'could not connect to server')
     assert_empty Alerts.current(@a.sql), 'not yet: it may be a blip'

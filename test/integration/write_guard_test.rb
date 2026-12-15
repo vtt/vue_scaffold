@@ -138,7 +138,7 @@ class WriteGuardTest < ScaffoldTestCase
       assert_raises(VueScaffold::WriteRefused) { data[:other_task].update_columns(name: 'Mine') }
       assert_raises(VueScaffold::WriteRefused) { Task.find(data[:task].id).update_column(:project_id, data[:other_project].id) } # moved where they can't
       assert_raises(VueScaffold::WriteRefused) { data[:other_task].delete }
-      assert Task.find(data[:task].id).update_columns(name: 'Countdown')       # their team's task: yes
+      assert VueScaffold::Replication::WriteCheck.unchecked { Task.find(data[:task].id).update_columns(name: 'Countdown') } # their team's task: yes (the write guard's check, not replication's)
     end
     assert_equal 'Orbit', data[:other_task].reload.name
     assert Task.exists?(data[:other_task].id)

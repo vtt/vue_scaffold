@@ -49,7 +49,7 @@ class RecycleBinTest < ScaffoldTestCase
     assert_equal deleted.created_at.to_i, details.find { |c| c['label'] == 'Deleted at' }['value'].to_time.to_i
     # the deletion gone (the audit retention): the record as it is now
     VueScaffold::Audit.unscoped.where(id: deleted.id).delete_all
-    task.update_columns(name: 'Splashdown 2')
+    VueScaffold::Replication::WriteCheck.unchecked { task.update_columns(name: 'Splashdown 2') } # (a fixture)
     details = scaffold(:get, "/en/audits/#{recovered.id}/details").body['components']
     assert_equal 'Splashdown 2', details.find { |c| c['column'] == 'name' }['value']
     # expunged, and the deletion gone: the label kept

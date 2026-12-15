@@ -22,6 +22,9 @@ module VueScaffold
     autoload :Alerts, 'vue_scaffold/replication/alerts'
     autoload :Clock, 'vue_scaffold/replication/clock'
     autoload :Consistency, 'vue_scaffold/replication/consistency'
+    autoload :Refusals, 'vue_scaffold/replication/refusals'
+    autoload :Declarations, 'vue_scaffold/replication/declarations'
+    autoload :WriteCheck, 'vue_scaffold/replication/write_check'
 
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     # The least `keep` (replication.yml) may be: 3 days (decided). Shorter
@@ -58,12 +61,15 @@ module VueScaffold
     end
 
     # Installs (or upgrades) the tables and functions and attaches the
-    # replicated tables: after migrations and at setup.
+    # replicated tables as the app's code declares them (Declarations,
+    # each name checked against the database first): after migrations and
+    # at setup.
     def prepare!(conn = ActiveRecord::Base.connection)
+      Declarations.verify!(conn)
       install!(conn)
-      attach_all!(conn, local: settings&.local_tables || [], local_columns: settings&.local_columns || {},
-                        unique_opt_out: settings&.unique_after_the_fact || {}, column_groups: settings&.column_groups || {},
-                        jsonb_whole: settings&.jsonb_whole || {})
+      d = Declarations.lists
+      attach_all!(conn, local: d[:local], local_columns: d[:local_columns], unique_opt_out: d[:unique_opt_out],
+                        column_groups: d[:column_groups], jsonb_whole: d[:jsonb_whole])
     end
 
     # Marks the work in the block as splittable (§7.4): one transaction only

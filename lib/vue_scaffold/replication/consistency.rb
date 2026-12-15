@@ -62,6 +62,7 @@ module VueScaffold
       def compare(local, remote, me, peer_origin, tables:, cache:, settle:)
         epoch = me[:epoch]
         started = positions(local, remote, me, peer_origin)
+        differing_settings = settings_differences(local, remote)
         names = tables || local.select_values("SELECT name FROM #{SCHEMA}.vs_tables ORDER BY name")
         suspects = {}
         rows = 0
@@ -80,7 +81,7 @@ module VueScaffold
           ids = (a.keys | b.keys).reject { |i| a[i]&.first == b[i]&.first }
           suspects[table] = { cols: cols, rows: ids.to_h { |i| [ i, [ a[i]&.last, b[i]&.last ] ] } } if ids.any?
         end
-        result = { tables: names.size, rows: rows, mismatches: [], busy: 0, state: 'ok' }
+        result = { tables: names.size, rows: rows, mismatches: [], busy: 0, state: 'ok', settings: differing_settings }
         return result if suspects.empty?
         settled = settle ? settle.call : wait(local, remote, me, peer_origin, started)
         suspects.each do |table, s|
@@ -100,6 +101,46 @@ module VueScaffold
         result[:state] = if result[:mismatches].any? then settled ? 'mismatch' : 'unsettled'
                          else 'ok' end
         result
+      end
+
+      # SETTINGS (vs_table_settings) => the declaration that sets it (Declarations)
+      SETTINGS = { 'local_columns' => 'vs_local_columns', 'unique_opt_out' => 'vs_unique_after_the_fact', 'groups' => 'vs_column_group',
+                   'merge_columns' => 'vs_jsonb_whole' }.freeze
+
+      # The replicated tables' settings that differ from the peer's:
+      # [{table, setting, here, there}] (setting: its declaration's name;
+      # "replicated": a table replicated on one node only, vs_local_table).
+      # Nodes must agree: one claiming a value another takes unclaimed, or
+      # replicating a column another keeps local, splits them apart. A peer
+      # without vs_table_settings (an older version, mid-deploy): [].
+      def settings_differences(local, remote)
+        read = ->(conn) { conn.select_rows("SELECT * FROM #{SCHEMA}.vs_table_settings()").to_h { |name, *values| [ name, SETTINGS.keys.zip(values).to_h ] } }
+        here = read.(local)
+        there = begin
+          read.(remote)
+        rescue PG::UndefinedFunction, PG::InsufficientPrivilege
+          return []
+        end
+        (here.keys | there.keys).sort.flat_map do |table|
+          next [ { 'table' => table, 'setting' => 'replicated', 'here' => here.key?(table), 'there' => there.key?(table) } ] unless here[table] && there[table]
+          SETTINGS.filter_map do |column, setting|
+            a = decode(here[table][column], column)
+            b = decode(there[table][column], column)
+            { 'table' => table, 'setting' => setting, 'here' => a, 'there' => b } unless a == b
+          end
+        end
+      end
+
+      def decode(value, column)
+        return JSON.parse(value.to_s.presence || '[]') if column == 'groups'
+        value.is_a?(Array) ? value : PG::TextDecoder::Array.new.decode(value.to_s)
+      end
+
+      # one line of a settings difference
+      def describe_setting(d)
+        return "#{d['table']} replicated #{d['here'] ? 'here, not there' : 'there, not here'} (vs_local_table)" if d['setting'] == 'replicated'
+        show = ->(v) { v.empty? ? 'none' : v.map { |x| x.is_a?(Array) ? "[#{x.join(', ')}]" : x }.join(', ') }
+        "#{d['table']} #{d['setting']}: here #{show[d['here']]}; there #{show[d['there']]}"
       end
 
       def mismatch(table, id, a, b)
@@ -162,7 +203,7 @@ module VueScaffold
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_checks SET state = #{conn.quote(result[:state])}, tables = #{result[:tables]}, rows = #{result[:rows]},
             mismatches = #{result[:mismatches].size}, busy = #{result[:busy]},
-            detail = #{conn.quote(JSON.generate(result[:mismatches].first(SAMPLE)))}, finished_at = now()
+            detail = #{conn.quote(JSON.generate(result[:mismatches].first(SAMPLE)))}, settings = #{conn.quote(JSON.generate(result[:settings] || []))}, finished_at = now()
           WHERE id = #{conn.quote(id)}
         SQL
         conn.execute("DELETE FROM #{SCHEMA}.vs_checks WHERE started_at < now() - interval '90 days'")

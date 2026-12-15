@@ -87,7 +87,6 @@ production:
   password: <%= Rails.application.credentials.replication_password %>  # the vs_peer role's, the same on every node
   seeds: [ 10.77.0.2 ]              # one or more nodes to join through; the rest are learned
   # optional
-  local_tables: [ app.node_cache ]  # the app's node-local tables
   keep: 7d                          # changes kept at least this long, for new nodes (§7.6)
   alert_after: 1d                   # a peer away this long is alerted on (nothing is dropped)
   jobs:                             # §14
@@ -165,28 +164,42 @@ and in the log.
 | Tables without a uuid `id` | local, warned at boot |
 | The gem's replication tables, `schema_migrations`, `ar_internal_metadata` | local |
 | The job backend's tables (skiplock, Solid Queue...) | local; replicated jobs live in `admin.vs_jobs` (§14) |
-| `local_tables` | local |
+| Models declared `vs_local_table` | local |
 | Columns declared `vs_local_columns` | each node keeps its own (§9.6) |
 
 The gem refuses to start when a replicated table has a foreign key to a local one.
 
-What an app declares, all optional (as built: in `config/replication.yml`, and
-one class method):
-
-```yaml
-local_tables: [ app.node_cache ]                                     # §4
-local_columns: { app.folders: [ unread_count, total_count ] }        # §9.6
-column_groups: { app.events: [ [ starts_on, ends_on ] ] }            # §9.2 (multi-column CHECKs are groups anyway)
-jsonb_whole: { app.documents: [ layout ] }                           # §9.3 (other jsonb columns merge by key)
-unique_after_the_fact: { app.memberships: [ app.index_memberships_on_group_id_and_user_id ] }  # §10
-```
+What an app declares, all optional, in its code (`Replication::Declarations`):
+facts about the code, the same on every node, committed and deployed with it.
+`config/replication.yml` holds only the node's own facts (above); it refuses
+these lists. (They were once there: each node's file copied by hand, so they
+drifted. postgrid's dev node lacked the whole list for days, its Office 365
+sync refused every five minutes.)
 
 ```ruby
-def self.vs_on_replicated(changes) = ...   # §9.8: { created:, updated:, deleted: } ids
+class NodeCache < ApplicationRecord
+  vs_local_table                                          # §4
+end
+class Folder < ApplicationRecord
+  vs_local_columns :unread_count, :total_count            # §9.6
+end
+class Event < ApplicationRecord
+  vs_column_group :starts_on, :ends_on                    # §9.2 (multi-column CHECKs are groups anyway)
+  vs_jsonb_whole :layout                                  # §9.3 (other jsonb columns merge by key)
+end
+class Membership < ApplicationRecord
+  vs_unique_after_the_fact :index_memberships_on_group_id_and_user_id  # §10
+  def self.vs_on_replicated(changes) = ...                # §9.8: { created:, updated:, deleted: } ids
+end
+# a table without a model (an initializer):
+VueScaffold::Replication::Declarations.declare('app.links', unique_after_the_fact: %w[index_links_on_a_and_b])
 ```
 
-(Model-level declarations, `vs_local_columns` and the like, may come later as a
-convenience over the same settings.)
+The gem declares its own tables (sessions, trusted devices, passkeys,
+translations: random or per-request values where a claim would cost a round
+trip). Attaching (`prepare!`) reads the declarations and refuses one that
+names nothing in the database (a typo, an index a migration renamed), as does
+the tests' check (§10, `WriteCheck`).
 
 ## 5. Clock
 
@@ -678,8 +691,8 @@ together, and they are won or lost together (compared by the group's newest
 version), so a merge never builds a combination nobody wrote. Every multi-column
 `CHECK` constraint makes its columns a group by itself (so applying can't violate
 one); groups that share a column are one; the app declares others in
-`config/replication.yml` (`column_groups: { table: [ [ columns ] ] }`), typically
-for its cross-field validations.
+its code (`vs_column_group :a, :b` on the model, §4), typically for its
+cross-field validations.
 
 ### 9.3 jsonb merged by key
 
@@ -699,7 +712,7 @@ included: this was found by the random convergence test). Only top-level keys
 merge: a nested object is one key's value. Arrays and scalars are single values.
 
 A column whose object must stay whole (a document whose keys only make sense
-together) is declared `jsonb_whole: { table: [ columns ] }`: then the later write
+together) is declared `vs_jsonb_whole :column` on its model: then the later write
 wins the whole value. A column in a group (§9.2) isn't merged by key either.
 
 ### 9.4 Inserts, deletes and a row's lives
@@ -887,15 +900,28 @@ the index's own, defined once.
   socket first planned; the socket may come for other programs.)
 - Writes that skip callbacks (`update_all`, `insert_all`, raw SQL) get `VS001` when
   they set a unique value: claim first (`Claiming.claim!`), or write under `SET
-  LOCAL vs.unclaimed = on`, settled after the fact like a split. (Retrying such a
+  LOCAL vs.unclaimed = on`, settled after the fact like a split. Each refusal
+  in an app process is kept and alerted on (§15, `refused:<table>:<index>`). An
+  `upsert_all` is refused even for rows already there: the insert it tries
+  first is checked before the conflict turns it into an update. (Retrying such a
   statement after claiming, as first planned, isn't built.) Other programs do the
   same: call `vs_claim_grant` on each node, or write unclaimed. Refusing by default
   makes a program that doesn't know about claims fail loudly instead of making
   duplicates.
 - Indexes the app writes in bulk (join rows, memberships), where a duplicate just
-  merges, are opted out in `config/replication.yml`
-  (`unique_after_the_fact: { table: [ index ] }`): no claim, settled when changes
-  meet. Membership's own unique origin numbers are opted out (a node registers
+  merges, are opted out on the model (`vs_unique_after_the_fact :index`, §4): no
+  claim, settled when changes meet.
+- The tests find the writes a cluster would refuse before they ship
+  (`Replication::WriteCheck.enable!` in the app's test_helper; the generator adds
+  it). With replication off there, it watches each INSERT and UPDATE: one setting
+  a claimed index's columns outside the record's own save (`insert_all`,
+  `upsert_all`, `update_all`, `update_columns`, `Model.import`, raw SQL; a raw
+  write in another record's callback too) fails its test, saying what to do.
+  Passed: `SET LOCAL vs.unclaimed = on`, a table claimed in the same transaction
+  (`Claiming.claim!`, `claim_records!`), a test's own fixtures
+  (`WriteCheck.unchecked { }`). Found on its first run: the recycle bin's recovery
+  (a bulk insert: now `claim_records!` first, as each save would) and a
+  postgrid import's bulk upsert (now unclaimed on purpose). Membership's own unique origin numbers are opted out (a node registers
   through one seed; two nodes joining at once through two seeds remains the open
   case of §3.1).
 
@@ -1269,6 +1295,11 @@ Retries and crashes use the backend's own mechanisms, unchanged:
   under its name puts the jobs `running` on it back to `pending` (`join!`). Its
   new database is a copy of another node's, that node's queue included, so
   `RunJob` runs a job only when the row says it's running on this node.
+- **A worker gone without its host** (the node's machine rebuilt or renamed,
+  its database kept): skiplock frees a dead worker's jobs only on its own
+  host by default (host-affine), so the old hostname's would be held for
+  good. A node's queue is only its own, so set skiplock's `stale_worker`
+  (seconds without a heartbeat, any host; in skiplock's next release) on every node.
 
 ### 14.3 Any-node jobs: the claim
 
@@ -1279,6 +1310,12 @@ A claim on the job's id (`vs_jobs:<id>`, §10's claims) that needs grants from a
 - with one node of three down, the other two are a majority and keep running jobs;
 - two nodes claiming one job at the same moment collide on the voters' unique index
   (§10); one wins;
+- a voter whose row of the job is `running` or `done` (any state but `pending`)
+  refuses (`taken`). The claim is released when the job ends, so without this a
+  node behind, its row still `pending`, could claim the job again and run it
+  twice; now the nodes that know it ran refuse, and it can't get a majority.
+  (The dispatch's gap, found later, whatever the backend: the backend only runs
+  what it's handed);
 - a lone node runs no any-node jobs until it rejoins a majority; with **two** nodes,
   the majority is both, so one down and these jobs wait (as owner jobs do);
 - removing a crashed node (`vue_scaffold:replication:remove`) releases its grants and its
@@ -1295,11 +1332,6 @@ it. The majority claim alone gives exactly once and survives a node down.
 
 ### 14.4 Cron for replicated jobs
 
-- **A worker gone without its host** (the node's machine rebuilt or renamed,
-  its database kept): skiplock frees a dead worker's jobs only on its own
-  host by default (host-affine), so the old hostname's would be held for
-  good. A node's queue is only its own, so set skiplock's `stale_worker`
-  (seconds without a heartbeat, any host; in skiplock's next release) on every node.
 The backend's cron (skiplock's `CRON` constant) is local: on a cluster every node
 would run every cron job. That's right for local work (cleaning a node's own tables)
 and is left as it is. For a job that should run once per slot for the whole cluster,
@@ -1310,12 +1342,6 @@ and is left as it is. For a job that should run once per slot for the whole clus
   0: the same on every node; an insert takes a given version under `SET LOCAL
   vs.version`). The nodes' rows are the same row of the same life, so they merge
   into one; later changes (`running`, `done`) have later versions and win over any
-- a voter whose row of the job is `running` or `done` (any state but `pending`)
-  refuses (`taken`). The claim is released when the job ends, so without this a
-  node behind, its row still `pending`, could claim the job again and run it
-  twice; now the nodes that know it ran refuse, and it can't get a majority.
-  (The dispatch's gap, found later, whatever the backend: the backend only runs
-  what it's handed);
   late copy;
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;
@@ -1444,8 +1470,16 @@ rows as usual.
   test found this in its own schema. A partial index counts only when its one
   condition is that the key isn't null (`col IS NOT NULL`), which the delete's
   lookup implies. Attaching
-  tables (`prepare!`, after migrations) warns about the same keys. (Not yet:
-  log size.)
+  tables (`prepare!`, after migrations) warns about the same keys. Also writes
+  refused for a unique value not claimed (`refused:<table>:<index>`, for a day
+  after the last; §10): the app's processes keep each refusal
+  (`Replication::Refusals`, `admin.vs_refusals`) with how often, since when and
+  the app's line that wrote it, and the alert says the ways out. Found
+  postgrid's dev node refusing an Office 365 sync's bulk writes every five
+  minutes for a day, seen only in a job's error log. Also the table settings
+  that differ from a peer's (`settings:<peer>`, from the latest consistency
+  check: a node on other code, or not attached since a deploy). (Not yet: log
+  size.)
 - **Consistency check** (built, `Replication::Consistency`): are this node's
   replicated tables the same as a peer's? For each table, over the columns
   both replicate (local columns out, `__vs_sync__` in): both nodes hash their
@@ -1463,7 +1497,13 @@ rows as usual.
   (03:30 by default, `false`: never) from the replicator, in a thread of its
   own; `vue_scaffold:replication:check` (PEER=, TABLES=) on demand. Results in
   `admin.vs_checks` (the Checks page, 90 days); a mismatch or a failed check is
-  an alert. Each run reads every replicated row of both nodes once. What it
+  an alert. The check also compares the replicated tables' settings, as
+  attaching left them (`vs_table_settings`: local columns, indexes opted out
+  of claims, column groups, jsonb merged by key; tables replicated on one node
+  only): nodes must agree, or a value one claims another takes unclaimed, and
+  a column one keeps local another overwrites. Differences are kept with the
+  check (`settings`) and alerted on; a peer without the function (mid-deploy)
+  isn't compared. Each run reads every replicated row of both nodes once. What it
   doesn't do: repair (a mismatch is fixed by saving the row again on the node
   whose value is right: the newer version replicates).
 - **Turning it off**: `vue_scaffold:replication:uninstall CONFIRM=yes` takes

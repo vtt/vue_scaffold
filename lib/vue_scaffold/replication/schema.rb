@@ -28,7 +28,7 @@ module VueScaffold
                          'vs_membership()', 'vs_unregister(uuid)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
                          'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
-                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])' ].freeze
+                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       JOBS = "#{SCHEMA}.vs_jobs".freeze
       JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
@@ -258,6 +258,21 @@ module VueScaffold
           started_at timestamptz NOT NULL DEFAULT now(),
           finished_at timestamptz
         );
+        -- the replicated tables' settings that differ from the peer's (the app's
+        -- declarations as attached: vs_local_table, vs_local_columns, vs_unique_after_the_fact, ...)
+        ALTER TABLE #{SCHEMA}.vs_checks ADD COLUMN IF NOT EXISTS settings jsonb NOT NULL DEFAULT '[]';
+        -- writes refused for a unique value not claimed (VS001, §10), by table and
+        -- index: kept by the app's processes (Refusals), alerted on (§15)
+        CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_refusals (
+          tbl text NOT NULL,
+          idx text NOT NULL,
+          refusals bigint NOT NULL DEFAULT 0,      -- since first_at
+          first_at timestamptz NOT NULL DEFAULT now(),
+          last_at timestamptz NOT NULL DEFAULT now(),
+          source text,                             -- the app's line that wrote it (the last one)
+          key text,                                -- the value refused (the last one)
+          PRIMARY KEY (tbl, idx)
+        );
 
         -- how far the app's hooks have seen applied changes, per origin (§9.8)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_hook_positions (
@@ -462,11 +477,15 @@ module VueScaffold
         -- A claim (§10): node p_node's record p_record wants key p_key of unique
         -- index p_idx. Granted unless a row here has the value (another
         -- record) or another live claim holds it; the claims' primary key
-        -- makes two claims arriving at once collide atomically.
+        -- makes two claims arriving at once collide atomically. A job's
+        -- claim (§14.3): refused where the job is running or has run (a
+        -- node behind, its row still pending, never runs it again once its
+        -- claims are released).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_grant(p_tbl text, p_idx text, p_key jsonb, p_record uuid, p_node smallint, p_clock bigint)
         RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE owner uuid; c vs_claims;
         BEGIN
+          IF p_idx = '#{JOB_CLAIMS}' AND EXISTS (SELECT 1 FROM vs_jobs WHERE id = p_record AND state <> 'pending') THEN RETURN 'taken'; END IF;
           owner := vs_key_owner(p_idx, p_key);
           IF owner IS NOT NULL AND owner <> p_record THEN RETURN 'taken'; END IF;
           INSERT INTO vs_claims (idx, key, record_id, tbl, node, clock) VALUES (p_idx, p_key::text, p_record, p_tbl, p_node, p_clock)
@@ -485,7 +504,6 @@ module VueScaffold
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         BEGIN
           RETURN vs_life((SELECT num FROM vs_tables WHERE name = p_tbl), p_id) IS NOT NULL;
-          IF p_idx = '#{JOB_CLAIMS}' AND EXISTS (SELECT 1 FROM vs_jobs WHERE id = p_record AND state <> 'pending') THEN RETURN 'taken'; END IF;
         END $$;
 
         -- Consistency check (§15): each node's side of a comparison, the same
@@ -504,6 +522,15 @@ module VueScaffold
         LANGUAGE sql STABLE AS $$
           SELECT coalesce(array_agg(attname::text), '{}') FROM pg_attribute
           WHERE attrelid = p_rel AND attnum > 0 AND NOT attisdropped AND attname::text <> ALL (p_cols)
+        $$;
+        -- each replicated table's settings, as attaching left them: what a
+        -- peer's consistency check compares with its own (§15)
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_table_settings()
+        RETURNS TABLE (name text, local_columns text[], unique_opt_out text[], groups jsonb, merge_columns text[])
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          SELECT t.name, ARRAY(SELECT unnest(t.local_columns) ORDER BY 1), ARRAY(SELECT unnest(t.unique_opt_out) ORDER BY 1), t.groups,
+                 ARRAY(SELECT unnest(t.merge_columns) ORDER BY 1)
+          FROM vs_tables t ORDER BY t.name
         $$;
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_columns(p_epoch uuid, p_tbl text) RETURNS text[]
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
