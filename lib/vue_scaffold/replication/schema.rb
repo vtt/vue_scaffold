@@ -1028,17 +1028,24 @@ module VueScaffold
           END IF;
 
           -- a table or column this node doesn't have: pause (§13), before applying anything
+          -- (each table and each table's column name once, however many
+          -- changes carry it: per key, a wide table's batch took a second)
+          WITH bc AS MATERIALIZED (
+            SELECT c FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c
+          ), bt AS MATERIALIZED (
+            SELECT DISTINCT bc.c->>'t' AS tname, vt.num AS tnum FROM bc LEFT JOIN vs_tables vt ON vt.name = bc.c->>'t'
+          ), bk AS (
+            SELECT DISTINCT bc.c->>'t' AS tname, key FROM bc, jsonb_object_keys(coalesce(bc.c->'vals', '{}') || coalesce(bc.c->'blobs', '{}')) key
+              WHERE key <> '~'
+          )
           SELECT string_agg(DISTINCT m, ', ') INTO missing FROM (
-            SELECT c->>'t' AS m FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c
-              WHERE NOT EXISTS (SELECT 1 FROM vs_tables WHERE name = c->>'t')
+            SELECT bt.tname AS m FROM bt WHERE bt.tnum IS NULL
             UNION
-            SELECT (c->>'t') || '.' || key FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c,
-                   jsonb_object_keys(coalesce(c->'vals', '{}') || coalesce(c->'blobs', '{}')) key
-              WHERE key <> '~' AND EXISTS (SELECT 1 FROM vs_tables WHERE name = c->>'t')
-                -- known to replication here (attached), not only in the catalog: a
-                -- column added by a migration still running isn't yet, and a
-                -- value for it would be dropped while the rest applied
-                AND NOT coalesce(vs_attnums((SELECT vt.num FROM vs_tables vt WHERE vt.name = c->>'t')) ? ltrim(key, '^'), false)
+            SELECT bk.tname || '.' || bk.key FROM bk JOIN (SELECT bt.tname, vs_attnums(bt.tnum) AS cols FROM bt WHERE bt.tnum IS NOT NULL OFFSET 0) ba ON ba.tname = bk.tname
+              -- known to replication here (attached), not only in the catalog: a
+              -- column added by a migration still running isn't yet, and a
+              -- value for it would be dropped while the rest applied
+              WHERE NOT coalesce(ba.cols ? ltrim(bk.key, '^'), false)
           ) x;
           IF missing IS NOT NULL THEN
             RETURN jsonb_build_object('status', 'paused', 'reason', 'unknown: ' || missing, 'positions', vs_positions_json());

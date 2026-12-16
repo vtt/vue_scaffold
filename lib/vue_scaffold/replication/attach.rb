@@ -166,7 +166,9 @@ module VueScaffold
       # Functions dispatching on a table's number to static statements, one
       # branch per attached table, so applying a change uses cached plans
       # rather than planning dynamic SQL each time (§7.4). Regenerated after
-      # every attach.
+      # every attach. A row from its jsonb: jsonb_populate_record in FROM,
+      # once a row; as a subquery's column ((x.p).col) the planner flattens
+      # it into a call per column (found: 65 ms a row at 500 columns).
       def dispatch!(conn)
         decode = ->(a) { PG::TextDecoder::Array.new.decode(a.to_s) }
         rows = conn.select_rows("SELECT num, name, local_columns, unique_opt_out FROM #{SCHEMA}.vs_tables ORDER BY num").select do |_, name, _, _|
@@ -206,7 +208,7 @@ module VueScaffold
             #{branch.call do |name, cols|
               list = ([ 'id', '__vs_sync__' ] + cols).map { |c| q[c] }
               "  IF NOT r ?& ARRAY[#{cols.map { |c| conn.quote(c) }.join(', ')}]::text[] THEN RETURN false; END IF;\n" \
-                "  INSERT INTO #{name} (#{list.join(', ')}) SELECT #{list.map { |c| "(x.p).#{c}" }.join(', ')} FROM (SELECT jsonb_populate_record(NULL::#{name}, r) AS p) x;"
+                "  INSERT INTO #{name} (#{list.join(', ')}) SELECT #{list.map { |c| "p.#{c}" }.join(', ')} FROM jsonb_populate_record(NULL::#{name}, r) p;"
             end}
             RETURN true;
           END $fn$;
@@ -214,9 +216,9 @@ module VueScaffold
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_update_row(p_tbl smallint, p_id uuid, r jsonb) RETURNS void LANGUAGE plpgsql AS $fn$
           BEGIN
             #{branch.call do |name, cols|
-              sets = cols.map { |c| "#{q[c]} = CASE WHEN r ? #{conn.quote(c)} THEN (x.p).#{q[c]} ELSE d.#{q[c]} END" }
-              sets << '__vs_sync__ = (x.p).__vs_sync__'
-              "  UPDATE #{name} AS d SET #{sets.join(', ')} FROM (SELECT jsonb_populate_record(NULL::#{name}, r) AS p) x WHERE d.id = p_id;"
+              sets = cols.map { |c| "#{q[c]} = CASE WHEN r ? #{conn.quote(c)} THEN p.#{q[c]} ELSE d.#{q[c]} END" }
+              sets << '__vs_sync__ = p.__vs_sync__'
+              "  UPDATE #{name} AS d SET #{sets.join(', ')} FROM jsonb_populate_record(NULL::#{name}, r) p WHERE d.id = p_id;"
             end}
           END $fn$;
 
