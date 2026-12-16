@@ -46,6 +46,17 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     assert_equal({ 'update' => false, 'delete' => false }, row(nodes, 'hel')['_actions_'].slice('update', 'delete'), 'read-only')
   end
 
+  test 'no permissions on them: no column on the pages, no grants on their rows (site admins\' by rule)' do
+    as(data.admin)
+    MODELS.each do |model|
+      assert_nil model.reflect_on_association(:permissions), model.name
+      assert_not model < VueScaffold::Authorizable, model.name
+    end
+    %w[replication_nodes replication_conflicts replication_jobs replication_alerts replication_checks].each do |page|
+      items(scaffold(:get, "/en/#{page}")).each { |item| assert_not item.key?('permissions'), page }
+    end
+  end
+
   test 'an admin sees the conflicts and the replicated jobs' do
     as(data.admin)
     assert_equal [ 'overwritten' ], items(scaffold(:get, '/en/replication_conflicts')).map { |i| i.dig('kind', 'value') }

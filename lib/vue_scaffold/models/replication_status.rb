@@ -27,10 +27,9 @@ module VueScaffold::Models::ReplicationStatus
   included do
     def self.authorized_query(user, permission = 'read', options = {}) = VueScaffold::Models::ReplicationStatus.authorized_query(self, user, permission)
 
-    if VueScaffold::Replication.enabled?
-      include VueScaffold::Authorizable
-      scaffold :private
-    end
+    # (their own rule, never grants: not Authorizable, whose permissions
+    # association would offer grants here and a permissions column)
+    scaffold :private if VueScaffold::Replication.enabled?
   end
 end
 
