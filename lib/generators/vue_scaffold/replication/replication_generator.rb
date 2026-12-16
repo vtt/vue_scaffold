@@ -85,9 +85,11 @@ module VueScaffold
             RestartSec=5
             [Install]
             WantedBy=multi-user.target
-          and a sudo rule for the deploy user: NOPASSWD: /usr/sbin/service vs-replicate*
+          and a sudo rule for the deploy user, its exact commands (sudo-rs refuses wildcards):
+            <deploy user> ALL=(root) NOPASSWD: /usr/sbin/service vs-replicate-<stage> start, /usr/sbin/service vs-replicate-<stage> stop, /usr/sbin/service vs-replicate-<stage> restart
 
-          Then: cap <stage> replication:mesh:plan, replication:mesh, replication:chrony, replication:pgsql.
+          Then: cap <stage> replication:mesh:plan, replication:mesh, replication:chrony, replication:pgsql
+          (root commands: sudo asks the deploy user's password once per run, or VS_SUDO_PASSWORD).
         TEXT
       end
     end

@@ -9,9 +9,11 @@
 #   server 'ie.example.org',  user: 'postgrid', roles: [...], vs_node: 'ie',  mesh: '10.77.0.3', ntp: :aws
 #
 # (endpoint: its public address when the hostname isn't it; ntp: :hetzner,
-# :aws or a list of servers, else detected.) Needs password-less sudo for the
-# deploy user (sudo -n: never a password prompt), on db: servers too. Each
-# task can be run again: it changes only what differs.
+# :aws or a list of servers, else detected.) Needs sudo for the deploy user,
+# on db: servers too: with its password, asked once per run at the first
+# prompt (VS_SUDO_PASSWORD in the environment instead, for a script), or
+# without (NOPASSWD: nothing asked). Each task can be run again: it changes
+# only what differs.
 #
 # A node behind NAT, no port open (Capistrano reaching it some other way, a
 # VPN, say; the other nodes never use that): nat: true. It starts its tunnels
@@ -47,9 +49,34 @@ end
 require 'shellwords'
 require 'net/ssh/proxy/jump'
 
-# a root shell command: sudo -n (never a prompt), the script quoted whole
-# (whatever an app's own `sudo` helper does: these don't use one)
-root = ->(script) { "-n sh -c #{Shellwords.escape(script)}" }
+# Root commands: sudo -S, answered with the deploy user's password when sudo
+# asks for it (its prompt, ours, seen on the channel): typed once per run,
+# never on a command line or in a log; a sudo that asks nothing (NOPASSWD)
+# is never answered. A password refused: the command fails, saying so.
+VS_SUDO_PROMPT = '[vs sudo] password: '
+vs_sudo_lock = Mutex.new
+vs_sudo_password = lambda do
+  vs_sudo_lock.synchronize do
+    @vs_sudo_password ||= ENV['VS_SUDO_PASSWORD'] || begin
+      require 'io/console'
+      $stderr.print "sudo password for the deploy user (the mesh's root commands): "
+      $stdin.noecho(&:gets).to_s.chomp.tap { $stderr.puts }
+    end
+  end
+end
+vs_sudo_answer = Class.new do
+  define_method(:initialize) { |password| @password = password; @sent = false }
+  define_method(:on_data) do |_command, _stream, data, channel|
+    next unless data.to_s.include?(VS_SUDO_PROMPT)
+    raise 'sudo refused the password (VS_SUDO_PASSWORD, or the one typed)' if @sent
+    @sent = true
+    answer = "#{@password.call}\n"
+    channel.respond_to?(:send_data) ? channel.send_data(answer) : channel.write(answer) # (an SSH channel; locally, a pipe)
+  end
+end
+# its arguments after :sudo, the handler last (execute :sudo, *root.call(script))
+sudo_options = -> { { interaction_handler: vs_sudo_answer.new(vs_sudo_password) } }
+root = ->(script) { [ '-S', '-p', Shellwords.escape(VS_SUDO_PROMPT), 'sh', '-c', Shellwords.escape(script), sudo_options.call ] }
 
 mesh_nodes = lambda do
   roles(:all).select { |host| host.properties.fetch(:mesh) }.tap do |nodes|
@@ -166,30 +193,30 @@ namespace :replication do
     keys = {}
     lock = Mutex.new
     on nodes do |host|
-      execute :sudo, root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install wireguard') unless test('command -v wg')
-      unless test(:sudo, root.call('test -f /etc/wireguard/private.key'))
+      execute :sudo, *root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install wireguard') unless test('command -v wg')
+      unless test(:sudo, *root.call('test -f /etc/wireguard/private.key'))
         info "#{node_name.call(host)}: a new key pair"
-        execute :sudo, root.call('umask 077; wg genkey > /etc/wireguard/private.key')
+        execute :sudo, *root.call('umask 077; wg genkey > /etc/wireguard/private.key')
       end
-      public_key = capture(:sudo, root.call('wg pubkey < /etc/wireguard/private.key')).strip # (only the public key leaves the server)
+      public_key = capture(:sudo, *root.call('wg pubkey < /etc/wireguard/private.key')).strip # (only the public key leaves the server)
       lock.synchronize { keys[host.hostname] = public_key }
     end
     on nodes do |host|
       upload!(StringIO.new(wg_config.call(host, nodes, keys)), '/tmp/wg0.conf.template')
-      execute :sudo, root.call('umask 077; sed "s|__PRIVATE_KEY__|$(cat /etc/wireguard/private.key)|" /tmp/wg0.conf.template > /etc/wireguard/wg0.conf.new && mv /etc/wireguard/wg0.conf.new /etc/wireguard/wg0.conf')
+      execute :sudo, *root.call('umask 077; sed "s|__PRIVATE_KEY__|$(cat /etc/wireguard/private.key)|" /tmp/wg0.conf.template > /etc/wireguard/wg0.conf.new && mv /etc/wireguard/wg0.conf.new /etc/wireguard/wg0.conf')
       execute :rm, '-f', '/tmp/wg0.conf.template'
-      if test(:sudo, root.call('wg show wg0 >/dev/null 2>&1'))
-        execute :sudo, root.call('umask 077; wg-quick strip wg0 > /run/wg0.stripped && wg syncconf wg0 /run/wg0.stripped; rm -f /run/wg0.stripped') # (live: tunnels stay up)
+      if test(:sudo, *root.call('wg show wg0 >/dev/null 2>&1'))
+        execute :sudo, *root.call('umask 077; wg-quick strip wg0 > /run/wg0.stripped && wg syncconf wg0 /run/wg0.stripped; rm -f /run/wg0.stripped') # (live: tunnels stay up)
       else
-        execute :sudo, root.call('systemctl enable --now wg-quick@wg0')
+        execute :sudo, *root.call('systemctl enable --now wg-quick@wg0')
       end
       rules = forward_rules.call(host, nodes)
       if rules.any? # (syncconf runs no PostUp: the forwarding now, and ip_forward on every boot)
-        execute :sudo, root.call('echo net.ipv4.ip_forward=1 > /etc/sysctl.d/90-vs-mesh.conf && sysctl -qp /etc/sysctl.d/90-vs-mesh.conf')
-        rules.each { |rule| execute :sudo, root.call(add_rule.call(rule)) }
+        execute :sudo, *root.call('echo net.ipv4.ip_forward=1 > /etc/sysctl.d/90-vs-mesh.conf && sysctl -qp /etc/sysctl.d/90-vs-mesh.conf')
+        rules.each { |rule| execute :sudo, *root.call(add_rule.call(rule)) }
       end
-      if !nat.call(host) && test(:sudo, root.call('ufw status | grep -q "Status: active"'))
-        execute :sudo, root.call("ufw allow #{fetch :mesh_port}/udp")
+      if !nat.call(host) && test(:sudo, *root.call('ufw status | grep -q "Status: active"'))
+        execute :sudo, *root.call("ufw allow #{fetch :mesh_port}/udp")
       end
     end
     # the NAT'd nodes start their tunnels (the public ones can't)
@@ -240,7 +267,7 @@ namespace :replication do
     targets.each do |target, node|
       on target do
         name = node_name.call(node)
-        psql = ->(sql) { capture(:sudo, '-n', '-u', 'postgres', 'psql', '-Atc', Shellwords.escape(sql)).strip }
+        psql = ->(sql) { capture(:sudo, '-S', '-p', Shellwords.escape(VS_SUDO_PROMPT), '-u', 'postgres', 'psql', '-Atc', Shellwords.escape(sql), sudo_options.call).strip }
         database, source = found.fetch(node.hostname).values_at(:database, :source)
         listen = psql.call('SHOW listen_addresses').split(',').map(&:strip)
         restart = false
@@ -263,18 +290,18 @@ namespace :replication do
         psql.call("ALTER SYSTEM SET password_encryption = 'scram-sha-256'")
         hba = psql.call('SHOW hba_file')
         line = "host  #{database}  vs_peer  #{from}  scram-sha-256"
-        unless test(:sudo, root.call("grep -qE '^host[[:space:]]+#{database}[[:space:]]+vs_peer[[:space:]]+#{Regexp.escape(from)}[[:space:]]' #{hba}"))
+        unless test(:sudo, *root.call("grep -qE '^host[[:space:]]+#{database}[[:space:]]+vs_peer[[:space:]]+#{Regexp.escape(from)}[[:space:]]' #{hba}"))
           info "#{name}: #{line} (#{hba})"
           comment = db ? "replication peers, through #{name} (cap #{fetch :stage} replication:pgsql)" : "replication peers, over the WireGuard mesh only (cap #{fetch :stage} replication:pgsql)"
-          execute :sudo, root.call("printf '%s\\n' #{Shellwords.escape("# #{comment}")} #{Shellwords.escape(line)} >> #{hba}")
+          execute :sudo, *root.call("printf '%s\\n' #{Shellwords.escape("# #{comment}")} #{Shellwords.escape(line)} >> #{hba}")
         end
         psql.call('SELECT pg_reload_conf()')
-        if test(:sudo, root.call('ufw status | grep -q "Status: active"'))
-          execute :sudo, root.call(db ? "ufw allow from #{source} to any port #{db[:port]} proto tcp" : 'ufw allow in on wg0 to any port 5432 proto tcp')
+        if test(:sudo, *root.call('ufw status | grep -q "Status: active"'))
+          execute :sudo, *root.call(db ? "ufw allow from #{source} to any port #{db[:port]} proto tcp" : 'ufw allow in on wg0 to any port 5432 proto tcp')
         end
         if restart && ENV['RESTART'] == 'yes'
           info "#{name}: restarting PostgreSQL (listen_addresses: #{(listen + [ node.properties.fetch(:mesh) ]).join(',')})"
-          execute :sudo, root.call('systemctl restart postgresql')
+          execute :sudo, *root.call('systemctl restart postgresql')
         elsif restart
           warn "#{name}: listen_addresses set to include #{node.properties.fetch(:mesh)}; PostgreSQL must restart for it (cap #{fetch :stage} replication:pgsql RESTART=yes, in a quiet moment)"
         end
@@ -300,7 +327,7 @@ namespace :replication do
     targets = nodes + nodes.select { |n| db_of.call(n) }.map { |n| db_host.call(n) }
     on targets do |host|
       name = node_name.call(host)
-      execute :sudo, root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install chrony') unless test('command -v chronyc')
+      execute :sudo, *root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install chrony') unless test('command -v chronyc')
       ntp = host.properties.fetch(:ntp)
       ntp ||= if test("curl -s -m 2 -o /dev/null -w '%{http_code}' http://169.254.169.254/hetzner/v1/metadata | grep -q 200") then :hetzner
               elsif test("curl -s -m 2 -o /dev/null http://169.254.169.254/latest/meta-data/ || curl -s -m 2 -o /dev/null -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 10'") then :aws
@@ -313,9 +340,9 @@ namespace :replication do
                servers.map { |s| "server #{s} iburst#{' prefer' if s == servers.first}" }.join("\n") + "\n"
         upload!(StringIO.new(conf), '/tmp/vs-mesh.sources')
         if test('grep -q "^sourcedir /etc/chrony/sources.d" /etc/chrony/chrony.conf')
-          execute :sudo, root.call('install -m 644 /tmp/vs-mesh.sources /etc/chrony/sources.d/vs-mesh.sources && chronyc reload sources')
+          execute :sudo, *root.call('install -m 644 /tmp/vs-mesh.sources /etc/chrony/sources.d/vs-mesh.sources && chronyc reload sources')
         else
-          execute :sudo, root.call('grep -q "replication:chrony" /etc/chrony/chrony.conf || cat /tmp/vs-mesh.sources >> /etc/chrony/chrony.conf; systemctl restart chrony')
+          execute :sudo, *root.call('grep -q "replication:chrony" /etc/chrony/chrony.conf || cat /tmp/vs-mesh.sources >> /etc/chrony/chrony.conf; systemctl restart chrony')
         end
         execute :rm, '-f', '/tmp/vs-mesh.sources'
       end
