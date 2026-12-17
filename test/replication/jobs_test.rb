@@ -42,6 +42,13 @@ class ReplicationJobsTest < ActiveSupport::TestCase
   end
 
   setup do
+    # Ruby's clock off every cron slot of these tests (CronJob's */15): tick!
+    # also starts a due slot, so a test running at :00, :15, :30 or :45 counted
+    # CronJob's too (CI failed one matrix job in a few, at random). 7 minutes
+    # past the quarter: within 8 of the real time (the database's own clock,
+    # which the catch-up checks use, untouched); the cron tests give their slots
+    now = Time.now.utc
+    travel_to now.change(min: now.min - (now.min % 15) + 7)
     conn = ActiveRecord::Base.connection
     R.install!(conn)
     conn.execute(<<~SQL)
@@ -54,6 +61,7 @@ class ReplicationJobsTest < ActiveSupport::TestCase
   end
 
   teardown do
+    travel_back
     R.remove_instance_variable(:@settings)
     R::Claiming.reset!
   end
