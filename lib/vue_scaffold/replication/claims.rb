@@ -40,6 +40,9 @@ module VueScaffold
       # Claims what row (the record's attributes as stored) sets that old (its
       # attributes before, nil for a new record) didn't.
       def claim(table, id, row, old = nil)
+        # not a node yet (replication.yml there, init not run: the first node's
+        # seed): its writes are plain, unlogged (vs_tx), nothing to claim
+        return Result.new(status: :ok) unless me
         wanted = keys(table, row)
         wanted = wanted.reject { |idx, key| old && keys(table, old)[idx] == key } if old
         return Result.new(status: :ok) if wanted.empty?
@@ -75,6 +78,7 @@ module VueScaffold
 
       # Withdraws a record's claims everywhere (a save that failed or rolled back).
       def withdraw_all(id, wanted)
+        return unless me
         withdraw(id, wanted, ([ [ me[:origin], @local ] ] + @peers).to_h { |origin, _| [ origin, { status: 'granted' } ] })
       end
 

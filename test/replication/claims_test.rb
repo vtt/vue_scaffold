@@ -41,6 +41,15 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     @a.exec("INSERT INTO app.parents (name) VALUES ('no unique index')")
   end
 
+  test 'a database not a node yet (no init: the first node seeding) claims nothing; its writes are plain' do
+    @a.exec('DELETE FROM admin.vs_state')
+    result = claims(@a).claim('app.accounts', (id = SecureRandom.uuid), { 'id' => id, 'login' => 'seeded' })
+    assert result.ok?, result.inspect
+    insert_account(@a, 'seeded', id: id)
+    assert_equal '0', @b.value('SELECT count(*) FROM admin.vs_claims'), 'no peer asked'
+    claims(@a).withdraw_all(id, { 'app.accounts_login' => [ 'seeded' ] }) # (nothing to withdraw: no error)
+  end
+
   test 'a claimed value saves; peers hold their grants until the row reaches them' do
     id = claim_and_insert(@a, 'Tin')
     assert_equal '0', @a.value('SELECT count(*) FROM admin.vs_claims'), 'the row holds it here now'
