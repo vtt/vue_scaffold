@@ -334,6 +334,7 @@ module VueScaffold::SSO
     login = email.split('@').first
     10.times do |retry_count|
       candidate = retry_count.zero? ? login : "#{login}_#{retry_count}"
+      VueScaffold::Audit.set(operator: candidate) # (the user and their account made by the person signing up: not Anonymous)
       user = VueScaffold.trusted_write do
         VueScaffold::User.transaction(requires_new: true) do
           made = VueScaffold::User.create(email: email, name: claims['name'].presence || claims['full_name'].presence || login, login: candidate)
@@ -384,9 +385,9 @@ module VueScaffold::SSO
     return nil if candidates.empty?
     return false if candidates.size > 1 # (which of them: an admin's call; they connect it themselves)
     user = candidates.first
+    VueScaffold::Audit.set(operator: nil, user_id: user.id, user_login: user.login) # (its account made by them: not Anonymous)
     link!(user, issuer, subject, key_for(key), email)
-    VueScaffold::Audit.set(operator: nil, user_id: user.id, user_login: user.login)
-    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked', meta: audit_meta(key))
     user
   end
 
@@ -452,14 +453,14 @@ module VueScaffold::SSO
     VueScaffold.trusted_write do
       VueScaffold::User.transaction(requires_new: true) do
         identity.update!(user_id: user.id, provider: key_for(key), email: email.presence || identity.email, last_used_at: nil, last_used_ip: nil)
-        VueScaffold::Audit.set(message: 'sso_adopted')
+        VueScaffold::Audit.set(message: 'sso_adopted', message_meta: audit_meta(key))
         VueScaffold::User.unscoped.find(empty.id).destroy! # (nothing of its own to go with it)
       end
     end
     sessions = ActiveRecord::SessionStore::Session.where("data->>'user_id' = ?", empty.id.to_s)
     VueScaffold::Cable.disconnect_sessions(sessions.pluck(:session_id))
     sessions.delete_all
-    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_adopted')
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_adopted', meta: audit_meta(key))
     VueScaffold::SecurityMailer.sign_in_method_notice(user, identity.to_label, added: true).deliver_later
     true
   rescue StandardError => e

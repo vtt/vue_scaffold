@@ -606,7 +606,7 @@ module VueScaffold::Models::User
       return halt(:not_found) unless identity
       return unauthorized unless identity.authorized_for?(@user, 'delete')
       identity.destroy!
-      VueScaffold::Audit.generate(event: :security, item_type: @model.name, item_id: @record.id, message: 'sso_unlinked')
+      VueScaffold::Audit.generate(event: :security, item_type: @model.name, item_id: @record.id, message: 'sso_unlinked', meta: VueScaffold::SSO.audit_meta(identity.provider))
       @status = I18n.t('security.texts.sso_unlinked')
       @json['_message_'] = { css_class: 'is-success', text: I18n.t('security.texts.sso_unlinked') }
       respond(@json, :ok)

@@ -163,8 +163,8 @@ es:
       security: seguridad
       updated: modificado
     messages:
-      sso_linked: "Inicio de sesión único conectado"
-      sso_unlinked: "Inicio de sesión único desconectado"
+      sso_linked: "Inicio de sesión único conectado (%{provider})"
+      sso_unlinked: "Inicio de sesión único desconectado (%{provider})"
       failed_api: Token de API incorrecto
       failed_one_time_password: Contraseña de un solo uso incorrecta
       failed_password: Contraseña incorrecta

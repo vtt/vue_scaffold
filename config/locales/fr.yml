@@ -163,8 +163,8 @@ fr:
       security: sécurité
       updated: modifié
     messages:
-      sso_linked: "Authentification unique connectée"
-      sso_unlinked: "Authentification unique déconnectée"
+      sso_linked: "Authentification unique connectée (%{provider})"
+      sso_unlinked: "Authentification unique déconnectée (%{provider})"
       failed_api: Jeton d'API incorrect
       failed_one_time_password: Échec du mot de passe à usage unique
       failed_password: Mot de passe incorrect

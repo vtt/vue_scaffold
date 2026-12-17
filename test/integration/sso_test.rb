@@ -168,6 +168,8 @@ class SsoTest < ScaffoldTestCase
     login = VueScaffold::Audit.unscoped.find_by!(item_id: made.id, message: 'login_sso')
     created = VueScaffold::Audit.unscoped.find_by!(item_id: made.id, message: 'new_user_sso')
     assert_equal [ { 'provider' => 'SSO', 'provider_key' => 'sso' } ] * 2, [ login.meta, created.meta ]
+    made_by = VueScaffold::Audit.unscoped.where(event: 'created', item_type: %w[VueScaffold::User VueScaffold::Identity]).where(item_id: [ made.id, made.identities.sole.id ]).pluck(:operator)
+    assert_equal [ 'someone.new' ] * 2, made_by # (the person signing up made them: never Anonymous)
     assert_equal 'Login via single sign-on (SSO)', VueScaffold::Audit.message_text(login)
     VueScaffold.config.sso = { 'corp' => VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret', label: 'Corp ID') }
     assert_equal({ 'provider' => 'Corp ID', 'provider_key' => 'corp' }, VueScaffold::SSO.audit_meta('corp'))
@@ -308,6 +310,10 @@ class SsoTest < ScaffoldTestCase
     assert_equal @authorize['code_challenge'], Base64.urlsafe_encode64(Digest::SHA256.digest(form['code_verifier']), padding: false)
     assert_equal "Basic #{Base64.strict_encode64("#{CLIENT_ID}:s3cret")}", request.headers['Authorization']
     assert_equal %w[sso_linked login_sso], VueScaffold::Audit.where(item_type: 'VueScaffold::User', item_id: user.id, event: 'security').pluck(:message).sort.reverse # (linked by its email: config.sso_link_email)
+    linked = VueScaffold::Audit.find_by!(item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
+    assert_equal 'Single sign-on connected (SSO)', VueScaffold::Audit.message_text(linked) # (which provider)
+    made = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::Identity', event: 'created')
+    assert_equal [ user.login ] * 2, [ made.operator, linked.operator ] # (made by the person signing in: never Anonymous)
   end
 
   test 'a callback the session did not start is refused (no login CSRF), and so is a replay' do

@@ -163,8 +163,8 @@ hi:
       security: सुरक्षा
       updated: अपडेट किया गया
     messages:
-      sso_linked: "सिंगल साइन-ऑन जोड़ा गया"
-      sso_unlinked: "सिंगल साइन-ऑन हटाया गया"
+      sso_linked: "सिंगल साइन-ऑन जोड़ा गया (%{provider})"
+      sso_unlinked: "सिंगल साइन-ऑन हटाया गया (%{provider})"
       failed_api: गलत API टोकन
       failed_one_time_password: गलत वन-टाइम पासवर्ड
       failed_password: गलत पासवर्ड

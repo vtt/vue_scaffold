@@ -163,8 +163,8 @@ ja:
       security: セキュリティ
       updated: 更新済み
     messages:
-      sso_linked: "シングルサインオンを接続"
-      sso_unlinked: "シングルサインオンを切断"
+      sso_linked: "シングルサインオンを接続 (%{provider})"
+      sso_unlinked: "シングルサインオンを切断 (%{provider})"
       failed_api: API トークンが正しくありません
       failed_one_time_password: ワンタイムパスワードの認証失敗
       failed_password: パスワードの認証失敗

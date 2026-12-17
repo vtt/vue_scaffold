@@ -114,11 +114,13 @@ class TrustedDevicesTest < ScaffoldTestCase
     assert_equal 'Chrome 131 on Android 14 (phone)', device.name
     remembered = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'device_remembered')
     assert_equal 'Stayed signed in on a device (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(remembered)
+    assert_equal member.login, remembered.operator # (by the user: never Anonymous)
     lose_session
     get '/secret', headers: { 'User-Agent' => phone }
     used = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'login_device')
     assert_equal({ 'device' => 'Chrome 131 on Android 14 (phone)', 'browser' => 'Chrome 131', 'system' => 'Android 14', 'kind' => 'phone', 'user_agent' => phone, 'device_id' => device.id }, used.meta)
     assert_equal 'A remembered device signed in (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(used)
+    assert_equal member.login, used.operator
     used.update_columns(meta: nil)
     assert_equal 'A remembered device signed in (an unknown device)', VueScaffold::Audit.message_text(used)   # (an older entry)
   end

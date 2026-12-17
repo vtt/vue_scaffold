@@ -251,11 +251,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.api"
+            "value": "audit.messages.sso_adopted"
           },
           "value": {
             "style": null,
-            "value": "API"
+            "value": "Single sign-on connected (%{provider}; taken over from an empty user, deleted)"
           },
           "permissions": {
             "style": null,
@@ -286,8 +286,8 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.api",
-          "_lock_version_": 0,
+          "_label_": "en : audit.messages.sso_adopted",
+          "_lock_version_": 3,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -303,11 +303,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.children"
+            "value": "audit.messages.sso_linked"
           },
           "value": {
             "style": null,
-            "value": "Details"
+            "value": "Single sign-on connected (%{provider})"
           },
           "permissions": {
             "style": null,
@@ -338,8 +338,8 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.children",
-          "_lock_version_": 0,
+          "_label_": "en : audit.messages.sso_linked",
+          "_lock_version_": 3,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,

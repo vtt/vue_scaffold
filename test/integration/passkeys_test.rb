@@ -50,6 +50,8 @@ class PasskeysTest < ScaffoldTestCase
     assert_equal [ passkey.id ], body['passkeys'].map { |p| p['id'] }
     entry = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'passkey_added')
     assert_equal 'Passkey added (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(entry)
+    made = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::Passkey', item_id: passkey.id, event: 'created')
+    assert_equal [ member.login ] * 2, [ entry.operator, made.operator ] # (by the user: never Anonymous)
     assert_equal 1, ActionMailer::Base.deliveries.size
   end
 
@@ -63,6 +65,7 @@ class PasskeysTest < ScaffoldTestCase
     assert signed_in?
     entry = VueScaffold::Audit.unscoped.where(item_id: member.id, message: 'login_passkey').sole
     assert_equal 'Signed in with a passkey (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(entry)
+    assert_equal member.login, entry.operator
     assert VueScaffold::Passkey.sole.last_used_at.present?
   end
 
@@ -121,6 +124,8 @@ class PasskeysTest < ScaffoldTestCase
     assert_not VueScaffold::Passkey.exists?(passkey.id)
     entry = VueScaffold::Audit.unscoped.find_by!(item_id: member.id, message: 'passkey_removed')
     assert_equal 'Passkey removed (Chrome 131 on Android 14 (phone))', VueScaffold::Audit.message_text(entry)
+    gone = VueScaffold::Audit.unscoped.find_by!(item_type: 'VueScaffold::Passkey', item_id: passkey.id, event: 'deleted')
+    assert_equal [ member.login ] * 2, [ entry.operator, gone.operator ]
     assert_equal 1, ActionMailer::Base.deliveries.size
     theirs = VueScaffold.trusted_write { VueScaffold::Passkey.create!(user: data.admin, external_id: 'x', public_key: 'y', name: 'Theirs') }
     assert_equal [], VueScaffold::Passkey.authorized_query(member).pluck(:id)

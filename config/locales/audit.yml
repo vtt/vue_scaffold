@@ -33,12 +33,12 @@ en:
       security: security
       updated: updated
     messages:
-      sso_linked: "Single sign-on connected"
-      sso_unlinked: "Single sign-on disconnected"
+      sso_linked: "Single sign-on connected (%{provider})"
+      sso_unlinked: "Single sign-on disconnected (%{provider})"
       otp_enabled: One-time password turned on
       otp_disabled: One-time password turned off
       password_changed: Password changed
-      sso_adopted: Single sign-on connected (taken over from an empty user, deleted)
+      sso_adopted: Single sign-on connected (%{provider}; taken over from an empty user, deleted)
       failed_api: Wrong API token
       failed_one_time_password: Failed one-time password
       failed_password: Failed password
@@ -123,12 +123,12 @@ vi:
       security: bảo mật
       updated: đã cập nhật
     messages:
-      sso_linked: "Đã kết nối đăng nhập một lần"
-      sso_unlinked: "Đã ngắt kết nối đăng nhập một lần"
+      sso_linked: "Đã kết nối đăng nhập một lần (%{provider})"
+      sso_unlinked: "Đã ngắt kết nối đăng nhập một lần (%{provider})"
       otp_enabled: Đã bật mật khẩu một lần
       otp_disabled: Đã tắt mật khẩu một lần
       password_changed: Đã đổi mật khẩu
-      sso_adopted: Đã kết nối đăng nhập một lần (lấy từ một người dùng trống, đã xóa)
+      sso_adopted: Đã kết nối đăng nhập một lần (%{provider}; lấy từ một người dùng trống, đã xóa)
       failed_api: Sai mã API
       failed_one_time_password: Sai mã OTP
       failed_password: Sai mật khẩu

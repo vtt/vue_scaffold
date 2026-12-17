@@ -163,8 +163,8 @@ ko:
       security: 보안
       updated: 수정됨
     messages:
-      sso_linked: "통합 로그인 연결됨"
-      sso_unlinked: "통합 로그인 연결 해제됨"
+      sso_linked: "통합 로그인 연결됨 (%{provider})"
+      sso_unlinked: "통합 로그인 연결 해제됨 (%{provider})"
       failed_api: 잘못된 API 토큰
       failed_one_time_password: 일회용 비밀번호 실패
       failed_password: 비밀번호 실패

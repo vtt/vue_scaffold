@@ -287,7 +287,7 @@ class VueScaffold::Authenticator
     return 'exists' if user.identities.exists?(issuer: account[0])
     VueScaffold::Audit.set(operator: nil, ip_address: ip, user_id: user.id, user_login: user.login)
     VueScaffold::SSO.link!(user, account[0], account[1], VueScaffold::SSO.key_for(key), VueScaffold::SSO.email_from(claims, key))
-    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked')
+    VueScaffold::Audit.generate(event: :security, item_type: 'VueScaffold::User', item_id: user.id, message: 'sso_linked', meta: VueScaffold::SSO.audit_meta(key))
     'linked'
   end
 

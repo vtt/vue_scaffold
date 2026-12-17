@@ -163,8 +163,8 @@ de:
       security: Sicherheit
       updated: geändert
     messages:
-      sso_linked: "Single Sign-On verbunden"
-      sso_unlinked: "Single Sign-On getrennt"
+      sso_linked: "Single Sign-On verbunden (%{provider})"
+      sso_unlinked: "Single Sign-On getrennt (%{provider})"
       failed_api: Falsches API-Token
       failed_one_time_password: Falsches Einmalpasswort
       failed_password: Falsches Passwort
