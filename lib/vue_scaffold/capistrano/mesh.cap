@@ -11,8 +11,8 @@
 # (endpoint: its public address when the hostname isn't it; ntp: :hetzner,
 # :aws or a list of servers, else detected.) Needs sudo for the deploy user,
 # on db: servers too: with its password, asked once per run at the first
-# prompt (VS_SUDO_PASSWORD in the environment instead, for a script), or
-# without (NOPASSWD: nothing asked). Each task can be run again: it changes
+# prompt and again for a server that refuses it (VS_SUDO_PASSWORD in the
+# environment instead, for a script), or without (NOPASSWD: nothing asked). Each task can be run again: it changes
 # only what differs.
 #
 # A node behind NAT, no port open (Capistrano reaching it some other way, a
@@ -49,34 +49,9 @@ end
 require 'shellwords'
 require 'net/ssh/proxy/jump'
 
-# Root commands: sudo -S, answered with the deploy user's password when sudo
-# asks for it (its prompt, ours, seen on the channel): typed once per run,
-# never on a command line or in a log; a sudo that asks nothing (NOPASSWD)
-# is never answered. A password refused: the command fails, saying so.
-VS_SUDO_PROMPT = '[vs sudo] password: '
-vs_sudo_lock = Mutex.new
-vs_sudo_password = lambda do
-  vs_sudo_lock.synchronize do
-    @vs_sudo_password ||= ENV['VS_SUDO_PASSWORD'] || begin
-      require 'io/console'
-      $stderr.print "sudo password for the deploy user (the mesh's root commands): "
-      $stdin.noecho(&:gets).to_s.chomp.tap { $stderr.puts }
-    end
-  end
-end
-vs_sudo_answer = Class.new do
-  define_method(:initialize) { |password| @password = password; @sent = false }
-  define_method(:on_data) do |_command, _stream, data, channel|
-    next unless data.to_s.include?(VS_SUDO_PROMPT)
-    raise 'sudo refused the password (VS_SUDO_PASSWORD, or the one typed)' if @sent
-    @sent = true
-    answer = "#{@password.call}\n"
-    channel.respond_to?(:send_data) ? channel.send_data(answer) : channel.write(answer) # (an SSH channel; locally, a pipe)
-  end
-end
-# its arguments after :sudo, the handler last (execute :sudo, *root.call(script))
-sudo_options = -> { { interaction_handler: vs_sudo_answer.new(vs_sudo_password) } }
-root = ->(script) { [ '-S', '-p', Shellwords.escape(VS_SUDO_PROMPT), 'sh', '-c', Shellwords.escape(script), sudo_options.call ] }
+# Root commands (capistrano/sudo.rb: asked once a run for every server, again
+# for one that refuses it): execute :sudo, *root.call(script)
+root = ->(script) { VueScaffold::CapistranoSudo.args(script) }
 
 mesh_nodes = lambda do
   roles(:all).select { |host| host.properties.fetch(:mesh) }.tap do |nodes|
@@ -272,7 +247,7 @@ namespace :replication do
     targets.each do |target, node|
       on target do
         name = node_name.call(node)
-        psql = ->(sql) { capture(:sudo, '-S', '-p', Shellwords.escape(VS_SUDO_PROMPT), '-u', 'postgres', 'psql', '-Atc', Shellwords.escape(sql), sudo_options.call).strip }
+        psql = ->(sql) { capture(:sudo, *VueScaffold::CapistranoSudo.args("psql -Atc #{Shellwords.escape(sql)}", user: 'postgres', shell: false)).strip }
         database, source = found.fetch(node.hostname).values_at(:database, :source)
         listen = psql.call('SHOW listen_addresses').split(',').map(&:strip)
         restart = false

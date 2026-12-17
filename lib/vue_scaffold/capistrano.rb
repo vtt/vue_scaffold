@@ -9,6 +9,7 @@
 # (replication:start/stop/restart/status), and new nodes in a deploy: the
 # first node of a new cluster, copies of a live one joined (replication:nodes:
 # capistrano/nodes.cap). Loads nothing of Rails.
+require_relative 'capistrano/sudo'
 load File.expand_path('capistrano/mesh.cap', __dir__)
 load File.expand_path('capistrano/replicator.cap', __dir__)
 load File.expand_path('capistrano/nodes.cap', __dir__)
