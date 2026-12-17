@@ -25,8 +25,10 @@ namespace :replication do
   %w[start stop restart].each do |action|
     desc "#{action.capitalize} the replicator (nodes with replication on)"
     task action do
-      on roles(fetch(:vs_replicate_roles)) do
+      on roles(fetch(:vs_replicate_roles)) do |host|
         next unless configured.call(self)
+        # a copy not joined yet: started once it has (replication:nodes:join)
+        next info("#{host.hostname}: a copy waiting to join: its replicator starts after the join") if action != 'stop' && test("[ -f #{fetch :vs_join_marker} ]")
         service = fetch(:vs_replicate_service)
         if test("[ -f /etc/systemd/system/#{service}.service ]")
           execute :sudo, "-n service #{service} #{action}"

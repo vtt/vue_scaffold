@@ -258,7 +258,12 @@ namespace :replication do
     lock = Mutex.new
     # from each node: its database's name, and (db: servers) the node's own address towards it
     on nodes do |host|
-      database = within(current_path) { with(rails_env: fetch(:rails_env, fetch(:stage))) { capture(:bundle, :exec, :rails, :runner, %('print ActiveRecord::Base.connection_db_config.database')) } }.strip
+      # (from database.yml: there before the first release; its ERB through the release's Rails)
+      database = begin
+        VueScaffold::CapistranoNodes.database(self)[:database]
+      rescue SystemExit
+        within(current_path) { with(rails_env: fetch(:rails_env, fetch(:stage))) { capture(:bundle, :exec, :rails, :runner, %('print ActiveRecord::Base.connection_db_config.database')) } }.strip
+      end
       source = (db = db_of.call(host)) && capture(:ip, '-4', '-o', 'route', 'get', db[:host])[/\bsrc (\S+)/, 1]
       lock.synchronize { found[host.hostname] = { database: database, source: source } }
     end

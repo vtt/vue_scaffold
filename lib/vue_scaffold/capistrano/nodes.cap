@@ -1,0 +1,376 @@
+# New nodes in a deploy (docs/design/replication.md §12): add a server to
+# config/deploy/<stage>.rb (vs_node:, mesh:) and `cap <stage> deploy`. Before
+# migrations, every node of the stage is looked at (HOSTS or not), each
+# database one of:
+#
+#   empty  no database yet, or one with no tables
+#   plain  the app's tables, no replication (a server from before it)
+#   node   replication on, this node's
+#   copy   a copy of another node's, its join still to come
+#
+# and the deploy acts on what it finds:
+#
+#   no node yet, all empty   the first server listed (FIRST=<node> for another)
+#                            is migrated, seeded and made the first node (init);
+#                            the others are copies of it
+#   no node yet, one plain   that one is made the first node (its data kept)
+#   a node already           each empty server: a copy of a live node
+#   anything else            stops before changing anything: a server out of
+#                            reach (a live node down looks like none: two
+#                            clusters), a plain server beside a node, two plain
+#
+# A copy: dumped on the live node and fetched by the new one over the mesh
+# (ssh with the deploy's forwarded agent: no key left on a server; the live
+# node's host key read first, over Capistrano's own connection), restored,
+# migrated with the release. Its job queue's rows are left behind (the source's
+# to run). Its services may start with the release: until it joins, its
+# database refuses every replicated write (VS503). Joined after the deploy, once
+# the replicators run again (a join's registration reaches the other nodes
+# through them), one at a time; then its replicator starts.
+#
+# A new node needs the mesh: replication:mesh, :chrony and :pgsql run first
+# (each changes only what differs). Not with HOSTS/ROLES: the mesh is every
+# node's. Each node's replication.yml, when it has no section for the stage, is
+# written from the stage file (node, address, the others as seeds, keep,
+# :vs_replication_settings); one that has a section is left as it is.
+#
+#   cap <stage> replication:nodes      what a deploy would do with each node (touches nothing)
+#
+# Settings: :vs_schema ('admin'), :vs_database_config (shared/config/database.yml,
+# plain YAML), :vs_copy_skip_data (job queues' tables), :vs_restore_jobs (4),
+# :vs_seed_tasks (%w[db:seed]: the first node's, empty), :vs_seeded_marker (a
+# file the app's own seeding looks for: written on the first node and the
+# copies), :vs_replication_keep ('7d'), :vs_replication_password (the ERB),
+# :vs_replication_settings (a Hash, or a lambda given the first node's name),
+# :vs_nodes_around_deploy (true).
+require 'shellwords'
+require 'securerandom'
+require 'stringio'
+require 'json'
+require 'yaml'
+
+namespace :load do
+  task :defaults do
+    set :vs_schema, 'admin'
+    set :vs_database_config, -> { "#{shared_path}/config/database.yml" }
+    set :vs_copy_skip_data, %w[skiplock.* solid_queue_* good_job* good_jobs]
+    set :vs_restore_jobs, 4
+    set :vs_seed_tasks, %w[db:seed]
+    set :vs_seeded_marker, nil
+    set :vs_replication_keep, '7d'
+    set :vs_replication_password, '<%= Rails.application.credentials.replication_password %>'
+    set :vs_replication_settings, {}
+    set :vs_join_marker, -> { "#{shared_path}/vs_join_pending" }
+    set :vs_nodes_around_deploy, true
+  end
+end
+
+module VueScaffold
+  # The helpers behind nodes.cap (and mesh.cap's database name): Capistrano's
+  # DSL (fetch, shared_path) from the backend they're given.
+  module CapistranoNodes
+    module_function
+
+    # every node of the stage, whatever HOSTS or ROLES say
+    def all = ::Capistrano::Configuration.env.servers.to_a.select { |h| h.properties.fetch(:vs_node) && h.properties.fetch(:mesh) }
+    def name(host) = host.properties.fetch(:vs_node).to_s
+    def mesh(host) = host.properties.fetch(:mesh).to_s
+    def filtered?(nodes) = ::Capistrano::Configuration.env.filter(nodes).size < nodes.size
+    # on these hosts, HOSTS or not
+    def on(hosts, options = {}, &block) = SSHKit::Coordinator.new(hosts).each(options, &block)
+    def rails_env(b) = b.fetch(:rails_env, b.fetch(:stage)).to_s
+    def lit(text) = "'#{text.to_s.gsub("'", "''")}'"
+    def ident(text) = %("#{text.to_s.gsub('"', '""')}")
+
+    # this node's database, from its database.yml
+    def database(b)
+      path = b.fetch(:vs_database_config)
+      text = b.capture(:cat, path)
+      abort "#{b.host.hostname}: #{path} has ERB: only plain values are read here" if text.include?('<%')
+      config = YAML.safe_load(text, aliases: true).to_h[rails_env(b)] or abort "#{b.host.hostname}: #{path}: no #{rails_env(b)} section"
+      abort "#{b.host.hostname}: #{path}: a url isn't read here (database, host, username...)" if config['url']
+      config.slice('database', 'host', 'port', 'username', 'password').compact.transform_keys(&:to_sym)
+    end
+
+    # The block in libpq's environment for the database (its password in a
+    # file of a private directory, never on a command line), the directory given.
+    def with_database(b, db)
+      dir = b.capture(:mktemp, '-d').strip
+      env = { pghost: db[:host], pgport: db[:port], pguser: db[:username], pgdatabase: db[:database] }.compact
+      if db[:password]
+        escape = ->(v) { v.to_s.gsub(/[\\:]/) { "\\#{_1}" } }
+        b.upload!(StringIO.new("*:*:*:#{escape.call(db[:username] || '*')}:#{escape.call(db[:password])}\n"), "#{dir}/pgpass")
+        b.execute :chmod, '600', "#{dir}/pgpass"
+        env[:pgpassfile] = "#{dir}/pgpass"
+      end
+      b.with(env) { yield dir, env }
+    ensure
+      b.execute :rm, '-rf', dir if dir
+    end
+
+    def psql(b, sql, database: nil) = b.capture(:psql, '-XAtq', '-v', 'ON_ERROR_STOP=1', *([ '-d', database ] if database), '-c', Shellwords.escape(sql)).strip
+
+    # {state: :empty | :plain | :node | :copy, of:, status:}
+    def state_of(b, db)
+      with_database(b, db) do
+        exists = psql(b, "SELECT 1 FROM pg_database WHERE datname = #{lit(db[:database])}", database: 'postgres') == '1'
+        next { state: :empty, missing: true } unless exists
+        tables = psql(b, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') " \
+                         "AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'").to_i
+        next { state: :empty } if tables.zero?
+        schema = b.fetch(:vs_schema)
+        next { state: :plain } if psql(b, "SELECT to_regclass(#{lit("#{schema}.vs_state")}) IS NOT NULL") != 't'
+        node, status = psql(b, "SELECT node, state FROM #{ident(schema)}.vs_state").split('|')
+        next { state: :plain } unless node # (replication set up, never a node)
+        next { state: :node, status: status } if node == name(b.host)
+        # (a copy whose restore didn't finish has no marker: never joined)
+        { state: :copy, of: node, complete: b.test("[ -f #{b.fetch(:vs_join_marker)} ]") }
+      end
+    end
+
+    # what a deploy does with each node: {first:, init:, copies: [[node, source]], joins: [...], errors: [...]}
+    def plan(nodes, states)
+      by = ->(s) { nodes.select { |h| states[h][:state] == s } }
+      live = by.call(:node).select { |h| states[h][:status] == 'active' }
+      plain, empty, copies = by.call(:plain), by.call(:empty), by.call(:copy)
+      plan = { first: nil, init: false, copies: [], joins: copies.select { |h| states[h][:complete] }, errors: [] }
+      (copies - plan[:joins]).each { |h| plan[:errors] << "#{name(h)}: an unfinished copy of #{states[h][:of]} (stopped before it was restored): drop its database (dropdb) and deploy again" }
+      if live.any?
+        plain.each { |h| plan[:errors] << "#{name(h)} has data and isn't a node (a cluster is live: #{live.map { |l| name(l) }.join(', ')}): drop its database for a copy, or take it out of the stage" }
+        source = ENV['FROM'] ? live.find { |h| name(h) == ENV['FROM'] } : live.first
+        plan[:errors] << "FROM=#{ENV['FROM']}: not a live node (#{live.map { |l| name(l) }.join(', ')})" unless source
+        plan[:copies] = empty.map { |h| [ h, source ] }
+      else
+        plan[:errors] << "no live node, yet #{copies.map { |h| name(h) }.join(', ')} hold a copy of one: drop it and deploy again" if copies.any?
+        stopped = by.call(:node)
+        plan[:errors] << "#{stopped.map { |h| "#{name(h)} (#{states[h][:status]})" }.join(', ')}: a node, not active: see to it first (status)" if stopped.any?
+        if plain.size > 1
+          plan[:errors] << "#{plain.map { |h| name(h) }.join(', ')} each have data and none is a node: which is kept is yours to say (drop the others' databases)"
+        else
+          first = plain.first || (ENV['FIRST'] ? empty.find { |h| name(h) == ENV['FIRST'] } : empty.first)
+          plan[:errors] << "FIRST=#{ENV['FIRST']}: not an empty node of the stage" if first.nil? && ENV['FIRST']
+          if first
+            plan.merge!(first: first, init: true)
+            plan[:copies] = (empty - [ first ]).map { |h| [ h, first ] }
+          end
+        end
+      end
+      plan
+    end
+
+    def describe(nodes, states, plan)
+      nodes.map do |h|
+        s = states[h]
+        found = { empty: s[:missing] ? 'no database' : 'empty', plain: 'data, no replication', node: "a node (#{s[:status]})", copy: "a copy of #{s[:of]}" }[s[:state]]
+        does = if plan[:first].equal?(h) then s[:state] == :plain ? 'made the first node (setup, init), its data kept' : 'migrated, seeded, made the first node (init)'
+               elsif (pair = plan[:copies].find { |c, _| c.equal?(h) }) then "a copy of #{name(pair.last)}, joined after the deploy"
+               elsif plan[:joins].include?(h) then 'joined after the deploy'
+               else 'deployed as usual'
+               end
+        "#{name(h)} (#{h.hostname}): #{found}: #{does}"
+      end
+    end
+
+    # replication.yml for a node, from the stage file
+    def replication_yml(b, host, nodes, plan)
+      first = plan[:first] || nodes.find { |h| h.equal?(plan[:copies].first&.last) } || nodes.first
+      seeds = ([ first ] + nodes).uniq.reject { |h| h.equal?(host) }.map { |h| mesh(h) }
+      extra = b.fetch(:vs_replication_settings)
+      extra = extra.call(name(first)) if extra.respond_to?(:call)
+      lines = [ "# written by cap (vue_scaffold's replication:nodes) from config/deploy/#{b.fetch :stage}.rb: yours to edit from now on",
+                "#{rails_env(b)}:",
+                "  node: #{name(host)}",
+                "  address: #{mesh(host)}",
+                "  password: #{b.fetch(:vs_replication_password)}",
+                "  seeds: #{seeds.to_json}",
+                "  keep: #{b.fetch(:vs_replication_keep)}" ]
+      lines += extra.to_h.map { |k, v| "  #{k}: #{v.to_json}" }
+      lines.join("\n") + "\n"
+    end
+
+    # [encoding, provider, collate, ctype, locale] of the database b's psql is set for
+    def database_settings(b)
+      locale = psql(b, "SELECT current_setting('server_version_num')").to_i >= 170000 ? 'datlocale' : 'daticulocale'
+      psql(b, "SELECT pg_encoding_to_char(encoding), datlocprovider, datcollate, datctype, coalesce(#{locale}, '') FROM pg_database WHERE datname = current_database()").split('|', -1)
+    end
+
+    # the database db, made as another's settings say
+    def create_database(b, db, settings)
+      encoding, provider, collate, ctype, locale = settings
+      provider = { 'i' => 'icu', 'b' => 'builtin', 'c' => 'libc' }.fetch(provider, 'libc')
+      locale_sql = { 'icu' => " ICU_LOCALE #{lit(locale)}", 'builtin' => " BUILTIN_LOCALE #{lit(locale)}" }.fetch(provider, '')
+      psql(b, "CREATE DATABASE #{ident(db[:database])} TEMPLATE template0 ENCODING #{lit(encoding)} " \
+              "LC_COLLATE #{lit(collate)} LC_CTYPE #{lit(ctype)} LOCALE_PROVIDER #{provider}#{locale_sql}", database: 'postgres')
+    end
+
+    # pg_dump's command line (its job queues' rows left out)
+    def dump_command(b, database) = "pg_dump -Fc -Z zstd:3 #{b.fetch(:vs_copy_skip_data).map { |pattern| "--exclude-table-data=#{Shellwords.escape(pattern)}" }.join(' ')} -d #{Shellwords.escape(database)}"
+
+    # Restored in three steps: the triggers only once every row is in (in
+    # parallel, a partition's rows could come after its table's trigger:
+    # found restoring a node's dump, every row refused, VS503).
+    def restore(b, db, file)
+      jobs = b.fetch(:vs_restore_jobs)
+      [ [ 'pre-data' ], [ 'data', '-j', jobs ], [ 'post-data', '-j', jobs ] ].each do |section, *parallel|
+        b.execute :pg_restore, '--no-owner', '--exit-on-error', "--section=#{section}", *parallel, '-d', Shellwords.escape(db[:database]), file
+      end
+    end
+
+    def rails(b, *args)
+      b.within(b.release_path) { b.with(rails_env: rails_env(b)) { b.execute(:bundle, :exec, :rails, *args) } }
+    end
+  end
+end
+
+namespace :replication do
+  nodes_lib = VueScaffold::CapistranoNodes
+
+  # every node's state and the plan, after checking each (all reached, or none of it)
+  survey = lambda do
+    nodes = nodes_lib.all
+    states = {}
+    lock = Mutex.new
+    unreachable = []
+    nodes_lib.on(nodes, in: :parallel) do |host|
+      found = begin
+        nodes_lib.state_of(self, nodes_lib.database(self))
+      rescue StandardError, SystemExit => e
+        lock.synchronize { unreachable << "#{nodes_lib.name(host)} (#{host.hostname}): #{e.message.lines.first.to_s.strip}" }
+        nil
+      end
+      lock.synchronize { states[host] = found } if found
+    end
+    abort "Can't tell what each node holds, so nothing is changed (a live node out of reach looks like none):\n  #{unreachable.join("\n  ")}" if unreachable.any?
+    [ nodes, states, nodes_lib.plan(nodes, states) ]
+  end
+
+  desc 'What a deploy would do with each node of the stage: the first node, copies, joins (touches nothing)'
+  task :nodes do
+    nodes, states, plan = survey.call
+    next puts('No server has vs_node: and mesh: (config/deploy/<stage>.rb): no replication nodes in this stage') if nodes.empty?
+    nodes_lib.describe(nodes, states, plan).each { |line| puts line }
+    plan[:errors].each { |e| warn "NOT DEPLOYABLE: #{e}" }
+  end
+
+  namespace :nodes do
+    # before migrations: the first node, the copies (deploy.rb's hooks below)
+    task :prepare do
+      next unless fetch(:vs_nodes_around_deploy)
+      nodes, states, plan = survey.call
+      next if nodes.empty?
+      nodes_lib.describe(nodes, states, plan).each { |line| puts line }
+      abort "Not deployed:\n  #{plan[:errors].join("\n  ")}" if plan[:errors].any?
+      changing = plan[:init] || plan[:copies].any?
+      if changing && nodes_lib.filtered?(nodes)
+        abort "New nodes (#{([ plan[:first] ] + plan[:copies].map(&:first)).compact.map { |h| nodes_lib.name(h) }.join(', ')}): the mesh is every node's, deploy without HOSTS/ROLES"
+      end
+      # replication.yml where it has no section for the stage
+      nodes_lib.on(::Capistrano::Configuration.env.filter(nodes), in: :parallel) do |host|
+        path = fetch(:replication_config)
+        next if test("grep -q '^#{nodes_lib.rails_env(self)}:' #{path}")
+        upload! StringIO.new(nodes_lib.replication_yml(self, host, nodes, plan)), path
+        info "#{nodes_lib.name(host)}: #{path} written from the stage file"
+      end
+      next unless changing
+      # the mesh, time, PostgreSQL on it (each only what differs; a new node's PostgreSQL restarted for listen_addresses)
+      restart = ENV['RESTART']
+      begin
+        ENV['RESTART'] = 'yes'
+        %w[replication:mesh replication:chrony replication:pgsql].each { |t| invoke t }
+      ensure
+        ENV['RESTART'] = restart
+      end
+      if plan[:init]
+        first = plan[:first]
+        # (a cluster beyond the stage, at a seed of an existing replication.yml: not a new one beside it)
+        nodes_lib.on([ first ]) do
+          seeds = capture(:cat, fetch(:replication_config)).scan(/^\s*seeds:\s*\[([^\]]*)\]/).flatten.join(',').split(',').map { _1.strip.delete(%q('")) }.reject(&:empty?)
+          (seeds - nodes.map { |h| nodes_lib.mesh(h) }).each do |seed|
+            abort "#{seed} (a seed in #{nodes_lib.name(first)}'s replication.yml, not in the stage) answers: a cluster may live there; not starting another" if test("timeout 3 bash -c #{Shellwords.escape("</dev/tcp/#{seed}/5432")}")
+          end
+        end
+        nodes_lib.on([ first ]) do |host|
+          # (the release's migrations first: setup checks the tables against its code)
+          nodes_lib.rails(self, 'db:migrate')
+          fetch(:vs_seed_tasks).each { |t| nodes_lib.rails(self, t) } if states[host][:state] == :empty
+          execute :touch, fetch(:vs_seeded_marker) if fetch(:vs_seeded_marker)
+          nodes_lib.rails(self, 'vue_scaffold:replication:setup')
+          nodes_lib.rails(self, 'vue_scaffold:replication:init')
+        end
+      end
+      # the copies: each from its live node, over the mesh
+      host_keys = {}
+      plan[:copies].map(&:last).uniq.each do |source|
+        nodes_lib.on([ source ]) do |host|
+          key = capture(:cat, '/etc/ssh/ssh_host_ed25519_key.pub').split[0, 2].join(' ')
+          host_keys[host] = { key: key, db: nodes_lib.database(self), user: host.user || capture(:whoami).strip, port: host.port || 22 }
+        end
+      end
+      nodes_lib.on(plan[:copies].map(&:first), in: :parallel) do |host|
+        source = plan[:copies].find { |c, _| c.equal?(host) }.last
+        src = host_keys.fetch(source)
+        abort "#{nodes_lib.name(host)}: no SSH agent forwarded (ssh_options forward_agent: true): the copy is fetched from #{nodes_lib.name(source)} with it" unless test('[ -n "$SSH_AUTH_SOCK" ]')
+        db = nodes_lib.database(self)
+        nodes_lib.with_database(self, db) do |dir, _env|
+          # its database: as the source's (encoding, locale), when there's none yet
+          if states[host][:missing]
+            settings = nil
+            nodes_lib.on([ source ]) { nodes_lib.with_database(self, src[:db]) { settings = nodes_lib.database_settings(self) } }
+            nodes_lib.create_database(self, db, settings)
+          end
+          # the peers' role, for the grants the dump holds (its password: setup, below)
+          nodes_lib.psql(self, "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vs_peer') THEN CREATE ROLE vs_peer; END IF; END $$")
+          known = "#{dir}/known_hosts"
+          upload! StringIO.new("#{src[:port] == 22 ? nodes_lib.mesh(source) : "[#{nodes_lib.mesh(source)}]:#{src[:port]}"} #{src[:key]}\n"), known
+          # on the source: its own database's settings, its password in a file of its own
+          remote = nil
+          nodes_lib.on([ source ]) do
+            remote = capture(:mktemp, '-d').strip
+            execute :chmod, '700', remote
+            if src[:db][:password]
+              escape = ->(v) { v.to_s.gsub(/[\\:]/) { "\\#{_1}" } }
+              upload!(StringIO.new("*:*:*:#{escape.call(src[:db][:username] || '*')}:#{escape.call(src[:db][:password])}\n"), "#{remote}/pgpass")
+              execute :chmod, '600', "#{remote}/pgpass"
+            end
+          end
+          begin
+            env = { 'PGHOST' => src[:db][:host], 'PGPORT' => src[:db][:port], 'PGUSER' => src[:db][:username],
+                    'PGPASSFILE' => (src[:db][:password] && "#{remote}/pgpass") }.compact.map { |k, v| "#{k}=#{Shellwords.escape(v.to_s)}" }.join(' ')
+            dump = "env #{env} #{nodes_lib.dump_command(self, src[:db][:database])}"
+            info "#{nodes_lib.name(host)}: copying #{nodes_lib.name(source)}'s database over the mesh ..."
+            execute "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=#{known} -p #{src[:port]} " \
+                    "#{Shellwords.escape("#{src[:user]}@#{nodes_lib.mesh(source)}")} #{Shellwords.escape(dump)} > #{dir}/copy.dump"
+          ensure
+            nodes_lib.on([ source ]) { execute :rm, '-rf', remote } if remote
+          end
+          info "#{nodes_lib.name(host)}: restoring ..."
+          nodes_lib.restore(self, db, "#{dir}/copy.dump")
+        end
+        execute :touch, fetch(:vs_seeded_marker) if fetch(:vs_seeded_marker)
+        # the release's migrations (the source may run an older one), then the
+        # peers' role its password; marked for its join last (unmarked: unfinished)
+        nodes_lib.rails(self, 'db:migrate')
+        nodes_lib.rails(self, 'vue_scaffold:replication:setup')
+        execute :touch, fetch(:vs_join_marker)
+        info "#{nodes_lib.name(host)}: a copy of #{nodes_lib.name(source)}; joined after the deploy"
+      end
+    end
+
+    # after the deploy, the replicators running: each copy joins, one at a time, then replicates
+    task :join do
+      next unless fetch(:vs_nodes_around_deploy)
+      pending = nodes_lib.all.select { |h| ::Capistrano::Configuration.env.filter([ h ]).any? }
+      nodes_lib.on(pending, in: :sequence) do |host|
+        next unless test("[ -f #{fetch :vs_join_marker} ]")
+        within(current_path) { with(rails_env: nodes_lib.rails_env(self)) { execute :bundle, :exec, :rails, 'vue_scaffold:replication:join' } }
+        execute :rm, '-f', fetch(:vs_join_marker)
+        service = fetch(:vs_replicate_service)
+        execute :sudo, "-n service #{service} start" if test("[ -f /etc/systemd/system/#{service}.service ]")
+        info "#{nodes_lib.name(host)}: joined and replicating"
+      end
+    end
+  end
+end
+
+before 'deploy:migrate', 'replication:nodes:prepare'
+after 'deploy:finished', 'replication:nodes:join'
