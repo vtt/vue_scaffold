@@ -77,7 +77,16 @@ module VueScaffold
     def mesh(host) = host.properties.fetch(:mesh).to_s
     def filtered?(nodes) = ::Capistrano::Configuration.env.filter(nodes).size < nodes.size
     # on these hosts, HOSTS or not
-    def on(hosts, options = {}, &block) = SSHKit::Coordinator.new(hosts).each(options, &block)
+    # Each host connected through a copy, like Capistrano's own on: SSHKit
+    # leaves its known_hosts cache (a Mutex) on a host it connects, and
+    # Capistrano's later on() (a Marshal copy of the stage's servers) fails on
+    # it. The block still gets the original (the plan compares them by identity).
+    def on(hosts, options = {}, &block)
+      originals = hosts.to_a
+      copies = Marshal.load(Marshal.dump(originals))
+      original = copies.each_with_index.to_h { |copy, i| [ copy.object_id, originals[i] ] }
+      SSHKit::Coordinator.new(copies).each(options) { |copy| instance_exec(original.fetch(copy.object_id), &block) }
+    end
     def rails_env(b) = b.fetch(:rails_env, b.fetch(:stage)).to_s
     def lit(text) = "'#{text.to_s.gsub("'", "''")}'"
     def ident(text) = %("#{text.to_s.gsub('"', '""')}")
