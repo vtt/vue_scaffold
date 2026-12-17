@@ -184,13 +184,22 @@ namespace :replication do
       execute :sudo, *root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install wireguard') unless test('command -v wg')
       # Ubuntu 26's AppArmor profile for wg-quick (/etc/apparmor.d/wg-quick)
       # crashes it (SIGSEGV, even --help) in an LXC container, Proxmox's say;
-      # run by bash itself it works: there, its profile is disabled (wg-quick
-      # alone, wg's stays)
+      # run by bash itself it works: there, its profile is disabled
       if !test('/usr/bin/wg-quick --help >/dev/null 2>&1') && test('bash /usr/bin/wg-quick --help >/dev/null 2>&1') && test('[ -f /etc/apparmor.d/wg-quick ]')
         info "#{node_name.call(host)}: wg-quick crashes under its AppArmor profile (a container): profile disabled"
         execute :sudo, *root.call('ln -sf /etc/apparmor.d/wg-quick /etc/apparmor.d/disable/wg-quick && apparmor_parser -R /etc/apparmor.d/wg-quick')
         abort "#{host.hostname}: wg-quick still crashes with its AppArmor profile disabled" unless test('/usr/bin/wg-quick --help >/dev/null 2>&1')
       end
+      # and wg's (/etc/apparmor.d/wg) leaves wg blind there: no interface
+      # seen, nothing changed, yet exit 0 (wg show empty; wg syncconf a
+      # silent no-op, a peer's new key never applied): disabled with
+      # wg-quick's, or once seen blind
+      blind = -> { test('[ -n "$(ip -o link show type wireguard)" ]') && capture(:sudo, *root.call('wg show interfaces')).strip.empty? }
+      if test('[ -f /etc/apparmor.d/wg ] && [ ! -e /etc/apparmor.d/disable/wg ]') && (test('[ -e /etc/apparmor.d/disable/wg-quick ]') || blind.call)
+        info "#{node_name.call(host)}: wg sees no interface under its AppArmor profile (a container): profile disabled"
+        execute :sudo, *root.call('ln -sf /etc/apparmor.d/wg /etc/apparmor.d/disable/wg && (apparmor_parser -R /etc/apparmor.d/wg || true)')
+      end
+      abort "#{host.hostname}: wg sees no WireGuard interface though ip link lists one (AppArmor? /etc/apparmor.d/wg)" if blind.call
       unless test(:sudo, *root.call('test -f /etc/wireguard/private.key'))
         info "#{node_name.call(host)}: a new key pair"
         execute :sudo, *root.call('umask 077; wg genkey > /etc/wireguard/private.key')
