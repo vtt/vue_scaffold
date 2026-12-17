@@ -372,5 +372,17 @@ namespace :replication do
   end
 end
 
-before 'deploy:migrate', 'replication:nodes:prepare'
+# hooked once the Capfile is loaded (load:defaults runs before deploy.rb): a
+# Capfile may require this before capistrano/rails/migrations defines
+# deploy:migrate. Without migrations, after deploy:updated (bundler's install
+# already hooked there first)
+namespace :load do
+  task :defaults do
+    if Rake::Task.task_defined?('deploy:migrate')
+      before 'deploy:migrate', 'replication:nodes:prepare'
+    else
+      after 'deploy:updated', 'replication:nodes:prepare'
+    end
+  end
+end
 after 'deploy:finished', 'replication:nodes:join'
