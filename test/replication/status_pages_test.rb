@@ -43,7 +43,7 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     assert_match(/\AThis node: active; 1 alerts, 0 held/, row(nodes, 'fsn').dig('standing', 'value'))
     assert_match(/\ANot answering since .*: could not connect to server\z/, row(nodes, 'hel').dig('standing', 'value'))
     assert_equal 'host=10.77.0.2 port=5432 dbname=app', row(nodes, 'hel').dig('address', 'value')
-    assert_equal({ 'update' => false, 'delete' => false }, row(nodes, 'hel')['_actions_'].slice('update', 'delete'), 'read-only')
+    assert_not row(nodes, 'hel')['_actions_'].values_at('update', 'delete').any?, 'read-only' # (not offered at all: the page's rule refuses them)
   end
 
   test 'no permissions on them: no column on the pages, no grants on their rows (site admins\' by rule)' do
@@ -81,5 +81,16 @@ class ReplicationStatusPagesTest < ScaffoldTestCase
     as(data.member)
     result = scaffold(:get, '/en/replication_nodes')
     assert_includes [ 403, 404 ], result.status
+  end
+
+  test "their menus: site admins' alone, never a visitor's or a member's" do
+    MODELS.each do |model|
+      menu = VueScaffold::Menu.new(name: 't', link: model.name)
+      assert menu.accessible?(data.admin), model.name
+      assert_not menu.accessible?(data.member), model.name
+      assert_not menu.accessible?(VueScaffold.anonymous), model.name
+      assert_not model.list_authorized_for?(VueScaffold.anonymous), model.name
+      assert_not model.list_authorized_for?(nil), model.name
+    end
   end
 end

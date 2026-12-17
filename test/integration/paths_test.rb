@@ -8,6 +8,29 @@ class PathsTest < ScaffoldTestCase
     target && [ target.model.name, target.action, target.id ]
   end
 
+  # Production (config.eager_load on) runs to_prepare, where the configs are
+  # checked through the registry, before eager loading: the registry loads
+  # the app's code itself either way, else it kept the few models loaded by
+  # then (none: every page 404, the Sign in item among them)
+  test 'the registry loads the code itself, eager_load on or off' do
+    app = Rails.application
+    config = app.config
+    was = config.eager_load
+    calls = 0
+    app.singleton_class.define_method(:eager_load!) { calls += 1 }
+    [ true, false ].each do |eager|
+      config.eager_load = eager
+      VueScaffold::Paths.reset!
+      before = calls
+      VueScaffold::Paths.registry
+      assert_equal before + 1, calls, "eager_load #{eager}: the registry didn't load the code"
+    end
+  ensure
+    app.singleton_class.remove_method(:eager_load!)
+    config.eager_load = was
+    VueScaffold::Paths.reset!
+  end
+
   test 'resources convention below each model path' do
     id = data[:project].id
     assert_equal [ 'Project', 'index', nil ], resolve('/en/projects')

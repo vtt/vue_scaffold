@@ -136,10 +136,14 @@ module VueScaffold::Paths
   def id?(segment) = segment.match?(/\A(\d+|\h{8}-\h{4}-\h{4}-\h{4}-\h{12})\z/i)
 
   # path => model for every scaffolded model (loads the application's models
-  # once, so it also finds paths overridden with vs_path)
+  # once, so it also finds paths overridden with vs_path). Loaded here even
+  # with config.eager_load on: production checks the configs through this in
+  # to_prepare, before Rails' own eager loading, and a registry built then
+  # kept the few models loaded so far (every page 404 for the process's life);
+  # loading what's loaded already does nothing
   def registry
     @registry ||= begin
-      Rails.application.eager_load! unless Rails.application.config.eager_load
+      Rails.application.eager_load!
       # only models their name leads back to: a class without a constant
       # (built at runtime, e.g. in tests) can't be addressed, audited by
       # name or cached (MemoryStore marshals cached queries)

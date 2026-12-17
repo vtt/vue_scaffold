@@ -6,10 +6,8 @@ module VueScaffold::Models::ReplicationStatus
   extend ActiveSupport::Concern
 
   # Site admins only (not while simulating someone), reading only.
-  def self.authorized_query(model, user, permission)
-    return model.none unless permission.to_s == 'read' && user.is_a?(VueScaffold::User) && user.enabled && user.admin? && user.simulated_user.nil?
-    model.unscoped
-  end
+  def self.allowed?(user, permission) = permission.to_s == 'read' && user.is_a?(VueScaffold::User) && user.enabled && user.admin? && user.simulated_user.nil?
+  def self.authorized_query(model, user, permission) = allowed?(user, permission) ? model.unscoped : model.none
 
   def self.read_only = { create: false, update: false, delete: false, mark: false }
 
@@ -26,6 +24,10 @@ module VueScaffold::Models::ReplicationStatus
   # Model module later, whose defaults would otherwise win)
   included do
     def self.authorized_query(user, permission = 'read', options = {}) = VueScaffold::Models::ReplicationStatus.authorized_query(self, user, permission)
+    # the same rule for the page as a whole (its menu, list_authorized_for?):
+    # without it a model with no authorized_for? counted as open to anyone,
+    # its menu shown to visitors (its rows still none)
+    def self.authorized_for?(user, permission = 'read', _options = {}) = VueScaffold::Models::ReplicationStatus.allowed?(user, permission)
 
     # (their own rule, never grants: not Authorizable, whose permissions
     # association would offer grants here and a permissions column)
