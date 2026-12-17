@@ -328,6 +328,18 @@ namespace :replication do
     targets = nodes + nodes.select { |n| db_of.call(n) }.map { |n| db_host.call(n) }
     on targets do |host|
       name = node_name.call(host)
+      # A container (LXC: Proxmox's, say) shares its host's clock and may not
+      # set it (chronyd's unit won't start there): the host keeps the time;
+      # the kernel's synchronized flag, the host's, checked instead
+      if test('systemd-detect-virt -cq')
+        synced = capture(:timedatectl, 'show', '-p', 'NTPSynchronized', '--value', raise_on_non_zero_exit: false).strip == 'yes'
+        if synced
+          info "#{name}: a container (#{capture('systemd-detect-virt -c').strip}): its host keeps the clock, synchronized"
+        else
+          warn "#{name}: a container (#{capture('systemd-detect-virt -c').strip}): its host keeps the clock, NOT synchronized: set up NTP (chrony) on the host"
+        end
+        next
+      end
       execute :sudo, *root.call('DEBIAN_FRONTEND=noninteractive apt-get -y install chrony') unless test('command -v chronyc')
       ntp = host.properties.fetch(:ntp)
       ntp ||= if test("curl -s -m 2 -o /dev/null -w '%{http_code}' http://169.254.169.254/hetzner/v1/metadata | grep -q 200") then :hetzner
