@@ -286,6 +286,17 @@ namespace :replication do
           elsif !listen.include?(mesh)
             psql.call("ALTER SYSTEM SET listen_addresses = '#{(listen + [ mesh ]).reject(&:empty?).join(',')}'")
             restart = true
+          elsif !test("ss -Hlnt 'sport = :#{psql.call('SHOW port')}' | grep -qF ' #{mesh}:'")
+            # set, but not listening there: started before the mesh's address existed
+            info "#{name}: PostgreSQL isn't listening on #{mesh} yet (started before WireGuard)"
+            restart = true
+          end
+          # at boot, after WireGuard: the mesh address there to listen on
+          dropin = '/etc/systemd/system/postgresql@.service.d/vs-mesh.conf'
+          unless test("[ -f #{dropin} ]")
+            upload!(StringIO.new("# cap #{fetch :stage} replication:pgsql: listen_addresses includes the mesh address (wg0)\n[Unit]\nWants=wg-quick@wg0.service\nAfter=wg-quick@wg0.service\n"), '/tmp/vs-mesh.conf')
+            execute :sudo, *root.call("install -d #{File.dirname(dropin)} && install -m 644 /tmp/vs-mesh.conf #{dropin} && systemctl daemon-reload")
+            execute :rm, '-f', '/tmp/vs-mesh.conf'
           end
         end
         psql.call("ALTER SYSTEM SET password_encryption = 'scram-sha-256'")
