@@ -147,9 +147,11 @@ The generator is safe to run again: it skips what is already done, and it
 never overwrites a file the app already has (its initializer, layout and
 entry point are created once); where it can't add a line itself, it tells
 you what to add.
-**After upgrading the gem** (`bundle update vue_scaffold`), run it again:
-an installed gem lives in a folder named after its version, and the
-generator points `package.json` at the new one and runs `npm install`.
+**After upgrading the gem** (`bundle update vue_scaffold`), run it again
+when the client needs a package your app hasn't installed (the Vite build
+says which): it adds the gem's peer dependencies to `package.json` and runs
+`npm install`. The client itself always comes from the gem Bundler
+installed, so nothing else follows an upgrade.
 Options: `--skip-frontend` (no layout, entry point, package.json or Vite
 changes) and `--skip-npm`. If `vite_rails` isn't set up yet, the generator
 runs `vite install` first.
@@ -163,7 +165,7 @@ models declare.
 
 Follow these steps to install by hand, or to see what the generator changed.
 
-#### 1. Add the gem and the npm package
+#### 1. Add the gem and its client's packages
 
 ```ruby
 # Gemfile
@@ -173,20 +175,21 @@ gem 'vue_scaffold', git: '<repository URL>'   # or path: 'vendor/vue_scaffold', 
 The gem brings `vite_rails`, `activerecord-session_store`,
 `activerecord-import`, `bcrypt`, `jwt` and `rotp` with it.
 
-The client is the npm package at the gem's root, so npm installs it from
-the folder Bundler put the gem in (`bundle info --path vue_scaffold` prints
-it). Add it, and its peer dependencies, to your `package.json`:
+The client (`frontend/`) comes from the gem itself, wherever Bundler put it
+(`config/vite.rb`, step 6), so it isn't an npm package of your app. Its own
+imports are: add them (the gem's `peerDependencies`) to your
+`package.json`:
 
 ```jsonc
 {
   "dependencies": {
-    "vue_scaffold": "file:/path/printed/by/bundle-info",   // a relative path when the gem is inside your app
     "vue": "^3.5.0",
     "axios": "^1.13.0",
     "@rails/actioncable": "^8.1.0",
     "bulma": "^0.9.4",
     "@fortawesome/fontawesome-free": "^5.15.4",
-    "qrious": "^4.0.2"
+    "qrious": "^4.0.2",
+    "dompurify": "^3.2.0"
     // plus "@tiptap/vue-3", "@tiptap/pm", "@tiptap/starter-kit" and the
     // @tiptap/extension-* packages listed in the gem's package.json
     // (the rich-text editor; MIT licensed)
@@ -359,32 +362,37 @@ import '../stylesheets/application.scss'   // optional: your own styles
 mountVueScaffold()
 ```
 
-In `vite.config` (or `vite.config.mts`), deduplicate the shared libraries
-and keep the gem's link in `node_modules`:
+The client comes from the gem itself, wherever Bundler installed it (a
+version, a git revision, or your checkout through `bundle config
+local.vue_scaffold`), not from npm. vite_ruby loads `config/vite.rb` before
+running Vite; it passes the gem's path on (and watches the client, so
+vite_ruby's autoBuild rebuilds when it changes):
+
+```ruby
+# config/vite.rb
+require 'vue_scaffold/vite'
+VueScaffold::Vite.configure
+```
+
+`vite.config` (or `vite.config.mts`) loads the gem's Vite plugin from that
+path. It resolves `vue_scaffold` and `vue_scaffold/<file>` to the gem's
+`frontend/`, and the client's own imports (its `peerDependencies`: Vue,
+Bulma, Font Awesome, ...) from your app's `node_modules`, one copy:
 
 ```js
+import { pathToFileURL } from 'node:url'
+const { default: vueScaffold } = await import(pathToFileURL(`${process.env.VUE_SCAFFOLD_PATH}/vite-plugin.mjs`).href)
+
 export default defineConfig({
-  plugins: [ RubyPlugin(), vue() ],
-  resolve: {
-    dedupe: [ 'vue', 'axios', '@rails/actioncable' ],
-    preserveSymlinks: true
-  }
+  plugins: [ RubyPlugin(), vue(), vueScaffold() ]
 })
 ```
 
-`package.json` links the gem's client (`file:`) from wherever the gem is,
-usually outside your app. Without `preserveSymlinks`, Vite follows the link
-and looks for the client's packages (Vue, Bulma, Font Awesome) next to the
-gem, where there are none: "Can't find stylesheet to import".
-
-If you work on the gem from a checkout (Gemfile `path: '../vue_scaffold'`,
-package.json `file:../vue_scaffold`), add its folder to `config/vite.json`
-so that Vite rebuilds when the client changes (paths are relative to the
-project root; the install generator does this for a checkout):
-
-```json
-{ "all": { "watchAdditionalPaths": [ "../vue_scaffold/frontend/**/*", "../vue_scaffold/package.json" ] } }
-```
+`package.json` lists those packages (not `vue_scaffold` itself); the build
+stops, naming them, when one is missing (after a gem upgrade that needs a
+new one: run the install generator again, then `npm install`). The install
+generator writes all three. Nothing depends on where the gem is, so every
+build is the same: development, CI, a Capistrano or container deploy.
 
 Branding: set a background image in your stylesheet with
 `:root { --vs-background-image: url('../images/logo.png'); }`. Each color

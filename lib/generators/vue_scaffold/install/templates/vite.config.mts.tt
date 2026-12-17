@@ -1,20 +1,19 @@
+import { pathToFileURL } from 'node:url'
 import { defineConfig } from 'vite'
 import RubyPlugin from 'vite-plugin-ruby'
 import vue from '@vitejs/plugin-vue'
+
+// VueScaffold's client, from the gem wherever Bundler installed it
+// (config/vite.rb passes its path): `vue_scaffold` imports, its packages
+// (Vue, Bulma, Font Awesome, ...) from this app's node_modules
+const { default: vueScaffold } = await import(pathToFileURL(`${process.env.VUE_SCAFFOLD_PATH}/vite-plugin.mjs`).href)
 
 export default defineConfig({
   plugins: [
     RubyPlugin(),
     vue(),
+    vueScaffold(),
   ],
-  resolve: {
-    // the VueScaffold client and this app must share one copy of these
-    dedupe: <%= DEDUPE.map { |d| "'#{d}'" }.join(', ').then { |s| "[#{s}]" } %>,
-    // the gem lives outside this app (installed, or a checkout beside it):
-    // resolve its imports from node_modules/vue_scaffold, where they find
-    // this app's packages (Vue, Bulma, Font Awesome, ...)
-    preserveSymlinks: true,
-  },
   css: {
     preprocessorOptions: {
       scss: {

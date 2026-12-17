@@ -337,7 +337,9 @@ the app.
 | A `:private` model's recycle bin is empty for non-admins | define `self.recycle_scope(user, audits, permission)` |
 | The page loads but shows "not logged in" | the WebSocket can't connect: check that the routes draw `vue_scaffold` (it mounts the socket at `config.cable_path`), the cable adapter, and `config.action_cable.allowed_request_origins` in production |
 | POST/PUT/DELETE over HTTP answer 403 | the Origin check: the request didn't come from your site; add trusted origins to `config.allowed_origins` |
-| Client changes don't show up | add the gem's `frontend/**/*` to `watchAdditionalPaths` in `config/vite.json` |
+| Client changes don't show up | `config/vite.rb` must call `VueScaffold::Vite.configure` (it watches the gem's client); with a checkout, `bundle config local.vue_scaffold <its path>` |
+| Vite: "VUE_SCAFFOLD_PATH is not set" | Vite was run without vite_ruby, or `config/vite.rb` is missing: `bin/vite build`, `bin/rails generate vue_scaffold:install` |
+| Vite: "the app's node_modules lacks ..." | the client needs a package your app hasn't installed: run the install generator again (it adds the gem's `peerDependencies` to `package.json`), then `npm install` |
 | Single sign-on says it failed | the server can't reach the issuer URL, the redirect URI registered with the provider differs from the one used, or the scope asks for something the provider doesn't offer; details in `config.logger` (debug) |
 | Single sign-on says no account uses this login | no user is linked to that provider account: the user connects it from their profile (signed in with their password), or name a column in `sso_link_email` for existing users, or allow `sso_signup` |
 | The app's tests fail with `relation "admin.users" does not exist` | the test database was built from `db/schema.rb`, which leaves out the `admin` schema: set `config.active_record.schema_format = :sql`, run `bin/rails db:schema:dump` and delete `db/schema.rb` |

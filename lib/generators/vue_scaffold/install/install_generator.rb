@@ -9,9 +9,10 @@ module VueScaffold
     #
     # Creates the initializer, the scaffold layout
     # and JavaScript entry point; wires the base controller, the ActionCable
-    # connection and the routes; adds the client and its peer dependencies to
-    # package.json and the Vite config. Safe to run again: steps already done
-    # are skipped.
+    # connection and the routes; the client's Vite setup: config/vite.rb (the
+    # gem's path, wherever Bundler installed it), vite.config (the gem's
+    # plugin) and its peer dependencies in package.json. Safe to run again:
+    # steps already done are skipped.
     class InstallGenerator < Rails::Generators::Base
       source_root File.expand_path('templates', __dir__)
 
@@ -19,8 +20,6 @@ module VueScaffold
 
       class_option :skip_frontend, type: :boolean, default: false, desc: 'Skip the layout, entry point, package.json and Vite changes'
       class_option :skip_npm, type: :boolean, default: false, desc: 'Do not run npm install'
-
-      DEDUPE = %w[vue axios @rails/actioncable].freeze
 
       def create_initializer
         keep_or_template 'initializer.rb.tt', 'config/initializers/vue_scaffold.rb'
@@ -103,26 +102,25 @@ module VueScaffold
 
       def setup_vite_config
         return if options[:skip_frontend]
+        # the gem's path for Vite (VueScaffold::Vite: wherever Bundler installed it)
+        rb = 'config/vite.rb'
+        if !exist?(rb)
+          template 'vite.rb.tt', rb
+        elsif read(rb).include?('VueScaffold::Vite.configure')
+          say_status :identical, rb, :blue
+        else
+          append_to_file rb, "\n# VueScaffold's client from the gem, wherever Bundler installed it\nrequire 'vue_scaffold/vite'\nVueScaffold::Vite.configure\n"
+        end
         path = %w[vite.config.mts vite.config.ts vite.config.mjs vite.config.js].find { |f| exist?(f) }
         if path.nil?
           template 'vite.config.mts.tt', 'vite.config.mts'
-        elsif read(path).include?('plugin-vue') && read(path).include?('dedupe') && read(path).include?('preserveSymlinks')
+        elsif read(path).include?('plugin-vue') && read(path).include?('vite-plugin.mjs')
           say_status :identical, path, :blue
         elsif default_vite_config?(read(path))
           remove_file path
           template 'vite.config.mts.tt', 'vite.config.mts'
         else
-          say_status :manual, "#{path}: add the Vue plugin (@vitejs/plugin-vue) and resolve: { dedupe: #{DEDUPE.inspect}, preserveSymlinks: true }", :red
-        end
-        # rebuild when the gem's client changes (a local checkout: inside or beside the app)
-        if (relative = gem_path_in_app) && exist?('config/vite.json')
-          json = JSON.parse(read('config/vite.json'))
-          watched = (json['all'] ||= {})['watchAdditionalPaths'] ||= []
-          added = [ "#{relative}/frontend/**/*", "#{relative}/package.json" ] - watched
-          if added.any?
-            watched.concat(added)
-            create_file 'config/vite.json', "#{JSON.pretty_generate(json)}\n", force: true
-          end
+          say_status :manual, "#{path}: add the Vue plugin (@vitejs/plugin-vue) and VueScaffold's: `const { default: vueScaffold } = await import(pathToFileURL(`${process.env.VUE_SCAFFOLD_PATH}/vite-plugin.mjs`).href)`, then vueScaffold() in plugins (#{File.join(gem_root, 'lib/generators/vue_scaffold/install/templates/vite.config.mts.tt')})", :red
         end
       end
 
@@ -133,12 +131,11 @@ module VueScaffold
         dependencies = (json['dependencies'] ||= {})
         dev_dependencies = (json['devDependencies'] ||= {})
         before = JSON.generate(json)
-        # an installed gem's folder is named after its version: follow upgrades
-        wanted = "file:#{gem_path_in_app || gem_root}"
-        if dependencies['vue_scaffold'] && dependencies['vue_scaffold'] != wanted
-          say_status :update, "package.json: vue_scaffold #{dependencies['vue_scaffold']} -> #{wanted}", :green
+        # the client itself comes from the gem (config/vite.rb), not npm: an
+        # earlier setup's file: dependency goes
+        if (old = dependencies.delete('vue_scaffold'))
+          say_status :remove, "package.json: vue_scaffold #{old} (the client comes from the gem now: config/vite.rb)", :green
         end
-        dependencies['vue_scaffold'] = wanted
         gem_package.fetch('peerDependencies', {}).each { |name, version| dependencies[name] ||= version }
         { '@vitejs/plugin-vue' => '^6.0.0', 'sass-embedded' => '^1.93.0' }.each { |name, version| dev_dependencies[name] ||= version unless dependencies.key?(name) }
         if JSON.generate(json) == before
@@ -186,20 +183,6 @@ module VueScaffold
       def read(path) = File.read(File.join(destination_root, path))
       def app_name = File.basename(destination_root)
       def gem_root = File.expand_path('../../../..', __dir__)
-
-      # The gem's path for the app when it is a local checkout: relative inside
-      # the app (gems/vue_scaffold) or beside it (../vue_scaffold), absolute
-      # anywhere else (a relative path through the root breaks when the app
-      # moves). nil for an installed gem (its folder is named after its
-      # version: gem_root).
-      def gem_path_in_app
-        root = File.realpath(destination_root)
-        path = File.realpath(gem_root)
-        return path.delete_prefix("#{root}/") if path.start_with?("#{root}/")
-        installed = Gem.path.any? { |dir| (real = (File.realpath(dir) rescue nil)) && path.start_with?("#{real}/") }
-        return nil if installed
-        File.dirname(path) == File.dirname(root) ? "../#{File.basename(path)}" : path
-      end
 
       def vite_json = (exist?('config/vite.json') ? JSON.parse(read('config/vite.json')) : {})
       def vite_source_dir = vite_json.dig('all', 'sourceCodeDir') || 'app/frontend'

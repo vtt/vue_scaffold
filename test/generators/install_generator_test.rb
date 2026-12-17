@@ -19,21 +19,6 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     write 'config/application.rb', "module Freshapp\n  class Application < Rails::Application\n    config.load_defaults 8.1\n  end\nend\n"
   end
 
-  def gem_root = File.expand_path('../..', __dir__)
-  # (the test app sits inside the gem's own folders: neither inside the gem
-  # nor beside it, so its path is absolute)
-  def local_gem_path = File.realpath(gem_root)
-
-  # as an installed gem: its folder under a gem directory
-  def as_installed_gem
-    original = Gem.method(:path)
-    parent = File.dirname(File.realpath(gem_root))
-    Gem.define_singleton_method(:path) { [ parent ] }
-    yield
-  ensure
-    Gem.define_singleton_method(:path, original)
-  end
-
   def write(path, content)
     full = File.join(destination_root, path)
     FileUtils.mkdir_p(File.dirname(full))
@@ -58,26 +43,28 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert_file 'app/views/layouts/scaffold.html.erb', /<html data-vs-theme="<%= vue_scaffold_theme %>">/, /<%= vue_scaffold_meta_tags %>/, /<%= vite_javascript_tag 'scaffold' %>/
     assert_file 'app/frontend/entrypoints/scaffold.js', /mountVueScaffold/
     assert_no_file 'vite.config.ts'
-    assert_file 'vite.config.mts', /plugin-vue/, /dedupe: \['vue', 'axios', '@rails\/actioncable'\]/, /preserveSymlinks: true/
+    assert_file 'vite.config.mts', /plugin-vue/, %r{VUE_SCAFFOLD_PATH\}/vite-plugin\.mjs}, /vueScaffold\(\)/
+    assert_file 'config/vite.rb', %r{require 'vue_scaffold/vite'}, /VueScaffold::Vite\.configure/ # the gem's path, wherever Bundler installed it
     assert_file 'package.json' do |content|
       json = JSON.parse(content)
-      assert_equal "file:#{local_gem_path}", json['dependencies']['vue_scaffold'] # a local checkout elsewhere: its absolute path (a relative one breaks when the app moves)
-      assert json['dependencies'].key?('vue') && json['dependencies'].key?('@tiptap/vue-3')
+      assert_not json['dependencies'].key?('vue_scaffold') # the client comes from the gem, not npm
+      assert json['dependencies'].key?('vue') && json['dependencies'].key?('@tiptap/vue-3') # its peers
       assert_equal '^8.0.0', json['devDependencies']['vite']
       assert json['devDependencies'].key?('@vitejs/plugin-vue')
     end
     assert_file 'config/vite.json' do |content|
-      assert_includes JSON.parse(content)['all']['watchAdditionalPaths'], "#{local_gem_path}/frontend/**/*" # its client rebuilds the app's
+      assert_empty JSON.parse(content)['all']['watchAdditionalPaths'] # (VueScaffold::Vite watches the gem)
     end
   end
 
-  test 'an installed gem: an absolute path, nothing to watch' do
-    as_installed_gem { run_generator %w[--skip-npm] }
+  test "an app's own config/vite.rb gets the two lines; an earlier setup's file: dependency goes" do
+    write 'config/vite.rb', "ViteRuby.env['MINE'] = '1'\n"
+    write 'package.json', JSON.pretty_generate('dependencies' => { 'vue_scaffold' => 'file:../vue_scaffold' })
+    output = run_generator %w[--skip-npm]
+    assert_file 'config/vite.rb', /ViteRuby.env\['MINE'\]/, /VueScaffold::Vite\.configure/
+    assert_match 'vue_scaffold file:../vue_scaffold', output
     assert_file 'package.json' do |content|
-      assert_equal "file:#{File.realpath(gem_root)}", JSON.parse(content)['dependencies']['vue_scaffold']
-    end
-    assert_file 'config/vite.json' do |content|
-      assert_empty JSON.parse(content)['all']['watchAdditionalPaths']
+      assert_not JSON.parse(content)['dependencies'].key?('vue_scaffold')
     end
   end
 
@@ -97,25 +84,6 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert_file 'config/initializers/vue_scaffold.rb', "# changed by the app\n"
     assert_file 'app/views/layouts/scaffold.html.erb', "<!-- the app's -->\n"
     assert_match(/skip.*config\/initializers\/vue_scaffold.rb/, output)
-  end
-
-  test 'a gem beside the app: a relative path' do
-    beside = File.join(File.dirname(File.realpath(destination_root)), 'vue_scaffold')
-    generator = generator_class.new([], {}, destination_root: destination_root)
-    generator.define_singleton_method(:gem_root) { beside }
-    FileUtils.mkdir_p(beside)
-    assert_equal '../vue_scaffold', generator.send(:gem_path_in_app)
-  ensure
-    FileUtils.rm_rf(beside) if beside
-  end
-
-  test 'after a gem upgrade, package.json follows the gem to its new folder' do
-    write 'package.json', JSON.pretty_generate('dependencies' => { 'vue_scaffold' => 'file:/gems/vue_scaffold-0.0.9' })
-    output = as_installed_gem { run_generator %w[--skip-npm] }
-    assert_match 'vue_scaffold file:/gems/vue_scaffold-0.0.9 ->', output
-    assert_file 'package.json' do |content|
-      assert_equal "file:#{File.realpath(gem_root)}", JSON.parse(content)['dependencies']['vue_scaffold'] # the gem's (new) folder
-    end
   end
 
   test "an app's own User and other existing files are left alone" do

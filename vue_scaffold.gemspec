@@ -16,7 +16,7 @@ Gem::Specification.new do |spec|
     'bug_tracker_uri' => "#{spec.homepage}/issues",
     'rubygems_mfa_required' => 'true' # publishing needs a one-time code
   }
-  spec.files       = Dir['{app,config,db,lib,frontend,docs}/**/*', 'package.json', 'README.md', 'CHANGELOG.md', 'MIT-LICENSE']
+  spec.files       = Dir['{app,config,db,lib,frontend,docs}/**/*', 'package.json', 'vite-plugin.mjs', 'README.md', 'CHANGELOG.md', 'MIT-LICENSE']
   spec.required_ruby_version = '>= 3.3' # SecureRandom.uuid_v7 (audit ids)
 
   # Lower bounds: the versions the test suite runs on (vite_rails: 3.0); upper: the next major.
