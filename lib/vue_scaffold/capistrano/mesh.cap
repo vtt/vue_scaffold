@@ -149,6 +149,19 @@ end
 
 # TCP to address:port from where the block runs
 tcp_open = ->(address, port) { "timeout 3 bash -c #{Shellwords.escape("</dev/tcp/#{address}/#{port}")}" }
+# A peer's mesh address answering, from the backend b: ping when this user
+# may (an LXC container can deny unprivileged ICMP sockets: "missing
+# cap_net_raw"), else a TCP connection to its port 22: connected or refused,
+# either way an answer through the tunnel (only silence is none). Its round
+# trip in ms, 'tcp' or nil.
+mesh_reach = lambda do |b, address|
+  if b.test(:ping, '-c', '1', '-W', '1', '127.0.0.1')
+    b.capture(:ping, '-c', '3', '-q', '-W', '2', address, raise_on_non_zero_exit: false)[%r{= [\d.]+/([\d.]+)/}, 1]
+  else
+    out = b.capture("#{tcp_open.call(address, 22)} 2>&1; echo \"exit=$?\"", raise_on_non_zero_exit: false)
+    'tcp' if out.include?('exit=0') || out.include?('Connection refused')
+  end
+end
 
 namespace :replication do
   namespace :mesh do
@@ -205,7 +218,7 @@ namespace :replication do
     end
     # the NAT'd nodes start their tunnels (the public ones can't)
     on nodes.select(&nat) do |host|
-      (nodes - [ host ]).each { |peer| test(:ping, '-c', '1', '-W', '3', peer.properties.fetch(:mesh)) }
+      (nodes - [ host ]).each { |peer| mesh_reach.call(self, peer.properties.fetch(:mesh)) }
     end
     open = nodes.reject(&nat).map { |h| node_name.call(h) }
     warn "Open UDP #{fetch :mesh_port} in the provider's firewall of #{open.join(', ')} (Hetzner Cloud firewall, AWS security group): no task reaches those. NAT'd nodes need none, only UDP out."
@@ -213,7 +226,7 @@ namespace :replication do
   end
 
   namespace :mesh do
-    desc 'Ping every node from every other across the mesh (and PostgreSQL at the nodes forwarding to a db: server)'
+    desc 'Ping every node from every other across the mesh (TCP where ping is denied) (and PostgreSQL at the nodes forwarding to a db: server)'
     task :check do
       nodes = mesh_nodes.call
       results = {}
@@ -221,9 +234,8 @@ namespace :replication do
       on nodes do |host|
         nodes.each do |peer|
           unless peer.equal?(host)
-            out = capture(:ping, '-c', '3', '-q', '-W', '2', peer.properties.fetch(:mesh), raise_on_non_zero_exit: false)
-            rtt = out[%r{= [\d.]+/([\d.]+)/}, 1]
-            lock.synchronize { results[[ node_name.call(host), node_name.call(peer), 'ping' ]] = rtt ? "#{rtt} ms" : 'NO ANSWER' }
+            rtt = mesh_reach.call(self, peer.properties.fetch(:mesh))
+            lock.synchronize { results[[ node_name.call(host), node_name.call(peer), rtt == 'tcp' ? 'tcp' : 'ping' ]] = { nil => 'NO ANSWER', 'tcp' => 'answers' }.fetch(rtt) { "#{rtt} ms" } }
           end
           next unless db_of.call(peer)
           ok = test(tcp_open.call(peer.properties.fetch(:mesh), 5432))
