@@ -36,7 +36,7 @@ en:
         'on': State
         message: Message
         key: Key
-        since: Since
+        since: Created at
         notified_at: Emailed at
         cleared_at: Cleared at
       replication_job:
