@@ -97,7 +97,7 @@
       menu_style: function() {
         const p = this.place || {};
         return { display: 'block', position: 'fixed', zIndex: 1000, left: (p.left || 0) + 'px', width: p.width + 'px',
-                 top: p.top != null ? p.top + 'px' : null, bottom: p.bottom != null ? p.bottom + 'px' : null, margin: 0, padding: 0 };
+                 top: p.top != null ? p.top + 'px' : 'auto', bottom: p.bottom != null ? p.bottom + 'px' : 'auto', margin: 0, padding: 0 }; // (auto: never Bulma's dropdown-menu top: 100%, which would push a list opened above the field off the bottom of the window)
       },
       is_loading: function() {
         return (this.ajax || this.options.is_loading || this.options.searching ? true : false);
