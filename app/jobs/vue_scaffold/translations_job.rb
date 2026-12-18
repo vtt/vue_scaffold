@@ -2,6 +2,9 @@
 # enabled language, so it can be translated in the admin UI.
 class VueScaffold::TranslationsJob < ActiveJob::Base
   queue_as :default
+  # one queued with what YAML won't load (before job_options: a record):
+  # never will, so not tried again
+  discard_on Psych::DisallowedClass
 
   def perform(code, key, options)
     if VueScaffold::Language.exists?(code: code)

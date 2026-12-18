@@ -49,7 +49,7 @@ module VueScaffold::Translations
     # them all, the shared cache says so), a minute on (a scheduled job: in
     # time order with the others, never ahead of them all as a job for now is)
     if Rails.cache.write("vue_scaffold/missing_translation/#{I18n.default_locale}/#{key}", true, unless_exist: true, expires_in: 1.day)
-      VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(options))
+      VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(job_options(options)))
     end
     if options['default'].is_a?(Array)
       # Work on a copy: options['default'] is the caller's array, and Rails 7.1+
@@ -64,6 +64,17 @@ module VueScaffold::Translations
     elsif options['default'].is_a?(String)
       CACHE[locale.to_sym][key.to_sym] = options['default']
     end
+  end
+
+  # What the job needs of a lookup's options: its default text and whether
+  # it counts (its .one and .other). Never the rest: a validation message's
+  # are the record itself (object:, base:), which the job won't load
+  # (YAML.safe_load) and needn't
+  def job_options(options)
+    plain = ->(value) { value.is_a?(String) || value.is_a?(Symbol) }
+    default = options['default']
+    default = default.is_a?(Array) ? default.select(&plain) : (default if plain.(default))
+    { 'default' => default, 'count' => (1 if options.key?('count')) }.compact
   end
 
   def to_database
