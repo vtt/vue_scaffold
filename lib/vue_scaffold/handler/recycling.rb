@@ -153,7 +153,7 @@ module VueScaffold
           page = @query.to_a
           @count_maps = recycle_counts(@config['list']['columns'], page.map(&:id), page.map(&:item_id))
           page.each do |audit|
-            record = @model.new(VueScaffold::Attachments.restore_attributes(@model, audit.data['attributes']))
+            record = @model.new(VueScaffold::Attachments.restore_attributes(@model, (audit.data['attributes'] || {}).slice(*@model.column_names))) # (a column dropped since: left out)
             recoverable = record.valid? # before the column hooks, which may change the record they're given
             item = get_recycle_list_column_values(record, audit)
             item['id'] = audit.id

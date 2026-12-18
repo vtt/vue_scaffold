@@ -29,6 +29,19 @@ class RecycleBinTest < ScaffoldTestCase
     assert_equal 1, Task.where(project: data[:project], name: 'Launch').count
   end
 
+  test 'a column dropped since a record was deleted: the bin lists and shows it, and recovers it without that column' do
+    sign_in(data.admin)
+    audit = delete_record('/en/tasks', data[:task])
+    audit.update_columns(data: audit.data.merge('attributes' => audit.data['attributes'].merge('dropped_since' => true))) # (as written before the column went)
+    list = scaffold(:get, '/en/tasks/recycle_list')
+    assert_equal 200, list.status
+    assert_includes list.body.dig('_scaffold_', 'items').map { |i| i['id'] }, audit.id
+    assert_equal 200, scaffold(:get, "/en/tasks/#{audit.id}/recycle_show").status
+    assert_equal 'Task', audit.reload.reify.class.name                       # (rebuilt from what it was)
+    assert_equal 200, recover('/en/tasks', audit).status
+    assert Task.exists?(data[:task].id)
+  end
+
   test "the trail as written: a recovery and an expunge are entries of their own, pointing to the deletion" do
     sign_in(data.admin)
     task = Task.create!(project: data[:project], name: 'Splashdown')

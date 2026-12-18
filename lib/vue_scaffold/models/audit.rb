@@ -334,7 +334,7 @@ module VueScaffold::Models::Audit
 
   def reify
     return nil unless self.data.key?('attributes')
-    @item ||= (model = self.item_type.constantize; model.new(VueScaffold::Attachments.restore_attributes(model, self.data['attributes']))) rescue nil
+    @item ||= (model = self.item_type.constantize; model.new(VueScaffold::Attachments.restore_attributes(model, (self.data['attributes'] || {}).slice(*model.column_names)))) rescue nil
     @item
   end
 
