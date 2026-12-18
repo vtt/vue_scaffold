@@ -1678,8 +1678,9 @@
   margin-bottom: 0;
 }
 .vs-selection-count {
-  margin-left: 2em;
+  margin-left: 1em;
   font-size: 1.125rem;
+  font-weight: bold;
   line-height: 1;
   white-space: nowrap;
 }
