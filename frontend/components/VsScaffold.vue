@@ -4,15 +4,16 @@
          page's list (or of its pop-out window) on phones, so its menu stays at hand
          while the cards scroll; a list docked in a row scrolls along with it -->
     <div class="vs-list-top" :class="{ 'vs-list-top-pinned': level == 0 || popped }">
-      <div v-if="notitle == false && !(popped && Object.keys(marks).length == 0 && !changes_pending)" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
-        <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
+      <!-- (the selection count: beside the search; a list without controls keeps it here) -->
+      <div v-if="notitle == false && !(popped && !changes_pending && (nocontrols == false || Object.keys(marks).length == 0))" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-header">
+        <h2 class="title"><template v-if="!popped">{{ scaffold.config.label }}</template><span v-if="nocontrols && Object.keys(marks).length > 0" style="font-size:0.65em"> ({{  Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }}) <i @click="mark_clear" class="fas fa-times-circle vs-icon-event" style="font-size:0.75em"></i></span></h2>
         <span v-if="changes_pending" @click.stop="live_reload" class="tag is-warning is-light vs-changes-pending">{{ $i18n.translate('scaffold', 'texts.list_changed', 'List changed — click to refresh') }}</span>
         <button v-if="!popped" class="vs-actions-button" :title="scaffold.config.contextmenu_label || scaffold.config.label" @dblclick.stop="" @click.stop="row_contextmenu(null, $event)"><i class="fas fa-ellipsis-v"></i></button>
         <button v-if="level > 0 && vs_window && !popped" class="vs-popout fas fa-external-link-alt" :title="$i18n.translate('scaffold', 'buttons.popout', 'Pop out')" @contextmenu.prevent.stop="" @click="vs_window.popout()"></button>
         <button class="vs-close" v-if="level > 0 && !popped" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" @contextmenu.prevent.stop="" @click="$emit('close', $event)"></button>
       </div>
       <div v-if="nocontrols == false" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)" class="vs-controls">
-        <div @dblclick.prevent.stop="" @contextmenu.stop="">
+        <div @dblclick.prevent.stop="" @contextmenu.stop="" class="vs-controls-search">
           <div class="field has-addons">
             <div v-if="'recycle' in scaffold.config" class="control">
               <button @click="toggle_recyclebin" :disabled="scaffold.config.recycle.empty" :class="{ 'is-focused': recyclebin_open }" class="button is-small fas fa-recycle"></button>
@@ -27,6 +28,7 @@
               </span>
             </div>
           </div>
+          <span v-if="Object.keys(marks).length > 0" class="vs-selection-count">{{ Object.keys(marks).length + ' ' + $i18n.translate('scaffold', 'texts.selected', 'selected') }} <i @click="mark_clear" :title="$i18n.translate('scaffold', 'buttons.clear', 'Clear')" class="fas fa-times-circle vs-icon-event"></i></span>
         </div>
         <div @dblclick.prevent.stop="" @contextmenu.stop="" class="vs-pagination vs-pagination-top">
           <div class="field has-addons">
@@ -1664,6 +1666,19 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 1px;
+}
+/* the search, and the selection count to its right (as small as the search's text) */
+.vs-controls-search {
+  display: flex;
+  align-items: center;
+}
+.vs-controls-search > .field {
+  margin-bottom: 0;
+}
+.vs-selection-count {
+  margin-left: 2em;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 .vs-table-header > div:last-child {
   border-bottom: 1px solid #ccc;
