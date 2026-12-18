@@ -1667,17 +1667,20 @@
   justify-content: space-between;
   margin-bottom: 1px;
 }
-/* the search, and the selection count to its right (as small as the search's text) */
+/* the search, and the selection count to its right, centred on the
+   search box's height (the field's own bottom margin, Bulma's for a field
+   not last in its box, taken off: it pushed the row down) */
 .vs-controls-search {
   display: flex;
   align-items: center;
 }
-.vs-controls-search > .field {
+.vs-controls > .vs-controls-search > .field.has-addons {
   margin-bottom: 0;
 }
 .vs-selection-count {
   margin-left: 2em;
-  font-size: 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1;
   white-space: nowrap;
 }
 .vs-table-header > div:last-child {
