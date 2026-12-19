@@ -43,7 +43,32 @@ module VueScaffold::Models::Audit
     def vs_live_parents? = false
 
     # Visitors see what changed, never who changed it, nor from where.
-    def vs_visitor_hidden_columns = super + %w[operator location ip_address]
+    def vs_visitor_hidden_columns = super + %w[operator location ip_address node]
+
+    # The Node column: the node an entry was written on (replication, §6.4: a
+    # version's low 10 bits are its origin; an entry is written once, so its
+    # version is its insert's). Shown only with another active node: alone,
+    # every entry is this node's.
+    def authorized_column_for?(user, permission = 'read', col)
+      return false if col.to_s == 'node' && !node_column?
+      super
+    end
+
+    NODE_COLUMN_FOR = 30 # seconds: whether there's another node, asked again after
+    def node_column?
+      @node_column = nil if @node_column_at.nil? || Process.clock_gettime(Process::CLOCK_MONOTONIC) - @node_column_at > NODE_COLUMN_FOR
+      return @node_column unless @node_column.nil?
+      @node_column_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @node_column = VueScaffold::Replication.enabled? && column_names.include?('__vs_sync__') &&
+                     VueScaffold::Replication::Node.peers(connection).any?
+    rescue StandardError
+      @node_column = false
+    end
+
+    # { origin => node name }, the gone ones too (their entries still name them)
+    def node_names = connection.select_rows("SELECT origin, node FROM #{VueScaffold::SCHEMA}.vs_nodes").to_h { |origin, node| [ origin.to_i, node ] }
+
+    def audit_node_sql = "(SELECT n.node FROM #{VueScaffold::SCHEMA}.vs_nodes n WHERE n.origin = ((audits.__vs_sync__->>'_')::bigint & 1023))"
 
     # Users see the audit trail of what they may read:
     # - audits of existing records the record's model lets them read (its own
@@ -289,13 +314,14 @@ module VueScaffold::Models::Audit
           restore: { icon: 'fa-history', confirm: true, preview: true, hidden: true, label: :'audit.actions.restore', order: 1, type: 'member' },
         },
         list: {
-          columns: [ :created_at, :location, :operator, :event, :data, :children ]
+          columns: [ :created_at, :location, :node, :operator, :event, :data, :children ]
         },
         show: {
-          columns: [ :id, :data, :event, :operator, :location, :message, :created_at ]
+          columns: [ :id, :data, :event, :operator, :location, :node, :message, :created_at ]
         },
         columns: {
           location: { css_class: 'vs-center' },
+          node: { css_class: 'vs-center', search_sql: audit_node_sql, sort_sql: audit_node_sql }, # (where it was written: replication's)
           event: {
             css_class: 'vs-center',
             form_ui: :select,
@@ -354,6 +380,15 @@ module VueScaffold::Models::Audit
       # the resolved place, else the IP address (empty for none, loopback or invalid)
       _, location, ip = audit_actor(record)
       { style: nil, value: location.presence || VueScaffold.displayable_ip(ip).to_s }
+    end
+
+    # the node it was written on: its version's origin, by name
+    def audit_node_column(record, config)
+      version = record.has_attribute?('__vs_sync__') ? record['__vs_sync__'] : nil
+      version = (JSON.parse(version) rescue nil) if version.is_a?(String)
+      origin = version.is_a?(Hash) && version['_'] ? version['_'].to_i & 1023 : nil
+      @audit_node_names ||= VueScaffold::Audit.node_names
+      { style: nil, value: (origin && @audit_node_names[origin]).to_s }
     end
 
     def audit_event_column(record, config)

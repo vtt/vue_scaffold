@@ -13,6 +13,14 @@ An entry with no operator is shown as **Anonymous** when it has an IP address
 [Anonymous group's](authorization.md#visitors-the-anonymous-group) grants)
 and as **System** when it has none (a job, a task).
 
+With replication and more than one active node, the Audits list also shows
+**Node**, between Location and Operator: the node each entry was written on
+(a sign-in: the node the person reached). It comes from the entry's version
+(its origin, [replication.md §6.4](design/replication.md#64-versions-on-the-row-__vs_sync__)),
+nothing stored for it, so entries from before a second node joined show it
+too; searched and sorted by name. A single node doesn't show it: every entry
+would be its own.
+
 Who created and who last updated each record (`record.created_by`,
 `record.updated_by`, the lists' **Updated by** column) are kept on the record
 itself, in the gem's own `jsonb` column `__vs_data__`, so lists show them
