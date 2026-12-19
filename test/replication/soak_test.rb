@@ -379,17 +379,23 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # deploy, a rejoin): one that doesn't is stuck, and the soak says where
     # instead of hanging
     finish = monotonic + JOIN_LIMIT
+    # a node's database being rebuilt (a copy restored, then its join): the
+    # time its size takes, up to REBUILD_LIMIT, as an operator would wait (the
+    # 5-day soak's rejoin at 11.6 GB a node outgrew the 15 minutes)
+    rebuilding = @offline.value?(:replacing)
     ([ faults, long ] + threads + (@pending || []) + @extra_writers).compact.each do |t|
       check_threads!([ faults, long ] + threads)
-      next if t.join([ finish - monotonic, 0 ].max)
+      limit = t.equal?(long) && rebuilding ? @stopped_at + REBUILD_LIMIT : finish
+      next if t.join([ limit - monotonic, 0 ].max)
       dump_threads('stuck')
-      flunk "the soak's own threads didn't end within #{JOIN_LIMIT}s of the round's end (stuck: #{t.inspect}); threads in #{@dir}/threads.txt"
+      flunk "the soak's own threads didn't end within #{t.equal?(long) && rebuilding ? REBUILD_LIMIT : JOIN_LIMIT}s of the round's end (stuck: #{t.inspect}); threads in #{@dir}/threads.txt"
     end
     @pending = []
     @extra_writers = []
   end
 
   JOIN_LIMIT = 900
+  REBUILD_LIMIT = 3600 # (a rebuild under way when a round ends: its copy tried again until then)
 
   # Every few seconds of a round, and while it ends and converges: the soak
   # fails at once, saying where, when any of its own threads ended on an
@@ -806,7 +812,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
         # every statement after it failing; found by the 5-day soak: a restore ran on that way)
         system('pg_restore', '--no-owner', '--exit-on-error', '-j', '4', '-d', node.conninfo, dump, exception: true, err: File.join(@dir, 'copy.log'))
       rescue RuntimeError, PG::Error => e # (a fault ended the dump's or the restore's connection: copied again)
-        raise if @stopped_at && monotonic > @stopped_at + 600
+        raise if @stopped_at && monotonic > @stopped_at + REBUILD_LIMIT - 600 # (a last try's time left within the wait)
         event("LONG: copying #{seed.name} for #{node.name} failed (#{e.message}); again")
         count('copies failed')
         sleep 5
@@ -826,9 +832,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       rescue ArgumentError => e
         event("LONG: #{node.name}'s copy too old to join (#{e.message.lines.first&.strip[0, 80]}); copied again")
         count('copies taken again')
-        raise if @stopped_at && monotonic > @stopped_at + 600
+        raise if @stopped_at && monotonic > @stopped_at + REBUILD_LIMIT - 600 # (a last try's time left within the wait)
       rescue R::Refused, PG::Error => e
-        raise if @stopped_at && monotonic > @stopped_at + 600
+        raise if @stopped_at && monotonic > @stopped_at + REBUILD_LIMIT - 600 # (a last try's time left within the wait)
         event("LONG: #{node.name}'s join refused (#{e.message.lines.first&.strip}); again in 20s")
         count('joins refused')
         sleep 20
