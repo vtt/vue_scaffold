@@ -166,7 +166,8 @@ html[data-vs-theme="clean"] .vs-table-container > table {
   border-radius: var(--vc-radius);
   border-spacing: 0;
   box-shadow: var(--vc-shadow);
-  overflow: hidden;
+  overflow: hidden; /* (rounded corners) */
+  overflow: clip;   /* (the same, where supported, without making the table a scroll box: a docked list's sticky card pins to the list's scrolling area, not to it) */
 }
 html[data-vs-theme="clean"] tr.vs-table-header > th,
 html[data-vs-theme="clean"] tr.vs-table-header th:first-child,
@@ -468,3 +469,87 @@ html[data-vs-theme="clean"] div:hover::-webkit-scrollbar-thumb { background-colo
   html[data-vs-theme="clean"] .vs-status-message span[style*="red"] { color: #f08a8a !important; }
   html[data-vs-theme="clean"] img.vs-no-image { opacity: 0.35; }
 }
+
+/* Lists docked under a row (not popped out): each level a tinted card of
+   its own, a colored bar at its left (blue, then green, alternating deeper),
+   its header row a stronger tint of it; the cell around it set in, so a
+   nested list reads as its row's, not as more rows of the list above */
+html[data-vs-theme="clean"] {
+  --vc-nest-1: #f3f7ff;
+  --vc-nest-1-head: #e4ecff;
+  --vc-nest-1-bar: #2f6fed;
+  --vc-nest-2: #f0faf5;
+  --vc-nest-2-head: #dcf1e5;
+  --vc-nest-2-bar: #2f9e6e;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-vs-theme="clean"] {
+    --vc-nest-1: #182133;
+    --vc-nest-1-head: #1f2b44;
+    --vc-nest-1-bar: #6c9bff;
+    --vc-nest-2: #16241e;
+    --vc-nest-2-head: #1c3128;
+    --vc-nest-2-bar: #4fbf8f;
+  }
+}
+html[data-vs-theme="clean"] td.vs-nesting {
+  background-color: var(--vc-bg);
+  padding: 6px 8px 10px 16px;
+}
+html[data-vs-theme="clean"] td.vs-nesting .vs-view.vs-odd,
+html[data-vs-theme="clean"] td.vs-nesting .vs-view.vs-even {
+  --vc-nest: var(--vc-nest-1);
+  --vc-nest-head: var(--vc-nest-1-head);
+  --vc-nest-bar: var(--vc-nest-1-bar);
+  background-color: var(--vc-nest);
+  border: 1px solid var(--vc-line);
+  border-left: 4px solid var(--vc-nest-bar);
+  border-radius: var(--vc-radius-sm);
+  padding: 6px 8px 8px 10px;
+  /* (its border and padding inside its width: else the list, 100% wide,
+     overflowed its cell by them, its right end, the close button with it,
+     clipped by the list around it) */
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-vs-theme="clean"] td.vs-nesting .vs-view.vs-even {
+  --vc-nest: var(--vc-nest-2);
+  --vc-nest-head: var(--vc-nest-2-head);
+  --vc-nest-bar: var(--vc-nest-2-bar);
+}
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-list-top,
+html[data-vs-theme="clean"] td.vs-nesting .vs-view .vs-pagination { background-color: transparent; }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > h2.title,
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-list-top h2.title { color: var(--vc-nest-bar); }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table { box-shadow: none; border-color: var(--vc-line); }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table > tbody > tr,
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table > tbody > tr:nth-child(odd) { background-color: var(--vc-surface); }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table > tbody > tr.vs-row:hover { background-color: var(--vc-nest); }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table > tbody > tr.vs-marked,
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) { background-color: var(--vc-accent-soft); }
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container tr.vs-table-header > th {
+  background-color: var(--vc-nest-head);
+  color: var(--vc-text);
+}
+/* A docked list as wide as its row, never wider: its content no longer
+   stretches the list around it (77 aliases' columns made the domains list
+   1776px on a 1464px screen, the nested list's right end and its close
+   button past the edge); a table wider than the card scrolls in it */
+html[data-vs-theme="clean"] td.vs-nesting > .vs-docked {
+  contain: inline-size;
+  width: 100%;
+}
+/* ...and, on the page, no wider than what shows of the list around it (a
+   wide list scrolled sideways: the docked one kept in view, its close
+   button at the visible right edge). Not in pop-out windows: they size
+   themselves to their content, which a size container would hide */
+html[data-vs-theme="clean"] .vs-main .vs-table-container:has(> table > tbody > tr > td.vs-nesting > .vs-docked) {
+  container-type: inline-size;
+}
+html[data-vs-theme="clean"] .vs-main td.vs-nesting > .vs-docked {
+  left: 0;
+  max-width: 100cqw;
+  position: sticky;
+}
+html[data-vs-theme="clean"] td.vs-nesting .vs-view > .vs-table-container { overflow-x: auto; }
