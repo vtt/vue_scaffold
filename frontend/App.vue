@@ -320,6 +320,7 @@
   .vs-statusbar {
     display: flex;
     flex-direction: column; /* minimized windows: a line above the status */
+    position: relative; /* the status history opens above it all, the minimized windows left in sight */
   }
   .vs-background {
     background-image: var(--vs-background-image, none);

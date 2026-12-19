@@ -87,7 +87,8 @@
 .vs-status-history {
   background-color: #fefefe;
   border-top: 2px solid #ccc;
-  bottom: 2em;
+  bottom: 100%; /* above the status bar (App's .vs-statusbar): the minimized windows' line too */
+  left: 0;
   max-height: 30vh;
   overflow-y: auto;
   position: absolute;
