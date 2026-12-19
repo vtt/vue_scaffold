@@ -415,6 +415,17 @@ html[data-vs-theme="clean"] .vs-status-history {
   border-radius: var(--vc-radius);
   box-shadow: var(--vc-shadow-pop);
 }
+/* a row's tooltip (an audit's details, a record's columns): as the other
+   popups, light or dark with the device (its own whitesmoke and the dark
+   page's near-white text made it unreadable) */
+html[data-vs-theme="clean"] .vs-tooltip {
+  background-color: var(--vc-surface);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius-sm);
+  box-shadow: var(--vc-shadow-pop);
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] .vs-tooltip td { border-color: var(--vc-line); }
 
 /* the dashboard */
 html[data-vs-theme="clean"] .vs-dashboard-widget {

@@ -219,6 +219,14 @@ a { color: var(--vs-theme-link); }
   color: var(--vs-dark-text);
 }
 [data-vs-theme="dark"] .vs-status > a { border-color: var(--vs-dark-border); }
+/* a row's tooltip (an audit's details, a record's columns): the surface, its text */
+[data-vs-theme="dark"] .vs-tooltip {
+  background-color: var(--vs-dark-surface);
+  border-color: var(--vs-dark-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
+  color: var(--vs-dark-text);
+}
+[data-vs-theme="dark"] .vs-tooltip td { border-color: var(--vs-dark-border); }
 [data-vs-theme="dark"] .input, [data-vs-theme="dark"] .textarea, [data-vs-theme="dark"] .select select {
   background-color: var(--vs-dark-input);
   border-color: var(--vs-dark-border);

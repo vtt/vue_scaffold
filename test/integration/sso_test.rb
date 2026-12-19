@@ -119,6 +119,16 @@ class SsoTest < ScaffoldTestCase
     assert_redirected_to '/app'
   end
 
+  # mail.dhamma.org's sign-in page started, its window closed; then the
+  # admin's dialog: its popup answered back in the popup (to the dialog),
+  # never sent on to that abandoned page's destination (the mail client)
+  test "a sign-in page's attempt abandoned, then the dialog's popup: the popup answers the dialog, not the page's destination" do
+    start_page(return_to: '/mail', failure_to: '/mail')                                   # (the page's: its window closed at the provider)
+    start                                                                                  # (then the admin dialog's popup)
+    assert_equal 'ok', callback
+    assert signed_in?
+  end
+
   # ---- an app's frontend with its own behaviour (vs_sso) ----
 
   test "a frontend's sign-in: its links name it; its own behaviour applies (no linking by email); the defaults elsewhere" do

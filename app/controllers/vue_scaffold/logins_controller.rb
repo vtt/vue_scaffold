@@ -119,7 +119,8 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     remember_return_to
     # a sign-in started from an app's own page (?failure_to=, a path of this
     # site): back there with ?sso_error=<why> when it doesn't sign in
-    session[:vs_sso_failure_to] = VueScaffold::Authenticator.local_path(params[:failure_to]) if params[:link].blank? && params[:confirm].blank?
+    # (set each time, none when it doesn't apply: never one left by an earlier attempt)
+    session[:vs_sso_failure_to] = (VueScaffold::Authenticator.local_path(params[:failure_to]) if params[:link].blank? && params[:confirm].blank?)
     # an app's frontend (?frontend=, its controller_path: vs_sso): its own
     # behaviour for this sign-in; one that isn't, or a provider it doesn't
     # show: refused

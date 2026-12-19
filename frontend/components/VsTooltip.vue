@@ -39,6 +39,7 @@
 <style>
 .vs-tooltip {
   background-color: whitesmoke;
+  color: #222; /* (its own: on its light ground whatever the page's text, a dark theme's light one included; themes set both) */
   border: 1px solid #ccc;
   box-shadow: 5px 5px 3px -2px #888;
   min-width: 10em;

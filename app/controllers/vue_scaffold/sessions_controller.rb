@@ -18,6 +18,11 @@ class VueScaffold::SessionsController < VueScaffold::ApplicationController
   def sso
     key = VueScaffold::SSO.key_for(params[:provider]) # (one of config.sso's: the first without provider=)
     return head(:not_found) unless VueScaffold::SSO.key?(key)
+    # (the dialog's popup: a sign-in page's markers left by one abandoned
+    # before, its window closed, never answer this one: back in the popup,
+    # not sent on to that page's destination, another frontend's)
+    session.delete(:vs_sso_page)
+    session.delete(:vs_sso_failure_to)
     attempt = VueScaffold::SSO.begin!(session, request, prompt: params[:prompt], provider: key)
     redirect_to VueScaffold::SSO.provider(key).authorize_url(request, attempt), allow_other_host: true
   rescue VueScaffold::SSO::Error, SocketError, SystemCallError, Timeout::Error, JSON::ParserError => e
