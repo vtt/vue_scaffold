@@ -163,6 +163,34 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     seed&.close
   end
 
+  # A copy brings the data as it stands, not the history (COPY_SKIP_DATA: a
+  # dump leaves the log's rows out; a whole copy brings them): the joined
+  # node's log is cleared and marked pruned where the copy stood, so it never
+  # relays what it doesn't hold; whoever lacks an older change gets it from
+  # a node that logged it. Before: every copy carried the whole log (keep's
+  # days of it), and a rejoin under load outgrew the soak's wait.
+  test "a joined node starts without the copy's history, relays none of it, and converges" do
+    late = insert_parent(@a, 'before the copy, not yet at c')
+    H.deliver(@a, @b)                                                                           # (b has it, c doesn't)
+    copy = H.copy(@b, 'd')
+    @nodes << copy
+    copy.exec("BEGIN; SET LOCAL vs.capture = 'off'; TRUNCATE admin.vs_changes; COMMIT")        # (as a dump leaving out its rows)
+    a_head = copy.value("SELECT max(seq) FROM admin.vs_transactions WHERE origin = #{@a.origin}").to_i
+    H.join(copy, @b)
+    assert_equal %w[0 0], [ copy.value('SELECT count(*) FROM admin.vs_transactions'), copy.value('SELECT count(*) FROM admin.vs_changes') ]
+    assert_equal a_head.to_s, copy.value("SELECT seq FROM admin.vs_pruned WHERE origin = #{@a.origin}")
+    assert_equal copy.rows('SELECT origin, seq FROM admin.vs_positions ORDER BY origin'), copy.rows('SELECT origin, seq FROM admin.vs_pruned ORDER BY origin')
+    assert_equal '0', copy.value('SELECT count(*) FROM admin.vs_hook_positions')
+    H.sync([ @a, @b, copy ])                                                                     # (the registration reaches a)
+    assert_equal 0, H.deliver(copy, @c)                                                          # (a's change before the copy: not relayed from d)
+    assert_nil @c.value("SELECT name FROM app.parents WHERE id = '#{late}'")
+    insert_parent(copy, "d's own")
+    insert_parent(@c, "c's own")
+    H.sync(@nodes)
+    assert_equal 'before the copy, not yet at c', @c.value("SELECT name FROM app.parents WHERE id = '#{late}'") # (from a or b, which logged it)
+    assert_equal [ H.snapshot(@a) ] * 3, [ @b, @c, copy ].map { |node| H.snapshot(node) }
+  end
+
   # The copy's counter was its source's: the new origin's first transaction
   # was numbered after it, and a count of what a peer lacked of it was off by
   # as much (§15: catching up).

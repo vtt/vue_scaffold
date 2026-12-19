@@ -46,10 +46,11 @@ class DashboardTest < ScaffoldTestCase
     assert_equal 'Who signed in', widgets['sign_ins'][:title]
     assert_equal :right, widgets['sign_ins'][:area]
     assert_operator widgets['sign_ins'][:data]['Disabled'], :>=, 0
-    total, *largest = widgets['database'][:data]
+    total, *largest, more = widgets['database'][:data]
     assert_equal 'Total', total.first
     assert_equal 3, largest.size
     assert(largest.all? { |name, _| name.include?('.') })                                   # (schema.table)
+    assert_match(/\A\+\d+ more tables\z/, more.first)                                     # (the rest in one line, their size together)
     open_to_all = VueScaffold::Dashboard.new.tap { |b| b.sign_ins(admin: false, if: ->(user) { user }) }
     assert_equal 5, open_to_all.payload(data.member).first[:data].size                       # (admin: false: whoever the app's if: lets in)
   end

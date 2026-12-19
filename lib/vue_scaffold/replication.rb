@@ -26,6 +26,8 @@ module VueScaffold
     autoload :Declarations, 'vue_scaffold/replication/declarations'
     autoload :WriteCheck, 'vue_scaffold/replication/write_check'
 
+    require_relative 'replication/copy_tables' # (COPY_SKIP_DATA: what a node's copy leaves out)
+
     # A peer refused a batch or a call (wrong epoch, not active, paused).
     # The least `keep` (replication.yml) may be: 3 days (decided). Shorter
     # isn't practical in production: a node away over a long weekend would

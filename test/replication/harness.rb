@@ -105,10 +105,10 @@ module ReplicationHarness
     nodes = []
     if servers
       dump = File.join(Dir.tmpdir, "#{PREFIX}_a-#{Process.pid}.dump")
-      system('pg_dump', '-Fc', '-f', dump, '-d', conninfo("#{PREFIX}_a", on: on.('a')), exception: true)
+      system('pg_dump', '-Fc', *VueScaffold::Replication.copy_skip_data.map { |t| "--exclude-table-data=#{t}" }, '-f', dump, '-d', conninfo("#{PREFIX}_a", on: on.('a')), exception: true)
       names.drop(1).each do |name|
         create.(name)
-        system('pg_restore', '--no-owner', '-d', conninfo("#{PREFIX}_#{name}", on: on.(name)), dump, exception: true)
+        system('pg_restore', '--no-owner', '--exit-on-error', '-j', '4', '-d', conninfo("#{PREFIX}_#{name}", on: on.(name)), dump, exception: true)
       end
       File.delete(dump)
     else

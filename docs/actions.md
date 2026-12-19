@@ -539,7 +539,7 @@ config.dashboard do |d|
   d.failed_jobs                    # replicated jobs failed in the last 7 days, with their errors
   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ] ] } # ...and your job queue's, merged by time
   d.sign_ins area: :right          # signed in today, sessions, locked out, wrong passwords pending, disabled
-  d.database tables: 15            # the database's size, its largest tables (a partitioned one counted whole)
+  d.database tables: 15            # the database's size, its largest tables (a partitioned one counted whole), the rest in one "+N more tables" line
 end
 ```
 

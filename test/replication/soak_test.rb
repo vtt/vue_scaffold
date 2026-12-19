@@ -793,7 +793,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     until state
       dump = File.join(@dir, "copy-of-#{seed.name}.dump")
       begin
-        system('pg_dump', '-Fc', '-f', dump, '-d', seed.conninfo, exception: true, err: File.join(@dir, 'copy.log'))
+        # (the history left out, as the deploy's copies: COPY_SKIP_DATA)
+        system('pg_dump', '-Fc', *R.copy_skip_data.map { |t| "--exclude-table-data=#{t}" }, '-f', dump, '-d', seed.conninfo, exception: true, err: File.join(@dir, 'copy.log'))
         node.sql.close rescue nil
         with_admin(node) do |c|
           c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '#{node.db}' AND pid <> pg_backend_pid()")
@@ -801,7 +802,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
           c.execute("CREATE DATABASE #{node.db}")
         end
         skew!(node)
-        system('pg_restore', '--no-owner', '-d', node.conninfo, dump, exception: true, err: File.join(@dir, 'copy.log'))
+        # (-j: in parallel; --exit-on-error: a connection lost is a failure at once, retried, not
+        # every statement after it failing; found by the 5-day soak: a restore ran on that way)
+        system('pg_restore', '--no-owner', '--exit-on-error', '-j', '4', '-d', node.conninfo, dump, exception: true, err: File.join(@dir, 'copy.log'))
       rescue RuntimeError, PG::Error => e # (a fault ended the dump's or the restore's connection: copied again)
         raise if @stopped_at && monotonic > @stopped_at + 600
         event("LONG: copying #{seed.name} for #{node.name} failed (#{e.message}); again")

@@ -6,7 +6,7 @@
 #   d.failed_jobs                 # replicated jobs failed in the last 7 days, with their errors
 #   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too
 #   d.sign_ins                    # signed in today, sessions, locked out, wrong passwords pending, disabled
-#   d.database                    # the database's size, its largest tables
+#   d.database                    # the database's size, its largest tables (tables: 10), the rest in a "+N more" line
 #
 # Labels from the locale (dashboard.*), English by default.
 class VueScaffold::Dashboard
@@ -94,18 +94,23 @@ class VueScaffold::Dashboard
       end
 
       # the total first, then the largest tables (a partitioned one: its
-      # partitions together), every schema but PostgreSQL's own
+      # partitions together), every schema but PostgreSQL's own; the rest in
+      # one line ("+80 more tables", their size together)
       def database_data(limit)
         conn = ActiveRecord::Base.connection
-        rows = conn.select_rows(<<~SQL)
+        sized = conn.select_rows(<<~SQL).map { |name, bytes| [ name, bytes.to_i ] }
           SELECT n.nspname || '.' || c.relname,
-                 pg_size_pretty(COALESCE((SELECT sum(pg_total_relation_size(i.inhrelid)) FROM pg_inherits i WHERE i.inhparent = c.oid), 0) + pg_total_relation_size(c.oid))
+                 COALESCE((SELECT sum(pg_total_relation_size(i.inhrelid)) FROM pg_inherits i WHERE i.inhparent = c.oid), 0) + pg_total_relation_size(c.oid) AS bytes
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
-          ORDER BY COALESCE((SELECT sum(pg_total_relation_size(i.inhrelid)) FROM pg_inherits i WHERE i.inhparent = c.oid), 0) + pg_total_relation_size(c.oid) DESC
-          LIMIT #{limit.to_i}
+          ORDER BY bytes DESC, 1
         SQL
-        [ [ t(:total, 'Total'), conn.select_value('SELECT pg_size_pretty(pg_database_size(current_database()))') ] ] + rows
+        pretty = ->(bytes) { conn.select_value("SELECT pg_size_pretty(#{bytes.to_i}::bigint)") }
+        shown, rest = sized.first(limit.to_i), sized.drop(limit.to_i)
+        rows = [ [ t(:total, 'Total'), conn.select_value('SELECT pg_size_pretty(pg_database_size(current_database()))') ] ]
+        rows += shown.map { |name, bytes| [ name, pretty.(bytes) ] }
+        rows << [ t(:more_tables, '+%{count} more tables') % { count: rest.size }, pretty.(rest.sum(&:last)) ] if rest.any?
+        rows
       end
     end
   end

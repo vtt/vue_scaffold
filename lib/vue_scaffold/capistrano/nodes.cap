@@ -37,7 +37,7 @@
 #   cap <stage> replication:nodes      what a deploy would do with each node (touches nothing)
 #
 # Settings: :vs_schema ('admin'), :vs_database_config (shared/config/database.yml,
-# plain YAML), :vs_copy_skip_data (job queues' tables), :vs_restore_jobs (4),
+# plain YAML), :vs_copy_skip_data (job queues' tables, replication's history), :vs_restore_jobs (4),
 # :vs_seed_tasks (%w[db:seed]: the first node's, empty), :vs_seeded_marker (a
 # file the app's own seeding looks for: written on the first node and the
 # copies), :vs_replication_keep ('7d'), :vs_replication_password (the ERB),
@@ -48,12 +48,14 @@ require 'securerandom'
 require 'stringio'
 require 'json'
 require 'yaml'
+require_relative '../replication/copy_tables'
 
 namespace :load do
   task :defaults do
     set :vs_schema, 'admin'
     set :vs_database_config, -> { "#{shared_path}/config/database.yml" }
-    set :vs_copy_skip_data, %w[skiplock.* solid_queue_* good_job* good_jobs]
+    # the job queues' rows, and replication's history (copy_tables.rb: the change log's rows, the source's own records)
+    set :vs_copy_skip_data, -> { %w[skiplock.* solid_queue_* good_job* good_jobs] + VueScaffold::Replication.copy_skip_data(fetch(:vs_schema)) }
     set :vs_restore_jobs, 4
     set :vs_seed_tasks, %w[db:seed]
     set :vs_seeded_marker, nil
@@ -212,7 +214,7 @@ module VueScaffold
               "LC_COLLATE #{lit(collate)} LC_CTYPE #{lit(ctype)} LOCALE_PROVIDER #{provider}#{locale_sql}", database: 'postgres')
     end
 
-    # pg_dump's command line (its job queues' rows left out)
+    # pg_dump's command line (job queues' rows and replication's history left out)
     def dump_command(b, database) = "pg_dump -Fc -Z zstd:3 #{b.fetch(:vs_copy_skip_data).map { |pattern| "--exclude-table-data=#{Shellwords.escape(pattern)}" }.join(' ')} -d #{Shellwords.escape(database)}"
 
     # Restored in three steps: the triggers only once every row is in (in

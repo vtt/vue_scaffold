@@ -1117,6 +1117,17 @@ the gem only turns the copy into a node.
    `rejoin` empty it (`Jobs.clear_backend!`: skiplock, Solid Queue, GoodJob),
    and say how many jobs it held. A `pg_dump` can also leave the queue's
    rows out (`--exclude-table-data`).
+   **The copy needs the data as it stands, not the history.** A `pg_dump` leaves
+   out the rows of the change log and the source node's own records
+   (`VueScaffold::Replication.copy_skip_data`: `admin.vs_changes`,
+   `vs_conflicts`, `vs_checks`, `vs_clock_log`, `vs_clock_events`, `vs_alerts`,
+   `vs_refusals`, `vs_peer_status`; a deploy's copies do, §12.2 below). It keeps
+   what convergence needs: positions, the log's transaction list (small: one
+   row per transaction, read by `join` and then cleared), tombstones, claims,
+   and changes received but not yet applied. With `keep` at its days, the log's
+   rows are most of a busy database: the 5-day soak's copies had reached 1 GB
+   compressed (11.6 GB a node, nothing yet pruned at 67 h of a 3-day `keep`),
+   and a rebuild under load no longer fit its round.
 3. Deploy the app with `node`, `address`, `password`, `seeds`; migrations run. The
    node starts **not writable** (`VS503`): the copy still says it's the node it
    came from.
@@ -1127,7 +1138,13 @@ the gem only turns the copy into a node.
      by the soak test: a copy aged past `keep` while its join waited); too old →
      refused, saying by how much;
    - clears what belonged to the source node (its claims, its record of peer
-     positions, its clock log) and takes a new origin;
+     positions, its clock log, its conflicts, checks, alerts) and takes a new origin;
+   - clears the copy's history, whether the copy brought the log's rows (a
+     whole copy, `pg_basebackup`) or only its transaction list: the log emptied,
+     and marked pruned up to where the copy stands (`vs_pruned`, §7.6), so the
+     new node never relays a change from before the copy. Whoever still lacks
+     one gets it from a node that logged it (§7.5); the app's hooks start from
+     the copy (§9.8);
    - sets this node's positions from the copy: for the source's own origin, the
      source's last transaction in the copy; for every other origin, the source's
      positions in the copy. They're consistent with the data because the copy is;

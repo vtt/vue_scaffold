@@ -166,13 +166,34 @@ module VueScaffold
         end
         head = conn.select_value("SELECT max(seq) FROM #{SCHEMA}.vs_transactions WHERE origin = #{source[:origin]}")
         conn.execute(<<~SQL)
+          BEGIN;
+          SET LOCAL vs.capture = 'off';
           UPDATE #{SCHEMA}.vs_state SET node = #{conn.quote(node)}, origin = #{origin}, state = 'active', reason = NULL,
             (system_identifier, timeline, db_oid) = (#{IDENTITY});
           #{head ? "INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (#{source[:origin]}, #{head.to_i}) ON CONFLICT (origin) DO UPDATE SET seq = EXCLUDED.seq;" : ''}
           DELETE FROM #{SCHEMA}.vs_peer_positions;
+          -- the copy's history (§12.2): its rows are in the data, and what
+          -- another node lacks is in the logs of the nodes that have it. So
+          -- the log is cleared, whether the copy brought it (a whole copy) or
+          -- only its transactions (COPY_SKIP_DATA), and marked pruned up to
+          -- where the copy stands: never relayed from here (§7.6). What
+          -- reached the copy isn't news for the app's hooks (§9.8)
+          INSERT INTO #{SCHEMA}.vs_pruned (origin, seq) SELECT origin, seq FROM #{SCHEMA}.vs_positions
+            ON CONFLICT (origin) DO UPDATE SET seq = greatest(#{SCHEMA}.vs_pruned.seq, EXCLUDED.seq);
+          TRUNCATE #{SCHEMA}.vs_changes, #{SCHEMA}.vs_transactions;
+          DELETE FROM #{SCHEMA}.vs_hook_positions;
+          -- the source's own records, if the copy brought them
+          DELETE FROM #{SCHEMA}.vs_conflicts;
+          DELETE FROM #{SCHEMA}.vs_checks;
+          DELETE FROM #{SCHEMA}.vs_alerts;
+          DELETE FROM #{SCHEMA}.vs_refusals;
+          DELETE FROM #{SCHEMA}.vs_clock_log;
+          DELETE FROM #{SCHEMA}.vs_clock_events;
+          DELETE FROM #{SCHEMA}.vs_peer_status;
           -- this origin's transactions numbered from 1 (the copy's counter is
           -- its source's): gapless, so a count of what a peer lacks is exact (§15)
           SELECT setval('#{SCHEMA}.vs_seq', 1, false);
+          COMMIT;
         SQL
         # rejoining: what the lost database was running is the cluster's again
         Jobs.release_node!(conn, node)
