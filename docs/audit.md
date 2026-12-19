@@ -30,7 +30,13 @@ Files). Its name keeps it clear of the app's own columns.
 - a **Recycle bin** (in the list's context menu). Deleted records, together
   with the children deleted with them, can be **recovered**, or **expunged**
   for good. Recovery checks unique constraints first, so it never fails
-  half-way.
+  half-way;
+- the permissions `recycle` (see the bin), `recover` and `expunge`.
+
+A record deleted before a migration changed its table still lists, shows
+and recovers: its saved row is taken as far as the table still has columns
+for it. A column dropped since is left out (its value stays in the audit
+trail), and a column added since takes its default, as for a new record.
 
 The trail is written once and never rewritten. A deletion is a `deleted`
 entry, with the entries of the children deleted with it under it (the
@@ -76,7 +82,6 @@ it, even when the other still points at it: declare `dependent:` on the
 side that owns it. The gem's own models declare `dependent: :destroy` where
 their records go together (a group's subgroups, memberships and grants, a
 record's notes and the grants on it).
-- the permissions `recycle` (see the bin), `recover` and `expunge`.
 
 Users see the audits of the records they may read, including the history of
 deleted records they could read. IP addresses and locations are always shown

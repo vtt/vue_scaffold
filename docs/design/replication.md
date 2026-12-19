@@ -151,6 +151,51 @@ deploy starts and started when it ends (`replication:start/stop/status`); the
 service itself (a systemd unit, its sudo rule) is the app's, as its servers
 run things.
 
+**A deploy sets up the nodes.** `cap <stage> deploy` looks at every node of
+the stage before migrating, and makes the first node, or copies and joins a
+new one, by itself (§12.2); the mesh, chrony and pgsql tasks run first when a
+node is new. Adding a node is adding its line to `config/deploy/<stage>.rb`
+and deploying. `cap <stage> replication:nodes` shows what a deploy would do
+with each node, touching nothing.
+
+**Root commands.** The tasks that change a server (WireGuard, chrony,
+PostgreSQL's settings, the copies) run as root through `sudo -S`, answered
+with the deploy user's password when sudo asks for one: typed once a run
+(nothing echoed) or taken from `VS_SUDO_PASSWORD`, and tried on every server.
+A server that refuses it is asked again, naming the server (sudo gives three
+tries), and that answer is kept for it. The password never goes on a command
+line or into a log, and under `NOPASSWD` nothing is asked. The app's own
+Capistrano tasks can share it, so a deploy asks once:
+
+```ruby
+require 'vue_scaffold/capistrano/sudo' # (loaded by vue_scaffold/capistrano)
+
+execute :sudo, *VueScaffold::CapistranoSudo.args('apt-get -y install wireguard')
+capture :sudo, *VueScaffold::CapistranoSudo.args('wg pubkey < /etc/wireguard/private.key')
+execute :sudo, *VueScaffold::CapistranoSudo.args('psql -Atc "SELECT 1"', user: 'postgres')
+```
+
+The generator's sudo rule (`bin/rails g vue_scaffold:replication`) names
+exact commands: sudo-rs (Ubuntu 25.10 on) refuses wildcards.
+
+**Servers in containers** (LXC: Proxmox's, say) work, with three differences
+the tasks take care of and report:
+
+- **WireGuard.** Ubuntu's AppArmor profiles for `wg-quick` and `wg` break
+  them in a container (`wg-quick` crashes, even for `--help`; `wg` sees no
+  interface, so `wg syncconf` silently does nothing and a rebuilt peer's new
+  key never reaches the others). `replication:mesh` disables each profile
+  where it finds that (`/etc/apparmor.d/disable/`), checks again, and stops
+  the deploy if `wg` still sees no interface that `ip link` lists.
+- **The mesh check.** A container may deny unprivileged ping ("missing
+  cap_net_raw"): `replication:mesh:check` then opens a TCP connection to the
+  peer's port 22 across the mesh instead. Connected or refused, the peer
+  answered; the result says `tcp`.
+- **The clock.** A container shares its host's clock, and chronyd won't run
+  in it: `replication:chrony` leaves it to the host and checks the kernel's
+  synchronized flag instead, warning when the host isn't synchronized (set up
+  NTP, chrony, on the host).
+
 At boot the gem checks what it can (its own address reachable as `vs_peer`, each
 known peer reachable, clock offset) and reports what's missing on the status page
 and in the log.
@@ -1057,8 +1102,9 @@ write), the triggers and the log. A cluster of one; nothing changes for users.
 
 ### 12.2 A new node
 
-Copying the database is the operator's job, with the usual tools; the gem only
-turns the copy into a node.
+With Capistrano, a deploy does all of this (below: *A deploy adds the node*).
+By hand, copying the database is the operator's job, with the usual tools;
+the gem only turns the copy into a node.
 
 1. Set up the server (§3.2) and add its `[Peer]` on the others.
 2. **Copy a live node's database** onto it: `pg_dump` / `pg_restore`, or a
@@ -1119,6 +1165,53 @@ was, and joining again later is safe (a join marks earlier registrations of its 
 gone). Should two nodes still end with one origin (a node restored from
 before the check), they stop at their first contact (`vs_hello` answers
 `origin_conflict`): each is copied from a live node and rejoins.
+
+**A deploy adds the node** (Capistrano, `require "vue_scaffold/capistrano"`).
+Add the server to `config/deploy/<stage>.rb` (`vs_node:`, `mesh:`) and run
+`cap <stage> deploy`. Before migrating (`replication:nodes:prepare`, hooked
+before `deploy:migrate`; after `deploy:updated` in an app without
+migrations), every node of the stage is looked at, `HOSTS` or not, and each
+database found to be one of:
+
+| Found | What it is |
+|---|---|
+| empty | no database yet, or one with no tables |
+| plain | the app's tables, no replication (a server from before it) |
+| node | replication on, this node's |
+| copy | a copy of another node, its join still to come |
+
+What the deploy does with them:
+
+| The stage | The deploy |
+|---|---|
+| no node yet, all empty | the first server listed (`FIRST=<node>` for another) is migrated, seeded and made the first node (`init`); the others become copies of it |
+| no node yet, one plain | that one becomes the first node, its data kept |
+| a node already | each empty server becomes a copy of a live node |
+| anything else | stops before changing anything: a server out of reach (a live node down looks like none: two clusters), a plain server beside a node, two plain servers |
+
+A copy is dumped on a live node and fetched by the new one over the mesh
+(`pg_dump` over ssh with the deploy's forwarded agent, so no key is left on a
+server; the live node's host key read first over Capistrano's own
+connection), restored in three sections so no trigger refuses a partition's
+rows, and migrated with the release. The job queue's rows are left behind
+(the source's to run). Its services may start with the release: until it
+joins, its database refuses every replicated write (`VS503`). Joins come
+after `deploy:finished`, once the replicators run again (a join's
+registration reaches the others through them), one at a time; each node's
+replicator starts after its join. A node's `replication.yml`, when it has no
+section for the stage, is written from the stage file (node, address, the
+others as seeds, `keep`, `:vs_replication_settings`); one that has a section
+is left as it is.
+
+Settings: `:vs_schema` (`admin`), `:vs_database_config`
+(`shared/config/database.yml`), `:vs_copy_skip_data` (the job queues'
+tables), `:vs_restore_jobs` (4), `:vs_seed_tasks` (`db:seed`, the first
+node's), `:vs_seeded_marker` (a file the app's own seeding looks for,
+written on the first node and the copies), `:vs_replication_keep` (`7d`),
+`:vs_replication_password` (ERB, from the credentials),
+`:vs_replication_settings` (a Hash, or a lambda given the first node's
+name), `:vs_nodes_around_deploy` (`true`; `false`: a deploy leaves the
+nodes alone, the tasks run by hand).
 
 ### 12.3 A lost database, and restores
 

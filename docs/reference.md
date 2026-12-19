@@ -179,6 +179,18 @@ records:
 
 ## Testing your app
 
+**Load the code up front under CI.** In production Rails loads every class
+at boot (eager loading), after the `to_prepare` blocks where the gem and the
+app register their screens; in tests it loads them as they're used, so a
+registry left empty at boot can pass every test. Turn eager loading on when
+`CI` is set (GitHub Actions sets `CI=true`), and leave it off locally so a
+single test starts quickly:
+
+```ruby
+# config/environments/test.rb
+config.eager_load = ENV['CI'].present? # (CI: production's boot order, to_prepare before eager loading)
+```
+
 Screens run through the same dispatcher the WebSocket uses, so an
 integration test can sign in over HTTP and then call screens directly, with
 no browser. Paths are as the browser uses them, under the mount path
@@ -262,12 +274,14 @@ The gem is tested on its own, against `test/dummy`: a small app with
 two models of its own (projects and their tasks) beside the gem's, mounted
 at the root (`config.mount_path = '/'`, so its paths are `/en/projects`; the
 mount path has tests of its own). The tests drop, create and migrate their
-database (`vue_scaffold_test`) on every run, as CI does:
+database (`vue_scaffold_test`) on every run, as CI does, and with `CI=1` they
+load the code up front as production does (above):
 
 ```sh
 cd vue_scaffold               # the gem's checkout
 bundle install
 DB_HOST=... DB_USERNAME=... DB_PASSWORD=... bin/test                 # everything
+CI=1 DB_HOST=... bin/test                                           # as CI: the code loaded up front
 DB_HOST=... bin/test test/integration/mixed_authorization_test.rb   # one file
 ```
 
