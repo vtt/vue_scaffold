@@ -89,6 +89,15 @@ class DelegationTest < ScaffoldTestCase
     assert_equal 403, grant(@top, 'read', @project, own: true).status
   end
 
+  test "the app's trusted write grants beyond the parent for a group admin its code authorized; the same grant by the admin: refused" do
+    support = child('Team: support')
+    beyond = -> { VueScaffold::Permission.new(group: support, name: 'update', item: @project, permissible_self: true, enabled: true) }
+    acting_as(data.member) do
+      assert_not beyond.().valid?                                             # (the team holds update on its children only)
+      assert VueScaffold.trusted_write { beyond.().save }                     # (an action's own grant: its rule allowed it)
+    end
+  end
+
   test 'a grant on every record of a model covers a child grant on one of them (narrower fits; wider does not)' do
     VueScaffold::Permission.create!(group: @top, name: 'read', item_type: 'Project', permissible_self: true) # every project
     one = VueScaffold::Permission.new(group: @team, name: 'read', item: data[:other_project], permissible_self: true)

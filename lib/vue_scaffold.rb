@@ -81,7 +81,9 @@ module VueScaffold
     # Runs writes the platform makes on its own behalf during a request (the
     # audit trail, sessions, sign-in counters, preferences) without the
     # signed-in user's write checks (VueScaffold::WriteGuard). Host code uses
-    # it the same way, for writes of its own that no user makes.
+    # it the same way, for writes of its own that no user makes, and for
+    # grants an action gives after checking the user itself: past the
+    # delegation cap too (VueScaffold::Delegation.capped_operator?).
     def trusted_write
       previous = Thread.current[:vs_trusted_write]
       Thread.current[:vs_trusted_write] = true

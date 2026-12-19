@@ -505,6 +505,33 @@ every record of the model, not the other way round. A parent that holds
 `read` on every project but denies one of them doesn't cover `read` on every
 project below it: the child would read the denied one.
 
+The cap is on what a group admin grants **by hand**. Code of the app that
+has checked the user itself and then grants on their behalf, inside
+`VueScaffold.trusted_write`, isn't capped, like code outside requests (the
+console, seeds, jobs). That lets an app hand out grants a group admin may
+never give themselves, through an action whose rule decides who may run it:
+say, a "Create mailbox group" action that the admins of a domain's group may
+run for that domain's mailboxes, making each mailbox's group below theirs
+with the mailbox's read and send rights, which their own group doesn't hold
+(so they can't grant those by hand, nor read every mailbox themselves):
+
+```ruby
+def self.create_mailbox_group_authorized_for?(user, record = nil, options = {})
+  VueScaffold.admin_user?(user) || ... # the admins of the record's domain group
+end
+
+def action_create_mailbox_group
+  return unauthorized unless @model.create_mailbox_group_authorized_for?(@user, @record)
+  VueScaffold.trusted_write { @record.create_group! } # (beyond what their group holds: the action's to give)
+  respond(@json, :ok)
+end
+```
+
+Check the user before the block, for each record a batch marks: inside it,
+neither the write checks below nor the cap apply. Those grants stay as
+they are when the parent group's permissions change, as a site admin's
+beyond the parent do (they were never covered).
+
 ### Every write is checked
 
 The rules above apply to **every record a request writes**, not only through
@@ -541,7 +568,9 @@ tasks) is not checked.
 So `after_` callbacks need nothing special. Code that writes, before a row
 or in an action, something no user makes (a counter, a sync timestamp, a
 group an action sets up after checking the user) goes inside
-`VueScaffold.trusted_write`, or into an `after_` callback:
+`VueScaffold.trusted_write`, or into an `after_` callback. A trusted write
+is past the delegation cap too: the permissions it grants may exceed the
+parent group's (see [Delegation](#delegation)):
 
 ```ruby
 def action_publish

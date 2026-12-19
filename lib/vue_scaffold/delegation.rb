@@ -3,8 +3,10 @@
 #
 # - When a non-admin user (a group admin) grants or changes a permission of
 #   a group that has a parent, it must be covered by the parent's enabled
-#   permissions of the same name (Permission validation). Admins, and code
-#   running without a user (console, seeds, jobs), are not restricted.
+#   permissions of the same name (Permission validation). Admins, code
+#   running without a user (console, seeds, jobs), and the app's trusted
+#   writes (VueScaffold.trusted_write: its code authorized the user for what
+#   it grants) are not restricted.
 # - When a group's permissions shrink (a permission deleted, disabled or
 #   narrowed, a deny added) or the group moves, permissions of descendant groups that it
 #   covered before and no longer covers are disabled, all the way down
@@ -55,7 +57,11 @@ module VueScaffold::Delegation
 
   # Whether the cap applies to the user making the change: a group admin,
   # not an admin (nor code running without a user).
+  # (a trusted write: the app's own, made for a user its code authorized,
+  # e.g. an action giving grants its rule allows, beyond the user's group:
+  # not capped, as code with no user)
   def capped_operator?
+    return false if Thread.current[:vs_trusted_write]
     user = Thread.current[:current_user]
     user = user.simulated_user || user if user.respond_to?(:simulated_user)
     user.is_a?(VueScaffold::User) && !user.admin?
