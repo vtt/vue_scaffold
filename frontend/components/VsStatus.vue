@@ -20,7 +20,8 @@
     </table>
     <!-- what runs in the background (App: imports, exports), before the history button -->
     <slot></slot>
-    <a :style="{ cursor: status.history.length > 0 ? 'pointer' : 'default' }" :disabled="status.history.length == 0" @click="history_visible = !history_visible"><i class="fas fa-ellipsis-v"></i></a>
+    <!-- (disabled: null when there's history, never "false": a[disabled] of any value takes no clicks) -->
+    <a :style="{ cursor: status.history.length > 0 ? 'pointer' : 'default' }" :disabled="status.history.length == 0 || null" @click="history_visible = !history_visible"><i class="fas fa-ellipsis-v"></i></a>
   </div>
 </template>
 <script>
