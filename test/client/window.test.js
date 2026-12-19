@@ -112,6 +112,27 @@ describe('VsWindow', () => {
     expect(vm.height).toBe(200) // never below the minimum height
   })
 
+  it("counts its content's margins and the body's padding", async () => {
+    const { wrapper, vm, content } = setup()
+    await popOut(wrapper)
+    vm.$refs.body.style.paddingTop = '8px'
+    vm.$refs.body.style.paddingBottom = '8px'
+    vm.$refs.body.firstElementChild.style.marginBottom = '12px'
+    content.height = 500
+    contentObserver(vm).trigger()
+    expect(vm.height).toBe(500 + 12 + 16 + CHROME)
+  })
+
+  it('settles at the taller height when the content goes back and forth with it (a scrollbar that comes and goes), never shaking', async () => {
+    const { wrapper, vm } = setup()
+    await popOut(wrapper)
+    // short of room, a scrollbar: the text narrower, taller; room enough, none: shorter again
+    sized(vm.$refs.body.firstElementChild, { offsetHeight: () => (vm.height >= 360 ? 300 : 330) })
+    const heights = []
+    for (let i = 0; i < 10; i++) { contentObserver(vm).trigger(); heights.push(vm.height) }
+    expect(heights.slice(-4)).toEqual([ 360, 360, 360, 360 ])
+  })
+
   it('keeps a height set by hand when the content changes', async () => {
     const { wrapper, vm, content } = setup()
     await popOut(wrapper)

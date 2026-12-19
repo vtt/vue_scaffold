@@ -157,15 +157,37 @@
         this.content_observer = new ResizeObserver(() => this.fit_content());
         Array.from(this.$refs.body.children).forEach((child) => this.content_observer.observe(child));
       },
+      // the content's height: its children with their margins, and the
+      // body's own padding (left out, a window a few pixels short: a
+      // scrollbar, the text narrower, rewrapped, taller, the window grown,
+      // the scrollbar gone, and round again: the window shaking)
+      content_height: function(body) {
+        const px = (value) => parseFloat(value) || 0;
+        const own = getComputedStyle(body);
+        return Array.from(body.children).reduce((sum, child) => {
+          const style = getComputedStyle(child);
+          return sum + child.offsetHeight + px(style.marginTop) + px(style.marginBottom);
+        }, 0) + px(own.paddingTop) + px(own.paddingBottom);
+      },
       fit_content: function() {
         if (!this.win.desktop || !this.popped || this.win.minimized || !this.auto_height || this.moving || this.height == null || !this.$refs.box || !this.$refs.body) return;
         const body = this.$refs.body;
-        const content = Array.from(body.children).reduce((sum, child) => sum + child.offsetHeight, 0);
-        if (content == 0) return; // hidden
+        if (!Array.from(body.children).some((child) => child.offsetHeight > 0)) return; // hidden
+        const content = this.content_height(body);
         const chrome = this.$refs.box.offsetHeight - body.clientHeight; // title bar and borders
         const l = this.limits();
-        const height = this.clamp(content + chrome, l.min_height, l.max_height);
+        let height = this.clamp(content + chrome, l.min_height, l.max_height);
         if (Math.abs(height - this.height) < 2) return;
+        // going back and forth between two heights (a scrollbar that comes
+        // and goes, whatever the cause): settled at the taller, never shaking
+        const now = Date.now();
+        const recent = (this.fit_log || []).filter((entry) => now - entry.at < 1000);
+        const same = (a, b) => Math.abs(a - b) < 2;
+        if (recent.length >= 3 && same(recent[recent.length - 2].height, height) && same(recent[recent.length - 3].height, this.height)) {
+          height = Math.max(height, this.height);
+          if (same(height, this.height)) return;
+        }
+        this.fit_log = recent.concat({ at: now, height }).slice(-4);
         this.height = height;
         const area = this.area();
         if (this.y + height > area.height) this.y = Math.max(0, area.height - height);
