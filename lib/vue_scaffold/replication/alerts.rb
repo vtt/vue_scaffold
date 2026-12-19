@@ -64,9 +64,27 @@ module VueScaffold
         end
         refusal_alerts(conn, alerts, now)
         settings_alerts(conn, alerts)
-        failed = conn.select_value("SELECT count(*) FROM #{s}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'").to_i
-        alerts['jobs_failed'] = "#{failed} replicated job(s) failed in the last day" if failed.positive?
+        jobs_alert(conn, alerts)
         alerts
+      end
+
+      # Replicated jobs (§14) that failed in the last day: checked with the
+      # rest, whatever the nodes (one alone too), but the jobs' own failures
+      # (their errors, the app's to see to), not replication's: which jobs,
+      # how many of each, and the latest error.
+      def jobs_alert(conn, alerts)
+        failed = conn.select_rows(<<~SQL)
+          SELECT job_class, count(*), (array_agg(error ORDER BY finished_at DESC))[1]
+          FROM #{SCHEMA}.vs_jobs WHERE state = 'failed' AND finished_at > now() - interval '1 day'
+          GROUP BY job_class ORDER BY count(*) DESC, job_class
+        SQL
+        return if failed.empty?
+        total = failed.sum { |_, count, _| count.to_i }
+        classes = failed.map { |job, count, _| count.to_i > 1 ? "#{job} ×#{count}" : job }.join(', ')
+        error = failed.first[2].to_s.gsub(/\s+/, ' ').strip.sub(/\A\|+/, '')
+        alerts['jobs_failed'] = "#{total} replicated job(s) failed in the last day: #{classes}" \
+                                "#{" (the latest error: #{error.truncate(300)})" if error.present?}. " \
+                                'A job-specific failure (the job itself, not replication between nodes): Replication > Jobs lists them'
       end
 
       # Writes refused for a unique value not claimed (Refusals), one alert
@@ -159,7 +177,8 @@ module VueScaffold
         recipients = self.recipients
         if recipients.any?
           node = Node.state(conn)&.dig(:node)
-          recipients.each { |email| VueScaffold::ReplicationMailer.alert_notice(email, node, alerts.map { |_, m, cleared| [ m, cleared ] }).deliver_later }
+          nodes = conn.select_values("SELECT node FROM #{SCHEMA}.vs_nodes WHERE state = 'active' ORDER BY origin")
+          recipients.each { |email| VueScaffold::ReplicationMailer.alert_notice(email, node, alerts.map { |_, m, cleared| [ m, cleared ] }, nodes).deliver_later }
         end
         on = alerts.reject { |_, _, cleared| cleared }.map(&:first)
         conn.execute("UPDATE #{SCHEMA}.vs_alerts SET notified_at = now() WHERE cleared_at IS NULL AND key IN (#{on.map { |k| conn.quote(k) }.join(', ')})") if on.any?

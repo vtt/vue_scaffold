@@ -13,13 +13,24 @@ class VueScaffold::ReplicationMailer < VueScaffold.config.parent_mailer.constant
   end
 
   # Replication alerts (VueScaffold::Replication::Alerts): what started, is
-  # still on, or cleared on node `node`. items: [[message, cleared]]
-  def alert_notice(email, node, items)
+  # still on, or cleared on node `node`. items: [[message, cleared]];
+  # nodes: the active nodes' names (the setup checked: one node alone, or
+  # several)
+  def alert_notice(email, node, items, nodes = nil)
     @node = node
     @items = items
+    @setup = self.class.setup(node, nodes)
     on = items.count { |_, cleared| !cleared }
-    subject = on.positive? ? "Replication on #{node}: #{on} alert(s)" : "Replication on #{node}: cleared"
+    subject = on.positive? ? "Replication check on #{node}: #{on} alert(s)" : "Replication check on #{node}: cleared"
     mail(from: sender, to: email, subject: "[#{VueScaffold.site_title}] #{subject}")
+  end
+
+  # "a single node (hel1): ..." or "3 nodes (a, b, c), this one a"
+  def self.setup(node, nodes)
+    nodes = Array(nodes)
+    return nil if nodes.empty?
+    return "a single node (#{nodes.first}): no peers, nothing replicated between nodes; its replicated jobs and the rest still checked" if nodes.one?
+    "#{nodes.size} nodes (#{nodes.join(', ')}), this one #{node}"
   end
 
   private

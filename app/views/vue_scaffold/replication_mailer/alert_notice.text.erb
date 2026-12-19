@@ -1,4 +1,7 @@
-Replication on <%= @node %>:
+Replication check on <%= @node %>:
+<% if @setup -%>
+(Setup: <%= @setup %>.)
+<% end -%>
 
 <% @items.each do |message, cleared| -%>
 <%= cleared ? 'Cleared' : 'Alert' %>: <%= message %>

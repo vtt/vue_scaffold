@@ -81,6 +81,27 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     assert_match(/This node \(a\) is stopped: restored from a backup/, alerts['stopped'])
   end
 
+  test 'failed jobs: which, how many of each, the latest error; said to be the jobs\' own failure' do
+    insert = ->(job, error, ago) { @a.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind, state, error, finished_at) VALUES (gen_random_uuid(), '#{job}', '{}', 'owner', 'failed', '#{error}', now() - interval '#{ago} minutes')") }
+    insert.('DeleteJob', 'older', 5)
+    insert.('DeleteJob', "||Unable to\n  save", 1)
+    insert.('SyncJob', 'other', 3)
+    insert.('OldJob', 'long ago', 2 * 24 * 60) # (over a day: not counted)
+    message = Alerts.current(@a.sql)['jobs_failed']
+    assert_equal '3 replicated job(s) failed in the last day: DeleteJob ×2, SyncJob (the latest error: Unable to save). ' \
+                 'A job-specific failure (the job itself, not replication between nodes): Replication > Jobs lists them', message
+  end
+
+  test "the alert mail: a replication check, the setup said (one node alone, or several)" do
+    single = VueScaffold::ReplicationMailer.alert_notice('ops@example.org', 'hel1', [ [ '1 replicated job(s) failed', false ] ], %w[hel1])
+    assert_equal 'Replication check on hel1: 1 alert(s)', single.subject.sub(/\A\[[^\]]*\] /, '')
+    assert_includes single.text_part.decoded, 'Setup: a single node (hel1): no peers, nothing replicated between nodes'
+    several = VueScaffold::ReplicationMailer.alert_notice('ops@example.org', 'b', [ [ 'x', true ] ], %w[a b c])
+    assert_equal 'Replication check on b: cleared', several.subject.sub(/\A\[[^\]]*\] /, '')
+    assert_includes several.html_part.decoded, 'Setup: 3 nodes (a, b, c), this one b.'
+    assert_not_includes VueScaffold::ReplicationMailer.alert_notice('ops@example.org', 'a', [ [ 'x', false ] ]).text_part.decoded, 'Setup:'
+  end
+
   test 'a foreign key of a replicated table with no index: an alert naming it, cleared by an index; a warning when attaching' do
     assert_empty R::Attach.unindexed_foreign_keys(@a.sql)
     @a.exec('DROP INDEX app.children_parent_id')

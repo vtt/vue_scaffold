@@ -17,7 +17,7 @@ module VueScaffold::Models::ReplicationStatus
   def self.menu(name, label, icon, order)
     entry = { name: "replication.#{name}", parent: 'replication', i18n: "activerecord.models.replication_#{name.chomp('s')},2", label: label, icon: icon, order: order }
     return [ entry ] unless name == 'nodes'
-    [ { name: 'replication', i18n: 'replication.menu', label: 'Replication', icon: 'fa-network-wired', order: 7500 }, entry ]
+    [ { name: 'replication', i18n: 'replication.menu', label: 'Replication', icon: 'fa-network-wired', order: 6500 }, entry ]
   end
 
   # (the class's own methods, defined on it: scaffolding includes the gem's

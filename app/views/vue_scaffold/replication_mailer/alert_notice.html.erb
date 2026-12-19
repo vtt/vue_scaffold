@@ -1,4 +1,7 @@
-<p>Replication on <strong><%= @node %></strong>:</p>
+<p>Replication check on <strong><%= @node %></strong>:</p>
+<% if @setup %>
+<p>Setup: <%= @setup %>.</p>
+<% end %>
 <ul>
 <% @items.each do |message, cleared| %>
   <li><strong><%= cleared ? 'Cleared' : 'Alert' %>:</strong> <%= message %></li>

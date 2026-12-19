@@ -1550,11 +1550,14 @@ rows as usual.
   replicator records each peer's last answer and error, `admin.vs_peer_status`,
   checking in with idle peers every poll); delivery to a peer paused; a peer
   lacking this node's changes for 15 minutes while answering; changes held for
-  over an hour; replicated jobs failed in the last day. Kept in
+  over an hour; replicated jobs failed in the last day (`jobs_failed`, on a
+  single node too: which jobs, how many of each, the latest error, and that the
+  failure is the job's own, not replication's). Kept in
   `admin.vs_alerts` (the Alerts page: those on first, cleared ones kept 30
   days), emailed when one starts, daily while it lasts, and when it clears: to
   `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
-  none). Also this node's clock off from the others' (`clock`, over 1 s;
+  none). The email, "Replication check on <node>", says the setup checked: a
+  single node (no peers, nothing replicated between nodes) or the active nodes. Also this node's clock off from the others' (`clock`, over 1 s;
   `clock_fault`, over 60 s; §5.3) and, for a day, a split whose clocks were
   found apart on reconnecting (`clock_split:<peer>`, §5.4). Also foreign keys of
   replicated tables with no index on their columns (`unindexed_fk`). Without
