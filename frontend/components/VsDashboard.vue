@@ -29,11 +29,16 @@
         case 'values':
           return h('table', { class: 'vs-dashboard-values' }, Object.entries(w.data || {}).map(([ label, value ]) =>
             h('tr', { key: label }, [ h('td', label), h('td', value == null ? '-' : String(value)) ])));
-        case 'table':
+        case 'table': {
+          const rows = w.data || [];
+          // no rows: the widget's empty: text, else the lists' "Nothing"
+          const body = rows.length ? rows.map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j }, cell == null ? '-' : String(cell)))))
+            : [ h('tr', { key: 'empty' }, [ h('td', { class: 'vs-dashboard-empty', colspan: Math.max((w.columns || []).length, 1) }, w.empty || this.$i18n.translate('scaffold', 'texts.nothing', 'Nothing')) ]) ];
           return h('table', { class: 'vs-dashboard-table' }, [
             h('thead', h('tr', (w.columns || []).map((c) => h('th', { key: c }, c)))),
-            h('tbody', (w.data || []).map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j }, cell == null ? '-' : String(cell))))))
+            h('tbody', body)
           ]);
+        }
         case 'text':
           return h('pre', { class: 'vs-dashboard-text' }, w.data || '');
         case 'html':
@@ -41,7 +46,8 @@
         case 'frame':
           return h('iframe', { class: 'vs-dashboard-frame', src: w.url });
         case 'scaffold':
-          return h(VsScaffold, { notitle: true, nocontrols: !!w.nocontrols, data: { url: w.url } });
+          // (search: the list searched as it opens, the server's { columns: ... })
+          return h(VsScaffold, { notitle: true, nocontrols: !!w.nocontrols, data: w.search ? { url: w.url, params: { '_searching_': w.search } } : { url: w.url } });
         case 'component': {
           const component = resolveComponent(w.component);
           return typeof component === 'string' ? h('div', { class: 'vs-dashboard-error' }, `Component ${w.component} is not registered`) : h(component, { data: w.data, widget: w });
@@ -169,8 +175,35 @@
   padding: 0 4px;
   font-weight: 600;
 }
+/* thin scrollbars on everything in it (the stylesheet's are divs' only: a
+   text widget's pre, a table, the columns had the browser's wide ones),
+   seen on hover, as theirs */
+@supports (scrollbar-width: thin) {
+  .vs-dashboard, .vs-dashboard * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .vs-dashboard:hover, .vs-dashboard *:hover { scrollbar-color: auto }
+}
+.vs-dashboard::-webkit-scrollbar, .vs-dashboard *::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+  background-color: transparent;
+}
+.vs-dashboard:hover::-webkit-scrollbar-thumb, .vs-dashboard *:hover::-webkit-scrollbar-thumb { background-color: #ccc }
+/* main widgets at their own height, none above 60% of the screen (a long
+   list scrolls in its widget), the column scrolling past the screen: shared
+   evenly, a dozen of them got 70px each. One alone fills the column. */
+.vs-dashboard-main {
+  overflow-y: auto;
+}
 .vs-dashboard-main > .vs-dashboard-widget {
+  flex: 0 0 auto;
+  max-height: 60vh;
+}
+.vs-dashboard-main > .vs-dashboard-widget:only-child {
   flex: 1 1 0;
+  max-height: none;
 }
 /* side widgets keep their height; the last one takes the rest and scrolls */
 .vs-dashboard-left > .vs-dashboard-widget,
@@ -195,6 +228,11 @@
 .vs-dashboard-table th {
   vertical-align: top;
   padding: 1px 3px;
+}
+.vs-dashboard-table td.vs-dashboard-empty {
+  text-align: center;
+  opacity: 0.6;
+  padding: 0.5em;
 }
 .vs-dashboard-values td:first-child {
   color: #555;

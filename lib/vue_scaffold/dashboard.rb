@@ -6,13 +6,15 @@
 #         { 'Branch' => '...', 'Commit' => '...' }
 #       end
 #       d.table 'Database', area: :right, columns: %w[Table Size] do |user|
-#         [ [ 'users', '1 MB' ], ... ]                                 # rows
+#         [ [ 'users', '1 MB' ], ... ]                                 # rows (none: empty:, else "Nothing")
 #       end
 #       d.text('Mail queue', area: :main, refresh: 60) { |user| `mailq` } # preformatted
 #       d.html('Notice', area: :main) { |user| '<b>...</b>' }           # trusted HTML
 #       d.frame 'Report', url: '/report.html', area: :main               # embedded page
 #       d.scaffold 'Recent activity', model: 'Audit', area: :main        # a model's list
+#       d.scaffold 'To moderate', model: 'Post', search: { status: 4 }   # ...searched first
 #       d.component('Weather', 'my-weather', area: :main) { |user| {...} } # the app's Vue component
+#       d.replication; d.failed_jobs; d.sign_ins; d.database           # ready-made (dashboard/built_in.rb)
 #     end
 #   end
 #
@@ -22,7 +24,11 @@
 # receives the user (nil for a visitor, when the Anonymous group holds the
 # dashboard permission) and returns the widget's data; it runs only for users
 # who see the widget, and a failing block shows an error in its widget only.
-# A scaffold widget is shown to users who may list its model.
+# A scaffold widget is shown to users who may list its model, the rows they
+# may see. Its search: the list searched as it opens (the viewer can clear
+# it): { column => value } (equal), or { column => { operator:, value1:,
+# value2: } } (the advanced search's operators), each a search column of the
+# model's list.
 class VueScaffold::Dashboard
   TYPES = %i[values table text html frame scaffold component].freeze
   AREAS = %i[left main right].freeze
@@ -90,7 +96,9 @@ class VueScaffold::Dashboard
   def content(widget, user)
     case widget.type
     when :scaffold
-      { url: widget.options[:model].constantize.vs_collection_path }
+      search = widget.options[:search].presence
+      search &&= { columns: search.to_h { |column, value| [ column.to_s, value.is_a?(Hash) ? value.transform_keys(&:to_s) : { 'operator' => 'eq', 'value1' => value.to_s } ] } }
+      { url: widget.options[:model].constantize.vs_collection_path, search: search }
     when :frame
       {}
     else
@@ -101,3 +109,5 @@ class VueScaffold::Dashboard
     { error: user.try(:admin?) ? "#{e.class}: #{e.message}".truncate(300) : e.class.name } # (the message, SQL included: site admins only)
   end
 end
+
+require_relative 'dashboard/built_in' # (d.replication, d.failed_jobs, d.sign_ins, d.database)

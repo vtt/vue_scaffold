@@ -502,6 +502,7 @@ VueScaffold.configure do |config|
     d.html('Notice') { |user| '<b>Maintenance tonight</b>' }
     d.frame 'Report', url: '/report.html'
     d.scaffold 'Recent activity', model: 'VueScaffold::Audit'
+    d.scaffold 'To moderate', model: 'Post', search: { status: 4 }
     d.component('Weather', 'my-weather') { |user| { city: 'Vancouver' } }
   end
 end
@@ -510,11 +511,11 @@ end
 | Widget | Shows |
 | --- | --- |
 | `values` | label/value pairs from a hash |
-| `table` | rows (arrays, or hashes keyed by column) under `columns:` |
+| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing" |
 | `text` | preformatted text |
 | `html` | trusted HTML |
 | `frame` | a page in an iframe |
-| `scaffold` | a model's list, with its context menu; shown only to users who may list the model |
+| `scaffold` | a model's list, with its context menu; shown only to users who may list the model, the rows they may see. `search:` opens it searched (the user can reset it): `{ column => value }` (equal) or `{ column => { operator:, value1:, value2: } }` (the advanced search's operators), each a search column of its list |
 | `component` | your own Vue component, registered with `setup(app)` (see [The Vue client](client.md#the-vue-client)); it receives `data` and `widget` props |
 
 **Options:**
@@ -525,7 +526,31 @@ end
 - `refresh`: seconds between reloads of that widget.
 - `admin: true`: admins only.
 - `if: ->(user) { ... }`: show the widget only to some users.
-- `id`: the default is the parameterized title.
+- `id`: the default is the parameterized title (a title with a hyphen,
+  "Sign-ins", keeps it: give `id:` when a test or a refresh names it).
+
+**Ready-made widgets** over the gem's own data, one line each. Site admins
+only unless given `admin: false`; a title of your own as the first argument;
+any option above:
+
+```ruby
+config.dashboard do |d|
+  d.replication                    # this node and its state, the setup (a single node, or the peers and how far behind each is), open alerts
+  d.failed_jobs                    # replicated jobs failed in the last 7 days, with their errors
+  d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ] ] } # ...and your job queue's, merged by time
+  d.sign_ins area: :right          # signed in today, sessions, locked out, wrong passwords pending, disabled
+  d.database tables: 15            # the database's size, its largest tables (a partitioned one counted whole)
+end
+```
+
+| Widget | Id | Refresh |
+| --- | --- | --- |
+| `replication` | `replication` | 60 s |
+| `failed_jobs` (`limit:`, 10) | `failed_jobs` | 120 s |
+| `sign_ins` | `sign_ins` | 300 s |
+| `database` (`tables:`, 10) | `database` | 600 s |
+
+Their labels come from the locale (`dashboard.*`), English by default.
 
 Blocks run only for users who see the widget. A block that raises shows its
 error inside its own widget, and the other widgets still load. On phones

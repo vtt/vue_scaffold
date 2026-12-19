@@ -1,0 +1,114 @@
+# Ready-made dashboard widgets over the gem's own data, each one line in the
+# app's config.dashboard (site admins only unless given admin: false; a title
+# of the app's own as the first argument; any widget option):
+#
+#   d.replication                 # this node, the setup (one node, or the peers and how far behind), open alerts
+#   d.failed_jobs                 # replicated jobs failed in the last 7 days, with their errors
+#   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too
+#   d.sign_ins                    # signed in today, sessions, locked out, wrong passwords pending, disabled
+#   d.database                    # the database's size, its largest tables
+#
+# Labels from the locale (dashboard.*), English by default.
+class VueScaffold::Dashboard
+  module BuiltIn
+    def replication(title = nil, **options)
+      values(title || BuiltIn.t(:replication, 'Replication'), **{ admin: true, refresh: 60, id: 'replication' }.merge(options)) { |_user| BuiltIn.replication_data }
+    end
+
+    # extra: rows of the app's own failed jobs, [ time, job, state, error ]
+    # each, merged in by time (newest first); limit: how many shown
+    def failed_jobs(title = nil, extra: nil, limit: 10, **options)
+      columns = [ BuiltIn.t(:when, 'When'), BuiltIn.t(:job, 'Job'), BuiltIn.t(:state, 'State'), BuiltIn.t(:error, 'Error') ]
+      table(title || BuiltIn.t(:failed_jobs, 'Failed jobs'), columns: columns, **{ admin: true, refresh: 120, id: 'failed_jobs', empty: BuiltIn.t(:no_failed_jobs, 'No job failed in the last 7 days') }.merge(options)) do |user|
+        BuiltIn.failed_jobs_data(user, extra: extra, limit: limit)
+      end
+    end
+
+    def sign_ins(title = nil, **options)
+      values(title || BuiltIn.t(:sign_ins, 'Sign-ins'), **{ admin: true, refresh: 300, id: 'sign_ins' }.merge(options)) { |_user| BuiltIn.sign_ins_data }
+    end
+
+    # tables: how many of the largest shown
+    def database(title = nil, tables: 10, **options)
+      columns = [ BuiltIn.t(:table, 'Table'), BuiltIn.t(:size, 'Size') ]
+      table(title || BuiltIn.t(:database, 'Database'), columns: columns, **{ admin: true, refresh: 600, id: 'database' }.merge(options)) { |_user| BuiltIn.database_data(tables) }
+    end
+
+    class << self
+      def t(key, default) = I18n.t("dashboard.#{key}", default: default)
+
+      # "12 min ago", "3 h ago", "2 days ago"
+      def ago(time)
+        return t(:never, 'never') unless time
+        seconds = (Time.current - time).to_i
+        return t(:just_now, 'just now') if seconds < 60
+        return t(:minutes_ago, '%{count} min ago') % { count: seconds / 60 } if seconds < 2 * 3600
+        return t(:hours_ago, '%{count} h ago') % { count: seconds / 3600 } if seconds < 2 * 86_400
+        t(:days_ago, '%{count} days ago') % { count: seconds / 86_400 }
+      end
+
+      def replication_data
+        conn = ActiveRecord::Base.connection
+        me = VueScaffold::Replication.enabled? && VueScaffold::Replication::Node.state(conn)
+        return { t(:replication, 'Replication') => t(:replication_off, 'off (no replication.yml)') } unless me
+        schema = VueScaffold::SCHEMA
+        origin = me[:origin].to_i
+        peers = VueScaffold::Replication::Node.peers(conn)
+        status = VueScaffold::Replication::Status.peers(conn)
+        values = { t(:this_node, 'This node') => "#{me[:node]} (#{me[:state]})",
+                   t(:setup, 'Setup') => peers.empty? ? t(:single_node, 'a single node: no peers, nothing replicated between nodes') : t(:nodes, '%{count} nodes') % { count: peers.size + 1 } }
+        head = conn.select_value("SELECT max(seq) FROM #{schema}.vs_transactions WHERE origin = #{origin}").to_i
+        peers.each do |peer_origin, node, _|
+          peer = status[peer_origin] || {}
+          values[node] =
+            if peer[:error_since]
+              t(:not_answering, 'not answering since %{since}: %{error}') % { since: ago(peer[:error_since]), error: peer[:error].to_s.truncate(80) }
+            else
+              acked = conn.select_value("SELECT seq FROM #{schema}.vs_peer_positions WHERE peer = #{peer_origin.to_i} AND origin = #{origin}").to_i
+              behind = conn.select_value("SELECT count(*) FROM #{schema}.vs_transactions WHERE origin = #{origin} AND seq > #{acked} AND seq <= #{head}").to_i
+              behind.zero? ? t(:up_to_date, 'up to date') : t(:behind, "%{count} of this node's transaction(s) not yet there") % { count: behind }
+            end
+        end
+        open = conn.select_rows("SELECT message FROM #{schema}.vs_alerts WHERE cleared_at IS NULL ORDER BY since").flatten
+        values[t(:open_alerts, 'Open alerts')] = open.empty? ? t(:none, 'none') : "#{open.size}: #{open.first.truncate(120)}"
+        values
+      end
+
+      def failed_jobs_data(user, extra:, limit:)
+        rows = VueScaffold::Replication.enabled? ? ActiveRecord::Base.connection.select_rows(<<~SQL) : []
+          SELECT finished_at, job_class, error FROM #{VueScaffold::SCHEMA}.vs_jobs
+          WHERE state = 'failed' AND finished_at > now() - interval '7 days' ORDER BY finished_at DESC LIMIT #{limit.to_i}
+        SQL
+        jobs = rows.map { |at, job, error| [ Time.zone.parse(at.to_s), job, t(:replicated_failed, 'replicated, failed'), error.to_s.gsub(/\s+/, ' ').strip.sub(/\A\|+/, '') ] }
+        jobs += Array(extra&.call(user))
+        jobs.sort_by { |at, *| -at.to_i }.first(limit).map { |at, job, state, error| [ ago(at), job, state, error.to_s.truncate(160) ] }
+      end
+
+      def sign_ins_data
+        users = VueScaffold::User.unscoped
+        { t(:signed_in, 'Signed in (24 h)') => users.where("(timestamps->>'login')::bigint > ?", 1.day.ago.to_i).count,
+          t(:sessions, 'Sessions active (24 h)') => VueScaffold::Session.unscoped.where('updated_at > ?', 1.day.ago).count,
+          t(:locked, 'Locked out now') => users.where("(timestamps->>'locked')::bigint > ?", Time.now.to_i - VueScaffold::Security.lockout_expiry.to_i).count,
+          t(:wrong_passwords, 'Wrong passwords pending') => users.where("(counters->>'password_attempts')::int > 0").count, # (since each one's last good sign-in)
+          t(:disabled, 'Disabled') => users.where(enabled: false).count }
+      end
+
+      # the total first, then the largest tables (a partitioned one: its
+      # partitions together), every schema but PostgreSQL's own
+      def database_data(limit)
+        conn = ActiveRecord::Base.connection
+        rows = conn.select_rows(<<~SQL)
+          SELECT n.nspname || '.' || c.relname,
+                 pg_size_pretty(COALESCE((SELECT sum(pg_total_relation_size(i.inhrelid)) FROM pg_inherits i WHERE i.inhparent = c.oid), 0) + pg_total_relation_size(c.oid))
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
+          ORDER BY COALESCE((SELECT sum(pg_total_relation_size(i.inhrelid)) FROM pg_inherits i WHERE i.inhparent = c.oid), 0) + pg_total_relation_size(c.oid) DESC
+          LIMIT #{limit.to_i}
+        SQL
+        [ [ t(:total, 'Total'), conn.select_value('SELECT pg_size_pretty(pg_database_size(current_database()))') ] ] + rows
+      end
+    end
+  end
+
+  include BuiltIn
+end

@@ -32,6 +32,37 @@ class DashboardTest < ScaffoldTestCase
     assert_equal '/en/audits', list[2]['url']
   end
 
+  test 'the ready-made widgets: one line each, site admins only, their data from the gem' do
+    board = VueScaffold::Dashboard.new
+    board.replication
+    board.failed_jobs extra: ->(_user) { [ [ 2.hours.ago, 'AppJob', 'dead', "boom\nat line 1" ], [ 10.seconds.ago, 'NewerJob', 'retrying', 'oops' ] ] }
+    board.sign_ins 'Who signed in', area: :right
+    board.database tables: 3
+    assert_empty board.payload(data.member)                                                    # (admins only, by default)
+    widgets = board.payload(data.admin).index_by { |w| w[:id] }
+    assert_equal %w[database failed_jobs replication sign_ins], widgets.keys.sort
+    assert_kind_of Hash, widgets['replication'][:data]
+    assert_equal [ [ 'just now', 'NewerJob', 'retrying', 'oops' ], [ '2 h ago', 'AppJob', 'dead', "boom\nat line 1" ] ], widgets['failed_jobs'][:data].first(2) # (the app's own, newest first)
+    assert_equal 'Who signed in', widgets['sign_ins'][:title]
+    assert_equal :right, widgets['sign_ins'][:area]
+    assert_operator widgets['sign_ins'][:data]['Disabled'], :>=, 0
+    total, *largest = widgets['database'][:data]
+    assert_equal 'Total', total.first
+    assert_equal 3, largest.size
+    assert(largest.all? { |name, _| name.include?('.') })                                   # (schema.table)
+    open_to_all = VueScaffold::Dashboard.new.tap { |b| b.sign_ins(admin: false, if: ->(user) { user }) }
+    assert_equal 5, open_to_all.payload(data.member).first[:data].size                       # (admin: false: whoever the app's if: lets in)
+  end
+
+  test "a list's widget searched as it opens: a value (equal), or an operator of the advanced search" do
+    board = VueScaffold::Dashboard.new
+    board.scaffold 'Admins', model: 'VueScaffold::User', search: { admin: true, login: { operator: 'contains', value1: 'ad' } }
+    board.scaffold 'Users', model: 'VueScaffold::User', id: 'users'
+    admins, users = board.payload(data.admin)
+    assert_equal({ columns: { 'admin' => { 'operator' => 'eq', 'value1' => 'true' }, 'login' => { 'operator' => 'contains', 'value1' => 'ad' } } }, admins[:search])
+    assert_nil users[:search]
+  end
+
   test 'an unknown area is a configuration error' do
     error = assert_raises(ArgumentError) { VueScaffold::Dashboard.new.text('Oops', area: :top) { '' } }
     assert_match(/left, main, right/, error.message)
