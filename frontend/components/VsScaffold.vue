@@ -1350,8 +1350,12 @@
       search_operators: function(col) {
         var operators = [];
         const ui = this.scaffold.config.columns[col].search_ui;
-        if (ui == 'file') { // has a file, or none; its name, size, type
+        if (ui == 'file') { // any (no condition: the default), has a file, or none; its name, size, type
           const t = (key, fallback) => this.$i18n.translate('scaffold', 'search.' + key, fallback);
+          // (first, so the default: "has a file" was, and needing no value it
+          // applied to every advanced search, a column never touched: Users'
+          // Picture, disabled users found by Enabled = false: none had one)
+          operators.push({ value: '', label: t('file_any', 'Any') });
           operators.push({ value: 'is_not_null', label: t('has_file', 'Has a file') });
           operators.push({ value: 'is_null', label: t('no_file', 'No file') });
           operators.push({ value: 'file_name_contains', label: t('file_name_contains', 'Name contains') });

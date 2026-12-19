@@ -90,7 +90,7 @@ class VueScaffold::Dashboard
           t(:sessions, 'Sessions active (24 h)') => VueScaffold::Session.unscoped.where('updated_at > ?', 1.day.ago).count,
           t(:locked, 'Locked out now') => users.where("(timestamps->>'locked')::bigint > ?", Time.now.to_i - VueScaffold::Security.lockout_expiry.to_i).count,
           t(:wrong_passwords, 'Wrong passwords pending') => users.where("(counters->>'password_attempts')::int > 0").count, # (since each one's last good sign-in)
-          t(:disabled, 'Disabled') => users.where(enabled: false).count }
+          t(:disabled_users, 'Disabled users') => users.where(enabled: false).count } # (accounts switched off, not sign-ins)
       end
 
       # the total first, then the largest tables (a partitioned one: its

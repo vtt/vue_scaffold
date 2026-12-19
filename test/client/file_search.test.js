@@ -22,12 +22,24 @@ function scaffold(applied = {}) {
 }
 
 describe('VsScaffold file search', () => {
-  it('offers having a file, its name, type and size', () => {
+  it('offers any (the default), having a file, its name, type and size', () => {
     const vm = scaffold()
     expect(vm.searching.operators.image.map((o) => o.value)).toEqual([
-      'is_not_null', 'is_null', 'file_name_contains', 'file_name_equals', 'file_type_is', 'file_type_is_not', 'file_size_gt', 'file_size_lt', 'file_size_between'
+      '', 'is_not_null', 'is_null', 'file_name_contains', 'file_name_equals', 'file_type_is', 'file_type_is_not', 'file_size_gt', 'file_size_lt', 'file_size_between'
     ])
-    expect(vm.searching.columns.image).toEqual({ operator: 'is_not_null', value1: '', value2: '', unit: 'MB' })
+    expect(vm.searching.columns.image).toEqual({ operator: '', value1: '', value2: '', unit: 'MB' })
+  })
+
+  // "Has a file" was the default and needs no value: every advanced search
+  // was limited to records with a file, the column never touched (Users'
+  // Picture: Enabled = false found no one, no disabled user had one)
+  it('untouched, adds nothing to a search: nothing in its summary, no condition the server applies', () => {
+    const vm = scaffold()
+    vm.scaffold.searching.columns = { image: { ...vm.searching.columns.image } }
+    expect(VsScaffold.computed.search_params.call(vm)).toEqual([])
+    const sent = vm.searching.columns.image
+    expect([ 'is_null', 'is_not_null' ]).not.toContain(sent.operator) // (those apply without a value)
+    expect(sent.value1).toBe('')                                    // (an operator with an empty value: skipped by the server)
   })
 
   it('gives each operator its input', () => {

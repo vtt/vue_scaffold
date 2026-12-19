@@ -406,6 +406,7 @@ ja:
       file_size_unit: 単位
       gt: ">"
       gte: ">="
+      file_any: すべて
       has_file: ファイルあり
       has_item: 項目を含む
       is_null: 空である

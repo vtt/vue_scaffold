@@ -140,6 +140,7 @@ en:
       file_size_unit: Unit
       gt: ">"
       gte: ">="
+      file_any: Any
       has_file: Has a file
       has_item: Has item
       is_null: Is null
@@ -371,6 +372,7 @@ vi:
       file_size_unit: Đơn vị
       gt: ">"
       gte: ">="
+      file_any: Bất kỳ
       has_file: Có tệp
       has_item: Có phần tử
       is_null: Trống

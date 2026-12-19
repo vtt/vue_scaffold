@@ -406,6 +406,7 @@ hi:
       file_size_unit: इकाई
       gt: ">"
       gte: ">="
+      file_any: कोई भी
       has_file: फ़ाइल है
       has_item: आइटम है
       is_null: खाली है

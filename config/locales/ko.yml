@@ -406,6 +406,7 @@ ko:
       file_size_unit: 단위
       gt: ">"
       gte: ">="
+      file_any: 전체
       has_file: 파일 있음
       has_item: 항목 있음
       is_null: 값 없음

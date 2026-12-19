@@ -45,7 +45,7 @@ class DashboardTest < ScaffoldTestCase
     assert_equal [ [ 'just now', 'NewerJob', 'retrying', 'oops' ], [ '2 h ago', 'AppJob', 'dead', "boom\nat line 1" ] ], widgets['failed_jobs'][:data].first(2) # (the app's own, newest first)
     assert_equal 'Who signed in', widgets['sign_ins'][:title]
     assert_equal :right, widgets['sign_ins'][:area]
-    assert_operator widgets['sign_ins'][:data]['Disabled'], :>=, 0
+    assert_operator widgets['sign_ins'][:data]['Disabled users'], :>=, 0
     total, *largest, more = widgets['database'][:data]
     assert_equal 'Total', total.first
     assert_equal 3, largest.size

@@ -406,6 +406,7 @@ de:
       file_size_unit: Einheit
       gt: ">"
       gte: ">="
+      file_any: Beliebig
       has_file: Hat eine Datei
       has_item: Hat Element
       is_null: Ist leer

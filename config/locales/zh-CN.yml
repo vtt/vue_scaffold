@@ -406,6 +406,7 @@ zh-CN:
       file_size_unit: 单位
       gt: ">"
       gte: ">="
+      file_any: 任意
       has_file: 有文件
       has_item: 包含项
       is_null: 为空
