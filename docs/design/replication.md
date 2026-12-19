@@ -1284,15 +1284,36 @@ Nothing special: its peers deliver what it missed, it delivers what it wrote, an
 
 ### 12.6 Removing a node
 
-`bin/rails vue_scaffold:replication:remove[name]` marks it `gone`: it stops holding back
-pruning, and calls from its origin are refused. Its name can be used again later
-with a new origin (`rejoin`). If it still holds unsent changes and is reachable,
+`bin/rails vue_scaffold:replication:remove NAME=<node>`, on any other node, marks it
+`gone` (the change replicates): it stops holding back pruning, claims no longer
+ask it (§10: with an active node unreachable, every claim fails), and calls from
+its origin are refused. Its name can be used again later with a new origin
+(`rejoin`). If it still holds unsent changes and is reachable,
 `remove DRAIN=1` first waits for its log to be delivered (`Node.drain!`: its
 head, by its own `vs_hello`, held by every other active node, each asked the
 same way; up to `WAIT` seconds, 900, then refused, saying who lacks what).
 Writes on it are stopped first (traffic routed away): what it commits during
 or after the drain isn't waited for. The soak test (§17) adds a fourth node
 and removes it this way.
+
+What `remove` leaves to the operator, for a node gone for good:
+
+- **The stage file**: its `server` line deleted. A deploy looks at every node of
+  the stage first and stops, changing nothing, while one is out of reach (a
+  live node down looks like none).
+- **The mesh**: `cap <stage> replication:mesh` then rewrites each survivor's
+  `wg0.conf` from the stage file and applies it live (`wg syncconf`): the gone
+  node is no longer a peer. No task of its own: the mesh is whatever the stage
+  lists. PostgreSQL's `vs_peer` line and the ufw rule cover the whole mesh
+  network and stay.
+- **replication.yml** on each survivor (the deploy writes it only when it has no
+  section for the stage): its address out of `seeds` (`join` and `rejoin` ask
+  the first), and `jobs: owner:` moved to a survivor if it named the gone node.
+  Owner jobs already waiting for it keep waiting: their rows' `owner` is set
+  to the new one (`UPDATE admin.vs_jobs SET owner = ... WHERE state = 'pending'
+  AND owner = ...`, on one node).
+- **Traffic**: its load balancer pool entry (and the app's own: an email app's
+  MX record and SPF address, say).
 
 ## 13. Schema changes and rolling deploys
 
