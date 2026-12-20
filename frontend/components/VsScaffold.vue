@@ -214,9 +214,9 @@
         <thead ref="header" @dblclick.prevent.stop="row_contextmenu(null, $event)" @contextmenu.prevent.stop="row_contextmenu(null, $event)">
           <tr class="vs-table-header">
             <th v-if="scaffold.config.actions.mark.enabled" @contextmenu.prevent.stop="mark_contextmenu($event)" @dblclick.prevent.stop="" @click="mark_toggle" class="vs-mark"><input :indeterminate.prop="markall_indeterminate_state" :checked="markall_checked_state" @click="mark_all" type="checkbox"></th>
-            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '', image_columns.includes(col) ? 'vs-image' : '']" v-for="(col,col_index) in visible_columns" @contextmenu.prevent.stop="column_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index">
+            <th :style="scaffold.config.columns[col].style" :class="['vs-th-' + col, scaffold.config.columns[col].sortable == null ? 'vs-sort-disabled' : '', scaffold.config.columns[col].css_class, scaffold.config.columns[col]._highlight_ ? 'vs-highlight-light' : '', image_columns.includes(col) ? 'vs-image' : '']" v-for="(col,col_index) in visible_columns" @contextmenu.prevent.stop="column_contextmenu(col, $event)" @touchstart.stop="sort(col, $event, true)" @click.prevent.stop="sort(col, $event)" :key="'th_' + col_index" :title="scaffold.config.columns[col].list_label != null ? scaffold.config.columns[col].label : null">
               <div class="has-icons-right">
-                <label>{{ scaffold.config.columns[col].label }}</label>
+                <label>{{ scaffold.config.columns[col].list_label != null ? scaffold.config.columns[col].list_label : scaffold.config.columns[col].label }}</label>
                 <span class="icon is-small is-right">
                   <i class="fas" :class="sort_css_class(col)"></i>
                 </span>

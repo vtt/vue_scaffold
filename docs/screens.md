@@ -94,11 +94,12 @@ form opens the first tab with an error.
 columns: {
   name: {
     label: 'Project name',          # or a Symbol, translated
+    list_label: '',                 # the list's header only ('': none, the label its hover title; an icon column); search, forms and show keep label
     description: :name_help,        # help text under the input (Symbol: translated)
     form_ui: :string,               # input used in forms
     ui: :string,                    # output used in lists and show
     search_ui: :string,             # input used in the advanced search
-    css_class: 'vs-center',         # list cell class: vs-center, vs-wrap, vs-datetime, vs-tight
+    css_class: 'vs-center',         # list cell class: vs-center, vs-wrap, vs-datetime, vs-tight (as narrow as its content)
     sortable: true,
     sort_sql: 'LOWER(projects.name)',
     search_sql: 'projects.name',    # SQL expression the search compares against

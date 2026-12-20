@@ -760,6 +760,7 @@ module VueScaffold
           association_keys = model.reflect_on_all_associations(:belongs_to).map { |assoc| assoc.foreign_key.to_s }
           config['columns'].each do |col, col_params|
             col_params['label'] ||= model.human_attribute_name(col) unless col == 'lock_version' || association_keys.include?(col)
+            col_params['list_label'] = I18n.t(col_params['list_label'].to_s) if col_params['list_label'].is_a?(Symbol) # (the list's header only)
             col_params['label'] = I18n.t(col_params['label'].to_s) if col_params['label'].is_a?(Symbol)
             col_params['description'] = I18n.t(col_params['description'].to_s, default: [ "descriptions.#{model.model_name.i18n_key}.#{col_params['description']}".to_sym ]) if col_params['description'].is_a?(Symbol)
             col_params['options'] ||= {}
