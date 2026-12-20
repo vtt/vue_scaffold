@@ -53,6 +53,7 @@ class DashboardTest < ScaffoldTestCase
     assert(largest.all? { |name, _| name.include?('.') })                                   # (schema.table)
     assert_match(/\A\+\d+ more tables\z/, more.first)                                     # (the rest in one line, their size together)
     assert_equal %w[Calls Total Mean Rows Query], widgets['top_queries'][:columns]
+    assert widgets['top_queries'][:striped]                                                  # (every other row shaded)
     first, *top = widgets['top_queries'][:data]
     if top.empty? # (no pg_stat_statements here: what's missing said instead)
       assert_match(/pg_stat_statements/, first.last)
@@ -60,7 +61,13 @@ class DashboardTest < ScaffoldTestCase
       assert_match(/\Aall, since /, first.last)
       assert_operator top.size, :<=, 5
     end
-    assert_equal [ '0.4 ms', '850 ms', '12.3 s', '4.2 min', '1.5 h' ], [ 0.4, 850, 12_300, 252_000, 5_400_000 ].map { VueScaffold::Dashboard::BuiltIn.duration(_1) }
+    masked = ->(query) { VueScaffold::Dashboard::BuiltIn.masked(query) }                    # (values a statement kept: hidden; comments, identifiers kept)
+    assert_equal %q(NOTIFY "ch", '…'), masked.(%q(NOTIFY "ch", '{"id":"abc"}'))
+    assert_equal %q(SELECT 1 WHERE a = '…' AND b = $1 -- the round's own), masked.(%q(SELECT 1 WHERE a = 'O''Brien' AND b = $1 -- the round's own))
+    assert_equal %q(UPDATE t /* it's */ SET "it's" = '…'), masked.(%q(UPDATE t /* it's */ SET "it's" = E'a\'b'))
+    assert_equal %q(DO '…' z), masked.(%q(DO $a$ x $b$ 'y' $a$ z))
+    assert_equal %q(ALTER ROLE r PASSWORD '…'), masked.(%q(ALTER ROLE r PASSWORD 's3cret-cut-sh))   # (cut short: to its end)
+    assert_equal [ '0.4 ms', '850 ms', '12.3 s', '4.2 min', '1.5 h' ], [ 0.4, 850, 12_300, 252_000, 5_400_000 ].map { VueScaffold::Dashboard::BuiltIn.duration(_1).tr("\u00a0", ' ') } # (a no-break space)
     open_to_all = VueScaffold::Dashboard.new.tap { |b| b.sign_ins(admin: false, if: ->(user) { user }) }
     assert_equal 5, open_to_all.payload(data.member).first[:data].size                       # (admin: false: whoever the app's if: lets in)
   end

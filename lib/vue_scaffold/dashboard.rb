@@ -5,7 +5,7 @@
 #       d.values 'Version', area: :left, admin: true do |user|      # label => value
 #         { 'Branch' => '...', 'Commit' => '...' }
 #       end
-#       d.table 'Database', area: :right, columns: %w[Table Size] do |user|
+#       d.table 'Database', area: :right, columns: %w[Table Size] do |user| # (striped: true: every other row shaded)
 #         [ [ 'users', '1 MB' ], ... ]                                 # rows (none: empty:, else "Nothing")
 #       end
 #       d.text('Mail queue', area: :main, refresh: 60) { |user| `mailq` } # preformatted

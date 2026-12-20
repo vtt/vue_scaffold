@@ -511,7 +511,7 @@ end
 | Widget | Shows |
 | --- | --- |
 | `values` | label/value pairs from a hash |
-| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing" |
+| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing"; `striped: true` shades every other row, as the lists do |
 | `text` | preformatted text |
 | `html` | trusted HTML |
 | `frame` | a page in an iframe |

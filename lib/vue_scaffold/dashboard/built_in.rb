@@ -40,19 +40,29 @@ class VueScaffold::Dashboard
     # app's database; else the widget says what's missing
     def top_queries(title = nil, queries: 10, **options)
       columns = [ BuiltIn.t(:calls, 'Calls'), BuiltIn.t(:total_time, 'Total'), BuiltIn.t(:mean_time, 'Mean'), BuiltIn.t(:rows, 'Rows'), BuiltIn.t(:query, 'Query') ]
-      table(title || BuiltIn.t(:top_queries, 'Top queries'), columns: columns, **{ admin: true, refresh: 300, id: 'top_queries' }.merge(options)) { |_user| BuiltIn.top_queries_data(queries) }
+      table(title || BuiltIn.t(:top_queries, 'Top queries'), columns: columns, **{ admin: true, refresh: 300, id: 'top_queries', striped: true }.merge(options)) { |_user| BuiltIn.top_queries_data(queries) }
     end
 
     class << self
       def t(key, default) = I18n.t("dashboard.#{key}", default: default)
 
-      # 850 ms, 12.3 s, 4.2 min, 1.5 h
+      # 850 ms, 12.3 s, 4.2 min, 1.5 h (a no-break space: never on two lines)
       def duration(ms)
         ms = ms.to_f
-        return "#{ms < 10 ? ms.round(1) : ms.round} ms" if ms < 1000
-        return "#{(ms / 1000).round(1)} s" if ms < 60_000
-        return "#{(ms / 60_000).round(1)} min" if ms < 3_600_000
-        "#{(ms / 3_600_000).round(1)} h"
+        return "#{ms < 10 ? ms.round(1) : ms.round}\u00a0ms" if ms < 1000
+        return "#{(ms / 1000).round(1)}\u00a0s" if ms < 60_000
+        return "#{(ms / 60_000).round(1)}\u00a0min" if ms < 3_600_000
+        "#{(ms / 3_600_000).round(1)}\u00a0h"
+      end
+
+      # A statement's text with its quoted values hidden: pg_stat_statements
+      # stores values as $1, $2..., but some commands (NOTIFY's payload, a
+      # command typed by hand) keep theirs. Strings ('...', E'...', $tag$...$tag$)
+      # become '…' (one cut short: to its end); comments and "identifiers" kept.
+      QUOTED = /(?<kept>--[^\n]*|\/\*.*?\*\/|"(?:[^"]|"")*")|[Ee]'(?:[^'\\]|''|\\.)*(?:'|\z)|(?:[BbXx]|[Uu]&)?'(?:[^']|'')*(?:'|\z)|\$(?<tag>[A-Za-z_]\w*)?\$.*?(?:\$\k<tag>\$|\z)/m
+
+      def masked(query)
+        query.to_s.gsub(QUOTED) { $~[:kept] || "'…'" }
       end
 
       # this database's statements by their total time, the first row all of
@@ -69,10 +79,10 @@ class VueScaffold::Dashboard
         since = conn.select_value('SELECT stats_reset FROM pg_stat_statements_info') rescue nil
         top = conn.select_rows(<<~SQL)
           SELECT calls, total_exec_time, mean_exec_time, rows, query FROM pg_stat_statements
-          WHERE #{mine} ORDER BY total_exec_time DESC LIMIT #{limit.to_i}
+          WHERE #{mine} AND query !~* '^\\s*(NOTIFY|LISTEN|UNLISTEN)\\M' ORDER BY total_exec_time DESC LIMIT #{limit.to_i}
         SQL
         [ [ calls.to_i, duration(total), '', rows.to_i, t(:statements_all, 'all, since %{since}') % { since: ago(since && Time.zone.parse(since.to_s)) } ] ] +
-          top.map { |c, tot, mean, r, query| [ c.to_i, duration(tot), duration(mean), r.to_i, query.to_s.gsub(/\s+/, ' ').strip.truncate(300) ] }
+          top.map { |c, tot, mean, r, query| [ c.to_i, duration(tot), duration(mean), r.to_i, masked(query).gsub(/\s+/, ' ').strip.truncate(300) ] }
       end
 
       # "12 min ago", "3 h ago", "2 days ago"

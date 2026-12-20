@@ -34,7 +34,7 @@
           // no rows: the widget's empty: text, else the lists' "Nothing"
           const body = rows.length ? rows.map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j }, cell == null ? '-' : String(cell)))))
             : [ h('tr', { key: 'empty' }, [ h('td', { class: 'vs-dashboard-empty', colspan: Math.max((w.columns || []).length, 1) }, w.empty || this.$i18n.translate('scaffold', 'texts.nothing', 'Nothing')) ]) ];
-          return h('table', { class: 'vs-dashboard-table' }, [
+          return h('table', { class: [ 'vs-dashboard-table', { 'vs-dashboard-striped': w.striped } ] }, [ // (striped: every other row shaded, as the lists')
             h('thead', h('tr', (w.columns || []).map((c) => h('th', { key: c }, c)))),
             h('tbody', body)
           ]);
@@ -254,6 +254,9 @@
 }
 .vs-dashboard-table {
   font-size: 0.95em;
+}
+.vs-dashboard-striped > tbody > tr:nth-child(odd) {
+  background-color: var(--vs-theme-row);
 }
 .vs-dashboard-text {
   padding: 0.25rem;
