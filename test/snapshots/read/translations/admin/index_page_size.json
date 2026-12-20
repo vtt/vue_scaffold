@@ -251,11 +251,11 @@
           },
           "key": {
             "style": null,
-            "value": "configuration.descriptions.site_email"
+            "value": "activerecord.attributes.audit.api"
           },
           "value": {
             "style": null,
-            "value": "The site admin's address: a person who reads it. Replies to the site's notifications go there (they come from noreply@ the site_host); the app may send it mail that has no one else to go to. Empty: none."
+            "value": "API"
           },
           "permissions": {
             "style": null,
@@ -286,7 +286,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : configuration.descriptions.site_email",
+          "_label_": "en : activerecord.attributes.audit.api",
           "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
@@ -303,11 +303,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.help.translations"
+            "value": "activerecord.attributes.audit.children"
           },
           "value": {
             "style": null,
-            "value": "Translations"
+            "value": "Details"
           },
           "permissions": {
             "style": null,
@@ -338,8 +338,8 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.help.translations",
-          "_lock_version_": 0,
+          "_label_": "en : activerecord.attributes.audit.children",
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,

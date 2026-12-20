@@ -46,7 +46,7 @@
         "serialize": true
       },
       "_label_": "en : activerecord.attributes.audit.api",
-      "_lock_version_": 0,
+      "_lock_version_": 1,
       "_highlight_": false,
       "_mark_": false,
       "_scaffold_": null,

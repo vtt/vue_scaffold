@@ -251,474 +251,6 @@
           },
           "key": {
             "style": null,
-            "value": "configuration.descriptions.site_email"
-          },
-          "value": {
-            "style": null,
-            "value": "The site admin's address: a person who reads it. Replies to the site's notifications go there (they come from noreply@ the site_host); the app may send it mail that has no one else to go to. Empty: none."
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : configuration.descriptions.site_email",
-          "_lock_version_": 1,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:2>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.attributes.help.translations"
-          },
-          "value": {
-            "style": null,
-            "value": "Translations"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.attributes.help.translations",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:3>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.help_translation.one"
-          },
-          "value": {
-            "style": null,
-            "value": "Help translation"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.help_translation.one",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:4>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.help_translation.other"
-          },
-          "value": {
-            "style": null,
-            "value": "Help translations"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.help_translation.other",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:5>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "audit.messages.secret_changed"
-          },
-          "value": {
-            "style": null,
-            "value": "Secret changed (%{secrets})"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : audit.messages.secret_changed",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:6>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "menu.errors.help_default_locale"
-          },
-          "value": {
-            "style": null,
-            "value": "is the page's own language (English): edit the page itself"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : menu.errors.help_default_locale",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:7>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "menu.descriptions.help_target"
-          },
-          "value": {
-            "style": null,
-            "value": "A screen (a model, VueScaffold::User; Model#action for another): the page shows only to who may open it, as its menu; empty: by Access"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : menu.descriptions.help_target",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:8>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "scaffold.search.file_any"
-          },
-          "value": {
-            "style": null,
-            "value": "Any"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : scaffold.search.file_any",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:9>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.attributes.audit.node"
-          },
-          "value": {
-            "style": null,
-            "value": "Node"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.attributes.audit.node",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:10>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
             "value": "activerecord.attributes.audit.api"
           },
           "value": {
@@ -755,7 +287,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.api",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -764,7 +296,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:11>",
+          "id": "<uuid:2>",
           "language": {
             "style": null,
             "value": "en"
@@ -807,7 +339,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.children",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -816,7 +348,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:12>",
+          "id": "<uuid:3>",
           "language": {
             "style": null,
             "value": "en"
@@ -859,7 +391,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.created_at",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -868,7 +400,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:13>",
+          "id": "<uuid:4>",
           "language": {
             "style": null,
             "value": "en"
@@ -911,7 +443,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.data",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -920,7 +452,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:14>",
+          "id": "<uuid:5>",
           "language": {
             "style": null,
             "value": "en"
@@ -963,7 +495,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.event",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -972,7 +504,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:15>",
+          "id": "<uuid:6>",
           "language": {
             "style": null,
             "value": "en"
@@ -1015,7 +547,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.ip_address",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1024,7 +556,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:16>",
+          "id": "<uuid:7>",
           "language": {
             "style": null,
             "value": "en"
@@ -1067,7 +599,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.item",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1076,7 +608,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:17>",
+          "id": "<uuid:8>",
           "language": {
             "style": null,
             "value": "en"
@@ -1119,7 +651,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.item_type",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1128,7 +660,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:18>",
+          "id": "<uuid:9>",
           "language": {
             "style": null,
             "value": "en"
@@ -1171,7 +703,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.location",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1180,7 +712,59 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:19>",
+          "id": "<uuid:10>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.audit.node"
+          },
+          "value": {
+            "style": null,
+            "value": "Node"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.audit.node",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:11>",
           "language": {
             "style": null,
             "value": "en"
@@ -1223,7 +807,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.audit.operator",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1232,7 +816,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:20>",
+          "id": "<uuid:12>",
           "language": {
             "style": null,
             "value": "en"
@@ -1275,7 +859,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.comment.commentable",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1284,7 +868,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:21>",
+          "id": "<uuid:13>",
           "language": {
             "style": null,
             "value": "en"
@@ -1327,7 +911,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.configuration.category",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1336,7 +920,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:22>",
+          "id": "<uuid:14>",
           "language": {
             "style": null,
             "value": "en"
@@ -1379,7 +963,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.group.memberships",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1388,7 +972,59 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:23>",
+          "id": "<uuid:15>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.help.translations"
+          },
+          "value": {
+            "style": null,
+            "value": "Translations"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.help.translations",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:16>",
           "language": {
             "style": null,
             "value": "en"
@@ -1431,7 +1067,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.identity.issuer",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1440,7 +1076,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:24>",
+          "id": "<uuid:17>",
           "language": {
             "style": null,
             "value": "en"
@@ -1483,7 +1119,7 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.identity.last_used_at",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -1492,7 +1128,7 @@
           "_modified_": false
         },
         {
-          "id": "<uuid:25>",
+          "id": "<uuid:18>",
           "language": {
             "style": null,
             "value": "en"
@@ -1535,7 +1171,371 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.identity.last_used_ip",
-          "_lock_version_": 0,
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:19>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.identity.provider"
+          },
+          "value": {
+            "style": null,
+            "value": "Provider"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.identity.provider",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:20>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.identity.subject"
+          },
+          "value": {
+            "style": null,
+            "value": "Account (subject)"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.identity.subject",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:21>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.language.english_name"
+          },
+          "value": {
+            "style": null,
+            "value": "English name"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.language.english_name",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:22>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.language.translations"
+          },
+          "value": {
+            "style": null,
+            "value": "Translations"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.language.translations",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:23>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.menu.display"
+          },
+          "value": {
+            "style": null,
+            "value": "Display"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.menu.display",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:24>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.menu.history"
+          },
+          "value": {
+            "style": null,
+            "value": "History"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.menu.history",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:25>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
+            "value": "activerecord.attributes.menu.i18n"
+          },
+          "value": {
+            "style": null,
+            "value": "I18n"
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : activerecord.attributes.menu.i18n",
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,

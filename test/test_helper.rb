@@ -18,6 +18,11 @@ Dir[File.join(__dir__, 'support', '*.rb')].sort.each { |file| require file }
 VueScaffold::Language.find_or_create_by!(code: 'en') { |l| l.name = 'English'; l.english_name = 'English' }
 VueScaffold::Language.set_available_locales
 VueScaffold::Translations.to_database
+# one time for every imported translation: the Translations list sorts by it
+# (updated_at, then its tie-breakers), and a database kept between runs had
+# rows a changed locale file updated, first in the list here, not on CI's
+# fresh one (the snapshots differed); created_at = updated_at: still "as imported"
+VueScaffold::Translation.unscoped.update_all(created_at: Time.utc(2026, 1, 1), updated_at: Time.utc(2026, 1, 1))
 VueScaffold::Translations.from_database
 VueScaffold::Translations::CACHE['init'] = true
 VueScaffold::Models::Configuration.seed!(force: true)
