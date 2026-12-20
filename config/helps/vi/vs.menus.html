@@ -1,0 +1,47 @@
+---
+title: Trình đơn
+---
+<p>Thanh trình đơn ở đầu trang là một cây các mục mà bạn quản lý tại <strong>Bảo trì</strong> › <strong>Hệ thống</strong> › <strong>Trình đơn</strong>. Bạn có thể đổi tên, sắp xếp lại, ẩn các mục và thêm mục của riêng mình.</p>
+<h3>Hai loại mục</h3>
+<ul>
+<li><strong>Mục do ứng dụng khai báo</strong>: mỗi màn hình có sẵn mục riêng (ví dụ <strong>Bảo trì</strong> › <strong>Nhật ký thay đổi</strong>). Chúng được kiểm tra mỗi lần ứng dụng khởi động. Mục nào bị thiếu, vì mới có hoặc vì ai đó đã xóa, sẽ được tạo lại. Mục đang có sẽ được đặt lại mục cha và liên kết nếu chúng đã bị đổi; mọi thứ khác bạn đã sửa (nhãn, thứ tự, biểu tượng, cách hiển thị...) đều được giữ.</li>
+<li><strong>Mục do bạn tạo</strong>: ứng dụng không động đến. Dùng chúng cho các phần nhóm những mục khác, hoặc cho liên kết đến trang và website khác.</li>
+</ul>
+<p>Như vậy bạn có thể tự do đổi tên hay sắp xếp lại các mục của ứng dụng, nhưng muốn chuyển một mục sang chỗ khác hay trỏ nó đi nơi khác, hãy tạo mục của riêng bạn và tắt mục gốc.</p>
+<h3>Các trường</h3>
+<table>
+<thead><tr><th>Trường</th><th>Tác dụng</th></tr></thead>
+<tbody>
+<tr><td><strong>Mục cha</strong></td><td>mục mà nó nằm dưới; để trống: ngay trên thanh trình đơn</td></tr>
+<tr><td><strong>Tên</strong></td><td>tên duy nhất của mục, như <code>maintenance.audits</code></td></tr>
+<tr><td><strong>Thứ tự</strong></td><td>vị trí giữa các mục cùng mục cha, số nhỏ đứng trước</td></tr>
+<tr><td><strong>Nhãn</strong></td><td>chữ hiển thị</td></tr>
+<tr><td><strong>Khóa dịch</strong></td><td>khóa dịch cho nhãn, để nhãn hiện theo ngôn ngữ của từng người dùng (xem <a href="#help:vs.translations">Ngôn ngữ và bản dịch</a>); thêm <code>,2</code> cho dạng số nhiều, như <code>activerecord.models.menu,2</code>. <strong>Nhãn</strong> được dùng khi khóa chưa có bản dịch</td></tr>
+<tr><td><strong>Biểu tượng</strong></td><td>tên một biểu tượng Font Awesome, như <code>fa-cog</code></td></tr>
+<tr><td><strong>Liên kết</strong></td><td>thứ mà mục mở ra (bên dưới); để trống cho một phần chỉ chứa các mục khác</td></tr>
+<tr><td><strong>Hiển thị</strong></td><td><strong>Bên trong</strong>: mở ngay trong ứng dụng (địa chỉ của website khác vẫn mở ở thẻ mới); <strong>Bên ngoài</strong>: mở trong thẻ trình duyệt mới</td></tr>
+<tr><td><strong>Truy cập</strong> và <strong>Vai trò</strong></td><td>ai thấy mục này (bên dưới)</td></tr>
+<tr><td><strong>Kích hoạt</strong></td><td>bỏ đánh dấu để ẩn mục, cùng mọi thứ bên dưới nó, với tất cả mọi người</td></tr>
+<tr><td><strong>Lịch sử</strong></td><td>bỏ đánh dấu để việc mở mục không đổi địa chỉ hay lịch sử của trình duyệt</td></tr>
+</tbody>
+</table>
+<h3>Liên kết có thể là gì</h3>
+<ul>
+<li>Một màn hình, theo tên mô hình: <code>Project</code>, <code>VueScaffold::User</code>.</li>
+<li>Một hành động của màn hình: <code>VueScaffold::Configuration#clear_cache</code>.</li>
+<li>Trang tổng quan: <code>vue_scaffold_root_path</code>.</li>
+<li>Một trang của website này, bắt đầu bằng <code>/</code>, hoặc một địa chỉ web bắt đầu bằng <code>https://</code> hay <code>http://</code>.</li>
+</ul>
+<p>Ngoài ra không chấp nhận gì khác, nên liên kết không bao giờ chạy được mã lệnh.</p>
+<h3>Ai thấy một mục</h3>
+<p>Quản trị viên trang thấy mọi mục đang kích hoạt. Với những người khác:</p>
+<ul>
+<li>Mục mở một màn hình hay một hành động của nó hiện với những ai được phép mở màn hình đó. <strong>Truy cập</strong> của mục không được dùng.</li>
+<li>Các mục khác theo <strong>Truy cập</strong>: <strong>Chỉ nhóm được cấp quyền</strong> (các nhóm được cấp quyền đọc trên mục; chỉ quản trị viên trang khi không có nhóm nào), <strong>Người dùng đã đăng nhập</strong>, hoặc <strong>Mọi người (kể cả khách)</strong>.</li>
+<li>Nhóm được cấp quyền đọc trên chính mục đó luôn thấy nó (xem <a href="#help:vs.permissions">Quyền</a>).</li>
+<li><strong>Vai trò</strong> thu hẹp lại chỉ còn người dùng có vai trò ít nhất là <strong>Thành viên</strong>, <strong>Quản lý</strong> hoặc <strong>Quản trị viên</strong> trong các nhóm cho họ quyền truy cập. Khách không có vai trò.</li>
+<li>Một phần hiện ra khi có ít nhất một mục bên dưới nó hiện ra.</li>
+</ul>
+<p>Ẩn một mục không bảo vệ màn hình: mỗi màn hình tự kiểm tra quyền của nó. Trình đơn chỉ giúp mọi người không thấy những gì họ không dùng được.</p>
+<h3>Sắp xếp lại và thấy thay đổi</h3>
+<p>Để sắp xếp lại các mục, hãy đổi <strong>Thứ tự</strong> của chúng. Mục mới nhận số tròn trăm kế tiếp, để còn chỗ chen các mục khác vào giữa. Danh sách hiện các mục cấp cao nhất; mở <strong>Mục con</strong> của một mục để xem các mục bên dưới. Người dùng thấy trình đơn mới vào lần tới họ mở một màn hình hoặc tải lại trang.</p>

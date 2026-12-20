@@ -113,6 +113,9 @@ ko:
       help:
         one: 도움말
         other: 도움말
+      help_translation:
+        one: "도움말 번역"
+        other: "도움말 번역"
       language:
         one: 언어
         other: 언어
@@ -163,6 +166,7 @@ ko:
       security: 보안
       updated: 수정됨
     messages:
+      secret_changed: "비밀 값 변경됨 (%{secrets})"
       sso_linked: "통합 로그인 연결됨 (%{provider})"
       sso_unlinked: "통합 로그인 연결 해제됨 (%{provider})"
       failed_api: 잘못된 API 토큰
@@ -258,6 +262,7 @@ ko:
     descriptions:
       access: "볼 수 있는 사람: 권한 받은 그룹만(권한이 없으면 사이트 관리자), 로그인한 사용자, 또는 방문자를 포함한 모두. 모델 항목에서는 무시되며 모델이 허용하는 대로 표시됩니다. 항목에 준 권한은 더해지고 역할은 범위를 좁힙니다"
       help_access: "페이지를 볼 수 있는 사람: 권한 받은 그룹만(권한이 없으면 사이트 관리자), 로그인한 사용자, 또는 방문자를 포함한 모두(도움말 권한 필요). 페이지에 준 권한은 더해지고 역할은 범위를 좁힙니다"
+      help_target: "화면(모델, VueScaffold::User; 다른 동작은 Model#action): 그 화면을 열 수 있는 사람에게만 메뉴처럼 페이지가 보입니다. 비우면: 접근 설정에 따릅니다"
       link: 모델(Project), 모델 작업(VueScaffold::Configuration#clear_cache), vue_scaffold_root_path(대시보드) 또는 URL
     display:
       external: 외부

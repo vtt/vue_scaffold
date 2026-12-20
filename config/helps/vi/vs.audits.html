@@ -1,0 +1,43 @@
+---
+title: Nhật ký thay đổi
+---
+<p>Nhật ký thay đổi ghi lại những gì đã xảy ra với dữ liệu và ai đã làm: mọi bản ghi được tạo, sửa hay xóa, cùng các lần đăng nhập và sự kiện bảo mật khác. Mở nó từ <strong>Bảo trì</strong> › <strong>Nhật ký thay đổi</strong>, hoặc xem lịch sử của một bản ghi trong cột <strong>Nhật ký thay đổi</strong> của bản ghi đó.</p>
+<h3>Những gì được ghi lại</h3>
+<ul>
+<li><strong>Thay đổi</strong>: mỗi lần tạo, sửa và xóa một bản ghi, cùng các giá trị đã đổi. Một bản ghi bị xóa cùng các bản ghi bên dưới nó có một mục, với các mục của những bản ghi kia nằm dưới.</li>
+<li><strong>Thao tác với thùng rác</strong>: khôi phục hoặc xóa vĩnh viễn một bản ghi đã xóa, và phục hồi một phiên bản cũ.</li>
+<li><strong>Sự kiện bảo mật</strong>: các lần đăng nhập (bằng mật khẩu, đăng nhập một lần SSO, khóa truy cập hay thiết bị đã ghi nhớ), nhập sai mật khẩu và mã OTP, bị khóa, đặt lại và đổi mật khẩu, thêm hay gỡ phương thức đăng nhập. Chúng được ghi trên người dùng liên quan.</li>
+<li><strong>Lưu giữ</strong>: việc xóa một tháng cũ của nhật ký (xem bên dưới).</li>
+</ul>
+<p>Mỗi mục còn giữ thời gian, người thực hiện (<strong>Người thực hiện</strong>), địa chỉ IP và <strong>Vị trí</strong> của họ. Mục không có người thực hiện hiện <strong>Ẩn danh</strong> khi đến từ khách, và <strong>Hệ thống</strong> khi do hệ thống làm (ví dụ một tác vụ chạy nền). Nhật ký không bao giờ bị viết lại: mục đã ghi thì giữ nguyên.</p>
+<h3>Đọc một mục</h3>
+<table>
+<thead><tr><th>Cột</th><th>Ý nghĩa</th></tr></thead>
+<tbody>
+<tr><td><strong>Thời gian</strong></td><td>lúc sự việc xảy ra</td></tr>
+<tr><td><strong>Vị trí</strong></td><td>nơi xuất phát: một địa điểm, hoặc địa chỉ IP</td></tr>
+<tr><td><strong>Máy chủ</strong></td><td>máy chủ đã ghi mục này (chỉ khi nhiều máy chủ dùng chung dữ liệu: xem <a href="#help:vs.replication">Nhân bản dữ liệu</a>)</td></tr>
+<tr><td><strong>Người thực hiện</strong></td><td>ai đã làm</td></tr>
+<tr><td><strong>Sự kiện</strong></td><td>đã tạo, đã cập nhật, đã xóa, đã khôi phục, đã xóa vĩnh viễn, đã phục hồi, bảo mật, lưu giữ, hoặc conflict (xung đột khi nhân bản)</td></tr>
+<tr><td><strong>Dữ liệu</strong></td><td>loại bản ghi</td></tr>
+<tr><td><strong>Chi tiết</strong></td><td>thông điệp (như <em>Đăng nhập thành công</em>), hoặc <strong>...thêm</strong> để mở các mục nằm dưới</td></tr>
+</tbody>
+</table>
+<p>Di chuột lên giá trị ở cột <strong>Dữ liệu</strong> để xem bản ghi như sau lần thay đổi đó. Các trường đã đổi hiện màu đỏ. Với một lần khôi phục hay xóa vĩnh viễn, nó cho thấy bản ghi lúc bị xóa, cùng thời gian và người xóa.</p>
+<h3>Phục hồi một phiên bản</h3>
+<p>Trong <strong>Nhật ký thay đổi</strong> của một bản ghi, chọn <strong>Phục hồi</strong> trên một phiên bản để đưa bản ghi về phiên bản đó. Trước tiên một hộp thoại cho thấy những gì sẽ thay đổi, từng trường một. Việc phục hồi được lưu như một lần sửa bình thường, nên cũng được ghi lại và có thể hoàn tác bằng cách phục hồi phiên bản trước nó. Chỉ bản ghi đó được đưa về, không phải các bản ghi bên dưới. Bản ghi đã xóa thì lấy lại qua <strong>Thùng rác</strong> (trong <a href="#help:vs.context_menu">trình đơn ngữ cảnh</a> của danh sách).</p>
+<h3>Tìm kiếm</h3>
+<p>Mục mới nhất nằm trên cùng. Dùng ô tìm kiếm để tìm theo người thực hiện, sự kiện, thông điệp hay loại bản ghi, hoặc tìm và sắp xếp theo từng cột. Xem <a href="#help:vs.search">Tìm kiếm, sắp xếp và cột</a>.</p>
+<h3>Mục được giữ bao lâu</h3>
+<p>Nhật ký được lưu theo từng tháng. Thiết lập <strong>audits_retention_months</strong> (xem <a href="#help:vs.configurations">Cấu hình</a>, chỉ quản trị viên trang) quyết định thời gian giữ:</p>
+<ul>
+<li><code>0</code>, mặc định, giữ toàn bộ nhật ký.</li>
+<li>Một số khác sẽ xóa cả một tháng khi ngày cuối của tháng đó đã qua chừng ấy tháng. Với <code>12</code>, mỗi mục được giữ ít nhất 12 tháng.</li>
+</ul>
+<p>Thiết lập này không thể thấp hơn mức tối thiểu ứng dụng cho phép (6 tháng nếu ứng dụng không quy định khác). Việc kiểm tra chạy mỗi ngày một lần. Mỗi lần xóa cũng được ghi lại, thành một mục <strong>lưu giữ</strong> trong Nhật ký thay đổi của chính thiết lập đó. Tháng đã xóa thì mất hẳn, cùng các bản ghi đã xóa của tháng đó trong thùng rác; chỉ còn trong các bản sao lưu cơ sở dữ liệu của bạn.</p>
+<h3>Ai thấy gì</h3>
+<ul>
+<li>Quản trị viên trang thấy toàn bộ nhật ký.</li>
+<li>Người dùng khác thấy các mục của những bản ghi họ được đọc, kể cả lịch sử của bản ghi đã xóa mà họ từng được đọc.</li>
+<li>Người dùng đã đăng nhập luôn thấy người thực hiện, địa chỉ IP và vị trí: nhật ký có mục đích minh bạch. Khách chưa đăng nhập thấy những gì đã thay đổi, nhưng không bao giờ thấy ai đã thay đổi hay từ đâu.</li>
+</ul>

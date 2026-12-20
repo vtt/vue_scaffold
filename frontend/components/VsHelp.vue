@@ -17,7 +17,7 @@
                 <button @click="refresh(null, $event)" class="button fas fa-home"></button>
               </div>
               <div class="control is-expanded has-icons-left">
-                <input @keyup.enter="refresh(query, $event)" v-model="query" class="input" type="text" placeholder="Search">
+                <input @keyup.enter="refresh(query, $event)" v-model="query" class="input" type="text" :placeholder="$i18n.translate('scaffold', 'buttons.search', 'Search')">
                 <span class="icon is-left">
                   <i class="fas fa-search"></i>
                 </span>
@@ -29,7 +29,7 @@
               </ul>
             </div>
           </aside>
-          <div :class="this.title == this.home.title ? 'vs-help-home' : ''" class="vs-help-content content" v-html="safe_html(content)"></div>
+          <div :class="this.title == this.home.title ? 'vs-help-home' : ''" class="vs-help-content content" @click="follow" v-html="safe_html(content)"></div>
         </div>
       </div>
       <footer class="modal-card-foot">
@@ -81,6 +81,19 @@
           this.home.content = result.data.content;
           this.title = this.home.title;
           this.content = this.home.content;
+        }).catch((error) => {});
+      },
+      // a page's link to another (<a href="#help:vs.audits">): that page here
+      follow: function(e) {
+        const link = e.target.closest && e.target.closest('a[href^="#help:"]');
+        if (!link) return;
+        e.preventDefault();
+        const name = link.getAttribute('href').slice(6);
+        this.$http.indicator = e;
+        this.$http(this.$util.path('/helps/0/fetch', this.$i18n.locale) + '?name=' + encodeURIComponent(name)).then((result) => {
+          this.show(result.data, false);
+          const body = this.$el.querySelector('.vs-help-content');
+          if (body) body.scrollTop = 0;
         }).catch((error) => {});
       },
       show: function(result, caret) {

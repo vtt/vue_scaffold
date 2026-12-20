@@ -1,0 +1,67 @@
+---
+title: Cấp quyền
+---
+<p>Một lần cấp quyền cho biết thành viên của một nhóm được làm gì: trên cả một màn hình, hoặc trên những bản ghi được chọn và những gì nằm bên dưới chúng. Màn hình <strong>Quyền</strong> nằm ở <strong>Bảo mật › Quyền</strong>; quyền của một nhóm cũng hiện ở cột <strong>Quyền</strong> của nhóm đó.</p>
+
+<h3>Các phần của một quyền</h3>
+<ul>
+<li><strong>Nhóm</strong>: ai được cấp. Mọi thành viên của nhóm đó, qua thành viên nhóm đang kích hoạt.</li>
+<li><strong>Đối tượng</strong>: cấp trên cái gì. Chọn loại bản ghi (màn hình của nó, hiện ở <strong>Loại đối tượng</strong>, ví dụ Project) và, nếu muốn, một bản ghi cụ thể. Không chọn bản ghi thì quyền áp dụng cho mọi bản ghi thuộc loại đó: quyền <em>toàn mô hình</em>.</li>
+<li><strong>Tên</strong>: quyền nào (xem bên dưới).</li>
+<li><strong>Bản thân</strong> và <strong>Cấp dưới</strong> (trong <strong>Phạm vi</strong>): quyền áp dụng cho chính bản ghi, cho các bản ghi bên dưới nó, hay cả hai.</li>
+<li><strong>Mô tả</strong>: ghi chú cho quản trị viên. <strong>Kích hoạt</strong>: bỏ đánh dấu để tắt quyền.</li>
+</ul>
+
+<h3>Tên quyền</h3>
+<table>
+<thead><tr><th>Tên</th><th>Cho phép</th></tr></thead>
+<tbody>
+<tr><td><strong>Xem</strong></td><td>thấy bản ghi trong danh sách và Thuộc tính</td></tr>
+<tr><td><strong>Tạo</strong></td><td>thêm bản ghi mới</td></tr>
+<tr><td><strong>Sửa</strong></td><td>sửa bản ghi</td></tr>
+<tr><td><strong>Xóa</strong></td><td>xóa bản ghi</td></tr>
+<tr><td><strong>Thùng rác</strong>, <strong>Khôi phục</strong>, <strong>Xóa vĩnh viễn</strong></td><td>xem bản ghi đã xóa, lấy lại, hoặc xóa hẳn</td></tr>
+<tr><td><strong>Xuất</strong>, <strong>Nhập</strong></td><td>xuất bản ghi cùng mọi thứ bên dưới, và nhập lại (xem <a href="#help:vs.export_import">Xuất và nhập</a>)</td></tr>
+<tr><td><strong>Bình luận</strong></td><td>đọc và thêm bình luận (xem <a href="#help:vs.comments">Bình luận</a>)</td></tr>
+<tr><td><strong>Bảng điều khiển</strong>, <strong>Trợ giúp</strong></td><td>cho toàn trang: xem bảng điều khiển, và nút cùng các trang Trợ giúp. Để trống đối tượng.</td></tr>
+</tbody>
+</table>
+<p>Ứng dụng có thể thêm tên quyền riêng cho các thao tác của nó (ví dụ lưu trữ). Một số chỉ được đưa ra cho những màn hình nhất định; ở nơi khác biểu mẫu sẽ từ chối.</p>
+
+<h3>Bản thân và Cấp dưới</h3>
+<p>Bản ghi có thể nằm dưới bản ghi khác: các công việc của một dự án, các thư mục con của một thư mục và tệp trong đó. <strong>Cấp dưới</strong> truyền quyền xuống mọi thứ bên dưới bản ghi, ở mọi độ sâu, nên một lần cấp có thể mở cả một nhánh.</p>
+<ul>
+<li>Đánh dấu <strong>Bản thân</strong>: chính bản ghi đó (với quyền toàn mô hình: mọi bản ghi thuộc loại đó).</li>
+<li>Đánh dấu <strong>Cấp dưới</strong>: các bản ghi bên dưới nó.</li>
+<li>Để một nhóm thêm được bản ghi bên trong một bản ghi (công việc mới trong một dự án), hãy cấp <strong>Tạo</strong> trên bản ghi đó với <strong>Cấp dưới</strong>. <strong>Tạo</strong> toàn mô hình với <strong>Bản thân</strong> cho phép thêm bản ghi loại đó ở bất kỳ đâu họ được phép.</li>
+</ul>
+
+<h3>Các quyền kết hợp thế nào</h3>
+<ul>
+<li>Quyền được cộng dồn: người dùng được làm những gì bất kỳ nhóm nào của họ được cấp, cộng với những gì nhóm <strong>Ẩn danh</strong> được cấp.</li>
+<li>Ô không đánh dấu là một sự từ chối, không chỉ là "không có gì": một quyền không đánh dấu ô nào sẽ lấy đi những gì các quyền khác cho, và mỗi ô không đánh dấu cũng vậy với phần của nó. Từ chối luôn thắng, dù đến từ nhóm nào. Đó chính là mục đích của nó: chặn một bản ghi, hoặc một nhánh bản ghi, khỏi những gì nó sẽ được thừa hưởng. Ví dụ, <strong>Xem</strong> trên mọi dự án kèm cấp dưới, và <strong>Xem</strong> trên một dự án không đánh dấu ô nào, sẽ ẩn dự án đó cùng mọi thứ bên dưới; chỉ đánh dấu <strong>Cấp dưới</strong> thì ẩn chính dự án đó, kể cả khi một nhóm khác của người dùng cấp nó.</li>
+<li>Quản trị viên trang không bao giờ bị giới hạn, dù cấp gì.</li>
+<li>Thay đổi áp dụng ngay: các màn hình đang mở tải lại quyền của những người bị ảnh hưởng.</li>
+<li>Các màn hình bảo mật (người dùng, nhóm, thành viên nhóm, quyền, phiên làm việc) không dùng quyền được cấp: chúng theo các vai trò mô tả trong <a href="#help:vs.groups">Nhóm và thành viên</a>.</li>
+</ul>
+
+<h3>Nhóm con không vượt quá nhóm cha</h3>
+<p>Quản trị viên nhóm cấp quyền cho các nhóm bên dưới nhóm của họ, không bao giờ nhiều hơn nhóm cha có. "Nhiều hơn" là về phạm vi: nhóm con có thể có <strong>Xem</strong> trên một dự án khi nhóm cha xem được mọi dự án, chứ không ngược lại. Khi một nhóm mất một quyền, các quyền của nhóm bên dưới mà nó không còn bao phủ sẽ bị tắt.</p>
+<p>Quản trị viên trang có thể cấp vượt quá nhóm cha. Quyền vẫn được lưu kèm cảnh báo (<strong>Vượt quá nhóm cha</strong>), và danh sách hiện tên quyền màu hổ phách, cho biết nó vượt quá nhóm cha nào: quản lý và quản trị viên của các nhóm cấp trên có thể tham gia nhóm đó và dùng quyền này. Hãy kiểm tra xem đó có đúng là điều bạn muốn.</p>
+
+<h3>Ví dụ</h3>
+<table>
+<thead><tr><th>Quyền</th><th>Đối tượng</th><th>Bản thân</th><th>Cấp dưới</th><th>Kết quả</th></tr></thead>
+<tbody>
+<tr><td>Xem</td><td>Project (không chọn bản ghi)</td><td>có</td><td>không</td><td>thấy mọi dự án, nhưng không thấy công việc của chúng</td></tr>
+<tr><td>Xem</td><td>dự án Apollo</td><td>có</td><td>có</td><td>thấy Apollo và mọi thứ bên dưới</td></tr>
+<tr><td>Sửa</td><td>dự án Apollo</td><td>không</td><td>có</td><td>sửa công việc của Apollo, không sửa chính Apollo</td></tr>
+<tr><td>Tạo</td><td>dự án Apollo</td><td>không</td><td>có</td><td>thêm công việc vào Apollo</td></tr>
+<tr><td>Xem</td><td>dự án Hermes</td><td>không</td><td>không</td><td>không bao giờ thấy Hermes hay công việc của nó, kể cả khi quyền khác cho phép</td></tr>
+<tr><td>Trợ giúp</td><td>(không có)</td><td>có</td><td>không</td><td>nút và các trang Trợ giúp</td></tr>
+</tbody>
+</table>
+<p>Nhóm được cấp <strong>Xem</strong> trên một mục trình đơn hay một trang trợ giúp sẽ thấy mục hay trang đó (xem <a href="#help:vs.menus">Trình đơn</a> và <a href="#help:vs.helps">Trang trợ giúp</a>).</p>
+
+<h3>Ai quản lý quyền</h3>
+<p>Quản trị viên trang quản lý mọi quyền, kể cả của nhóm Ẩn danh. Quản trị viên nhóm quản lý quyền của các nhóm bên dưới nhóm của họ. Những người khác thấy quyền của các nhóm mình.</p>

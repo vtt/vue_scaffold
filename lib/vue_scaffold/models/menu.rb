@@ -129,12 +129,7 @@ module VueScaffold::Models::Menu
     return true if VueScaffold::Visibility.granted?(viewer, self, role)
     model, action = target
     return VueScaffold::Visibility.open_to?(viewer, access, role) unless model
-    method = "#{VueScaffold::Model.vs_action(action || 'index')}_authorized_for?"
-    return false unless model.respond_to?(method, true)
-    # the platform's models judge users only, by their own rules: the role, anywhere
-    return model.send(method, viewer) && VueScaffold::Visibility.role?(viewer, role) if VueScaffold::NON_PERMISSIBLES.include?(model.name)
-    scoped = VueScaffold::Visibility.narrowed(viewer, role)
-    !scoped.nil? && model.send(method, scoped)
+    VueScaffold::Visibility.may_open?(viewer, model, action, role)
   end
 
   ROOT_LINK = 'vue_scaffold_root_path'.freeze

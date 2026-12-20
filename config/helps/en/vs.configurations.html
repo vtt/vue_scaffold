@@ -1,0 +1,45 @@
+---
+title: Configurations
+parent: vs.admin
+order: 20
+icon: fa-cogs
+target: VueScaffold::Configuration
+---
+<p>Configurations are the site's named settings: how long sessions last, the site's title and theme, how long the audit trail is kept, and the application's own settings. You find them under <strong>Maintenance</strong> › <strong>System</strong> › <strong>Configurations</strong>.</p>
+<h3>What a setting holds</h3>
+<p>Each setting has a <strong>Name</strong>, a <strong>Category</strong> that says what kind of value it holds, a <strong>Description</strong> and a <strong>Value</strong>. The categories are:</p>
+<table>
+<thead><tr><th>Category</th><th>The value</th><th>In the form</th></tr></thead>
+<tbody>
+<tr><td><strong>Boolean</strong></td><td>true or false</td><td>a checkbox</td></tr>
+<tr><td><strong>Integer</strong></td><td>a whole number</td><td>a number field</td></tr>
+<tr><td><strong>Float</strong></td><td>a decimal number</td><td>a number field</td></tr>
+<tr><td><strong>String</strong></td><td>any text</td><td>a text box</td></tr>
+<tr><td><strong>JSON</strong></td><td>structured data in JSON</td><td>a text box</td></tr>
+</tbody>
+</table>
+<p>A value that doesn't fit its category is refused with a message. Values are saved in a standard form: <code>yes</code> or <code>on</code> becomes <code>true</code>, and JSON is laid out neatly. If you change the category in the form, the value field changes to match.</p>
+<h3>Editing a setting</h3>
+<ol>
+<li>Open <strong>Configurations</strong> and find the setting (the list is sorted by name; see <a href="#help:vs.search">searching</a>).</li>
+<li>Edit it and change the <strong>Value</strong>.</li>
+<li>Read the <strong>Description</strong>: it says what the value means and, where there is one, its allowed range.</li>
+<li>Save.</li>
+</ol>
+<p>Some settings have limits. A number outside the range shown in the description is set to the nearest limit when you save (for example, <strong>session_timeout</strong> stays between 5 and 480 minutes).</p>
+<p>The descriptions of the built-in settings are shown in your language. If you change a description, your own text is kept and shown to everyone instead.</p>
+<h3>Built-in settings</h3>
+<p>The system comes with its own settings, created automatically. They are for site administrators only: other users who may open Configurations don't see them, their history or their notes. A built-in setting's value can be changed, but the setting can never be deleted or renamed, not even by a site administrator.</p>
+<ul>
+<li><strong>Sign-in and sessions</strong>: the settings starting with <code>session_</code>, such as session length, inactivity timeout, lockout after failed attempts, password rules, one-time passwords and remembered devices. See <a href="#help:vs.security">Security</a>.</li>
+<li><strong>The site</strong>: <strong>site_title</strong>, <strong>site_theme</strong>, <strong>site_icon</strong> and <strong>site_logo</strong>, and <strong>panel_popout</strong> (whether nested lists and forms open in windows of their own).</li>
+<li><strong>Email</strong>: <strong>site_host</strong> (the host name in links in emails) and <strong>site_email</strong> (the sender address).</li>
+<li><strong>Audit trail</strong>: <strong>audits_retention_months</strong>, how many months of history are kept. See <a href="#help:vs.audits">Audits</a>.</li>
+<li><strong>Export and import</strong>: <strong>serialization_encryption_key</strong> and <strong>serialization_chunk_limit</strong>. See <a href="#help:vs.export_import">Export and import</a>. If you change the key, keep the old one: files exported before can only be imported with the key they were made with.</li>
+</ul>
+<p>Your application may add settings of its own. They appear here the first time the application uses them, with their default value, and follow the usual permissions.</p>
+<h3>When changes take effect</h3>
+<p>Settings are read when they are used, so a change counts from the next time it's needed: the next sign-in, the next email, the next daily clean-up of the audit trail. The settings the browser uses (<strong>site_title</strong>, <strong>site_theme</strong>, <strong>site_icon</strong>, <strong>site_logo</strong>, <strong>panel_popout</strong> and <strong>session_reset_password_enabled</strong>) reach pages that are already open straight away.</p>
+<h3>Clear Cache</h3>
+<p>The system keeps copies of settings, translations and screen definitions in memory to stay fast. <strong>Clear Cache</strong>, under <strong>Configurations</strong> in the <strong>System</strong> menu, throws these copies away and reloads your page, so everything is read afresh. Use it when a change doesn't seem to show. Only site administrators can use it.</p>
+<p>Every change to a setting is recorded in its <strong>Audits</strong>, and you can leave notes on a setting with <a href="#help:vs.comments">comments</a>.</p>

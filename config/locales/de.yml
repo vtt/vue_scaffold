@@ -113,6 +113,9 @@ de:
       help:
         one: Hilfe
         other: Hilfen
+      help_translation:
+        one: "Hilfe-Übersetzung"
+        other: "Hilfe-Übersetzungen"
       language:
         one: Sprache
         other: Sprachen
@@ -163,6 +166,7 @@ de:
       security: Sicherheit
       updated: geändert
     messages:
+      secret_changed: "Geheimer Wert geändert (%{secrets})"
       sso_linked: "Single Sign-On verbunden (%{provider})"
       sso_unlinked: "Single Sign-On getrennt (%{provider})"
       failed_api: Falsches API-Token
@@ -258,6 +262,7 @@ de:
     descriptions:
       access: "Wer den Eintrag sieht: nur berechtigte Gruppen (ohne Berechtigungen: Site-Administratoren), angemeldete Benutzer oder alle, auch Besucher. Ein Eintrag für ein Modell ignoriert dies: Er erscheint, wie das Modell es erlaubt. Berechtigungen am Eintrag kommen hinzu; die Rolle schränkt ein"
       help_access: "Wer die Seite sieht: nur berechtigte Gruppen (ohne Berechtigungen: Site-Administratoren), angemeldete Benutzer oder alle, auch Besucher (mit der Hilfe-Berechtigung). Berechtigungen an der Seite kommen hinzu; die Rolle schränkt ein"
+      help_target: "Ein Bildschirm (ein Modell, VueScaffold::User; Modell#Aktion für eine andere): die Seite erscheint nur, wer ihn öffnen darf, wie sein Menü; leer: nach Zugriff"
       link: Ein Modell (Project), eine Modellaktion (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (das Dashboard) oder eine URL
     display:
       external: Extern

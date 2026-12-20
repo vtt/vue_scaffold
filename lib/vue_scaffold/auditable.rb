@@ -173,9 +173,16 @@ module VueScaffold::Auditable
     unless VueScaffold::Audit.data[:disabled]
       restoring = VueScaffold::Audit.data[:restoring]
       restored_from = restoring[:audit_id] if restoring && restoring[:item] == [ self.class.name, self.id ]
+      meta = restored_from && { 'restored_from' => restored_from }
+      # a secret changed (its values never shown): said, unless the code
+      # changing it gave its own reason (Audit.set(message:))
+      secrets = vs_audit_secrets & changes.keys
+      if secrets.any? && VueScaffold::Audit.data[:message].nil?
+        message = 'secret_changed'
+        meta = (meta || {}).merge('secrets' => secrets.map { |column| self.class.human_attribute_name(column) }.join(', '))
+      end
       audit = VueScaffold::Audit.generate(event: restored_from ? 'restored' : 'updated', item_type: self.class.name, item_id: self.id,
-                             object_data: { attributes: vs_audit_attributes, changes: vs_audit_changes },
-                             meta: restored_from && { 'restored_from' => restored_from })
+                             object_data: { attributes: vs_audit_attributes, changes: vs_audit_changes }, meta:, message:)
       vs_audit_write('updated_by', audit.operator)
     end
     yield

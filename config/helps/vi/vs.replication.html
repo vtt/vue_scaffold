@@ -1,0 +1,41 @@
+---
+title: Nhân bản dữ liệu
+---
+<p>Với tính năng nhân bản (replication), ứng dụng chạy trên nhiều máy chủ, gọi là các nút (node), mỗi nút có cơ sở dữ liệu riêng. Mỗi nút nhận việc đọc và ghi của người dùng của mình, rồi chuyển thay đổi sang các nút khác, nên cuối cùng tất cả đều giữ cùng một dữ liệu. Trang này dành cho quản trị viên trang của một hệ thống như vậy; trang chạy trên một máy chủ duy nhất không có các màn hình nhân bản.</p>
+<h3>Cách hoạt động</h3>
+<ul>
+<li>Một thay đổi đến các nút khác chỉ ít lâu sau khi được lưu. Nút bị tắt hay mất kết nối sẽ bắt kịp khi quay lại; trong lúc đó các nút khác vẫn làm việc bình thường.</li>
+<li>Khi hai người cùng lúc sửa một trường trên hai nút khác nhau, thay đổi sau thắng. Thay đổi thua được ghi lại thành một <strong>xung đột</strong> trên nút nơi nó được thực hiện, và được ghi chú trong <a href="#help:vs.audits">Nhật ký thay đổi</a> của bản ghi.</li>
+<li>Những giá trị phải là duy nhất, như tên đăng nhập, được kiểm tra với mọi nút liên lạc được trước khi lưu.</li>
+<li>Khi các nút bị cắt kết nối với nhau và cả hai đều lưu cùng một giá trị duy nhất, một bản ghi sẽ thua: nó vào thùng rác, nơi có thể khôi phục, và người lưu nó lần cuối nhận được email.</li>
+</ul>
+<h3>Các màn hình Replication</h3>
+<p>Chúng nằm trong trình đơn <strong>Replication</strong>, chỉ dành cho quản trị viên trang, và chỉ để xem. Cảnh báo, kiểm tra nhất quán và xung đột là của nút bạn đang dùng; mỗi nút giữ phần của riêng mình. Các màn hình này hiện chưa được dịch, nên nhãn của chúng vẫn bằng tiếng Anh.</p>
+<table>
+<thead><tr><th>Màn hình</th><th>Nội dung</th></tr></thead>
+<tbody>
+<tr><td><strong>Alerts</strong></td><td>các vấn đề phát hiện được, những cái còn hiệu lực (<strong>On</strong>) trước, rồi những cái đã hết (giữ 30 ngày)</td></tr>
+<tr><td><strong>Consistency checks</strong> (trong trình đơn: <strong>Checks</strong>)</td><td>việc so sánh hằng ngày dữ liệu của nút này với từng nút khác: <strong>Rows compared</strong> (số dòng đã so), <strong>Rows that differ</strong> (số dòng khác nhau), <strong>Rows changing</strong> (số dòng đang thay đổi), và <strong>Differences</strong> (chi tiết khác biệt)</td></tr>
+<tr><td><strong>Nodes</strong></td><td>mọi nút, cùng <strong>State</strong> (trạng thái), <strong>Standing</strong> (tình hình) và <strong>Last contact</strong> (lần liên lạc cuối)</td></tr>
+<tr><td><strong>Conflicts</strong></td><td>các thay đổi của nút này đã thua thay đổi của nút khác, mới nhất trước</td></tr>
+<tr><td><strong>Replicated jobs</strong> (trong trình đơn: <strong>Jobs</strong>)</td><td>các tác vụ chạy nền: chạy ở đâu, trạng thái, số lần thử và lỗi gần nhất</td></tr>
+</tbody>
+</table>
+<h3>Đọc màn hình Nodes</h3>
+<ul>
+<li><strong>Standing</strong> của nút này cho biết trạng thái (<code>active</code> khi mọi thứ ổn; khi <code>stopped</code>, kèm lý do), bao nhiêu cảnh báo đang bật, bao nhiêu thay đổi đang chờ, và đồng hồ của nó lệch bao nhiêu so với các nút khác. Nó hiện màu đỏ khi nút không hoạt động hoặc có cảnh báo đang bật.</li>
+<li>Với mỗi nút khác, <strong>Standing</strong> ghi <em>Up to date</em> (đã cập nhật đầy đủ), số thay đổi của nút này mà nó còn thiếu, hoặc rằng nó không trả lời từ một thời điểm, kèm lỗi.</li>
+<li>Nút có trạng thái <code>gone</code> đã bị gỡ khỏi hệ thống.</li>
+</ul>
+<h3>Khi có cảnh báo</h3>
+<p>Cảnh báo được gửi email khi bắt đầu, mỗi ngày một lần khi còn kéo dài, và khi kết thúc: đến các địa chỉ đã thiết lập cho việc nhân bản, nếu không thì đến các quản trị viên trang. Phần lớn tự hết khi nguyên nhân không còn. Việc cần làm:</p>
+<ul>
+<li><strong>Một nút không trả lời, hoặc thiếu thay đổi của nút này</strong>: kiểm tra máy chủ và mạng của nó có hoạt động không. Không mất gì cả: nó sẽ bắt kịp khi quay lại.</li>
+<li><strong>Nút này bị dừng (stopped)</strong>: nó không còn nhân bản. Đọc lý do trong cảnh báo và chuyển cho người quản lý máy chủ.</li>
+<li><strong>Một nút đang bắt kịp quá lâu</strong>: nó đã vắng mặt và vẫn đang nhận những gì đã lỡ. Cảnh báo hết khi nút đã cập nhật đầy đủ; nếu không, hãy báo lại.</li>
+<li><strong>Thay đổi bị giữ quá một giờ</strong>, hoặc <strong>thiết lập nhân bản khác nhau</strong>: một nút có thể đang chạy mã khác, hoặc chưa được thiết lập xong sau khi cập nhật. Hãy báo cho lập trình viên hoặc nhóm quản lý máy chủ.</li>
+<li><strong>Có dòng khác nhau</strong> (một lần kiểm tra nhất quán): màn hình <strong>Consistency checks</strong> liệt kê chúng. Lưu lại bản ghi trên nút có giá trị đúng sẽ làm phiên bản đó thắng ở mọi nơi.</li>
+<li>Cảnh báo về <strong>đồng hồ</strong>: giờ của máy chủ bị lệch; cần sửa dịch vụ đồng bộ thời gian của nó. Trong lúc chờ, những thay đổi rất sát nhau về thời gian có thể bị phân xử sai.</li>
+<li><strong>Tác vụ nhân bản thất bại</strong>: chính tác vụ đó lỗi, không phải việc nhân bản. <strong>Replicated jobs</strong> cho thấy lỗi.</li>
+</ul>
+<p>Các cảnh báo về việc ghi bị từ chối hay khóa ngoại thiếu chỉ mục là dành cho lập trình viên: hãy chuyển nguyên văn thông báo cho họ.</p>

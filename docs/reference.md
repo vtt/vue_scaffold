@@ -29,6 +29,8 @@ VueScaffold.configure do |config|
   config.cable_path = '/admin/ws'               # where the client's WebSocket connects (default: <mount path>/ws)
   config.allowed_origins = [ 'https://admin.example.com' ] # extra origins allowed to POST/PUT/DELETE
   config.sync_menus = true                      # create/restore declared menus at boot
+  config.sync_helps = true                      # load the help pages (the gem's and config/helps) at boot (see Help pages)
+  config.help_paths = nil                       # your help page directories (nil: config/helps)
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
   config.themes = %w[blue gold graphite forest burgundy dark clean] # color themes users choose from (the default; see Color themes)
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
@@ -138,7 +140,7 @@ module.
 | `VueScaffold::Configuration` | settings (`VueScaffold::Configuration['name', default]`) |
 | `VueScaffold::Language`, `VueScaffold::Translation` | database translations |
 | `VueScaffold::Menu` | navigation |
-| `VueScaffold::Help` | in-app help pages (a tree, shown from the Help button to holders of the `help` permission) |
+| `VueScaffold::Help` | in-app help pages (a tree, shown from the Help button to holders of the `help` permission; see Help pages) |
 
 `VueScaffold::NON_PERMISSIBLES` (`User`, `Group`, `Membership`, `Permission`,
 `Session`, `Audit` and `Comment`, all `VueScaffold::`) use built-in rules instead of permission
@@ -160,6 +162,51 @@ records:
   simulated user's (the browser's own session is the admin's);
 - audits and comments follow what the user can read.
 
+### Help pages
+
+The gem ships help pages on using its screens (lists, forms, nested
+screens, context menus, comments, your profile) and on administering the
+system (users, groups, permission grants, sessions, configurations, audits,
+menus, translations, help pages, replication), in English and Vietnamese.
+They are files, loaded into the Help table at every boot (as the declared
+menus are) and by `bin/rails vue_scaffold:helps`:
+
+- a page missing from the table is created;
+- a page as it was last loaded (nobody edited it since) takes the file's newer text;
+- a page edited in the app is left as edited (`FORCE=1` replaces it);
+- a page someone made by hand under the same name is never touched.
+
+A page is a file per language, `<dir>/<locale>/<name>.html`: English is the
+page; another language's file (title and content) becomes one of its
+translations (`VueScaffold::HelpTranslation`, the page's nested
+Translations, for a language the app has), shown to users of that
+language, English where there is none. Each translation is loaded by the
+same rules as its page, on its own: an edited one is kept while the page's
+English still follows its file. Whoever may edit the page (a grant on it with
+descendants) edits its translations. The English file starts with front
+matter:
+
+```html
+---
+title: Projects
+parent: vs.using          # another page's name; none: the top level
+order: 90
+icon: fa-folder
+access: signed_in         # granted (only who is granted it), signed_in or everyone
+target: Project           # about a screen: shown only to who may open it, as its menu
+hide_empty: true          # a section: not listed when none of its pages show to the user
+---
+<p>The projects screen lists ... See <a href="#help:vs.search">Searching</a>.</p>
+```
+
+`<a href="#help:name">` opens another page in the pane. The pane's start
+page is the one named `home` (the gem's welcome, unless yours replaces it).
+Your own pages go in `config/helps` (or `config.help_paths`): a page with the
+same name as one of the gem's replaces it; the gem's pages are named `vs.*`,
+so name yours otherwise (e.g. `app.projects`), and give them a gem section
+as parent (`vs.using`, `vs.admin`) or one of your own. Pages need the
+site-wide `help` permission to show at all.
+
 ---
 
 ## Rake tasks
@@ -168,7 +215,8 @@ records:
 | --- | --- |
 | `bin/rails db:migrate` | runs the gem's migration with yours |
 | `bin/rails generate vue_scaffold:install` | sets an app up (see [Installation](../README.md#installation)) |
-| `bin/rails vue_scaffold:admin` | creates the first admin, the default language and the declared menus |
+| `bin/rails vue_scaffold:admin` | creates the first admin, the default language, the declared menus and the help pages |
+| `bin/rails vue_scaffold:helps` | loads the help pages from their files (`FORCE=1`: replaces those edited in the app too) |
 | `bin/rails vue_scaffold:delegation:check` | lists child group permissions that exceed their parent group |
 | `bin/rails vue_scaffold:sessions:cleanup` | deletes expired sessions (what `VueScaffold::SessionsCleanupJob` does daily) |
 | `bin/rails generate vue_scaffold:login_views` | copies the sign-in pages' views into the app to customize them (`--only style frame` for some) |

@@ -1,0 +1,55 @@
+---
+title: Phiên làm việc, thiết bị và phương thức đăng nhập
+---
+<p>Mỗi lần đăng nhập mở một phiên làm việc. Màn hình <strong>Phiên làm việc</strong> (<strong>Bảo mật › Phiên làm việc</strong>) cho biết ai đang đăng nhập ở đâu, và cho phép bạn kết thúc một phiên. Bên dưới nó là các màn hình phương thức đăng nhập, thiết bị đã ghi nhớ và khóa truy cập.</p>
+
+<h3>Màn hình Phiên làm việc</h3>
+<p>Mỗi dòng là một phiên:</p>
+<ul>
+<li><strong>Địa chỉ IP</strong>: kết nối từ đâu, kèm vị trí khi trang tra được.</li>
+<li><strong>Tên đăng nhập</strong>: ai đang đăng nhập.</li>
+<li><strong>URL</strong>: trang được mở gần nhất.</li>
+<li><strong>Trình duyệt</strong>: trình duyệt và hệ điều hành.</li>
+<li><strong>Ngày cập nhật</strong>: lần hoạt động gần nhất.</li>
+</ul>
+<p>Ai thấy phiên nào:</p>
+<ul>
+<li>Mọi người thấy các phiên của chính mình, trên mọi thiết bị.</li>
+<li>Phiên của người khác hiện giống như người dùng của họ trên màn hình Người dùng: quản lý nhóm và quản trị viên nhóm thấy của mọi người trừ tài khoản dịch vụ, thành viên thấy của người dùng trong nhóm mình.</li>
+<li>Phiên của khách chỉ hiện với quản trị viên trang.</li>
+</ul>
+
+<h3>Kết thúc một phiên</h3>
+<p>Chọn một phiên rồi chọn <strong>Đăng xuất</strong>. Các cửa sổ đang mở của nó đóng ngay và trình duyệt đó phải đăng nhập lại. Bạn kết thúc được các phiên của mình; quản lý nhóm và quản trị viên nhóm còn kết thúc được phiên của những người dùng họ được sửa; quản trị viên trang kết thúc được phiên của bất kỳ ai.</p>
+<p>Nếu trình duyệt đó là một thiết bị đã ghi nhớ, nó sẽ đăng nhập lại ngay. Để chặn hẳn một người, hãy gỡ cả thiết bị (bên dưới), hoặc vô hiệu hóa người dùng (xem <a href="#help:vs.users">Người dùng</a>).</p>
+<p>Phiên cũng tự kết thúc:</p>
+<ul>
+<li>sau một thời gian không hoạt động, và sau thời lượng tối đa (cả hai là cài đặt của trang: xem <a href="#help:vs.configurations">Cấu hình</a>);</li>
+<li>khi mật khẩu của người dùng được đổi: do chính họ đổi thì mọi phiên khác của họ; do người khác đổi thì tất cả;</li>
+<li>khi người dùng bị vô hiệu hóa hoặc bị xóa;</li>
+<li>khi phương thức đăng nhập mà phiên đã dùng bị gỡ.</li>
+</ul>
+<p>Phiên của tài khoản dịch vụ (người dùng cố định) không bao giờ hết hạn.</p>
+
+<h3>Phương thức đăng nhập</h3>
+<p><strong>Bảo mật › Phiên làm việc › Phương thức đăng nhập</strong> liệt kê các tài khoản đăng nhập một lần đã kết nối với người dùng: <strong>Nhà cung cấp</strong>, <strong>Email</strong> và <strong>Tài khoản (subject)</strong> của tài khoản, và lần dùng cuối.</p>
+<ul>
+<li>Một tài khoản chỉ thuộc về một người dùng, và mỗi người dùng có tối đa một tài khoản cho mỗi nhà cung cấp. Các tài khoản được phân biệt bằng mã định danh của nhà cung cấp, không bao giờ bằng email.</li>
+<li>Tài khoản được kết nối qua chính đăng nhập một lần, thường do người dùng làm từ hồ sơ của họ (xem <a href="#help:vs.profile">Hồ sơ của bạn và đăng nhập</a>). Không ai thêm hay sửa chúng ở đây.</li>
+<li>Người dùng thấy và gỡ được tài khoản của mình, nhưng không bao giờ gỡ được cách đăng nhập cuối cùng. Quản trị viên trang thấy và gỡ được của bất kỳ ai.</li>
+<li>Gỡ một tài khoản sẽ kết thúc các phiên đã đăng nhập bằng nó và gửi email cho người dùng.</li>
+</ul>
+
+<h3>Thiết bị đã ghi nhớ</h3>
+<p>Khi trang cho phép, sau khi đăng nhập mọi người có thể trả lời câu hỏi <strong>Giữ đăng nhập trên thiết bị này?</strong>. <strong>Bảo mật › Phiên làm việc › Thiết bị đã ghi nhớ</strong> liệt kê các thiết bị đó: <strong>Người dùng</strong>, <strong>Thiết bị</strong> (trình duyệt và hệ điều hành), <strong>Lần dùng cuối</strong> và <strong>Dùng lần cuối từ</strong>.</p>
+<ul>
+<li>Thiết bị đã ghi nhớ đăng nhập mà không cần mật khẩu hay mã, vì vậy hãy gỡ những thiết bị không nên có ở đó.</li>
+<li>Người dùng thấy và gỡ được thiết bị của mình; quản trị viên trang của bất kỳ ai.</li>
+<li>Thiết bị cũng bị quên khi người dùng đăng xuất trên đó, đổi mật khẩu, bật hoặc tắt mật khẩu một lần, hoặc bị vô hiệu hóa, và khi không được dùng lâu hơn mức trang cho phép.</li>
+</ul>
+
+<h3>Khóa truy cập</h3>
+<p><strong>Bảo mật › Phiên làm việc › Khóa truy cập</strong> liệt kê các khóa truy cập mọi người đã thêm để đăng nhập bằng vân tay, khuôn mặt hoặc mã PIN của thiết bị: thiết bị tạo ra mỗi khóa, và lần dùng cuối ở đâu, khi nào. Người dùng thấy và gỡ được khóa của mình (cả trong hồ sơ); quản trị viên trang của bất kỳ ai. Người dùng nhận email khi một khóa bị gỡ.</p>
+
+<h3>Lịch sử đăng nhập</h3>
+<p>Các lần đăng nhập, mật khẩu và mã nhập sai, lần bị khóa, lần đổi mật khẩu và phương thức đăng nhập được kết nối hay gỡ bỏ đều được ghi trong nhật ký thay đổi. Xem <a href="#help:vs.audits">Nhật ký thay đổi</a>.</p>

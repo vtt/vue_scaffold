@@ -16,7 +16,7 @@
 module VueScaffold::SafeHtml
   extend ActiveSupport::Concern
 
-  EDITOR_TAGS = %w[p br strong b em i u s strike del a ul ol li h1 h2 h3 h4 h5 h6 blockquote code pre hr img iframe
+  EDITOR_TAGS = %w[p br strong b em i u s strike del a ul ol li h1 h2 h3 h4 h5 h6 blockquote code kbd pre hr img iframe
                    div span table thead tbody tfoot tr th td colgroup col sub sup mark].freeze
   EDITOR_ATTRIBUTES = %w[href target rel src alt title width height class style colspan rowspan colwidth start type
                          data-youtube-video allow allowfullscreen frameborder].freeze

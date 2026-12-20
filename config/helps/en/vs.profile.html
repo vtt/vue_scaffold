@@ -1,0 +1,73 @@
+---
+title: Your profile and signing in
+parent: vs.using
+order: 80
+icon: fa-user-circle
+access: signed_in
+---
+<p>Your profile holds your own details and the ways you sign in. Open it by clicking your name at the right of the menu bar.</p>
+
+<h3>Your name menu</h3>
+<p>Pointing at your name (on a phone, tapping the arrow next to it) shows a small menu:</p>
+<ul>
+<li><strong>Theme</strong>: the colors of the screens. <strong>Site default</strong> follows the site's choice. Your choice is kept for you.</li>
+<li><strong>Language</strong> (when the site has more than one): the language of the screens, kept for you as well.</li>
+<li><strong>Logout</strong>: signs you out on this device.</li>
+</ul>
+
+<h3>Your details</h3>
+<p>In the profile you can change your <strong>Name</strong>, <strong>Email</strong> and <strong>Picture</strong>, then choose <strong>Update</strong>. Your email is where password reset tokens and security notices are sent; when it changes, the old address is told.</p>
+<p>Your <strong>Login</strong> can't be changed here, and you can't disable your own account or switch off a forced password change. Those are for an administrator.</p>
+
+<h3>Changing your password</h3>
+<ol>
+<li>Type the <strong>Current password</strong>.</li>
+<li>Type the <strong>New password</strong> twice. The form says what the site requires (length, letters, digits, symbols).</li>
+<li>Choose <strong>Update</strong>.</li>
+</ol>
+<p>A wrong current password counts as a failed sign-in, and too many lock the account for a while. If you don't remember it but have a passkey or a connected single sign-on account, leave it empty: you'll be asked to confirm it's you with one of those.</p>
+<p>A new password signs you out everywhere else: your other sessions end (this one stays) and every remembered device is forgotten. You are told by email. If an administrator sets a new password for you, or disables your account, every one of your sessions ends.</p>
+
+<h3>Confirm it's you</h3>
+<p>Some changes (adding a passkey, connecting a single sign-on account, setting a first password) need a recent sign-in. If you signed in more than 10 minutes ago, a <strong>Confirm it's you</strong> box asks for your password, a passkey, or a sign-in with an account you connected before. Nobody is signed out, and the form keeps what you typed.</p>
+
+<h3>One-time password</h3>
+<p>A one-time password is a code from an authenticator app on your phone, asked for after your password at every sign-in.</p>
+<ul>
+<li>You can turn it on when you set a new password on the sign-in screen (after <strong>Forgot your password?</strong>, or when you must change your password): tick <strong>Enable one-time password</strong>, scan the QR code with the app, and type the code it shows.</li>
+<li>The site may require one for some or all users. Then you are asked to set it up at your next sign-in.</li>
+<li>Lost your phone? Ask an administrator to make you change your password. That clears the one-time password, and you can set a new one up when you sign in.</li>
+</ul>
+
+<h3>Passkeys</h3>
+<p>A passkey signs you in with your device's own check (fingerprint, face or PIN) instead of a password and code.</p>
+<ul>
+<li><strong>Add a passkey</strong> in your profile, then follow your device's prompts. Each passkey is named after the device it was made on.</li>
+<li>To sign in with it, choose <strong>Sign in with a passkey</strong> on the sign-in screen. No one-time password is asked.</li>
+<li>Each passkey is listed in the profile as <strong>Remove passkey: …</strong>; choose it to remove that one.</li>
+</ul>
+
+<h3>Single sign-on accounts</h3>
+<p>If the site offers single sign-on (for example a work account), you can sign in with it instead of a password.</p>
+<ul>
+<li><strong>Connect single sign-on</strong> (one button per provider) links your account at that provider: you sign in there and come back connected. You can have one account per provider, and an account can belong to only one user.</li>
+<li><strong>Disconnect single sign-on</strong> removes one. You can't remove your last way in: keep a password or another account. Sessions signed in with it end.</li>
+<li>You are emailed whenever a sign-in method is connected or removed.</li>
+</ul>
+
+<h3>Staying signed in</h3>
+<ul>
+<li>After a while without activity you are signed out. Shortly before, <strong>Session expiring soon</strong> appears; choose <strong>Extend session</strong> to stay.</li>
+<li>If the site allows it, after signing in on the sign-in page you may be asked <strong>Stay signed in on this device?</strong>. <strong>Yes, stay signed in</strong> keeps you signed in there, without password or code, until you sign out on it or don't use it for a number of days. Choose it only on a device that is yours. <strong>Not now</strong> asks again next time.</li>
+</ul>
+
+<h3>Your sessions and devices</h3>
+<p><strong>Security › Sessions</strong> lists where you are signed in. Select a session and choose <strong>Logout</strong> to end it, for example on a computer you forgot to sign out of. Under it, <strong>Remembered devices</strong>, <strong>Passkeys</strong> and <strong>Sign-in methods</strong> list your own. See <a href="#help:vs.sessions">Sessions, devices and sign-in methods</a>.</p>
+
+<h3>Forgot your password?</h3>
+<ol>
+<li>On the sign-in screen choose <strong>Forgot your password?</strong>.</li>
+<li>Enter your <strong>Login</strong> and the <strong>Email address</strong> of your account, and choose <strong>Email me a token</strong>.</li>
+<li>Enter the <strong>Reset password token</strong> from the email (check your spam folder), then your new password. If you use a one-time password, its code is asked too.</li>
+</ol>
+<p>The token is valid for a limited time. Setting the new password signs you in and ends your other sessions. Some sites turn resets off; then ask an administrator.</p>

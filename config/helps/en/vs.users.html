@@ -1,0 +1,63 @@
+---
+title: Users
+parent: vs.security
+order: 10
+icon: fa-user
+target: VueScaffold::User
+---
+<p>The <strong>Users</strong> screen (<strong>Security › Users</strong>) lists the people who can sign in. Site admins manage everyone; group managers and group admins manage the users of their groups.</p>
+
+<h3>The list</h3>
+<p>The list shows each user's <strong>Login</strong>, <strong>Name</strong>, <strong>Picture</strong>, <strong>Email</strong> and <strong>Enabled</strong>, with counts of their <strong>Memberships</strong>, <strong>Permissions</strong> and <strong>Comments</strong>. A site admin's login is shown in blue, a service account's (immutable user's) in red. To find only site admins or only immutable users, search by <strong>Admin</strong> or <strong>Immutable</strong> under <strong>Further options</strong>.</p>
+<p>Who sees whom:</p>
+<ul>
+<li>Site admins see everyone.</li>
+<li>Group managers and group admins see every user except immutable ones, so they can add people to their groups.</li>
+<li>Other users see the enabled users of their own groups (and of the groups below them), and themselves.</li>
+</ul>
+<p>A user's <strong>Properties</strong> also list their <strong>Sign-in methods</strong>, <strong>Remembered devices</strong> and <strong>Passkeys</strong> (see <a href="#help:vs.sessions">Sessions, devices and sign-in methods</a>).</p>
+
+<h3>Creating a user</h3>
+<ol>
+<li>Choose <strong>New</strong>.</li>
+<li>Fill in <strong>Login</strong> (unique, stored in lower case), <strong>Name</strong> and <strong>Email</strong>. Several users may share one email address; the login is what identifies a user.</li>
+<li>Give a <strong>Password</strong> and its <strong>Password confirmation</strong>. The form says what the site requires. Tick <strong>Force password change</strong> to make the user choose their own password at their first sign-in.</li>
+<li>Save. The new user may sign in, but may do nothing until they are added to groups.</li>
+</ol>
+<p>Group managers and group admins can also create a user while adding them to a group, with <strong>Add user</strong> on the Groups screen (see <a href="#help:vs.groups">Groups and members</a>).</p>
+
+<h3>Enabling and disabling</h3>
+<p>Untick <strong>Enabled</strong> to stop a user from signing in without deleting them. They are signed out at once on every device, and their remembered devices are forgotten. Tick it again to let them back in. You can change <strong>Enabled</strong> for many users at once with a batch update. Nobody can disable their own account.</p>
+
+<h3>Site admins</h3>
+<p>Tick <strong>Admin</strong> to make a user a site admin. Site admins are never restricted by groups or permissions. Only site admins see the <strong>Admin</strong> and <strong>Immutable</strong> fields. The last site admin always stays one: make another user a site admin first.</p>
+
+<h3>Passwords and one-time passwords</h3>
+<ul>
+<li>To reset someone's password, <strong>Edit</strong> them and type a new <strong>Password</strong> twice. You don't need the old one. Every session of theirs ends, and their remembered devices are forgotten.</li>
+<li>Tick <strong>Force password change</strong> to make them choose a new password at their next sign-in. This also clears their one-time password: use it when someone lost the phone with their authenticator app.</li>
+<li>Your own password is changed in your profile, not here (see <a href="#help:vs.profile">Your profile and signing in</a>). Nobody changes their own <strong>Login</strong>, <strong>Enabled</strong> or <strong>Force password change</strong>.</li>
+<li><strong>Reset API token</strong> gives the user a new token for apps that use the site's API. The token is shown once; the old one stops working.</li>
+</ul>
+
+<h3>Simulating a user</h3>
+<p>Site admins can choose <strong>Simulate user</strong> on a user's row to see the screens exactly as that user does: their menus, their records, their permissions. Only enabled users who are neither site admins nor immutable can be simulated. While simulating, your name menu offers <strong>Switch to</strong> with your own name: choose it to return to your own session.</p>
+
+<h3>Deleting a user</h3>
+<ul>
+<li>Site admins delete any user but themselves. Group managers and group admins delete only users who belong to no group.</li>
+<li>The user's memberships, sign-in methods, passkeys and remembered devices go with them. The comments they wrote stay, with their name struck through.</li>
+<li>A deleted user can be recovered from the <strong>Recycle Bin</strong>. They come back in no group: their memberships wait in the Memberships recycle bin. Only site admins remove users for good.</li>
+</ul>
+
+<h3>Immutable users (service accounts)</h3>
+<p>Tick <strong>Immutable</strong> for a shared account, such as a kiosk login. Only site admins see and change it. An immutable user is never a site admin, has no profile, can't reset its password or use single sign-on, and its sessions never time out or lock. In its groups it holds what the groups grant, like anyone, but it can't open the security screens.</p>
+
+<h3>Visitors and the Anonymous group</h3>
+<p>People who aren't signed in are not users. They may do what the built-in <strong>Anonymous</strong> group is granted (see <a href="#help:vs.groups">Groups and members</a>).</p>
+
+<h3>Empty users</h3>
+<p>Some sites let people create their own account by signing in with single sign-on. An account made that way that nobody has given anything (no password, no other sign-in method, no group, no token, no records pointing at it) is an <em>empty user</em>. If the site allows it, when someone connects that same single sign-on account from their own profile, the account moves to them and the empty user is deleted. The audit trail records it.</p>
+
+<h3>What managers can do</h3>
+<p>Group managers and group admins edit the users of their groups and subgroups, including resetting passwords, except site admins and users who are managers or admins in groups they don't cover. Resetting a password lets them sign in as that user, so give these roles only to trusted people.</p>

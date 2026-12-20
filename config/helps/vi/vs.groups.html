@@ -1,0 +1,45 @@
+---
+title: Nhóm và thành viên
+---
+<p>Nhóm gom những người dùng cần cùng một quyền truy cập. Quyền được cấp cho nhóm, và người dùng được làm những gì bất kỳ nhóm nào của họ được cấp. Màn hình <strong>Nhóm</strong> nằm ở <strong>Bảo mật › Nhóm</strong>.</p>
+
+<h3>Cây nhóm</h3>
+<p>Một nhóm có thể có <strong>Mục cha</strong>, nên các nhóm tạo thành một cây: một phòng ban, các tổ của nó, các tổ nhỏ hơn. Danh sách hiện các nhóm trên cùng; mở <strong>Mục con</strong> của một nhóm để thấy các nhóm bên dưới. Tìm kiếm thì xét mọi cấp.</p>
+<ul>
+<li>Cây quyết định ai phụ trách ai: quản lý và quản trị viên của một nhóm cũng phụ trách mọi nhóm bên dưới nó.</li>
+<li>Cây cũng giới hạn những gì một nhóm được cấp: nhóm con không bao giờ nên có nhiều quyền hơn nhóm cha (xem <a href="#help:vs.permissions">Cấp quyền</a>).</li>
+<li>Quyền không được truyền theo cây: thành viên nhóm cha không có quyền của các nhóm con, và ngược lại.</li>
+<li>Không thể chuyển một nhóm vào dưới chính nó hay dưới một nhóm con của nó.</li>
+</ul>
+<p>Bỏ đánh dấu <strong>Kích hoạt</strong> để tắt một nhóm: thành viên mất những gì nhóm cấp cho đến khi nhóm được bật lại. Xóa một nhóm cũng xóa các nhóm bên dưới, cùng thành viên nhóm và quyền của chúng; tất cả có thể khôi phục từ <strong>Thùng rác</strong>.</p>
+
+<h3>Thành viên</h3>
+<p>Một <strong>thành viên nhóm</strong> đặt một người dùng vào một nhóm, với một <strong>Vai trò</strong>. Bạn thấy chúng ở cột <strong>Thành viên</strong> của nhóm, ở <strong>Nhóm tham gia</strong> của người dùng, và trên màn hình <strong>Bảo mật › Thành viên nhóm</strong> (<strong>Nhóm</strong>, <strong>Người dùng</strong>, <strong>Vai trò</strong>, <strong>Kích hoạt</strong>). Mỗi người dùng chỉ ở một nhóm một lần. Bỏ đánh dấu <strong>Kích hoạt</strong> của một thành viên nhóm để tạm ngưng mà không gỡ bỏ.</p>
+<p>Để thêm người, chọn <strong>Thêm người dùng</strong> trên dòng của nhóm:</p>
+<ol>
+<li>Chọn một người dùng có sẵn, hoặc <strong>- Người dùng mới -</strong> để tạo ngay tại đó (tên đăng nhập, tên, email, mật khẩu).</li>
+<li>Chọn <strong>Vai trò</strong>.</li>
+<li>Lưu. Người dùng có ngay các quyền của nhóm.</li>
+</ol>
+
+<h3>Vai trò</h3>
+<table>
+<thead><tr><th>Vai trò</th><th>Được làm gì</th></tr></thead>
+<tbody>
+<tr><td><strong>Thành viên</strong></td><td>Có các quyền của nhóm. Thấy nhóm và các nhóm bên dưới.</td></tr>
+<tr><td><strong>Quản lý</strong></td><td>Như thành viên, và quản lý thành viên của nhóm cùng mọi nhóm bên dưới: thêm người dùng có sẵn hoặc tạo người mới, giao vai trò Thành viên hoặc Quản lý, đổi hoặc gỡ thành viên nhóm (trừ của quản trị viên nhóm), sửa những người dùng đó (đặt lại mật khẩu, đổi email), và sửa hoặc xóa người dùng không thuộc nhóm nào.</td></tr>
+<tr><td><strong>Quản trị viên</strong></td><td>Như quản lý, và giao được mọi vai trò, kể cả Quản trị viên. Tạo, sửa và xóa các nhóm bên dưới nhóm của mình, và cấp quyền cho các nhóm đó, không bao giờ nhiều hơn nhóm cha có. Quản trị viên nhóm không đổi được quyền của chính nhóm mình quản trị, chỉ của các nhóm bên dưới.</td></tr>
+</tbody>
+</table>
+<p>Quản lý và quản trị viên không bao giờ sửa quản trị viên trang, và chỉ sửa một người dùng khi họ phụ trách mọi vai trò quản lý và quản trị viên của người đó. Đổi mật khẩu của ai đó cho phép họ đăng nhập như người đó và dùng mọi thứ người đó được làm, ở bất kỳ nhóm nào. Chỉ giao vai trò Quản lý và Quản trị viên cho người đáng tin cậy.</p>
+<p>Quản trị viên nhóm không phải là quản trị viên trang: quản trị viên trang là ô <strong>Quản trị viên</strong> trên người dùng (xem <a href="#help:vs.users">Người dùng</a>). Một số mục trình đơn và trang trợ giúp chỉ hiện với quản lý hoặc quản trị viên.</p>
+
+<h3>Nhóm Ẩn danh</h3>
+<p><strong>Ẩn danh</strong> là nhóm có sẵn. Khách chưa đăng nhập được làm những gì nhóm này được cấp; không được cấp gì thì không được làm gì. Người dùng đã đăng nhập cũng có các quyền của nó, cộng thêm quyền từ nhóm của họ: những gì khách được làm, mọi người đều được làm.</p>
+<ul>
+<li>Chỉ quản trị viên trang cấp quyền cho nhóm này. Chỉ cấp những gì ai cũng được xem hay thay đổi: trên một trang truy cập được từ internet, cấp quyền cho Ẩn danh là mở ra cho cả internet.</li>
+<li>Không ai xóa hay đổi tên được nhóm này, cho nó nhóm cha hay nhóm con, hay cho ai làm thành viên của nó.</li>
+<li>Thay đổi quyền của nó, hay tắt nó, áp dụng ngay cho mọi người.</li>
+<li>Khách không bao giờ thấy ai đã thay đổi hay viết gì, và các màn hình bảo mật luôn từ chối khách, dù Ẩn danh được cấp gì.</li>
+</ul>
+<p>Ẩn danh là nhóm có sẵn duy nhất; các nhóm khác do bạn đặt tên và sắp xếp.</p>

@@ -1,0 +1,38 @@
+---
+title: Languages and translations
+parent: vs.admin
+order: 50
+icon: fa-globe-americas
+target: VueScaffold::Translation
+---
+<p>Every text the application shows, from menu labels to messages, can be shown in several languages and changed without touching the application itself. Both screens are under <strong>Maintenance</strong> › <strong>Internationalization</strong>.</p>
+<h3>Languages</h3>
+<p>The <strong>Languages</strong> screen lists the languages the site knows: their <strong>Code</strong> (such as <code>en</code> or <code>vi</code>), their <strong>Name</strong> as its speakers write it, their <strong>English name</strong>, whether they are <strong>Enabled</strong>, and their <strong>Translations</strong>.</p>
+<ul>
+<li>Only enabled languages are offered to users. Untick <strong>Enabled</strong> to stop offering a language without losing its translations.</li>
+<li>A language can only be offered when the application has texts for it.</li>
+<li>Adding a language also creates a group named <strong>Translation: </strong> followed by the language's English name. Its members may edit that language's translations: add your translators to it (see <a href="#help:vs.groups">Groups</a>).</li>
+<li>The default language, used when nothing else decides, is set by the application, not on this screen.</li>
+</ul>
+<p>Adding, enabling or disabling a language may only reach every page after the application is restarted.</p>
+<h3>Translations</h3>
+<p>The <strong>Translations</strong> screen holds every text of every language, one row each: its <strong>Language</strong>, its <strong>Key</strong> (the text's name, such as <code>menu.clear_cache</code>) and its <strong>Value</strong> (the text shown).</p>
+<ul>
+<li>To change a text, find its row (search the <strong>Key</strong> or <strong>Value</strong> column, see <a href="#help:vs.search">searching</a>) and edit the <strong>Value</strong>. Some texts contain simple formatting, such as a line break; keep it.</li>
+<li>Your edits are kept when the application is updated. Rows nobody has edited follow the application's own wording when an update changes it.</li>
+<li>When the application looks up a text that has no translation yet, a row for it is added to the default language, ready to be filled in.</li>
+<li>A text missing in a language is shown in the default language instead.</li>
+</ul>
+<p>To find a menu entry's text, look at its <strong>I18n</strong> field on the <a href="#help:vs.menus">Menus</a> screen.</p>
+<h3>When changes show up</h3>
+<p>Saving a translation marks the translations as changed. Each server reloads them on its next request, so users see the new text the next time they open a screen or reload the page. If a text still looks old, use <strong>Clear Cache</strong> (see <a href="#help:vs.configurations">Configurations</a>).</p>
+<h3>Download YAML file</h3>
+<p><strong>Download YAML file</strong>, under <strong>Translations</strong> in the menu, saves all the translations of the language you are using the site in as one file, named after the language (such as <code>vi.yaml</code>). Developers can add it to the application so the translations ship with it. Only site administrators can download it.</p>
+<h3>How a user's language is chosen</h3>
+<ol>
+<li>The language in the page's address, such as <code>/vi/</code>, when there is one.</li>
+<li>Otherwise the language the user chose in their user menu, under <strong>Language</strong>. The choice is offered when at least two languages are enabled, and is remembered for them.</li>
+<li>Otherwise the first of the browser's preferred languages that the site offers.</li>
+<li>Otherwise the default language.</li>
+</ol>
+<p>Help pages follow the same choice: a page shows in the user's language when it has been translated, and in English otherwise.</p>

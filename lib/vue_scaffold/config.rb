@@ -111,6 +111,13 @@ module VueScaffold
     attr_accessor :allowed_origins
     # Create and restore the menus models declare (vs_config menu:) at boot.
     attr_accessor :sync_menus
+    # Load the help pages (the gem's, then config.help_paths') at boot
+    # (VueScaffold::Helps): missing ones made, unedited ones brought up to date.
+    attr_accessor :sync_helps
+    # Directories of the app's own help pages besides the gem's
+    # (<dir>/<locale>/<name>.html, as the gem's config/helps); the app's
+    # config/helps is one by default. A page of the same name replaces the gem's.
+    attr_accessor :help_paths
     # Permission names of the app's own besides the built-in ones (and those
     # its models' actions declare with permission:), offered on the
     # Permissions screen, e.g. %w[archive publish].
@@ -208,6 +215,8 @@ module VueScaffold
       @status_report = nil
       @allowed_origins = []
       @sync_menus = true
+      @sync_helps = true
+      @help_paths = nil # (nil: the app's config/helps)
       @permissions = []
       @themes = %w[blue gold graphite forest burgundy dark clean]
       @attachment_max_size = 10 * 1024 * 1024

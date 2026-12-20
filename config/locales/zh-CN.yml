@@ -113,6 +113,9 @@ zh-CN:
       help:
         one: 帮助
         other: 帮助
+      help_translation:
+        one: "帮助翻译"
+        other: "帮助翻译"
       language:
         one: 语言
         other: 语言
@@ -163,6 +166,7 @@ zh-CN:
       security: 安全
       updated: 已更新
     messages:
+      secret_changed: "已更改机密值（%{secrets}）"
       sso_linked: "已连接单点登录 (%{provider})"
       sso_unlinked: "已断开单点登录 (%{provider})"
       failed_api: API 令牌错误
@@ -258,6 +262,7 @@ zh-CN:
     descriptions:
       access: "谁能看到：仅授权的组（没有授权时为站点管理员）、已登录用户，或包括访客在内的所有人。模型的菜单项忽略此项：按模型的权限显示。对菜单项的授权会叠加；角色会进一步限制"
       help_access: "谁能看到此页：仅授权的组（没有授权时为站点管理员）、已登录用户，或包括访客在内的所有人（需要帮助权限）。对页面的授权会叠加；角色会进一步限制"
+      help_target: "一个界面（模型，VueScaffold::User；其他操作用 Model#action）：页面只对能打开该界面的人显示，与其菜单相同；留空：按访问设置"
       link: 模型（Project）、模型操作（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（仪表板）或 URL
     display:
       external: 外部

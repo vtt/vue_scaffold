@@ -21,8 +21,11 @@
 #   self on a record          parent's scope of that model includes it
 #   descendants on a record   parent's scope for children of that model
 #                             includes it (descendants flags, up the chain)
-#   model-wide (no record)    parent holds the model-wide grant with that
-#                             flag, and denies it on none of the records
+#   model-wide (no record)    parent reaches every record: holds the
+#                             model-wide grant with that flag, or every
+#                             record of a parent model (a required link,
+#                             NOT NULL) for its descendants, up the chain;
+#                             and denies it on none of the records
 module VueScaffold::Delegation
   module_function
 
@@ -42,8 +45,9 @@ module VueScaffold::Delegation
     flags.all? do |flag|
       model_wide_grant = model_wide.any? { |p| flag_of(p, flag) } && model_wide.none? { |p| !flag_of(p, flag) }
       if permission.item_id.nil?
-        # every record of the model: not if the parent denies some of them
-        model_wide_grant && source.none? { |p| p.item_type == klass.name && p.item_id && !flag_of(p, flag) }
+        # every record of the model: by a grant on it, or on every record of
+        # a model each of its records belongs to; not if the parent denies some
+        reaches_all?(klass, flag, source)
       elsif model_wide_grant
         # every record of the model, unless the parent denies this one
         source.none? { |p| p.item_type == klass.name && p.item_id == permission.item_id && !flag_of(p, flag) }
@@ -104,6 +108,30 @@ module VueScaffold::Delegation
   def uncovered
     VueScaffold::Permission.unscoped.joins(:group).where(enabled: true).where.not(groups: { parent_id: nil }).includes(:group).filter_map do |permission|
       [ permission.group.name, permission.to_label ] unless covered?(permission, permission.group.parent_id)
+    end
+  end
+
+  # Whether the permissions reach every record of the model for the flag,
+  # as Authorizable.get_query does: a model-wide grant with it, or, for each
+  # record, its parent's model reached whole for its descendants, by a link
+  # every record has (belongs_to, its column NOT NULL: none can be without
+  # one); no record or model-wide entry of the model denying the flag.
+  def reaches_all?(klass, flag, source, seen = [])
+    return false if seen.include?(klass.name) || !permissible_model?(klass)
+    mine = source.select { |p| p.item_type == klass.name }
+    return false if mine.any? { |p| !flag_of(p, flag) }
+    return true if mine.any? { |p| p.item_id.nil? }
+    klass.reflect_on_all_associations(:belongs_to).any? do |assoc|
+      next false if assoc.options[:polymorphic] || klass.send(:tree_association?, assoc)
+      parent = begin
+        assoc.klass
+      rescue NameError, ArgumentError # (a parent model that doesn't load: reaches nothing)
+        next false
+      end
+      next false unless VueScaffold.rules_pass_down?(parent)
+      next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent)
+      column = klass.columns_hash[assoc.foreign_key.to_s]
+      column && !column.null && reaches_all?(parent, :descendants, source, seen + [ klass.name ])
     end
   end
 

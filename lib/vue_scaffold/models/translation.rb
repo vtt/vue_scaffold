@@ -20,6 +20,9 @@ module VueScaffold::Models::Translation
   end
 
   class_methods do
+    # changed on another node (replication): every process here loads again
+    def vs_on_replicated(_changes) = VueScaffold::Translations.changed!
+
     # Rows from the locale files, and missing keys as they're found: the same
     # on every node, which each seeds itself at boot. So each row's id comes
     # from its (code, key): two nodes seeding a key make one row, not two
@@ -118,9 +121,7 @@ module VueScaffold::Models::Translation
 
   private
 
-  def update_i18n_timestamp
-    Rails.cache.write('i18n/timestamp', Time.now.to_i)
-  end
+  def update_i18n_timestamp = VueScaffold::Translations.changed!
 
   # List/show/form column values used by the scaffold (run inside VueScaffold::Handler).
   module ScaffoldColumns

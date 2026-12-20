@@ -116,6 +116,7 @@
             "title",
             "icon",
             "children",
+            "translations",
             "order",
             "access",
             "role",
@@ -196,6 +197,21 @@
               "multiple": true,
               "route_path": "/en/helps",
               "model": "VueScaffold::Help"
+            },
+            "search_ui": "count",
+            "search_names": false,
+            "css_class": "vs-center",
+            "sortable": true,
+            "options": {}
+          },
+          "translations": {
+            "show_nested_column": true,
+            "label": "Translations",
+            "ui": "string",
+            "association": {
+              "multiple": true,
+              "route_path": "/en/help_translations",
+              "model": "VueScaffold::HelpTranslation"
             },
             "search_ui": "count",
             "search_names": false,

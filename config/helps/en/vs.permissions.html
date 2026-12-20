@@ -1,0 +1,71 @@
+---
+title: Permission grants
+parent: vs.security
+order: 30
+icon: fa-key
+target: VueScaffold::Permission
+---
+<p>A permission grant says what the members of a group may do: on a whole screen, or on chosen records and what lies below them. The <strong>Permissions</strong> screen is under <strong>Security › Permissions</strong>; a group's grants are also in its <strong>Permissions</strong> column.</p>
+
+<h3>The parts of a grant</h3>
+<ul>
+<li><strong>Group</strong>: who gets it. Every member of that group, through an enabled membership.</li>
+<li><strong>Item</strong>: what it is on. Choose the kind of record (its screen, shown as the <strong>Item type</strong>, for example Project) and, if you want, one record of it. Without a record the grant covers every record of that kind: a <em>model-wide</em> grant.</li>
+<li><strong>Name</strong>: which permission (below).</li>
+<li><strong>Self</strong> and <strong>Descendants</strong> (under <strong>Permissible</strong>): whether it applies to the record itself, to the records below it, or both.</li>
+<li><strong>Description</strong>: a note for administrators. <strong>Enabled</strong>: untick to switch the grant off.</li>
+</ul>
+
+<h3>Permission names</h3>
+<table>
+<thead><tr><th>Name</th><th>Allows</th></tr></thead>
+<tbody>
+<tr><td><strong>Read</strong></td><td>see the records in lists and Properties</td></tr>
+<tr><td><strong>Create</strong></td><td>add new records</td></tr>
+<tr><td><strong>Update</strong></td><td>edit them</td></tr>
+<tr><td><strong>Delete</strong></td><td>delete them</td></tr>
+<tr><td><strong>Recycle bin</strong>, <strong>Recover</strong>, <strong>Expunge</strong></td><td>see deleted records, bring them back, remove them for good</td></tr>
+<tr><td><strong>Export</strong>, <strong>Import</strong></td><td>export records with everything below them, and import them again (see <a href="#help:vs.export_import">Export and import</a>)</td></tr>
+<tr><td><strong>Comment</strong></td><td>read and add comments (see <a href="#help:vs.comments">Comments</a>)</td></tr>
+<tr><td><strong>Dashboard</strong>, <strong>Help</strong></td><td>for the whole site: see the dashboard, and the Help button and pages. Leave the item empty.</td></tr>
+</tbody>
+</table>
+<p>The application may add names of its own, for its own actions (say, archiving). Some are offered only for certain screens; the form refuses them elsewhere.</p>
+
+<h3>Self and Descendants</h3>
+<p>Records can sit below other records: a project's tasks, a folder's subfolders and the files in them. <strong>Descendants</strong> carries a grant down to everything below the record, at any depth, so one grant can open a whole branch.</p>
+<ul>
+<li><strong>Self</strong> ticked: the record itself (on a model-wide grant: every record of the kind).</li>
+<li><strong>Descendants</strong> ticked: the records below it.</li>
+<li>To let a group add records inside one record (new tasks in a project), grant <strong>Create</strong> on that record with <strong>Descendants</strong>. A model-wide <strong>Create</strong> with <strong>Self</strong> lets them add records of that kind anywhere they may.</li>
+</ul>
+
+<h3>How grants combine</h3>
+<ul>
+<li>Grants add up: a user may do what any of their groups is granted, plus what the <strong>Anonymous</strong> group is granted.</li>
+<li>A box left unticked is a refusal, not just "nothing": a grant with neither box ticked takes away what other grants would give, and so does each unticked box for its own part. A refusal wins, whichever group it comes from. That's what it is for: to block a record, or a branch of records, from what it would otherwise inherit. For example, <strong>Read</strong> on every project with descendants, and <strong>Read</strong> on one project with neither box ticked, hides that project and everything below it; with only <strong>Descendants</strong> ticked, it hides the project itself even if another group of the user grants it.</li>
+<li>Site admins are never restricted, whatever is granted.</li>
+<li>Changes apply at once: open screens reload the rights of those affected.</li>
+<li>The security screens (users, groups, memberships, permissions, sessions) don't use grants: they follow the roles described in <a href="#help:vs.groups">Groups and members</a>.</li>
+</ul>
+
+<h3>A child group can't exceed its parent</h3>
+<p>Group admins grant permissions to the groups below theirs, never more than the parent group holds. "More" is about reach: a child may hold <strong>Read</strong> on one project when its parent reads every project, not the other way round. When a group loses a permission, the grants of the groups below it that it no longer covers are switched off.</p>
+<p>Site admins may grant beyond the parent. The grant is saved with a warning (<strong>Beyond the parent group</strong>), and the list shows its name in amber, saying which parent it exceeds: the managers and admins of the groups above could join the group and use it. Check that this is what you meant.</p>
+
+<h3>Examples</h3>
+<table>
+<thead><tr><th>Grant</th><th>Item</th><th>Self</th><th>Descendants</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Read</td><td>Project (no record)</td><td>yes</td><td>no</td><td>see every project, but not their tasks</td></tr>
+<tr><td>Read</td><td>project Apollo</td><td>yes</td><td>yes</td><td>see Apollo and everything below it</td></tr>
+<tr><td>Update</td><td>project Apollo</td><td>no</td><td>yes</td><td>edit Apollo's tasks, not Apollo itself</td></tr>
+<tr><td>Create</td><td>project Apollo</td><td>no</td><td>yes</td><td>add tasks inside Apollo</td></tr>
+<tr><td>Read</td><td>project Hermes</td><td>no</td><td>no</td><td>never see Hermes or its tasks, even if another grant would allow it</td></tr>
+<tr><td>Help</td><td>(none)</td><td>yes</td><td>no</td><td>the Help button and pages</td></tr>
+</tbody>
+</table>
+<p>A group granted <strong>Read</strong> on a menu entry or a help page sees that entry or page (see <a href="#help:vs.menus">Menus</a> and <a href="#help:vs.helps">Help pages</a>).</p>
+
+<h3>Who manages grants</h3>
+<p>Site admins manage every grant, the Anonymous group's included. Group admins manage the grants of the groups below theirs. Everyone else sees the grants of their own groups.</p>

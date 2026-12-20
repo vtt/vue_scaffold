@@ -1,0 +1,39 @@
+---
+title: Xuất và nhập
+---
+<p>Một số màn hình cho phép lưu bản ghi ra tệp và đưa chúng trở lại sau này: để sao lưu, hoặc để chuyển sang một bản khác của ứng dụng. Mỗi bản ghi được xuất cùng mọi thứ thuộc về nó, như các bản ghi lồng bên dưới, tệp đính kèm và ghi chú.</p>
+
+<h3>Ai được dùng</h3>
+<p>Xuất và nhập chỉ có trên những màn hình hỗ trợ, và chỉ khi bạn được phép xuất hoặc nhập các bản ghi đó. Bạn có thể được phép xuất mà không được phép nhập. Nếu không thấy các mục nói dưới đây, nghĩa là bạn không có quyền đó trên màn hình này.</p>
+
+<h3>Xuất</h3>
+<p>Mở menu ngữ cảnh (xem <a href="#help:vs.context_menu">Menu ngữ cảnh, thao tác và xử lý hàng loạt</a>) và chọn:</p>
+<ul>
+<li><strong>Xuất</strong> trên một hàng: bản ghi đó.</li>
+<li><strong>Xuất</strong> trong phần <strong>Hàng loạt</strong>: mọi hàng bạn đã chọn.</li>
+<li><strong>Xuất tất cả</strong> trong menu của danh sách: mọi bản ghi của danh sách. Trong danh sách lồng nhau: mọi bản ghi thuộc bản ghi cha của nó.</li>
+</ul>
+<p>Việc xuất chạy nền, nên bạn có thể tiếp tục làm việc. Tiến độ hiện ở dòng trạng thái cuối trang. Khi xong, tệp tự tải về trên trình duyệt mà bạn đã yêu cầu. Nếu bạn còn đăng nhập ở nơi khác, ở đó sẽ hiện thông báo <strong>Đã xuất xong</strong> kèm liên kết tới tệp.</p>
+<p>Tệp được khóa (mã hóa): không thể mở hay đọc bằng chương trình khác, và mọi chỉnh sửa đều làm tệp không dùng được nữa. Hãy giữ nguyên tệp. Tệp chỉ nhập được vào chính ứng dụng này, hoặc vào một ứng dụng khác mà quản trị viên đã cài đặt cùng khóa.</p>
+
+<h3>Nhập</h3>
+<p>Trong menu của danh sách, chọn một trong hai:</p>
+<ul>
+<li><strong>Nhập (giữ các bản ghi hiện có)</strong>: thêm những bản ghi trong tệp mà ở đây chưa có, và giữ nguyên các bản ghi đã có.</li>
+<li><strong>Nhập (ghi đè các bản ghi hiện có)</strong>: làm như trên, và còn đưa giá trị trong tệp trở lại các bản ghi đã có.</li>
+</ul>
+<p>Hộp chọn tệp của thiết bị sẽ mở: chọn tệp đã xuất. Trong danh sách lồng nhau, các bản ghi được đặt dưới bản ghi cha của danh sách đó.</p>
+<p>Nếu ứng dụng đã thay đổi kể từ khi tạo tệp (thêm hoặc bỏ cột), một thông báo sẽ liệt kê các điểm khác trước. <strong>Vẫn nhập</strong> khôi phục phần chung giữa tệp và ứng dụng; <strong>Hủy</strong> thì không nhập gì cả.</p>
+<p>Sau đó việc nhập chạy nền, tiến độ hiện ở dòng trạng thái. Khi kết thúc, một thông báo cho biết kết quả:</p>
+<ul>
+<li><strong>Nhập hoàn tất</strong>: với mỗi loại bản ghi, bao nhiêu bản ghi đã thêm, bao nhiêu đã cập nhật và bao nhiêu giữ nguyên. Danh sách tự làm mới.</li>
+<li><strong>Nhập không thành công</strong>: vấn đề đầu tiên gặp phải, như một bản ghi trỏ tới thứ không có trong cơ sở dữ liệu này, hoặc một bản ghi bạn không được phép nhập. Việc nhập là tất cả hoặc không gì cả: khi thất bại, không có gì bị thay đổi.</li>
+</ul>
+<p>Kết quả hiện trên mọi trình duyệt bạn đang đăng nhập, cho tới khi bạn đóng nó ở một nơi.</p>
+
+<h3>Nên biết</h3>
+<ul>
+<li>Người dùng, nhóm, thành viên nhóm và quyền không bao giờ được xuất hay nhập kèm theo các bản ghi khác. Quản trị viên sao lưu chúng từ màn hình riêng của chúng.</li>
+<li>Ở những màn hình có lưu lịch sử, các bản ghi được nhập cũng hiện trong đó như mọi thay đổi khác (xem <a href="#help:vs.audits">Nhật ký thay đổi</a>).</li>
+<li>Nếu quyền của bạn thay đổi trong lúc việc xuất hoặc nhập đang chờ chạy, nó có thể bị từ chối, và một thông báo sẽ cho biết.</li>
+</ul>

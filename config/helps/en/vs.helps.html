@@ -1,0 +1,55 @@
+---
+title: Help pages
+parent: vs.admin
+order: 60
+icon: fa-question-circle
+target: VueScaffold::Help
+---
+<p>The pages you are reading now are records you can manage under <strong>Maintenance</strong> › <strong>System</strong> › <strong>Helps</strong>: add pages about your own work, change the wording, and decide who sees what.</p>
+<h3>The Help pane</h3>
+<ul>
+<li>Users open it with the <strong>Help</strong> button in the menu bar. The button only shows to users who have the <strong>help</strong> permission, which is granted for the whole site rather than on a screen (see <a href="#help:vs.permissions">Permissions</a>). For visitors who aren't signed in, grant it to the Anonymous group.</li>
+<li>The pane opens on the page named <code>home</code>, the start page. It isn't listed with the others; the <strong>home</strong> button at the top of the list brings it back.</li>
+<li>The list on the left is the tree of pages. Typing a word in the search box and pressing <kbd>Enter</kbd> lists the pages whose title or text contains it, in the user's language or in English.</li>
+</ul>
+<h3>A page's fields</h3>
+<table>
+<thead><tr><th>Field</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Parent</strong></td><td>the page it is listed under; empty: the top of the list</td></tr>
+<tr><td><strong>Order</strong></td><td>its place among the pages under the same parent, smallest first</td></tr>
+<tr><td><strong>Name</strong></td><td>a unique name, used in links between pages; the gem's own pages start with <code>vs.</code></td></tr>
+<tr><td><strong>Icon</strong></td><td>a Font Awesome icon name, such as <code>fa-cog</code></td></tr>
+<tr><td><strong>Title</strong></td><td>the title shown in the list and the pane's header</td></tr>
+<tr><td><strong>Content</strong></td><td>the page itself, written in the editor</td></tr>
+<tr><td><strong>Access</strong>, <strong>Role</strong>, <strong>Target</strong></td><td>who sees the page (below)</td></tr>
+</tbody>
+</table>
+<h3>Writing content</h3>
+<p>The editor works like a word processor: headings, bold and italic, lists, tables, links, images and more. Its <strong>HTML source</strong> button shows the page's HTML if you prefer to edit that.</p>
+<ul>
+<li>To link to another help page, make a link whose address is <code>#help:</code> followed by the page's name, such as <code>#help:vs.audits</code>. Clicking it opens that page in the pane.</li>
+<li>To embed a video, use the editor's <strong>Video (YouTube)</strong> button. Only YouTube videos are allowed; other embedded content is removed.</li>
+<li>Scripts are always removed from a page.</li>
+</ul>
+<h3>Who sees a page</h3>
+<p>Everyone first needs the <strong>help</strong> permission to open Help at all. Site administrators then see every page. For others:</p>
+<ul>
+<li><strong>Target</strong> ties a page to a screen, by its model name such as <code>VueScaffold::User</code> (or <code>Model#action</code> for one of its actions). The page then shows only to users who may open that screen, just like its menu entry, and <strong>Access</strong> isn't used. A screen your application doesn't have hides the page from everyone but site administrators.</li>
+<li>Without a target, <strong>Access</strong> decides: <strong>Granted groups only</strong>, <strong>Signed-in users</strong>, or <strong>Everyone (visitors too)</strong>.</li>
+<li>Groups granted read on the page itself always see it.</li>
+<li><strong>Role</strong> narrows it to users whose group role is at least <strong>Member</strong>, <strong>Manager</strong> or <strong>Admin</strong>.</li>
+<li>A page only shows when its parent pages show too.</li>
+</ul>
+<h3>The pages that come with the system</h3>
+<p>The system ships its own pages, the ones whose names start with <code>vs.</code>, together with their translations (Vietnamese, for example). Each time the application starts, and when a developer runs <code>bin/rails vue_scaffold:helps</code>:</p>
+<ul>
+<li>a page that is missing is created, so a deleted page comes back;</li>
+<li>a page nobody has edited is updated to the newest text;</li>
+<li>a page you have edited is kept exactly as you left it, and later improvements to it are not applied. Running <code>bin/rails vue_scaffold:helps FORCE=1</code> replaces every edited page with the shipped text.</li>
+</ul>
+<p>Your application can ship its own pages the same way, and a page of the same name replaces the gem's.</p>
+<h3>Translations</h3>
+<p>A page shows in the user's language when it has a translation, and in English otherwise. The page's own title and content are the English. Its other languages are in its <strong>Translations</strong> column: open it to see one row per language, edit a language's title and content with the same editor, or add a language with <strong>New</strong> (any language the system has, except English).</p>
+<p>A shipped page's translations follow the same rules as the page, each language on its own: a translation nobody has edited takes the newest shipped text, and one you have edited is kept. Changing the English doesn't change the translations, so after a big change to a page, update its other languages too.</p>
+<p>Deleting a page also deletes the pages under it.</p>

@@ -257,7 +257,6 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.integer :role, null: false, default: 0
       t.integer :order, null: false, default: 0
       t.jsonb :data, null: false, default: {}
-      t.jsonb :i18n, null: false, default: {}
       t.integer :lock_version, null: false, default: 0
       t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
       t.timestamps null: false
@@ -265,10 +264,26 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :helps, :access, :created_at, :icon, :order, :parent_id, :role, :target, :title, :updated_at
     indexes :helps, :name, unique: true
     references :helps, :parent_id, :helps
+
+    # a help page in another language (English: the page itself)
+    create(:help_translations) do |t|
+      t.uuid :help_id, null: false
+      t.string :code, null: false
+      t.string :title
+      t.text :content
+      t.jsonb :data, null: false, default: {}
+      t.integer :lock_version, null: false, default: 0
+      t.jsonb :__vs_data__, null: false, default: {} # who created / updated it, files (VueScaffold::Auditable)
+      t.timestamps null: false
+    end
+    indexes :help_translations, :code, :created_at, :title, :updated_at
+    indexes :help_translations, [ :help_id, :code ], unique: true
+    add_foreign_key table(:help_translations), table(:helps), column: :help_id, on_delete: :cascade
+    add_foreign_key table(:help_translations), table(:languages), column: :code, primary_key: :code, on_delete: :cascade
   end
 
   def down
-    %i[helps menus translations languages configurations comments audits sessions permissions memberships groups passkeys trusted_devices identities users].each do |name|
+    %i[help_translations helps menus translations languages configurations comments audits sessions permissions memberships groups passkeys trusted_devices identities users].each do |name|
       drop_table table(name), if_exists: true
     end
     execute "DROP SCHEMA IF EXISTS #{connection.quote_table_name(schema)}"

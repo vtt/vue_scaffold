@@ -1,0 +1,49 @@
+---
+title: Groups and members
+parent: vs.security
+order: 20
+icon: fa-users
+target: VueScaffold::Group
+---
+<p>Groups gather users who need the same access. Permissions are granted to groups, and a user may do what any of their groups is granted. The <strong>Groups</strong> screen is under <strong>Security › Groups</strong>.</p>
+
+<h3>The group tree</h3>
+<p>A group may have a <strong>Parent</strong>, so groups form a tree: a department, its teams, their sub-teams. The list shows the top groups; open a group's <strong>Children</strong> to see the groups below it. A search looks at every level.</p>
+<ul>
+<li>The tree decides who looks after whom: a group's managers and admins also look after every group below it.</li>
+<li>It also limits what a group may be granted: a child group should never hold more than its parent (see <a href="#help:vs.permissions">Permission grants</a>).</li>
+<li>Grants are not passed down the tree: a member of a parent group doesn't get its children's permissions, nor the other way round.</li>
+<li>A group can't be moved under itself or under one of its own children.</li>
+</ul>
+<p>Untick <strong>Enabled</strong> to switch a group off: its members lose what it grants until it is enabled again. Deleting a group also deletes the groups below it, with their memberships and permissions; all of it can be recovered from the <strong>Recycle Bin</strong>.</p>
+
+<h3>Members</h3>
+<p>A <strong>membership</strong> puts one user in one group, with a <strong>Role</strong>. You find them in a group's <strong>Memberships</strong> column, in a user's <strong>Memberships</strong>, and on the <strong>Security › Memberships</strong> screen (<strong>Group</strong>, <strong>User</strong>, <strong>Role</strong>, <strong>Enabled</strong>). A user is in a group only once. Untick a membership's <strong>Enabled</strong> to suspend it without removing it.</p>
+<p>To add someone, choose <strong>Add user</strong> on the group's row:</p>
+<ol>
+<li>Pick an existing user, or <strong>- New User -</strong> to create one right there (login, name, email, password).</li>
+<li>Choose the <strong>Role</strong>.</li>
+<li>Save. The user gets the group's permissions at once.</li>
+</ol>
+
+<h3>Roles</h3>
+<table>
+<thead><tr><th>Role</th><th>What it allows</th></tr></thead>
+<tbody>
+<tr><td><strong>Member</strong></td><td>Holds the group's permissions. Sees the group and the groups below it.</td></tr>
+<tr><td><strong>Manager</strong></td><td>As a member, and manages the members of the group and of every group below it: adds existing users or creates new ones, gives the Member or Manager role, changes or removes memberships (not those of group admins), edits those users (resetting a password, changing an email), and edits or deletes users who belong to no group.</td></tr>
+<tr><td><strong>Admin</strong></td><td>As a manager, and may give any role, Admin included. Creates, edits and deletes groups below their group, and grants those groups permissions, never more than the parent group holds. A group admin can't change the permissions of the group they administer, only of the groups below it.</td></tr>
+</tbody>
+</table>
+<p>Managers and admins never edit site admins, and they edit a user only when they cover all of that user's manager and admin roles. Changing someone's password lets them sign in as that person and use everything that person may do, in any group. Give the Manager and Admin roles only to people trusted with that.</p>
+<p>A group admin is not a site admin: the site admin is the <strong>Admin</strong> tick on the user (see <a href="#help:vs.users">Users</a>). Some menu entries and help pages are shown only to managers or admins.</p>
+
+<h3>The Anonymous group</h3>
+<p><strong>Anonymous</strong> is built in. Visitors who aren't signed in may do what it is granted; with no grants, nothing. Signed-in users hold its grants too, on top of their own groups': what visitors may do, everyone may do.</p>
+<ul>
+<li>Only site admins grant it permissions. Grant it only what anyone may see or change: on a site reachable from the internet, a grant to Anonymous opens to the internet.</li>
+<li>Nobody can delete or rename it, give it a parent or children, or make anyone a member of it.</li>
+<li>Changes to its grants, or disabling it, apply to everyone at once.</li>
+<li>Visitors never see who changed or wrote anything, and the security screens refuse them whatever Anonymous is granted.</li>
+</ul>
+<p>Anonymous is the only built-in group; the others are yours to name and arrange.</p>

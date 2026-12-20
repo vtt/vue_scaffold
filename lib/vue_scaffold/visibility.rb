@@ -48,6 +48,18 @@ module VueScaffold::Visibility
     end
   end
 
+  # whether the viewer may open a model's screen (its action, the list by
+  # default), as the groups holding the role see it: the rule of a menu
+  # linking to the model, and of a help page about it
+  def may_open?(user, model, action, role)
+    method = "#{VueScaffold::Model.vs_action(action || 'index')}_authorized_for?"
+    return false unless model.respond_to?(method, true)
+    # the platform's models judge users only, by their own rules: the role, anywhere
+    return model.send(method, user) && role?(user, role) if VueScaffold::NON_PERMISSIBLES.include?(model.name)
+    scoped = narrowed(user, role)
+    !scoped.nil? && model.send(method, scoped)
+  end
+
   # by grants on the entry (read), from groups holding the role
   def granted?(user, record, role)
     scoped = narrowed(user, role)

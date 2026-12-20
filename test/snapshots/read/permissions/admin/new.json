@@ -99,6 +99,10 @@
                 "VueScaffold::Help"
               ],
               [
+                "VueScaffold::HelpTranslation",
+                "VueScaffold::HelpTranslation"
+              ],
+              [
                 "VueScaffold::Language",
                 "VueScaffold::Language"
               ],

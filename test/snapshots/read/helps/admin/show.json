@@ -65,6 +65,15 @@
           }
         },
         {
+          "column": "translations",
+          "label": "Translations",
+          "value": 0,
+          "ui": "string",
+          "options": {
+            "readonly": true
+          }
+        },
+        {
           "column": "order",
           "label": "Order",
           "value": 0,
@@ -104,6 +113,16 @@
             },
             "minimum": -2147483648,
             "maximum": 2147483647,
+            "readonly": true
+          }
+        },
+        {
+          "column": "target",
+          "label": "Target",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
             "readonly": true
           }
         },

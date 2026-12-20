@@ -1,0 +1,34 @@
+---
+title: Ngôn ngữ và bản dịch
+---
+<p>Mọi chữ mà ứng dụng hiển thị, từ nhãn trình đơn đến các thông báo, đều có thể hiện bằng nhiều ngôn ngữ và được sửa mà không cần động đến bản thân ứng dụng. Cả hai màn hình nằm ở <strong>Bảo trì</strong> › <strong>Đa ngôn ngữ</strong>.</p>
+<h3>Ngôn ngữ</h3>
+<p>Màn hình <strong>Ngôn ngữ</strong> liệt kê các ngôn ngữ mà trang biết: <strong>Mã</strong> (như <code>en</code> hay <code>vi</code>), <strong>Tên</strong> theo cách người nói ngôn ngữ đó viết, <strong>Tên tiếng Anh</strong>, có đang <strong>Kích hoạt</strong> hay không, và các <strong>Bản dịch</strong> của nó.</p>
+<ul>
+<li>Chỉ các ngôn ngữ đang kích hoạt mới được đưa ra cho người dùng chọn. Bỏ đánh dấu <strong>Kích hoạt</strong> để thôi đưa ra một ngôn ngữ mà không mất bản dịch của nó.</li>
+<li>Một ngôn ngữ chỉ đưa ra được khi ứng dụng có sẵn chữ cho ngôn ngữ đó.</li>
+<li>Thêm một ngôn ngữ cũng tạo một nhóm tên <strong>Translation: </strong> kèm tên tiếng Anh của ngôn ngữ. Thành viên của nhóm được sửa bản dịch của ngôn ngữ đó: hãy thêm người dịch của bạn vào nhóm (xem <a href="#help:vs.groups">Nhóm</a>).</li>
+<li>Ngôn ngữ mặc định, dùng khi không có gì khác quyết định, do ứng dụng đặt, không nằm trên màn hình này.</li>
+</ul>
+<p>Việc thêm, bật hay tắt một ngôn ngữ có thể chỉ đến được mọi trang sau khi ứng dụng khởi động lại.</p>
+<h3>Bản dịch</h3>
+<p>Màn hình <strong>Bản dịch</strong> chứa mọi chữ của mọi ngôn ngữ, mỗi chữ một dòng: <strong>Ngôn ngữ</strong>, <strong>Khóa</strong> (tên của chữ đó, như <code>menu.clear_cache</code>) và <strong>Giá trị</strong> (chữ được hiển thị).</p>
+<ul>
+<li>Để sửa một chữ, hãy tìm dòng của nó (tìm theo cột <strong>Khóa</strong> hoặc <strong>Giá trị</strong>, xem <a href="#help:vs.search">tìm kiếm</a>) và sửa <strong>Giá trị</strong>. Một số chữ có định dạng đơn giản, như dấu xuống dòng; hãy giữ nguyên.</li>
+<li>Những gì bạn sửa được giữ lại khi ứng dụng cập nhật. Các dòng chưa ai sửa sẽ theo cách diễn đạt mới của ứng dụng khi bản cập nhật thay đổi nó.</li>
+<li>Khi ứng dụng tìm một chữ chưa có bản dịch, một dòng cho chữ đó được thêm vào ngôn ngữ mặc định, sẵn sàng để điền.</li>
+<li>Chữ còn thiếu trong một ngôn ngữ sẽ hiện bằng ngôn ngữ mặc định.</li>
+</ul>
+<p>Để tìm chữ của một mục trình đơn, hãy xem trường <strong>Khóa dịch</strong> của nó trên màn hình <a href="#help:vs.menus">Trình đơn</a>.</p>
+<h3>Khi nào thay đổi hiện ra</h3>
+<p>Lưu một bản dịch sẽ đánh dấu rằng bản dịch đã thay đổi. Mỗi máy chủ nạp lại chúng ở yêu cầu kế tiếp, nên người dùng thấy chữ mới vào lần tới họ mở một màn hình hoặc tải lại trang. Nếu chữ vẫn có vẻ cũ, hãy dùng <strong>Xóa bộ nhớ đệm</strong> (xem <a href="#help:vs.configurations">Cấu hình</a>).</p>
+<h3>Tải xuống tệp YAML</h3>
+<p><strong>Tải xuống tệp YAML</strong>, nằm dưới <strong>Bản dịch</strong> trong trình đơn, lưu mọi bản dịch của ngôn ngữ bạn đang dùng trên trang thành một tệp, đặt tên theo ngôn ngữ (như <code>vi.yaml</code>). Lập trình viên có thể đưa tệp này vào ứng dụng để bản dịch đi kèm ứng dụng. Chỉ quản trị viên trang mới tải xuống được.</p>
+<h3>Ngôn ngữ của người dùng được chọn thế nào</h3>
+<ol>
+<li>Ngôn ngữ trong địa chỉ của trang, như <code>/vi/</code>, khi có.</li>
+<li>Nếu không, ngôn ngữ người dùng đã chọn trong trình đơn người dùng, mục <strong>Ngôn ngữ</strong>. Lựa chọn này có khi ít nhất hai ngôn ngữ được kích hoạt, và được ghi nhớ cho người dùng.</li>
+<li>Nếu không, ngôn ngữ đầu tiên trong các ngôn ngữ ưu tiên của trình duyệt mà trang có.</li>
+<li>Nếu không, ngôn ngữ mặc định.</li>
+</ol>
+<p>Các trang trợ giúp cũng theo lựa chọn này: một trang hiện bằng ngôn ngữ của người dùng khi đã được dịch, và bằng tiếng Anh nếu chưa.</p>

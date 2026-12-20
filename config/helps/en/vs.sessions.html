@@ -1,0 +1,59 @@
+---
+title: Sessions, devices and sign-in methods
+parent: vs.security
+order: 40
+icon: fa-sign-in-alt
+target: VueScaffold::Session
+---
+<p>Every sign-in starts a session. The <strong>Sessions</strong> screen (<strong>Security › Sessions</strong>) shows who is signed in where, and lets you end a session. Below it are the screens for sign-in methods, remembered devices and passkeys.</p>
+
+<h3>The Sessions screen</h3>
+<p>Each row is one session:</p>
+<ul>
+<li><strong>IP address</strong>: where it connects from, with the place when the site can look it up.</li>
+<li><strong>Login</strong>: who is signed in.</li>
+<li><strong>Url</strong>: the page it was last on.</li>
+<li><strong>Client</strong>: the browser and system.</li>
+<li><strong>Updated at</strong>: when it was last active.</li>
+</ul>
+<p>Who sees which sessions:</p>
+<ul>
+<li>Everyone sees their own sessions, on every device.</li>
+<li>Other people's sessions show as their users do on the Users screen: group managers and group admins see everyone's but service accounts', members those of the users of their groups.</li>
+<li>Visitors' sessions are shown to site admins only.</li>
+</ul>
+
+<h3>Ending a session</h3>
+<p>Select a session and choose <strong>Logout</strong>. Its open windows close at once and that browser must sign in again. You can end your own sessions; group managers and group admins can also end the sessions of the users they may edit; site admins can end anyone's.</p>
+<p>If that browser is a remembered device, it signs straight back in. To keep someone out, also remove the device (below), or disable the user (see <a href="#help:vs.users">Users</a>).</p>
+<p>Sessions also end by themselves:</p>
+<ul>
+<li>after a while without activity, and after a maximum length (both are site settings: see <a href="#help:vs.configurations">Configurations</a>);</li>
+<li>when the user's password is changed: by the user, every other session of theirs; by someone else, all of them;</li>
+<li>when the user is disabled or deleted;</li>
+<li>when the sign-in method a session used is removed.</li>
+</ul>
+<p>Service accounts' (immutable users') sessions never time out.</p>
+
+<h3>Sign-in methods</h3>
+<p><strong>Security › Sessions › Sign-in methods</strong> lists the single sign-on accounts connected to users: the <strong>Provider</strong>, the account's <strong>Email</strong> and <strong>Account (subject)</strong>, and when it was last used.</p>
+<ul>
+<li>An account belongs to one user only, and a user has at most one account per provider. Accounts are told apart by the provider's own identifier, never by email.</li>
+<li>Accounts are connected by single sign-on itself, usually by the user from their profile (see <a href="#help:vs.profile">Your profile and signing in</a>). Nobody adds or edits them here.</li>
+<li>Users see and remove their own, but never their last way in. Site admins see and remove anyone's.</li>
+<li>Removing one ends the sessions signed in with it and emails the user.</li>
+</ul>
+
+<h3>Remembered devices</h3>
+<p>When a site allows it, people can answer <strong>Stay signed in on this device?</strong> after signing in. <strong>Security › Sessions › Remembered devices</strong> lists those devices: the <strong>User</strong>, the <strong>Device</strong> (browser and system), <strong>Last used</strong> and <strong>Last used from</strong>.</p>
+<ul>
+<li>A remembered device signs in without a password or code, so remove any that shouldn't be there.</li>
+<li>Users see and remove their own; site admins anyone's.</li>
+<li>Devices are also forgotten when the user signs out on them, changes their password, turns a one-time password on or off, or is disabled, and when they go unused for longer than the site allows.</li>
+</ul>
+
+<h3>Passkeys</h3>
+<p><strong>Security › Sessions › Passkeys</strong> lists the passkeys people added to sign in with their device's fingerprint, face or PIN: the device each was made on, and when and where it was last used. Users see and remove their own (also from their profile); site admins anyone's. The user is emailed when one is removed.</p>
+
+<h3>Sign-in history</h3>
+<p>Sign-ins, failed passwords and codes, lockouts, password changes and sign-in methods connected or removed are recorded in the audit trail. See <a href="#help:vs.audits">Audits</a>.</p>

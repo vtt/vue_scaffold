@@ -1,0 +1,51 @@
+---
+title: Trang trợ giúp
+---
+<p>Những trang bạn đang đọc là các bản ghi mà bạn quản lý tại <strong>Bảo trì</strong> › <strong>Hệ thống</strong> › <strong>Trợ giúp</strong>: thêm trang về công việc riêng của bạn, sửa cách diễn đạt, và quyết định ai thấy gì.</p>
+<h3>Khung trợ giúp</h3>
+<ul>
+<li>Người dùng mở nó bằng nút <strong>Trợ giúp</strong> trên thanh trình đơn. Nút này chỉ hiện với người dùng có quyền <strong>help</strong>, một quyền cấp cho toàn trang chứ không cho một màn hình (xem <a href="#help:vs.permissions">Quyền</a>). Với khách chưa đăng nhập, hãy cấp quyền này cho nhóm Anonymous.</li>
+<li>Khung mở ra ở trang có tên <code>home</code>, trang bắt đầu. Trang này không nằm trong danh sách; nút <strong>home</strong> ở đầu danh sách đưa bạn quay về đó.</li>
+<li>Danh sách bên trái là cây các trang. Gõ một từ vào ô tìm kiếm rồi nhấn <kbd>Enter</kbd> sẽ liệt kê các trang có từ đó trong tiêu đề hoặc nội dung, bằng ngôn ngữ của người dùng hoặc bằng tiếng Anh.</li>
+</ul>
+<h3>Các trường của một trang</h3>
+<table>
+<thead><tr><th>Trường</th><th>Tác dụng</th></tr></thead>
+<tbody>
+<tr><td><strong>Mục cha</strong></td><td>trang mà nó nằm dưới trong danh sách; để trống: cấp cao nhất</td></tr>
+<tr><td><strong>Thứ tự</strong></td><td>vị trí giữa các trang cùng mục cha, số nhỏ đứng trước</td></tr>
+<tr><td><strong>Tên</strong></td><td>tên duy nhất, dùng trong liên kết giữa các trang; các trang có sẵn của hệ thống bắt đầu bằng <code>vs.</code></td></tr>
+<tr><td><strong>Biểu tượng</strong></td><td>tên một biểu tượng Font Awesome, như <code>fa-cog</code></td></tr>
+<tr><td><strong>Tiêu đề</strong></td><td>tiêu đề hiện trong danh sách và ở đầu khung</td></tr>
+<tr><td><strong>Nội dung</strong></td><td>chính trang đó, viết bằng trình soạn thảo</td></tr>
+<tr><td><strong>Truy cập</strong>, <strong>Vai trò</strong>, <strong>Target</strong></td><td>ai thấy trang (bên dưới)</td></tr>
+</tbody>
+</table>
+<h3>Viết nội dung</h3>
+<p>Trình soạn thảo dùng như một phần mềm soạn văn bản: tiêu đề, chữ đậm và nghiêng, danh sách, bảng, liên kết, hình ảnh và hơn nữa. Nút <strong>HTML source</strong> của nó cho xem HTML của trang nếu bạn muốn sửa trực tiếp.</p>
+<ul>
+<li>Để liên kết đến một trang trợ giúp khác, hãy tạo liên kết có địa chỉ là <code>#help:</code> kèm tên trang, như <code>#help:vs.audits</code>. Bấm vào sẽ mở trang đó trong khung.</li>
+<li>Để nhúng video, dùng nút <strong>Video (YouTube)</strong> của trình soạn thảo. Chỉ chấp nhận video YouTube; nội dung nhúng khác bị loại bỏ.</li>
+<li>Mã lệnh (script) luôn bị loại bỏ khỏi trang.</li>
+</ul>
+<h3>Ai thấy một trang</h3>
+<p>Trước hết, ai cũng cần quyền <strong>help</strong> mới mở được Trợ giúp. Sau đó quản trị viên trang thấy mọi trang. Với những người khác:</p>
+<ul>
+<li><strong>Target</strong> gắn trang với một màn hình, theo tên mô hình như <code>VueScaffold::User</code> (hoặc <code>Model#action</code> cho một hành động của nó). Khi đó trang chỉ hiện với người dùng được mở màn hình đó, giống như mục trình đơn của nó, và <strong>Truy cập</strong> không được dùng. Nếu ứng dụng không có màn hình đó, trang bị ẩn với mọi người trừ quản trị viên trang.</li>
+<li>Không có target thì <strong>Truy cập</strong> quyết định: <strong>Chỉ nhóm được cấp quyền</strong>, <strong>Người dùng đã đăng nhập</strong>, hoặc <strong>Mọi người (kể cả khách)</strong>.</li>
+<li>Nhóm được cấp quyền đọc trên chính trang đó luôn thấy nó.</li>
+<li><strong>Vai trò</strong> thu hẹp lại chỉ còn người dùng có vai trò trong nhóm ít nhất là <strong>Thành viên</strong>, <strong>Quản lý</strong> hoặc <strong>Quản trị viên</strong>.</li>
+<li>Một trang chỉ hiện khi các trang cha của nó cũng hiện.</li>
+</ul>
+<h3>Các trang có sẵn của hệ thống</h3>
+<p>Hệ thống kèm theo các trang riêng, là những trang có tên bắt đầu bằng <code>vs.</code>, cùng bản dịch của chúng (ví dụ tiếng Việt). Mỗi lần ứng dụng khởi động, và khi lập trình viên chạy <code>bin/rails vue_scaffold:helps</code>:</p>
+<ul>
+<li>trang bị thiếu sẽ được tạo, nên trang đã xóa sẽ quay lại;</li>
+<li>trang chưa ai sửa được cập nhật lên nội dung mới nhất;</li>
+<li>trang bạn đã sửa được giữ nguyên như bạn để lại, và các cải tiến sau này cho trang đó không được áp dụng. Chạy <code>bin/rails vue_scaffold:helps FORCE=1</code> sẽ thay mọi trang đã sửa bằng nội dung có sẵn.</li>
+</ul>
+<p>Ứng dụng của bạn cũng có thể kèm các trang riêng theo cách này, và trang cùng tên sẽ thay cho trang của hệ thống.</p>
+<h3>Bản dịch</h3>
+<p>Một trang hiện bằng ngôn ngữ của người dùng khi có bản dịch, và bằng tiếng Anh nếu không. Tiêu đề và nội dung của chính trang là tiếng Anh. Các ngôn ngữ khác nằm trong cột <strong>Bản dịch</strong> của trang: mở cột này để thấy mỗi ngôn ngữ một dòng, sửa tiêu đề và nội dung của một ngôn ngữ bằng cùng trình soạn thảo, hoặc thêm một ngôn ngữ bằng <strong>Thêm mới</strong> (bất kỳ ngôn ngữ nào hệ thống có, trừ tiếng Anh).</p>
+<p>Bản dịch của trang có sẵn theo cùng quy tắc với trang, mỗi ngôn ngữ riêng: bản dịch chưa ai sửa nhận nội dung mới nhất, bản dịch bạn đã sửa được giữ nguyên. Sửa tiếng Anh không làm thay đổi bản dịch, nên sau khi sửa nhiều ở một trang, hãy cập nhật cả các ngôn ngữ khác.</p>
+<p>Xóa một trang cũng xóa các trang nằm dưới nó.</p>

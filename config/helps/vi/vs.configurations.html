@@ -1,0 +1,41 @@
+---
+title: Cấu hình
+---
+<p>Cấu hình là các thiết lập có tên của trang: phiên đăng nhập kéo dài bao lâu, tiêu đề và giao diện của trang, nhật ký thay đổi được giữ bao lâu, và các thiết lập riêng của ứng dụng. Bạn tìm thấy chúng ở <strong>Bảo trì</strong> › <strong>Hệ thống</strong> › <strong>Cấu hình</strong>.</p>
+<h3>Một thiết lập gồm những gì</h3>
+<p>Mỗi thiết lập có <strong>Tên</strong>, <strong>Loại</strong> cho biết nó chứa giá trị gì, <strong>Mô tả</strong> và <strong>Giá trị</strong>. Các loại gồm:</p>
+<table>
+<thead><tr><th>Loại</th><th>Giá trị</th><th>Trong biểu mẫu</th></tr></thead>
+<tbody>
+<tr><td><strong>Đúng/Sai</strong></td><td>true hoặc false</td><td>một ô đánh dấu</td></tr>
+<tr><td><strong>Số nguyên</strong></td><td>một số nguyên</td><td>ô nhập số</td></tr>
+<tr><td><strong>Số thực</strong></td><td>một số thập phân</td><td>ô nhập số</td></tr>
+<tr><td><strong>Chuỗi</strong></td><td>văn bản bất kỳ</td><td>ô văn bản</td></tr>
+<tr><td><strong>JSON</strong></td><td>dữ liệu có cấu trúc dạng JSON</td><td>ô văn bản</td></tr>
+</tbody>
+</table>
+<p>Giá trị không đúng với loại sẽ bị từ chối kèm thông báo. Giá trị được lưu theo dạng chuẩn: <code>yes</code> hoặc <code>on</code> thành <code>true</code>, còn JSON được trình bày gọn gàng. Nếu bạn đổi loại trong biểu mẫu, ô giá trị sẽ đổi theo.</p>
+<h3>Sửa một thiết lập</h3>
+<ol>
+<li>Mở <strong>Cấu hình</strong> và tìm thiết lập (danh sách xếp theo tên; xem <a href="#help:vs.search">tìm kiếm</a>).</li>
+<li>Sửa thiết lập và thay đổi <strong>Giá trị</strong>.</li>
+<li>Đọc phần <strong>Mô tả</strong>: nó cho biết giá trị có nghĩa gì và, nếu có, khoảng giá trị cho phép.</li>
+<li>Lưu lại.</li>
+</ol>
+<p>Một số thiết lập có giới hạn. Số nằm ngoài khoảng ghi trong mô tả sẽ được đưa về giới hạn gần nhất khi lưu (ví dụ, <strong>session_timeout</strong> luôn nằm trong khoảng 5 đến 480 phút).</p>
+<p>Mô tả của các thiết lập có sẵn được hiển thị bằng ngôn ngữ của bạn. Nếu bạn sửa mô tả, nội dung của bạn được giữ lại và hiển thị cho mọi người thay cho mô tả gốc.</p>
+<h3>Thiết lập có sẵn</h3>
+<p>Hệ thống có sẵn các thiết lập riêng, được tạo tự động. Chúng chỉ dành cho quản trị viên trang: những người dùng khác được mở Cấu hình không thấy chúng, lịch sử hay ghi chú của chúng. Giá trị của thiết lập có sẵn có thể thay đổi, nhưng thiết lập thì không bao giờ xóa hay đổi tên được, kể cả với quản trị viên trang.</p>
+<ul>
+<li><strong>Đăng nhập và phiên làm việc</strong>: các thiết lập bắt đầu bằng <code>session_</code>, như độ dài phiên, thời gian chờ khi không hoạt động, khóa tài khoản sau nhiều lần sai, quy tắc mật khẩu, mật khẩu một lần và thiết bị đã ghi nhớ. Xem <a href="#help:vs.security">Bảo mật</a>.</li>
+<li><strong>Trang</strong>: <strong>site_title</strong>, <strong>site_theme</strong>, <strong>site_icon</strong> và <strong>site_logo</strong>, cùng <strong>panel_popout</strong> (danh sách và biểu mẫu lồng nhau có mở trong cửa sổ riêng hay không).</li>
+<li><strong>Email</strong>: <strong>site_host</strong> (tên máy chủ trong các liên kết của email) và <strong>site_email</strong> (địa chỉ người gửi).</li>
+<li><strong>Nhật ký thay đổi</strong>: <strong>audits_retention_months</strong>, số tháng lịch sử được giữ. Xem <a href="#help:vs.audits">Nhật ký thay đổi</a>.</li>
+<li><strong>Xuất và nhập</strong>: <strong>serialization_encryption_key</strong> và <strong>serialization_chunk_limit</strong>. Xem <a href="#help:vs.export_import">Xuất và nhập</a>. Nếu đổi khóa, hãy giữ lại khóa cũ: tệp đã xuất trước đó chỉ nhập được bằng đúng khóa đã dùng khi xuất.</li>
+</ul>
+<p>Ứng dụng của bạn có thể có thêm thiết lập riêng. Chúng xuất hiện ở đây vào lần đầu ứng dụng dùng đến, với giá trị mặc định, và tuân theo phân quyền thông thường.</p>
+<h3>Khi nào thay đổi có hiệu lực</h3>
+<p>Thiết lập được đọc khi cần dùng, nên thay đổi có hiệu lực từ lần dùng kế tiếp: lần đăng nhập tới, email tới, lần dọn nhật ký hằng ngày tới. Các thiết lập trình duyệt dùng (<strong>site_title</strong>, <strong>site_theme</strong>, <strong>site_icon</strong>, <strong>site_logo</strong>, <strong>panel_popout</strong> và <strong>session_reset_password_enabled</strong>) được áp dụng ngay cho cả các trang đang mở.</p>
+<h3>Xóa bộ nhớ đệm</h3>
+<p>Để chạy nhanh, hệ thống giữ bản sao của thiết lập, bản dịch và định nghĩa màn hình trong bộ nhớ. <strong>Xóa bộ nhớ đệm</strong>, nằm dưới <strong>Cấu hình</strong> trong trình đơn <strong>Hệ thống</strong>, bỏ các bản sao này và tải lại trang của bạn, để mọi thứ được đọc lại từ đầu. Hãy dùng nó khi một thay đổi có vẻ chưa hiện ra. Chỉ quản trị viên trang mới dùng được.</p>
+<p>Mọi thay đổi của một thiết lập đều được ghi trong <strong>Nhật ký thay đổi</strong> của nó, và bạn có thể để lại ghi chú trên thiết lập bằng <a href="#help:vs.comments">bình luận</a>.</p>

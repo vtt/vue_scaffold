@@ -4,6 +4,7 @@ module VueScaffold
     # `vue_scaffold_concerns` / `vue_scaffold_routes` in the host's routes.rb.
     # menus declared by models (vs_config menu:), once the app has booted
     config.after_initialize { VueScaffold::Menus.sync_at_boot }
+    config.after_initialize { VueScaffold::Helps.sync_at_boot } # the help pages (config/helps), after the menus
     config.after_initialize { VueScaffold::Auditable.ensure_columns! } # __vs_data__ on audited tables
 
     # model paths hold model classes: rebuild them when code reloads
@@ -43,6 +44,9 @@ module VueScaffold
     # Database-backed translations with missing-key tracking.
     initializer 'vue_scaffold.translations' do
       VueScaffold::Translations.install!
+      # a job (its mails, notices) in the languages and translations as they
+      # are now, as a request is (request_context, cable)
+      ActiveSupport.on_load(:active_job) { before_perform { VueScaffold::Translations.prepare! } }
     end
 
     # vue_scaffold_meta_tags in every view.

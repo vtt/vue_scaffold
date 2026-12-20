@@ -1,0 +1,43 @@
+---
+title: Export and import
+parent: vs.using
+order: 70
+icon: fa-file-export
+access: signed_in
+---
+<p>Some screens can save records to a file and bring them back later: as a backup, or to move them to another copy of the application. A record is exported with everything that belongs to it, such as its nested records, its files and its notes.</p>
+
+<h3>Who can use it</h3>
+<p>Export and import appear only on screens that offer them, and only if you are allowed to export or import those records. You may be allowed to export without being allowed to import. If you don't see the entries described here, you don't have that permission on this screen.</p>
+
+<h3>Exporting</h3>
+<p>Open the context menu (see <a href="#help:vs.context_menu">Context menus, actions and batches</a>) and choose:</p>
+<ul>
+<li><strong>Export</strong> on a row: that record.</li>
+<li><strong>Export</strong> under <strong>Batch</strong>: all the rows you selected.</li>
+<li><strong>Export all</strong> in the list's menu: every record of the list. In a nested list, every record under its parent.</li>
+</ul>
+<p>The export is made in the background, so you can keep working. Its progress shows in the status line at the bottom of the page. When it is ready, the file downloads by itself in the browser you asked from. If you are signed in elsewhere too, an <strong>Export ready</strong> message there offers a link to the file.</p>
+<p>The file is locked (encrypted): it can't be opened or read with other programs, and any change to it makes it unusable. Keep it as it is. It can be imported only into this application, or into another one that an administrator has set up with the same key.</p>
+
+<h3>Importing</h3>
+<p>In the list's menu, choose one of:</p>
+<ul>
+<li><strong>Import (keep existing records)</strong>: adds the records from the file that are missing here, and leaves the records that already exist as they are.</li>
+<li><strong>Import (overwrite existing records)</strong>: does the same, and also puts the file's values back into records that already exist.</li>
+</ul>
+<p>Your device's file picker opens: choose the exported file. In a nested list, the records land under that list's parent record.</p>
+<p>If the application changed since the file was made (columns added or removed), a message lists the differences first. <strong>Import anyway</strong> brings back what the file and the application have in common; <strong>Cancel</strong> imports nothing.</p>
+<p>The import then runs in the background, with its progress in the status line. When it ends, a message says how it went:</p>
+<ul>
+<li><strong>Import finished</strong>: for each kind of record, how many were added, how many updated and how many kept as they were. The list refreshes.</li>
+<li><strong>Import failed</strong>: the first problem found, such as a record that refers to something missing in this database, or a record you may not import. An import is all or nothing: when it fails, nothing at all is changed.</li>
+</ul>
+<p>The result shows in every browser where you are signed in, until you close it in one of them.</p>
+
+<h3>Good to know</h3>
+<ul>
+<li>Users, groups, memberships and permissions are never exported or imported along with other records. Administrators back them up from their own screens.</li>
+<li>On screens that keep a history, imported records appear in it like any other change (see <a href="#help:vs.audits">Audits</a>).</li>
+<li>If your permissions change while an export or import waits to run, it may be refused, and a message says so.</li>
+</ul>

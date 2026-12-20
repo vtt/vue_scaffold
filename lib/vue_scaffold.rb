@@ -45,6 +45,7 @@ module VueScaffold
   autoload :AdminTable, 'vue_scaffold/admin_table'
   autoload :Dashboard, 'vue_scaffold/dashboard'
   autoload :Menus, 'vue_scaffold/menus'
+  autoload :Helps, 'vue_scaffold/helps'
   autoload :Paths, 'vue_scaffold/paths'
   autoload :Delegation, 'vue_scaffold/delegation'
   autoload :OriginCheck, 'vue_scaffold/origin_check'

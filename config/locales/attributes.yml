@@ -75,6 +75,8 @@ en:
         client: Client
         ip_address: IP address
         url: Url
+      help:
+        translations: Translations
       language:
         english_name: English name
         translations: Translations
@@ -165,6 +167,8 @@ vi:
         client: Trình duyệt
         ip_address: Địa chỉ IP
         url: URL
+      help:
+        translations: Bản dịch
       language:
         english_name: Tên tiếng Anh
         translations: Bản dịch

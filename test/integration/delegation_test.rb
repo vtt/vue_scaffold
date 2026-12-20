@@ -106,6 +106,30 @@ class DelegationTest < ScaffoldTestCase
     assert_not VueScaffold::Delegation.covered?(every, @team.id)                               # every project, under some
   end
 
+  # Mail: Administrators holds every domain, for their descendants; its
+  # child group's grant on every alias (each belongs to a domain) is covered
+  test "a grant on every record of a model is covered by the parent's on every record of the model they belong to, for their descendants, when none can be without one" do
+    team = child('Team: every task')
+    every_task = VueScaffold::Permission.new(group: team, name: 'read', item_type: 'Task', permissible_self: true, permissible_descendants: true, enabled: true)
+    @team.permissions.create!(name: 'read', item_type: 'Project', permissible_self: true, permissible_descendants: true, enabled: true)
+    assert_not VueScaffold::Delegation.covered?(every_task, @team.id)                                  # (a task may have no project: not every task is reached)
+    required = Task.columns_hash['project_id'].dup.tap { |c| c.instance_variable_set(:@null, false) }
+    columns = Task.columns_hash.merge('project_id' => required)
+    Task.singleton_class.alias_method(:vs_test_columns_hash, :columns_hash)
+    Task.define_singleton_method(:columns_hash) { columns }
+    begin
+      assert VueScaffold::Delegation.covered?(every_task, @team.id)                                    # every task belongs to a project, each reached
+      @team.permissions.create!(name: 'read', item_type: 'Project', item_id: data[:other_project].id, permissible_self: true, permissible_descendants: false, enabled: true)
+      assert_not VueScaffold::Delegation.covered?(every_task, @team.id)                                # (one project's descendants denied)
+      @team.permissions.where(item_id: data[:other_project].id).delete_all
+      @team.permissions.update_all(permissible_descendants: false)
+      assert_not VueScaffold::Delegation.covered?(every_task, @team.id)                                # (the projects alone, not what's under them)
+    ensure
+      Task.singleton_class.alias_method(:columns_hash, :vs_test_columns_hash)
+      Task.singleton_class.remove_method(:vs_test_columns_hash)
+    end
+  end
+
   test "a grant on every record doesn't fit under a parent that denies one of them, and a deny added later disables it" do
     VueScaffold::Permission.create!(group: @top, name: 'read', item_type: 'Project', permissible_self: true) # every project...
     deny = VueScaffold::Permission.create!(group: @top, name: 'read', item: data[:other_project], permissible_self: false, permissible_descendants: false) # ...but Gemini

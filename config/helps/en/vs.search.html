@@ -1,0 +1,44 @@
+---
+title: Searching, sorting and columns
+parent: vs.using
+order: 30
+icon: fa-search
+access: signed_in
+---
+<p>Long lists are easier to work with when you show only the records you need, in the order you want, with the columns you care about.</p>
+
+<h3>Quick search</h3>
+<p>Type in the <strong>Text search</strong> box above the list. A moment after you stop typing, the list shows only the records whose text matches. The arrow at the left of the box clears it and shows the whole list again. Not every screen has this box: it appears when the list has text to search.</p>
+
+<h3>Advanced search</h3>
+<p>The small arrow at the right end of the search box opens the <strong>Advanced search</strong>. It has a line for each column you can search by. On each line, pick how to compare, then type or choose a value. Lines you leave empty are ignored. Some screens offer more columns under <strong>Further options</strong>: click <strong>Show</strong> to see them.</p>
+<p>Click <strong>Search</strong> to apply the search, <strong>Reset</strong> to clear every line, or <strong>Close</strong> to hide the panel. While a search is applied, a line above the rows sums it up, with a <strong>Reset</strong> link to go back to the full list.</p>
+<p>What you can compare depends on the kind of column:</p>
+<table>
+<thead><tr><th>Column</th><th>Choices</th></tr></thead>
+<tbody>
+<tr><td>Text</td><td><strong>Contains</strong>, <strong>Not contains</strong>, <strong>Begins with</strong>, <strong>Ends with</strong>, <strong>Equals</strong></td></tr>
+<tr><td>Numbers, dates and times</td><td><strong>Between</strong> (two values), <strong>=</strong>, <strong>&gt;</strong>, <strong>&gt;=</strong>, <strong>&lt;</strong>, <strong>&lt;=</strong></td></tr>
+<tr><td>Yes/no and lists of choices</td><td><strong>Equals</strong>, <strong>Not equals</strong></td></tr>
+<tr><td>Files</td><td><strong>Any</strong> (the default: no condition), <strong>Has a file</strong>, <strong>No file</strong>, <strong>Name contains</strong>, <strong>Name is</strong>, <strong>Type is</strong>, <strong>Type is not</strong>, <strong>Larger than</strong>, <strong>Smaller than</strong>, <strong>Size between</strong></td></tr>
+<tr><td>Counts of related records</td><td><strong>Count =</strong>, <strong>Count &gt;</strong>, <strong>Count between</strong> and the like, <strong>None</strong>, <strong>Any</strong></td></tr>
+<tr><td>Spans (from–to)</td><td><strong>Contains</strong> (a value), <strong>Overlaps</strong> (another span)</td></tr>
+<tr><td>Lists of values</td><td><strong>Has item</strong>, <strong>Has no item</strong>, <strong>Contains</strong>, <strong>Not contains</strong></td></tr>
+</tbody>
+</table>
+<p>Columns that may be left empty also offer <strong>Is null</strong> (empty) and <strong>Is not null</strong> (filled in). File sizes take a unit (KB, MB, ...). Dates and times are in your own local time. A record is listed only when it matches every line you filled in.</p>
+
+<h3>Sorting</h3>
+<p>Click a column's header to sort by it. Click again to reverse the order, and a third time to stop sorting by it. The arrow in the header shows the direction. Hold <kbd>Shift</kbd> while clicking another header to sort by it as well, after the first.</p>
+<p>When you haven't chosen anything, the list uses the screen's default order, usually the most recently changed records first. The headers' arrows are then dimmed.</p>
+<p><strong>Sort...</strong> in the list's menu opens the <strong>Sort</strong> menu. It lists the columns you sort by, numbered in order. Click one to switch it between A-Z, Z-A and off. Its arrows (<strong>Move up</strong>, <strong>Move down</strong>) change its place in the order. Click any other column to add it. <strong>Default sorting</strong> goes back to the screen's own order. The list re-sorts at each change, and the menu stays open. On a phone, the bar above the list has a quick sort choice, and <strong>Sort by</strong> opens the same menu.</p>
+
+<h3>Choosing columns</h3>
+<p>Right-click a column's header, or choose <strong>Columns...</strong> in the list's menu, to open the <strong>Columns</strong> menu:</p>
+<ul>
+<li><strong>Hide this column</strong> hides the column you clicked.</li>
+<li>Tick or untick any column to show or hide it. The menu stays open, so you can change several.</li>
+<li>Drag a column by its grip to move it to another place.</li>
+<li><strong>Show all columns</strong> brings back the hidden ones. <strong>Default order</strong> puts the columns back in their first order.</li>
+</ul>
+<p>At least one column always stays. Your choice of columns is saved for you, for that kind of record, and is used each time you open it, in any browser. Searches and sorting are not saved: they start afresh when you open the screen again.</p>

@@ -1,0 +1,45 @@
+---
+title: Replication
+parent: vs.admin
+order: 70
+icon: fa-project-diagram
+target: VueScaffold::ReplicationNode
+---
+<p>With replication, the application runs on several servers, called nodes, each with its own database. Every node takes reads and writes from its own users, and passes its changes to the others, so all of them end up holding the same data. This page is for site administrators of such a setup; a site on a single server has no replication screens.</p>
+<h3>How it behaves</h3>
+<ul>
+<li>A change reaches the other nodes moments after it is saved. A node that is down or cut off catches up when it is back; the others keep working meanwhile.</li>
+<li>When two people change the same field on different nodes at the same time, the later change wins. The losing change is recorded as a <strong>conflict</strong> on the node where it was made, and noted in the record's <a href="#help:vs.audits">Audits</a>.</li>
+<li>Values that must be unique, such as a login, are checked with every reachable node before saving.</li>
+<li>When nodes were cut off from each other and both saved the same unique value, one record loses: it goes to the recycle bin, where it can be recovered, and the person who saved it last is emailed.</li>
+</ul>
+<h3>The Replication screens</h3>
+<p>They are under the <strong>Replication</strong> menu, for site administrators only, and read-only. Alerts, consistency checks and conflicts are those of the node you are using; each node keeps its own.</p>
+<table>
+<thead><tr><th>Screen</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td><strong>Alerts</strong></td><td>problems found, the ones still on first (<strong>On</strong>), then cleared ones, kept 30 days</td></tr>
+<tr><td><strong>Consistency checks</strong></td><td>the daily comparison of this node's data with each other node's: <strong>Rows compared</strong>, <strong>Rows that differ</strong>, <strong>Rows changing</strong>, and the <strong>Differences</strong></td></tr>
+<tr><td><strong>Nodes</strong></td><td>every node, its <strong>State</strong>, <strong>Standing</strong> and <strong>Last contact</strong></td></tr>
+<tr><td><strong>Conflicts</strong></td><td>this node's changes that lost to another node's, newest first</td></tr>
+<tr><td><strong>Replicated jobs</strong></td><td>background jobs: where they ran, their state, attempts and last error</td></tr>
+</tbody>
+</table>
+<h3>Reading the Nodes screen</h3>
+<ul>
+<li>This node's <strong>Standing</strong> gives its state (<code>active</code> when all is well; when <code>stopped</code>, the reason), how many alerts are on, how many changes are waiting, and how far its clock is from the others'. It is shown in red when the node isn't active or an alert is on.</li>
+<li>For each other node, <strong>Standing</strong> says <em>Up to date</em>, how many of this node's changes it still lacks, or that it hasn't answered since a given time, with the error.</li>
+<li>A node in state <code>gone</code> has been removed from the setup.</li>
+</ul>
+<h3>When an alert shows</h3>
+<p>Alerts are emailed when they start, once a day while they last, and when they clear: to the addresses set up for replication, or else to the site administrators. Most clear by themselves once the cause is gone. What to do:</p>
+<ul>
+<li><strong>A node hasn't answered, or lacks this node's changes</strong>: check that the server and its network are up. Nothing is lost: it catches up when it is back.</li>
+<li><strong>This node is stopped</strong>: it no longer replicates. Read the reason in the alert and pass it to whoever runs the servers.</li>
+<li><strong>A node has been catching up for a long time</strong>: it was away and is still receiving what it missed. It clears once the node is current; if it doesn't, report it.</li>
+<li><strong>Changes held for over an hour</strong>, or <strong>replication settings differ</strong>: a node may be running other code, or wasn't fully set up after an update. Report it to the developers or server team.</li>
+<li><strong>Rows differ</strong> (a consistency check): the <strong>Consistency checks</strong> screen lists them. Saving the record again on the node whose values are right makes that version win everywhere.</li>
+<li><strong>Clock</strong> alerts: the server's time is off; its time service needs fixing. Until then, changes made very close together may be decided the wrong way.</li>
+<li><strong>Replicated jobs failed</strong>: the job itself failed, not replication. <strong>Replicated jobs</strong> shows the error.</li>
+</ul>
+<p>Alerts about writes refused or foreign keys without an index are for the developers: pass the message on as it is.</p>

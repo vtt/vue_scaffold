@@ -14,7 +14,7 @@ namespace :vue_scaffold do
 end
 
 namespace :vue_scaffold do
-  desc 'Create the first admin (LOGIN, EMAIL, NAME, PASSWORD; a random password is printed when none is given), the default language and the declared menus'
+  desc 'Create the first admin (LOGIN, EMAIL, NAME, PASSWORD; a random password is printed when none is given), the default language, the declared menus and the help pages'
   task admin: :environment do
     VueScaffold::Audit.disable do
       code = I18n.default_locale.to_s
@@ -29,7 +29,15 @@ namespace :vue_scaffold do
         puts "Created admin #{login}#{" with password: #{password}" unless ENV['PASSWORD'].present?}"
       end
       VueScaffold::Menus.sync!
+      VueScaffold::Helps.sync!
     end
+  end
+
+  desc "Load the help pages (the gem's config/helps, then the app's): missing ones created, unedited ones brought up to date, edited ones kept (FORCE=1: replaced too)"
+  task helps: :environment do
+    result = VueScaffold::Helps.sync!(force: ENV['FORCE'].present?)
+    result.each { |what, names| puts "#{what}: #{names.size}#{" (#{names.join(', ')})" if names.any? && names.size <= 40}" }
+    puts 'kept: edited since loaded; FORCE=1 replaces them with the files' if result[:kept].any?
   end
 end
 

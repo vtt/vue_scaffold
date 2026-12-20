@@ -113,6 +113,9 @@ ja:
       help:
         one: ヘルプ
         other: ヘルプ
+      help_translation:
+        one: "ヘルプの翻訳"
+        other: "ヘルプの翻訳"
       language:
         one: 言語
         other: 言語
@@ -163,6 +166,7 @@ ja:
       security: セキュリティ
       updated: 更新済み
     messages:
+      secret_changed: "秘密の値を変更しました（%{secrets}）"
       sso_linked: "シングルサインオンを接続 (%{provider})"
       sso_unlinked: "シングルサインオンを切断 (%{provider})"
       failed_api: API トークンが正しくありません
@@ -258,6 +262,7 @@ ja:
     descriptions:
       access: "表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員。モデルの項目では無視され、モデルの許可どおりに表示されます。項目への許可は追加され、ロールで絞り込まれます"
       help_access: "ページが表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員（ヘルプの許可が必要）。ページへの許可は追加され、ロールで絞り込まれます"
+      help_target: "画面（モデル、VueScaffold::User。別のアクションは Model#action）：その画面を開ける人にだけ、メニューと同じく表示されます。空欄：アクセスに従います"
       link: モデル（Project）、モデルのアクション（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（ダッシュボード）、または URL
     display:
       external: 外部

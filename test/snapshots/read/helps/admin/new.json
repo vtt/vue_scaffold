@@ -86,6 +86,21 @@
         },
         {
           "batched": null,
+          "column": "target",
+          "label": "Target",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "description": "A screen (a model, VueScaffold::User; Model#action for another): the page shows only to who may open it, as its menu; empty: by Access",
+            "required": false,
+            "error": null,
+            "input": false
+          },
+          "validated": true
+        },
+        {
+          "batched": null,
           "column": "order",
           "label": "Order",
           "value": 0,

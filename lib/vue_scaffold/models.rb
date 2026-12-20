@@ -14,6 +14,7 @@ module VueScaffold
     autoload :Session, 'vue_scaffold/models/session'
     autoload :Menu, 'vue_scaffold/models/menu'
     autoload :Help, 'vue_scaffold/models/help'
+    autoload :HelpTranslation, 'vue_scaffold/models/help_translation'
     autoload :Configuration, 'vue_scaffold/models/configuration'
     autoload :Language, 'vue_scaffold/models/language'
     autoload :Translation, 'vue_scaffold/models/translation'

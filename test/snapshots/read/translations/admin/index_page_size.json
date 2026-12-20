@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 790",
+  "status_text": "Displaying translations 1-2 of 798",
   "body": {
     "_scaffold_": {
       "config": {
@@ -251,11 +251,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.api"
+            "value": "activerecord.attributes.help.translations"
           },
           "value": {
             "style": null,
-            "value": "API"
+            "value": "Translations"
           },
           "permissions": {
             "style": null,
@@ -286,7 +286,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.api",
+          "_label_": "en : activerecord.attributes.help.translations",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -303,11 +303,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.children"
+            "value": "activerecord.models.help_translation.one"
           },
           "value": {
             "style": null,
-            "value": "Details"
+            "value": "Help translation"
           },
           "permissions": {
             "style": null,
@@ -338,7 +338,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.children",
+          "_label_": "en : activerecord.models.help_translation.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -352,7 +352,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 790,
+        "total": 798,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

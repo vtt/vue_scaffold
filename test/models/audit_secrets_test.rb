@@ -29,6 +29,18 @@ class AuditSecretsTest < ActiveSupport::TestCase
     assert_not_includes VueScaffold::Audit.unscoped.where(item_id: project.id).pluck(:data).to_json, 'k-'
   end
 
+  test "a secret changed: the entry says which, for the auditors; a reason given by the code changing it, kept instead" do
+    project = Project.create!(name: 'Mercury', api_key: 'k-1')
+    project.update!(api_key: 'k-2')
+    entry = entries(project).last
+    assert_equal [ 'secret_changed', { 'secrets' => Project.human_attribute_name(:api_key) } ], [ entry.message, entry.meta ]
+    assert_equal "Secret changed (#{Project.human_attribute_name(:api_key)})", VueScaffold::Audit.message_text(entry)
+    project.update!(budget: 7)
+    assert_nil entries(project).last.message                                                    # (no secret: nothing said)
+    VueScaffold::Audit.set(message: 'key_rotated') { project.update!(api_key: 'k-3') }
+    assert_equal 'key_rotated', entries(project).last.message
+  end
+
   test "users' passwords and tokens stay out of the trail" do
     user = @data.member
     user.update!(password: 'Another-pass-2')

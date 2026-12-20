@@ -207,8 +207,13 @@ rules: neither side reaches past the other's rules.
   | `permissible_descendants` | applies to the records **below** it, through `belongs_to` |
   | `enabled` | off = ignored |
 
-A permission with neither flag is a **deny**: it removes access that another
-grant would give.
+An unticked flag on an explicit permission is a **deny** for its part: it
+removes that access whatever another grant (of any of the user's groups)
+would give, and a deny always wins. A permission with neither flag denies
+both. This is how a record or a branch is blocked from what it would
+inherit: `read` on every project with descendants, and `read` on project
+*Secret* with neither flag, hides *Secret* and everything below it; with
+only `permissible_self` ticked, *Secret* shows but its tasks don't.
 
 **Descendants** are what make per-record grants practical. Given
 `Task belongs_to :project`, a permission `read` on project *Apollo* with

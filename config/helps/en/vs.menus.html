@@ -1,0 +1,51 @@
+---
+title: Menus
+parent: vs.admin
+order: 40
+icon: fa-bars
+target: VueScaffold::Menu
+---
+<p>The menu bar at the top of the page is a tree of entries that you manage under <strong>Maintenance</strong> › <strong>System</strong> › <strong>Menus</strong>. You can rename, reorder and hide entries, and add your own.</p>
+<h3>Two kinds of entries</h3>
+<ul>
+<li><strong>Entries the application declares</strong>: each screen comes with its own entry (for example <strong>Maintenance</strong> › <strong>Audits</strong>). They are checked every time the application starts. An entry that is missing, because it is new or because someone deleted it, is created again. An existing entry gets its parent and its link put back if they were changed; everything else you edited (label, order, icon, display and so on) is kept.</li>
+<li><strong>Entries you create</strong>: the application leaves them alone. Use them for sections that group other entries, or for links to other pages and sites.</li>
+</ul>
+<p>So you can rename or reorder the application's entries freely, but to move one somewhere else or point it elsewhere, create an entry of your own and disable the original.</p>
+<h3>The fields</h3>
+<table>
+<thead><tr><th>Field</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Parent</strong></td><td>the entry it sits under; empty: the top of the menu bar</td></tr>
+<tr><td><strong>Name</strong></td><td>a unique name for the entry, such as <code>maintenance.audits</code></td></tr>
+<tr><td><strong>Order</strong></td><td>its place among the entries under the same parent, smallest first</td></tr>
+<tr><td><strong>Label</strong></td><td>the text shown</td></tr>
+<tr><td><strong>I18n</strong></td><td>a translation key for the label, so it shows in each user's language (see <a href="#help:vs.translations">Languages and translations</a>); add <code>,2</code> for the plural form, as in <code>activerecord.models.menu,2</code>. The <strong>Label</strong> is used when the key has no translation</td></tr>
+<tr><td><strong>Icon</strong></td><td>a Font Awesome icon name, such as <code>fa-cog</code></td></tr>
+<tr><td><strong>Link</strong></td><td>what the entry opens (below); empty for a section that only holds other entries</td></tr>
+<tr><td><strong>Display</strong></td><td><strong>Internal</strong>: opens inside the application (another site's address still opens in a new tab); <strong>External</strong>: opens in a new browser tab</td></tr>
+<tr><td><strong>Access</strong> and <strong>Role</strong></td><td>who sees it (below)</td></tr>
+<tr><td><strong>Enabled</strong></td><td>untick to hide the entry, and everything under it, from everyone</td></tr>
+<tr><td><strong>History</strong></td><td>untick so that opening it doesn't change the browser's address or history</td></tr>
+</tbody>
+</table>
+<h3>What a link can be</h3>
+<ul>
+<li>A screen, by its model name: <code>Project</code>, <code>VueScaffold::User</code>.</li>
+<li>An action of a screen: <code>VueScaffold::Configuration#clear_cache</code>.</li>
+<li>The dashboard: <code>vue_scaffold_root_path</code>.</li>
+<li>A page of this site, starting with <code>/</code>, or a web address starting with <code>https://</code> or <code>http://</code>.</li>
+</ul>
+<p>Nothing else is accepted, so a link can never run a script.</p>
+<h3>Who sees an entry</h3>
+<p>Site administrators see every enabled entry. For everyone else:</p>
+<ul>
+<li>An entry that opens a screen or one of its actions shows to those allowed to open it. Its <strong>Access</strong> is not used.</li>
+<li>Any other entry follows its <strong>Access</strong>: <strong>Granted groups only</strong> (the groups granted read on the entry; site administrators only when there are none), <strong>Signed-in users</strong>, or <strong>Everyone (visitors too)</strong>.</li>
+<li>Groups granted read on the entry itself always see it (see <a href="#help:vs.permissions">Permissions</a>).</li>
+<li><strong>Role</strong> narrows this down to users whose role is at least <strong>Member</strong>, <strong>Manager</strong> or <strong>Admin</strong> in the groups that give them access. Visitors have no role.</li>
+<li>A section shows whenever an entry under it shows.</li>
+</ul>
+<p>Hiding an entry doesn't protect the screen: each screen checks its own permissions. The menu only keeps people from seeing what they can't use.</p>
+<h3>Reordering and seeing changes</h3>
+<p>To reorder entries, change their <strong>Order</strong>. A new entry gets the next round hundred, which leaves room to slip others in between. The list shows the top-level entries; open an entry's <strong>Children</strong> to see the entries under it. Users get the updated menu the next time they open a screen or reload the page.</p>

@@ -23,20 +23,35 @@ module VueScaffold::Translations
 
   def timestamp = CACHE[:timestamp]
 
-  # Called per request: the first time, import locale files and merge the
-  # database over them; afterwards, re-merge when translations changed.
+  # The shared version of the translations and enabled languages (the app's
+  # cache: every process on the node reads the same). A save here
+  # (after_commit) or one replicated from another node (vs_on_replicated)
+  # writes a new one (changed!); each process, on its next request, cable
+  # command or job (prepare!), sees it differ from the one it last loaded and
+  # loads again: the languages offered and the translations. Reading never
+  # writes it (no process sets the others off again). Missing (the cache
+  # cleared): the latest change in the database, so each process loads once.
+  VERSION_KEY = 'i18n/timestamp'
+
+  def changed! = Rails.cache.write(VERSION_KEY, Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond))
+
+  def version
+    Rails.cache.fetch(VERSION_KEY) do
+      [ VueScaffold::Translation.unscoped.maximum(:updated_at), VueScaffold::Language.unscoped.maximum(:updated_at) ].compact.max.then { |at| at ? (at.to_r * 1_000_000).to_i : 0 }
+    end
+  end
+
+  # Called per request, cable command and job: the first time, import locale
+  # files and merge the database over them; afterwards, the languages and the
+  # database's translations again when the shared version changed.
   def prepare!
-    unless CACHE.key?('init')
-      VueScaffold::Language.set_available_locales
-      to_database
-      from_database # after to_database, so the cache also knows imported keys
-      CACHE['init'] = true
-    end
-    changed_at = Rails.cache.fetch("i18n/timestamp") { VueScaffold::Translation.unscoped.maximum(:updated_at).to_i }
-    if changed_at > CACHE[:timestamp]
-      Rails.cache.write('i18n/timestamp', Time.now.to_i)
-      from_database
-    end
+    current = version # (before loading: a change made meanwhile is loaded next time)
+    return if CACHE['init'] && CACHE[:version] == current
+    VueScaffold::Language.set_available_locales
+    to_database unless CACHE['init']
+    from_database # after to_database, so the cache also knows imported keys
+    CACHE['init'] = true
+    CACHE[:version] = current
   end
 
   def check_missing(locale, key, options)
@@ -112,7 +127,7 @@ module VueScaffold::Translations
         I18n.backend.translations.deep_merge!(key.split('.').unshift(code).map(&:to_sym).reverse.inject(value) { |x, y| { y => x } }) if value
       end
     end
-    CACHE[:timestamp] = Time.now.to_i
+    CACHE[:timestamp] = [ Time.now.to_i, CACHE[:timestamp] + 1 ].max # (the scaffold configs' cache version: never the same twice)
   end
 
   class MissingHandler < ::I18n::ExceptionHandler

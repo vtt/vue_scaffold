@@ -1,0 +1,56 @@
+---
+title: "Screens: lists, records and forms"
+parent: vs.using
+order: 20
+icon: fa-table
+access: signed_in
+---
+<p>A screen lists the records of one kind, such as users or groups. From the list you open a record to read it, add new ones, change them and delete them. Every screen works the same way.</p>
+
+<h3>The list</h3>
+<ul>
+<li>Each row is one record. The title above the list says what kind of records it holds.</li>
+<li>The page buttons above and below the list go to the first, previous, next and last page. The box between them jumps to any page, and the number box sets how many rows a page shows (remembered until you sign out).</li>
+<li>On a touch screen you can also swipe sideways with two fingers to change pages.</li>
+<li>When someone else adds, changes or deletes a record, the list updates by itself. If it can't, a yellow <strong>List changed — click to refresh</strong> tag appears next to the title: click it to reload.</li>
+<li><strong>Refresh</strong>, in the list's menu, reloads the list at any time.</li>
+</ul>
+<p>For searching and sorting, see <a href="#help:vs.search">Searching, sorting and columns</a>.</p>
+
+<h3>Selecting rows</h3>
+<p>The tick box at the start of each row selects it. The tick box in the header selects or clears every row on the page. The number of selected rows shows next to the search box, with a button to clear the selection. Selected rows can be acted on together (see <a href="#help:vs.context_menu">Context menus, actions and batches</a>).</p>
+
+<h3>Opening, adding, changing and deleting</h3>
+<p>Right-click a row (or double-click it) to open its menu. On a touch screen, tap the <strong>⋮</strong> button at the end of the row. The menu offers:</p>
+<ul>
+<li><strong>Properties</strong>: shows the record's details, read-only.</li>
+<li><strong>Edit</strong>: opens a form to change the record.</li>
+<li><strong>Delete</strong>: deletes the record, after you confirm.</li>
+</ul>
+<p>Right-click an empty part of the list, or its title, for <strong>New</strong>, which opens a form for a new record. You see only the actions you are allowed to use. The others are greyed out or left out.</p>
+<p>A value that names another record (an owner, a group) is often a link: click it to see that record's properties. A number that counts related records opens them in a list of their own (see <a href="#help:vs.nested">Nested screens</a>).</p>
+
+<h3>Filling in a form</h3>
+<ul>
+<li>A long form can be split into tabs. The first one is <strong>General</strong>.</li>
+<li>A field's border turns red while its value isn't valid, and turns green when it is. The save button stays greyed out until every field is valid, required fields included.</li>
+<li>The <strong>×</strong> at the end of an optional field empties it. Required fields have none.</li>
+<li>Text fields may check what you type, such as an email address, a web address or a phone number. Number fields keep to their limits.</li>
+<li>Dates and times have a picker and use your own local time.</li>
+<li>A tick box is a yes or no.</li>
+<li>A choice from a list, including another record (an owner, a group), opens a drop-down with a search box. When there are many choices, <strong>Show … more</strong> at the bottom loads the next ones.</li>
+<li>A rich text field has a toolbar for bold, lists, links, pictures and more.</li>
+<li>A file field shows the current file (click its name to download it) with <strong>Choose a file</strong> and <strong>Remove</strong> buttons. A new file is marked <strong>To be saved</strong>, a removed one <strong>To be removed when saved</strong>. Nothing changes until you save. A picture is shown small, as a preview.</li>
+</ul>
+<p>Click <strong>Create</strong> (new record) or <strong>Update</strong> (changes) to save, or <strong>Cancel</strong> to close the form without saving. <kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>Cmd</kbd>+<kbd>S</kbd> on a Mac) also saves. The form's buttons stay in view while you scroll.</p>
+
+<h3>When saving fails</h3>
+<ul>
+<li>If the server refuses a value, the reason shows in red under the field, and the form opens the tab that holds it. Change the value and save again.</li>
+<li>A problem that isn't about one field (for example, the record is still used elsewhere) shows in a <strong>Not saved</strong> message.</li>
+<li>If someone else changed the record while you had it open, a yellow note says so. When you save, each field they changed shows <strong>Record value was modified</strong> with their value, so you can decide what to keep before you save again.</li>
+</ul>
+
+<h3>Deleting and the recycle bin</h3>
+<p><strong>Delete</strong> asks you to confirm, naming the record. If deleting it would also delete related records you may not delete, nothing is deleted and a message says why.</p>
+<p>Screens that keep a history of their records have a recycle bin button at the left of the search box. It opens the <strong>Recycle Bin</strong> with the deleted records. There you can <strong>Recover</strong> a record, or <strong>Expunge</strong> it for good, if you are allowed to. See <a href="#help:vs.audits">Audits</a>.</p>

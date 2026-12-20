@@ -33,6 +33,7 @@ en:
       security: security
       updated: updated
     messages:
+      secret_changed: "Secret changed (%{secrets})"
       sso_linked: "Single sign-on connected (%{provider})"
       sso_unlinked: "Single sign-on disconnected (%{provider})"
       otp_enabled: One-time password turned on
@@ -123,6 +124,7 @@ vi:
       security: bảo mật
       updated: đã cập nhật
     messages:
+      secret_changed: "Đã đổi giá trị bí mật (%{secrets})"
       sso_linked: "Đã kết nối đăng nhập một lần (%{provider})"
       sso_unlinked: "Đã ngắt kết nối đăng nhập một lần (%{provider})"
       otp_enabled: Đã bật mật khẩu một lần

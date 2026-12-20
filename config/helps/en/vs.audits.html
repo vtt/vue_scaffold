@@ -1,0 +1,47 @@
+---
+title: Audits
+parent: vs.admin
+order: 30
+icon: fa-history
+target: VueScaffold::Audit
+---
+<p>The audit trail records what happened to the data and who did it: every record created, changed or deleted, and sign-ins and other security events. Open it from <strong>Maintenance</strong> › <strong>Audits</strong>, or see one record's history in its <strong>Audits</strong> column.</p>
+<h3>What is recorded</h3>
+<ul>
+<li><strong>Changes</strong>: each create, update and delete of a record, with the values it changed. A record deleted together with the records under it gets one entry, with the others' entries under it.</li>
+<li><strong>Recycle bin actions</strong>: recovering or expunging a deleted record, and restoring an earlier version.</li>
+<li><strong>Security events</strong>: sign-ins (by password, single sign-on, passkey or remembered device), failed passwords and one-time passwords, lockouts, password resets and changes, and sign-in methods added or removed. These are recorded on the user they concern.</li>
+<li><strong>Retention</strong>: the removal of an old month of the trail (see below).</li>
+</ul>
+<p>Each entry also keeps the time, who did it (the <strong>Operator</strong>), and their IP address and <strong>Location</strong>. An entry with no operator shows <strong>Anonymous</strong> when it came from a visitor, and <strong>System</strong> when the system did it (a background job, for example). The trail is never rewritten: once an entry is written, it stays as it is.</p>
+<h3>Reading an entry</h3>
+<table>
+<thead><tr><th>Column</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td><strong>Timestamp</strong></td><td>when it happened</td></tr>
+<tr><td><strong>Location</strong></td><td>where it came from: a place, or the IP address</td></tr>
+<tr><td><strong>Node</strong></td><td>the server it was written on (only when several servers share the data: see <a href="#help:vs.replication">Replication</a>)</td></tr>
+<tr><td><strong>Operator</strong></td><td>who did it</td></tr>
+<tr><td><strong>Event</strong></td><td>created, updated, deleted, recovered, expunged, restored, security, retention, or conflict (with replication)</td></tr>
+<tr><td><strong>Data</strong></td><td>the kind of record</td></tr>
+<tr><td><strong>Details</strong></td><td>the message (such as <em>Login successful</em>), or <strong>...more</strong> to open the entries under it</td></tr>
+</tbody>
+</table>
+<p>Hover over the <strong>Data</strong> value to see the record as it was after that change. The fields that changed are shown in red. For a recovery or an expunge, it shows the record as it was deleted, with when and by whom.</p>
+<h3>Restoring a version</h3>
+<p>In a record's <strong>Audits</strong>, choose <strong>Restore</strong> on a version to bring the record back to it. A dialog first shows what would change, field by field. The restore is saved as a normal edit, so it's recorded too and can be undone by restoring the version before it. Only the record itself goes back, not the records under it. Deleted records come back through the <strong>Recycle Bin</strong> instead (in the list's <a href="#help:vs.context_menu">context menu</a>).</p>
+<h3>Searching</h3>
+<p>The newest entries come first. Use the search box to look for an operator, an event, a message or a kind of record, or search and sort by single columns. See <a href="#help:vs.search">Searching, sorting and columns</a>.</p>
+<h3>How long entries are kept</h3>
+<p>The trail is stored month by month. The <strong>audits_retention_months</strong> setting (see <a href="#help:vs.configurations">Configurations</a>, site administrators only) decides how long it is kept:</p>
+<ul>
+<li><code>0</code>, the default, keeps the whole trail.</li>
+<li>Any other number removes a whole month once its last day is that many months in the past. With <code>12</code>, every entry is kept at least 12 months.</li>
+</ul>
+<p>The setting can't be set lower than the minimum your application allows (6 months unless it says otherwise). The check runs once a day. Each removal is itself recorded, as a <strong>retention</strong> entry in the setting's own Audits. A removed month is gone for good, together with the deleted records of that month in the recycle bin; only your database backups still hold it.</p>
+<h3>Who sees what</h3>
+<ul>
+<li>Site administrators see the whole trail.</li>
+<li>Other users see the entries of the records they may read, including the history of deleted records they could read.</li>
+<li>Signed-in users always see the operator, IP address and location: the trail is there for transparency. Visitors who aren't signed in see what changed, but never who changed it or from where.</li>
+</ul>

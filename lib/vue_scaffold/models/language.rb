@@ -22,6 +22,9 @@ module VueScaffold::Models::Language
   end
 
   class_methods do
+    # changed on another node (replication): every process here loads again
+    def vs_on_replicated(_changes) = VueScaffold::Translations.changed!
+
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
       query = self.respond_to?(:authorized_query) ? self.authorized_query(user) : self.unscoped # (visitors too: their rules, never every record)
       query = query.reorder('code, english_name')
@@ -97,7 +100,5 @@ module VueScaffold::Models::Language
     VueScaffold::Language.set_available_locales
   end
 
-  def update_i18n_timestamp
-    Rails.cache.write('i18n/timestamp', Time.now.to_i)
-  end
+  def update_i18n_timestamp = VueScaffold::Translations.changed!
 end
