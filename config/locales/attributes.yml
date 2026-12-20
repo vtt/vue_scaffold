@@ -73,6 +73,7 @@ en:
         permissible: Permissible
       session:
         client: Client
+        guest: Guest
         ip_address: IP address
         url: Url
       help:
@@ -165,6 +166,7 @@ vi:
         permissible: Phạm vi
       session:
         client: Trình duyệt
+        guest: Khách
         ip_address: Địa chỉ IP
         url: URL
       help:

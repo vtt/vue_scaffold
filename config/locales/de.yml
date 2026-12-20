@@ -73,6 +73,7 @@ de:
         permissible_self: Selbst
       session:
         client: Browser
+        guest: Gast
         ip_address: IP-Adresse
         url: URL
       language:

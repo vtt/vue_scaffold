@@ -73,6 +73,7 @@ ko:
         permissible_self: 자신
       session:
         client: 클라이언트
+        guest: 게스트
         ip_address: IP 주소
         url: URL
       language:

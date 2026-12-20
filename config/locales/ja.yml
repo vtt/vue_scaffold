@@ -73,6 +73,7 @@ ja:
         permissible_self: 自身
       session:
         client: クライアント
+        guest: ゲスト
         ip_address: IP アドレス
         url: URL
       language:

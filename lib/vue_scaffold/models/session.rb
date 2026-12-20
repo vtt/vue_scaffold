@@ -124,12 +124,14 @@ module VueScaffold::Models::Session
           ip_address: { css_class: 'vs-center', search_sql: "data ->> 'ip_address'", sort_sql: "data ->> 'ip_address'" },
           login: { search_sql: "data ->> 'login'", sort_sql: "data ->> 'login'" },
           url: { search_sql: "data ->> 'url'", sort_sql: "data ->> 'url'" },
-          client: { search_sql: "data ->> 'client'", sort_sql: "data ->> 'client'" }
+          client: { search_sql: "data ->> 'client'", sort_sql: "data ->> 'client'" },
+          # not listed: the default sort's first key (signed in first, guests after)
+          guest: { sort_sql: "(data ->> 'login') IS NULL" }
         },
         search: {
           text: [ :ip_address, :login, :client, :url ]
         },
-        sorting: { login: :asc, updated_at: :desc }
+        sorting: { guest: :asc, updated_at: :desc } # (the signed-in ones' latest first, then the guests': not every visitor's on top)
       }
     end
   end

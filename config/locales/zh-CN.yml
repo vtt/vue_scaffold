@@ -73,6 +73,7 @@ zh-CN:
         permissible_self: 自身
       session:
         client: 客户端
+        guest: 访客
         ip_address: IP 地址
         url: URL
       language:

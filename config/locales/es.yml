@@ -73,6 +73,7 @@ es:
         permissible_self: Él mismo
       session:
         client: Navegador
+        guest: Invitado
         ip_address: Dirección IP
         url: URL
       language:

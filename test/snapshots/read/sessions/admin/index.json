@@ -185,10 +185,10 @@
       },
       "sorting": {
         "_order_": [
-          "login",
+          "guest",
           "updated_at"
         ],
-        "login": "sort-down",
+        "guest": "sort-down",
         "updated_at": "sort-up",
         "_default_": true
       }

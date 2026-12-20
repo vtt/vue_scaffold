@@ -73,6 +73,7 @@ hi:
         permissible_self: स्वयं
       session:
         client: ब्राउज़र
+        guest: अतिथि
         ip_address: IP पता
         url: URL
       language:
