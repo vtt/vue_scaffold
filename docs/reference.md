@@ -36,6 +36,7 @@ VueScaffold.configure do |config|
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
+  config.replication_role = 'vs_peer'           # the role replication peers log in as: the same on every node; apps sharing a PostgreSQL server each their own
   config.dashboard { |d| ... }                  # see Dashboard
 end
 ```

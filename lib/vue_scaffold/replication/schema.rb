@@ -32,7 +32,8 @@ module VueScaffold
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       JOBS = "#{SCHEMA}.vs_jobs".freeze
       JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
-      PEER_ROLE = 'vs_peer'
+      # the role peers log in as (config.replication_role, 'vs_peer' by default)
+      def self.peer_role = VueScaffold.config.replication_role
 
       def install!(conn)
         conn.execute(tables_sql)
@@ -45,12 +46,13 @@ module VueScaffold
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
                  vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb)] + PEER_FUNCTIONS
+        role = Schema.peer_role
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
           DO $$ BEGIN
-            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{PEER_ROLE}') THEN
-              EXECUTE 'GRANT USAGE ON SCHEMA #{SCHEMA} TO #{PEER_ROLE}';
-              #{PEER_FUNCTIONS.map { |f| "EXECUTE 'GRANT EXECUTE ON FUNCTION #{SCHEMA}.#{f} TO #{PEER_ROLE}';" }.join("\n          ")}
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{role}') THEN
+              EXECUTE 'GRANT USAGE ON SCHEMA #{SCHEMA} TO #{role}';
+              #{PEER_FUNCTIONS.map { |f| "EXECUTE 'GRANT EXECUTE ON FUNCTION #{SCHEMA}.#{f} TO #{role}';" }.join("\n          ")}
             END IF;
           END $$;
         SQL
@@ -61,13 +63,13 @@ module VueScaffold
       # roles; otherwise role_sql is what an administrator runs.
       def create_role!(conn, password:) = conn.execute(role_sql(conn, password))
 
-      def role_sql(conn, password) = <<~SQL
+      def role_sql(conn, password, role: Schema.peer_role) = <<~SQL
         DO $$ BEGIN
-          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{PEER_ROLE}') THEN
-            CREATE ROLE #{PEER_ROLE} LOGIN;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{role}') THEN
+            CREATE ROLE #{role} LOGIN;
           END IF;
         END $$;
-        ALTER ROLE #{PEER_ROLE} LOGIN PASSWORD #{conn.quote(password)};
+        ALTER ROLE #{role} LOGIN PASSWORD #{conn.quote(password)};
       SQL
 
       def tables_sql = <<~SQL

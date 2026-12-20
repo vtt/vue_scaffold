@@ -104,7 +104,7 @@ namespace :vue_scaffold do
       begin
         VueScaffold::Replication::Schema.create_role!(conn, password: s.password)
       rescue ActiveRecord::StatementInvalid => e
-        puts "Couldn't create the #{VueScaffold::Replication::Schema::PEER_ROLE} role (#{e.message.lines.first.strip}); an administrator runs:"
+        puts "Couldn't create the #{VueScaffold::Replication::Schema.peer_role} role (#{e.message.lines.first.strip}); an administrator runs:"
         puts VueScaffold::Replication::Schema.role_sql(conn, '<the replication password>')
       end
       VueScaffold::Replication.prepare!(conn)
@@ -186,7 +186,7 @@ namespace :vue_scaffold do
     task uninstall: :environment do
       abort 'Set CONFIRM=yes: this database stops replicating for good (rejoining means a fresh copy).' unless ENV['CONFIRM'] == 'yes'
       VueScaffold::Replication.uninstall!(ActiveRecord::Base.connection)
-      puts "Replication removed from this database (the #{VueScaffold::Replication::Schema::PEER_ROLE} role stays; config/replication.yml: remove it too)."
+      puts "Replication removed from this database (the #{VueScaffold::Replication::Schema.peer_role} role stays; config/replication.yml: remove it too)."
     end
 
     desc 'Remove a node for good (NAME=...): gone on every node, its calls refused. DRAIN=1: first wait (WAIT seconds, 900) until every node holds all it wrote (stop its writes first)'

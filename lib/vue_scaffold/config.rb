@@ -166,6 +166,21 @@ module VueScaffold
     # to_prepare, and each configure after it), again after every reload.
     # Associations still need class_name: 'VueScaffold::User'.
     attr_accessor :alias_user
+    # The PostgreSQL role replication peers log in as (docs/design/
+    # replication.md §3.2): 'vs_peer' by default. A role is the server's,
+    # shared by every database there: apps sharing a PostgreSQL server each
+    # set their own (its own password, granted its own database's peer
+    # functions alone, its own pg_hba.conf line). The same on every node of
+    # an app. A plain identifier: lowercase letters, digits, _ (63 at most).
+    attr_reader :replication_role
+
+    ROLE_NAME = /\A[a-z_][a-z0-9_]{0,62}\z/
+
+    def replication_role=(name)
+      name = name.to_s
+      raise ArgumentError, "config.replication_role: a plain PostgreSQL identifier (lowercase letters, digits, _; 63 at most), not #{name.inspect}" unless name.match?(ROLE_NAME)
+      @replication_role = name
+    end
     # Where the gem's screens live, '/admin' by default ('/en/admin/projects';
     # the dashboard at '/admin'), leaving the site's root to the app. '/'
     # puts them at the root. Read when routes are drawn: set it in an
@@ -230,6 +245,7 @@ module VueScaffold
       @audits_minimum_retention_months = 6
       @import_queue_adapter = :async
       @export_queue_adapter = :async
+      @replication_role = 'vs_peer'
       @mount_path = '/admin'
       @cable_path = nil
     end

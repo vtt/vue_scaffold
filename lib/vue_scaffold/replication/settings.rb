@@ -64,7 +64,7 @@ module VueScaffold
         "host=#{host} port=#{port || DEFAULT_PORT} dbname=#{name.presence || database}"
       end
 
-      def peer_credentials = "user=#{Schema::PEER_ROLE} password=#{@password}"
+      def peer_credentials = "user=#{Schema.peer_role} password=#{@password}"
 
       private
 

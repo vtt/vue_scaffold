@@ -122,6 +122,20 @@ production:
    encrypts and authenticates the link.
 3. **The `vs_peer` role**: `bin/rails vue_scaffold:replication:setup` creates it when the
    app's database user may create roles; otherwise it prints the SQL to run.
+   Its name is `config.replication_role` (`vs_peer` by default), the same on
+   every node of an app. A role is the PostgreSQL server's, shared by every
+   database there: apps sharing a server each set their own (`vs_peer_shop`,
+   say), so each has its own password (another app's setup would otherwise
+   change it under the first), the functions of §7.1 granted in its own
+   database to its own role alone, and its own `pg_hba.conf` line
+   (`host shop_production vs_peer_shop 10.77.0.0/24 scram-sha-256`).
+   Everything else replication keeps is the database's own (its `admin`
+   schema, the node's identity, which includes the database's OID, advisory
+   locks, notifications, the clock offset), so the apps' nodes never mix.
+   Renaming it on a running mesh: on every node, `replication:setup` (the
+   new role, its grants), the `pg_hba.conf` line, then the app restarted;
+   the old role's grants go with `DROP OWNED BY` and `DROP ROLE` when no node
+   uses it.
 4. **NTP**: chrony, synchronised, the provider's source first (§5.2).
 
 A node behind NAT, with no port open, starts its tunnels to the public nodes
