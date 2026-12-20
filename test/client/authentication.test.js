@@ -9,6 +9,11 @@ vi.mock('../../frontend/components/VsEditor.vue', () => ({ default: { name: 'vs-
 
 const vm = (settings) => ({ $util: { shared: { settings } }, $i18n: { translate: (scope, key, fallback) => fallback } })
 
+// a plain context with the dialog's own sign-in ending ("Stay signed in on
+// this device?" first, when the server offers it), as the component has them
+const withEnding = (ctx) => Object.assign(ctx, { remember: { visible: false, url: null, days: 0 } },
+  ...[ 'signed_in', 'answer_remember', 'finish_sign_in' ].map((name) => ({ [name]: VsAuthentication.methods[name].bind(ctx) })))
+
 describe('VsAuthentication password reset', () => {
   it('offers the reset unless the setting turns it off', () => {
     expect(VsAuthentication.computed.reset_enabled.call(vm({}))).toBe(true)
@@ -27,8 +32,8 @@ describe('VsAuthentication single sign-on code', () => {
   const dialog = (reply) => {
     const calls = []
     const http = (config) => { calls.push(config); return reply }
-    return { calls, ctx: { urls: { session: '/en/sessions' }, otp: '123456', sso_code: true, sso: { prompt: false }, message: '', visible: true, retry: null,
-      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } } }
+    return { calls, ctx: withEnding({ urls: { session: '/en/sessions' }, otp: '123456', sso_code: true, sso: { prompt: false }, message: '', visible: true, retry: null,
+      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } }) }
   }
 
   it('sends the code to the waiting sign-in, and closes once signed in', async () => {
@@ -80,9 +85,9 @@ describe('VsAuthentication sign-in', () => {
   const dialog = (reply) => {
     const calls = []
     const http = (config) => { calls.push(config); return reply }
-    return { calls, ctx: { urls: { session: '/en/sessions' }, login: 'ana', password: 'the-password', otp: '', otp_secret: '', otp_setup: false, enabled_otp: false,
+    return { calls, ctx: withEnding({ urls: { session: '/en/sessions' }, login: 'ana', password: 'the-password', otp: '', otp_secret: '', otp_setup: false, enabled_otp: false,
       message: '', visible: true, retry: null, $refs: {}, $nextTick: (f) => f(),
-      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } } }
+      $http: http, $transport: { reconnect: vi.fn() }, $i18n: { translate: (scope, key, fallback) => fallback } }) }
   }
   const settle = () => new Promise((r) => setTimeout(r, 0))
 
@@ -161,5 +166,61 @@ describe('VsAuthentication remembered device', () => {
     expect(await VsAuthentication.methods.try_resume.call(c, 'https://evil.example/resume')).toBe(false)
     expect(globalThis.fetch).not.toHaveBeenCalled()
     expect(c.$transport.reconnect).not.toHaveBeenCalled()
+  })
+})
+
+describe('VsAuthentication "Stay signed in on this device?"', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+  const meta = (url) => {
+    document.querySelectorAll('meta[name="vs-session-remember"]').forEach((m) => m.remove())
+    if (url) document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'vs-session-remember', content: url }))
+  }
+  // answers: GET the offer; POST the answer (204)
+  const dialog = (offer) => {
+    const calls = []
+    const http = (config) => { calls.push(config); return config.method === 'POST' ? Promise.resolve({ status: 204, data: '' }) : (offer instanceof Error ? Promise.reject(offer) : Promise.resolve({ data: offer })) }
+    return { calls, ctx: withEnding({ message: 'x', visible: true, retry: { target: { dispatchEvent: vi.fn() } }, $http: http, $transport: { reconnect: vi.fn() } }) }
+  }
+
+  it('offered: the question shown, the dialog stays open until it is answered; a yes posts remember=1, then on as before', async () => {
+    meta('/en/login/remember')
+    const { calls, ctx } = dialog({ offer: true, days: 30 })
+    await ctx.signed_in()
+    expect(calls[0]).toMatchObject({ url: '/en/login/remember', vsTransport: 'http' })
+    expect(ctx.remember).toEqual({ visible: true, url: '/en/login/remember', days: 30 })
+    expect(ctx.visible).toBe(true)
+    expect(ctx.message).toBe('')
+    expect(ctx.$transport.reconnect).not.toHaveBeenCalled()
+    ctx.answer_remember(true)
+    await settle()
+    expect(calls[1]).toMatchObject({ method: 'POST', url: '/en/login/remember', vsTransport: 'http', data: { remember: '1' } })
+    expect(ctx.remember.visible).toBe(false)
+    expect(ctx.visible).toBe(false)
+    expect(ctx.$transport.reconnect).toHaveBeenCalled()
+    expect(ctx.retry.target.dispatchEvent).toHaveBeenCalled()
+  })
+
+  it('not now (or the dialog closed) posts remember=0, and goes on the same', async () => {
+    meta('/en/login/remember')
+    const { calls, ctx } = dialog({ offer: true, days: 30 })
+    await ctx.signed_in()
+    ctx.answer_remember(false)
+    await settle()
+    expect(calls[1].data).toEqual({ remember: '0' })
+    expect(ctx.visible).toBe(false)
+  })
+
+  it('not offered, the offer failing, no meta tag, or not a path of this site: straight on, nothing posted', async () => {
+    for (const [ url, offer ] of [ [ '/en/login/remember', { offer: false, days: 30 } ], [ '/en/login/remember', new Error('offline') ], [ null, null ], [ 'https://evil.example/remember', { offer: true } ] ]) {
+      meta(url)
+      const { calls, ctx } = dialog(offer)
+      await ctx.signed_in()
+      expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+      expect(ctx.remember.visible).toBe(false)
+      expect(ctx.visible).toBe(false)
+      expect(ctx.$transport.reconnect).toHaveBeenCalled()
+      if (!url || url.startsWith('https:')) expect(calls).toEqual([])
+    }
+    meta(null)
   })
 })
