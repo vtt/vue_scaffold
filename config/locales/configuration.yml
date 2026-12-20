@@ -29,7 +29,7 @@ en:
       site_icon: "Icon of this site: the browser tab and the home screen, as an image address (a path on this site such as /icon.png, or https://...). Empty: the application's default. Best: an SVG, or a square PNG of 180×180."
       site_logo: "Logo of this site: on the sign-in screens and at the left of the navigation bar (leading to the dashboard), as an image address (a path on this site such as /logo.svg, or https://...). Empty: the application's default; with none, a lock on the sign-in screens and no logo in the bar. Shown at most 220×64 (scaled down, never cropped). Best: an SVG, or a PNG of about 440×128 and under 100 KB (it loads with every sign-in screen and page)."
       site_host: 'Host name used in links in emails (empty: this server''s name).'
-      site_email: 'Sender address of the emails this site sends (empty: webmaster@ the site_host).'
+      site_email: 'The site admin''s address: a person who reads it. Replies to the site''s notifications go there (they come from noreply@ the site_host); the app may send it mail that has no one else to go to. Empty: none.'
     categories:
       boolean: Boolean
       float: Float
@@ -71,7 +71,7 @@ vi:
       site_icon: "Biểu tượng của trang: trên thẻ trình duyệt và màn hình chính, là địa chỉ một hình ảnh (đường dẫn trên trang này như /icon.png, hoặc https://...). Để trống: mặc định của ứng dụng. Tốt nhất: ảnh SVG, hoặc ảnh PNG vuông 180×180."
       site_logo: "Logo của trang: trên các màn hình đăng nhập và bên trái thanh điều hướng (dẫn về trang tổng quan), là địa chỉ một hình ảnh (đường dẫn trên trang này như /logo.svg, hoặc https://...). Để trống: mặc định của ứng dụng; nếu không có, màn hình đăng nhập hiện ổ khóa và thanh điều hướng không có logo. Hiển thị tối đa 220×64 (thu nhỏ, không cắt). Tốt nhất: ảnh SVG, hoặc ảnh PNG khoảng 440×128 và dưới 100 KB (ảnh được tải cùng mọi màn hình đăng nhập và mọi trang)."
       site_host: 'Tên máy chủ dùng trong các liên kết trong email (để trống: tên của máy chủ này).'
-      site_email: 'Địa chỉ người gửi của các email mà trang này gửi đi (để trống: webmaster@ site_host).'
+      site_email: 'Địa chỉ của quản trị viên trang: một người có đọc thư. Thư trả lời các thông báo của trang được gửi đến đây (thông báo được gửi từ noreply@ site_host); ứng dụng có thể gửi đến đây những thư không có ai khác để nhận. Để trống: không có.'
     categories:
       boolean: Đúng/Sai
       float: Số thực

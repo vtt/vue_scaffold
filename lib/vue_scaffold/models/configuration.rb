@@ -33,7 +33,7 @@ module VueScaffold::Models::Configuration
     'site_title' => { category: 'string', default: '', description: :'configuration.descriptions.site_title' },
     'site_icon' => { category: 'string', default: '', description: :'configuration.descriptions.site_icon' },
     'site_logo' => { category: 'string', default: '', description: :'configuration.descriptions.site_logo' },
-    'site_host' => { category: 'string', default: '', description: :'configuration.descriptions.site_host' }, # before site_email, which uses it
+    'site_host' => { category: 'string', default: '', description: :'configuration.descriptions.site_host' },
     'site_email' => { category: 'string', default: '', description: :'configuration.descriptions.site_email' }
   }.freeze
   DESCRIPTIONS = SETTINGS.transform_values { |s| s[:description].to_s }.freeze
@@ -397,8 +397,6 @@ module VueScaffold::Models::Configuration
     self.value = self.value.strip
     if self.name == 'site_host'
       self.value = `hostname -f`.strip if value.to_s.length == 0
-    elsif self.name == 'site_email'
-      self.value = "webmaster@#{VueScaffold::Configuration['site_host']}" if value.to_s.length == 0
     elsif self.name == 'session_lockout_attempts'
       self.value = 10 if self.value.to_i > 10
       self.value = 3 if self.value.to_i < 3

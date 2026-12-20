@@ -1061,7 +1061,7 @@
           },
           "description": {
             "style": null,
-            "value": "Sender address of the emails this site sends (empty: webmaster@ the site_host)."
+            "value": "The site admin's address: a person who reads it. Replies to the site's notifications go there (they come from noreply@ the site_host); the app may send it mail that has no one else to go to. Empty: none."
           },
           "value": {
             "style": null,

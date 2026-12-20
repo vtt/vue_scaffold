@@ -33,7 +33,7 @@ target: VueScaffold::Configuration
 <ul>
 <li><strong>Sign-in and sessions</strong>: the settings starting with <code>session_</code>, such as session length, inactivity timeout, lockout after failed attempts, password rules, one-time passwords and remembered devices. See <a href="#help:vs.security">Security</a>.</li>
 <li><strong>The site</strong>: <strong>site_title</strong>, <strong>site_theme</strong>, <strong>site_icon</strong> and <strong>site_logo</strong>, and <strong>panel_popout</strong> (whether nested lists and forms open in windows of their own).</li>
-<li><strong>Email</strong>: <strong>site_host</strong> (the host name in links in emails) and <strong>site_email</strong> (the sender address).</li>
+<li><strong>Email</strong>: <strong>site_host</strong> (the host name in links in emails) and <strong>site_email</strong> (the site admin's address: replies to the notifications go there; the notifications themselves come from <code>noreply@</code> the site_host).</li>
 <li><strong>Audit trail</strong>: <strong>audits_retention_months</strong>, how many months of history are kept. See <a href="#help:vs.audits">Audits</a>.</li>
 <li><strong>Export and import</strong>: <strong>serialization_encryption_key</strong> and <strong>serialization_chunk_limit</strong>. See <a href="#help:vs.export_import">Export and import</a>. If you change the key, keep the old one: files exported before can only be imported with the key they were made with.</li>
 </ul>

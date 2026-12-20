@@ -1,6 +1,6 @@
 # Security notices to users (login, password reset, password change, a
-# single sign-on account connected or removed), from site_email named after
-# the site (site_title).
+# single sign-on account connected or removed), from noreply@ the site_host
+# named after the site (site_title); replies to the site admin (site_email).
 class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
   # A user's single sign-on account connected (added) or removed: queued, to
   # their primary email, from what is known of the request now
@@ -19,7 +19,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     geoip = VueScaffold.ip_location(ip) if ip.present?
     @ip += " - #{geoip}" if geoip
     key = added ? 'notice_sign_in_method_added' : 'notice_sign_in_method_removed'
-    mail(from: sender, to: email, subject: titled(I18n.t("security.mailers.#{key}_subject", login: login, locale: locale)))
+    mail(from: sender, reply_to: VueScaffold.site_admin_email, to: email, subject: titled(I18n.t("security.mailers.#{key}_subject", login: login, locale: locale)))
   end
 
   # A user's email changed: queued, to the address it had (a reset now goes
@@ -37,7 +37,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip.presence || '-'
     geoip = VueScaffold.ip_location(ip) if ip.present?
     @ip += " - #{geoip}" if geoip
-    mail(from: sender, to: old_email, subject: titled(I18n.t('security.mailers.notice_email_changed_subject', login: login, locale: locale)))
+    mail(from: sender, reply_to: VueScaffold.site_admin_email, to: old_email, subject: titled(I18n.t('security.mailers.notice_email_changed_subject', login: login, locale: locale)))
   end
 
   def login_notice(time, email, login, referer, ip, agent, locale)
@@ -49,7 +49,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: sender, to: email, subject: titled(I18n.t('security.mailers.notice_login_subject', login: login, locale: locale)))
+    mail(from: sender, reply_to: VueScaffold.site_admin_email, to: email, subject: titled(I18n.t('security.mailers.notice_login_subject', login: login, locale: locale)))
   end
 
   def password_reset_notice(time, email, login, token, referer, ip, agent, locale)
@@ -62,7 +62,7 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: sender, to: email, subject: titled(I18n.t('security.mailers.notice_password_reset_subject', login: login, locale: locale)))
+    mail(from: sender, reply_to: VueScaffold.site_admin_email, to: email, subject: titled(I18n.t('security.mailers.notice_password_reset_subject', login: login, locale: locale)))
   end
 
   def password_update_notice(time, email, login, referer, ip, agent, locale)
@@ -74,13 +74,14 @@ class VueScaffold::SecurityMailer < VueScaffold.config.parent_mailer.constantize
     @ip = ip
     geoip = VueScaffold.ip_location(ip)
     @ip += " - #{geoip}" if geoip
-    mail(from: sender, to: email, subject: titled(I18n.t('security.mailers.notice_password_update_subject', login: login, locale: locale)))
+    mail(from: sender, reply_to: VueScaffold.site_admin_email, to: email, subject: titled(I18n.t('security.mailers.notice_password_update_subject', login: login, locale: locale)))
   end
 
   private
 
-  # site_email, named after the site (site_title): "Masterhub <webmaster@...>"
-  def sender = email_address_with_name(VueScaffold::Configuration['site_email'], VueScaffold.site_title)
+  # noreply@ the site_host, named after the site (site_title): "Postgrid
+  # <noreply@...>"; a reply goes to the site admin (site_email), when set
+  def sender = email_address_with_name(VueScaffold.noreply_email, VueScaffold.site_title)
 
   # a subject that says which site it is from: "[Masterhub] ..."
   def titled(subject) = "[#{VueScaffold.site_title}] #{subject}"

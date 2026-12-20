@@ -251,6 +251,58 @@
           },
           "key": {
             "style": null,
+            "value": "configuration.descriptions.site_email"
+          },
+          "value": {
+            "style": null,
+            "value": "The site admin's address: a person who reads it. Replies to the site's notifications go there (they come from noreply@ the site_host); the app may send it mail that has no one else to go to. Empty: none."
+          },
+          "permissions": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "en : configuration.descriptions.site_email",
+          "_lock_version_": 1,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:2>",
+          "language": {
+            "style": null,
+            "value": "en"
+          },
+          "key": {
+            "style": null,
             "value": "activerecord.attributes.help.translations"
           },
           "value": {
@@ -287,58 +339,6 @@
             "serialize": true
           },
           "_label_": "en : activerecord.attributes.help.translations",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:2>",
-          "language": {
-            "style": null,
-            "value": "en"
-          },
-          "key": {
-            "style": null,
-            "value": "activerecord.models.help_translation.one"
-          },
-          "value": {
-            "style": null,
-            "value": "Help translation"
-          },
-          "permissions": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "en : activerecord.models.help_translation.one",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,

@@ -241,7 +241,7 @@ de:
       site_icon: "Symbol dieser Website: im Browser-Tab und auf dem Startbildschirm, als Bildadresse (ein Pfad auf dieser Website wie /icon.png oder https://...). Leer: die Vorgabe der Anwendung. Am besten: ein SVG oder ein quadratisches PNG mit 180×180."
       site_logo: "Logo dieser Website: auf den Anmeldebildschirmen und links in der Navigationsleiste (führt zum Dashboard), als Bildadresse (ein Pfad auf dieser Website wie /logo.svg oder https://...). Leer: die Vorgabe der Anwendung; ohne Logo zeigen die Anmeldebildschirme ein Schloss und die Leiste kein Logo. Höchstens 220×64 angezeigt (verkleinert, nie beschnitten). Am besten: ein SVG oder ein PNG von etwa 440×128 und unter 100 KB (es wird mit jedem Anmeldebildschirm und jeder Seite geladen)."
       site_host: 'Hostname, der in Links in E-Mails verwendet wird (leer: der Name dieses Servers).'
-      site_email: 'Absenderadresse der E-Mails, die diese Website versendet (leer: webmaster@ der site_host).'
+      site_email: 'Adresse des Website-Administrators: eine Person, die sie liest. Antworten auf die Benachrichtigungen der Website gehen dorthin (sie kommen von noreply@ der site_host). Leer: keine.'
     categories:
       boolean: Boolesch
       float: Gleitkommazahl

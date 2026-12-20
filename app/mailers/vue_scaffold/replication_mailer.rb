@@ -1,7 +1,7 @@
 # Replication conflicts told to the person whose work was undone (§9.7): their
 # record went to the recycle bin (a unique value another record took first, or
 # its parent deleted on another site while the sites were cut off). From
-# site_email named after the site, as the security notices.
+# noreply@ the site_host named after the site, as the security notices.
 class VueScaffold::ReplicationMailer < VueScaffold.config.parent_mailer.constantize
   def conflict_notice(email, login, what, message, locale)
     @locale = locale
@@ -35,5 +35,5 @@ class VueScaffold::ReplicationMailer < VueScaffold.config.parent_mailer.constant
 
   private
 
-  def sender = email_address_with_name(VueScaffold::Configuration['site_email'], VueScaffold.site_title)
+  def sender = email_address_with_name(VueScaffold.noreply_email, VueScaffold.site_title)
 end

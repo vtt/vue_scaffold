@@ -49,7 +49,8 @@
           shown = true;
           fetcher = this.$axios;
         }
-        fetcher(this.$util.path('/helps/' + this.data.id + '/fetch')).then((result) => {
+        // (in the language shown, as the tree: without it, the default language)
+        fetcher(this.$util.path('/helps/' + this.data.id + '/fetch', this.$i18n.locale)).then((result) => {
           this.result = result.data;
           if (this.is_active || !shown) this.$emit('show', this.result, caret);
         }).catch((error) => {});

@@ -222,6 +222,15 @@ module VueScaffold
     # security emails' sender name and subjects.
     def site_title = VueScaffold::Configuration['site_title'].presence || default_site_title
 
+    # The address the site's notifications come from (security notices,
+    # alerts): noreply@ the site_host, which no one reads (a reply is refused).
+    # The site_host's domain needs SPF (and DKIM) for them to be trusted.
+    def noreply_email = "noreply@#{VueScaffold::Configuration['site_host'].to_s.strip.presence || 'localhost'}"
+
+    # The site admin's address (site_email): a person's, where replies to the
+    # notifications go (their Reply-To); nil when not set
+    def site_admin_email = VueScaffold::Configuration['site_email'].to_s.strip.presence
+
     # The name an authenticator app files the site's one-time passwords
     # under: the site's title, with its environment outside production
     # ("Postgrid (staging)"), so a staging account never looks like the real one

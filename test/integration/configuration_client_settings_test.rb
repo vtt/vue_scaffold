@@ -103,7 +103,7 @@ class ConfigurationSeedTest < ActiveSupport::TestCase
     assert_equal '30', rows['session_timeout'].value # kept
     assert_equal %w[true 720 8], rows.values_at('panel_popout', 'session_expiry', 'session_password_minimum_length').map(&:value)
     assert rows['site_host'].value.present?                                     # this server's name
-    assert_equal "webmaster@#{rows['site_host'].value}", rows['site_email'].value # from the site_host
+    assert_equal '', rows['site_email'].value                                   # (the site admin's: none until someone sets it)
     assert_no_difference -> { VueScaffold::Configuration.count } do
       VueScaffold::Models::Configuration.seed!(force: true) # nothing more to do
     end

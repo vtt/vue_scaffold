@@ -24,6 +24,7 @@ class PasswordResetTest < ScaffoldTestCase
     mail = ActionMailer::Base.deliveries.sole
     assert_equal [ user.email ], mail.to
     assert_equal [ 'Dummy', "[Dummy] Password reset token for login '#{user.login}'" ], [ mail[:from].display_names.first, mail.subject ] # from the site, by its title
+    assert_equal [ [ 'noreply@www.example.com' ], [ VueScaffold::Configuration['site_email'] ] ], [ mail.from, mail.reply_to ] # (noreply@ the site_host; replies: the site admin)
     user.reload.tokens['reset'].tap { |token| assert_includes mail.body.encoded, token }
   end
 
