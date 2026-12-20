@@ -26,6 +26,9 @@
 </script>
 <style>
   /* each whole, the space between them the only place to break: side by
-     side where there's room, else the time under the date */
+     side in a record's fields; in a list's cell always the time under the
+     date (two lines, the column as wide as the longer: never one long line,
+     never three) */
   .vs-datetime-part { white-space: nowrap }
+  td .vs-datetime-part { display: block }
 </style>

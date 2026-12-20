@@ -45,8 +45,8 @@ export function display(kind, value) {
 }
 
 // a date-time for a list cell or a field: [date, time] in the browser's
-// locale, each kept whole (VsOutputDatetime: on one line where there's room,
-// else the time under the date, never broken in three); a value it can't
+// locale, each kept whole (VsOutputDatetime: in a list's cell the time
+// under the date, two lines; in a field, side by side); a value it can't
 // read, as it is, alone
 export function displayParts(value) {
   if (value == null || value === '') return []
