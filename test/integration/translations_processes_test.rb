@@ -25,7 +25,7 @@ class TranslationsProcessesTest < ScaffoldTestCase
     @loads = 0
     loads = -> { @loads += 1 }
     original = VueScaffold::Translations.method(:from_database)
-    VueScaffold::Translations.define_singleton_method(:from_database) { loads.call; original.call }
+    VueScaffold::Translations.define_singleton_method(:from_database) { |*args| loads.call; original.call(*args) }
     @original = original
   end
 
@@ -63,6 +63,33 @@ class TranslationsProcessesTest < ScaffoldTestCase
     VueScaffold::Translations.changed!
     VueScaffold::Translations.prepare!
     assert_equal 'Find it', I18n.t('scaffold.buttons.search', locale: :en)
+  end
+
+  # hel1: a lookup with a default recorded "activerecord.attributes.
+  # email/list_recipient.status.automatic" = "?", making the Status label a
+  # hash ({ automatic: "?" }) and the dashboard fail; the row deleted, every
+  # process kept it until restarted (loading again only added)
+  test 'a translation deleted or emptied in another process: gone here on the next request too, the label working again' do
+    stray = VueScaffold::Translation.create!(code: 'en', key: 'activerecord.attributes.project.name.automatic', value: '?')
+    VueScaffold::Translations.prepare!
+    assert_raises(I18n::InvalidPluralizationData) { Project.human_attribute_name(:name, count: 1) } # (the label a hash: as on hel1)
+    VueScaffold::Translation.unscoped.where(id: stray.id).delete_all                          # deleted elsewhere (its after_commit: the version)
+    VueScaffold::Translations.changed!
+    VueScaffold::Translations.prepare!
+    assert_equal 'Name', Project.human_attribute_name(:name, count: 1)
+    assert_not I18n.exists?('activerecord.attributes.project.name.automatic', :en)
+    edited = VueScaffold::Translation.unscoped.find_by!(code: 'en', key: 'scaffold.buttons.search')
+    edited.update!(value: 'Find')
+    VueScaffold::Translations.prepare!
+    assert_equal 'Find', I18n.t('scaffold.buttons.search', locale: :en)
+    edited.update_columns(value: nil)                                                            # emptied elsewhere: the file's again
+    VueScaffold::Translations.changed!
+    VueScaffold::Translations.prepare!
+    assert_equal 'Search', I18n.t('scaffold.buttons.search', locale: :en)
+  ensure
+    VueScaffold::Translation.unscoped.where(code: 'en', key: 'scaffold.buttons.search').update_all(value: 'Search')
+    VueScaffold::Translations.changed!
+    VueScaffold::Translations.prepare!
   end
 
   test 'a job: the languages as they are now, as a request' do

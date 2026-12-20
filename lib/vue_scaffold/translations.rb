@@ -42,16 +42,45 @@ module VueScaffold::Translations
   end
 
   # Called per request, cable command and job: the first time, import locale
-  # files and merge the database over them; afterwards, the languages and the
-  # database's translations again when the shared version changed.
+  # files and merge the database over them; afterwards, when the shared
+  # version changed, the languages and the translations loaded afresh.
   def prepare!
     current = version # (before loading: a change made meanwhile is loaded next time)
     return if CACHE['init'] && CACHE[:version] == current
-    VueScaffold::Language.set_available_locales
-    to_database unless CACHE['init']
-    from_database # after to_database, so the cache also knows imported keys
+    if CACHE['init']
+      reload!
+    else
+      VueScaffold::Language.set_available_locales
+      to_database
+      from_database # after to_database, so the cache also knows imported keys
+    end
     CACHE['init'] = true
     CACHE[:version] = current
+  end
+
+  # The translations afresh: the locale files, then the database over them,
+  # into a new backend put in place at once (a request meanwhile reads the
+  # old one, never one half loaded). Merging into the one there only adds:
+  # a translation deleted or emptied elsewhere stayed in every process until
+  # it restarted (a stray row, deleted, kept a label failing).
+  # Every language's files are loaded (I18n loads only the locales offered as
+  # it loads: one enabled since would have none), then the languages offered
+  # narrowed to the enabled ones again.
+  def reload!
+    I18n.available_locales = nil
+    old = I18n.backend
+    if old.instance_of?(::I18n::Backend::Simple)
+      fresh = ::I18n::Backend::Simple.new
+      fresh.eager_load!
+      from_database(fresh)
+      I18n.backend = fresh
+    else # (an app's own backend: reloaded in place)
+      old.reload!
+      old.eager_load!
+      from_database(old)
+    end
+  ensure
+    VueScaffold::Language.set_available_locales
   end
 
   def check_missing(locale, key, options)
@@ -119,12 +148,12 @@ module VueScaffold::Translations
     end
   end
 
-  def from_database
+  def from_database(backend = I18n.backend)
     VueScaffold::Language.unscoped.where(enabled: true).pluck(:code).each do |code|
       CACHE[code.to_sym] = {}
       VueScaffold::Translation.unscoped.where(code: code).pluck(:key, :value).each do |key, value|
         CACHE[code.to_sym][key.to_sym] = value
-        I18n.backend.translations.deep_merge!(key.split('.').unshift(code).map(&:to_sym).reverse.inject(value) { |x, y| { y => x } }) if value
+        backend.translations.deep_merge!(key.split('.').unshift(code).map(&:to_sym).reverse.inject(value) { |x, y| { y => x } }) if value
       end
     end
     CACHE[:timestamp] = [ Time.now.to_i, CACHE[:timestamp] + 1 ].max # (the scaffold configs' cache version: never the same twice)
