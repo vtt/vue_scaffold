@@ -44,6 +44,21 @@ export function display(kind, value) {
   return isNaN(d) ? text : d.toLocaleString()
 }
 
+// a date-time for a list cell or a field: [date, time] in the browser's
+// locale, each kept whole (VsOutputDatetime: on one line where there's room,
+// else the time under the date, never broken in three); a value it can't
+// read, as it is, alone
+export function displayParts(value) {
+  if (value == null || value === '') return []
+  const d = new Date(String(value))
+  if (isNaN(d)) return [ String(value) ]
+  const full = d.toLocaleString() // (the locale's own order and separator: "12/24/2026, 3:30:00 PM")
+  const time = d.toLocaleTimeString()
+  const at = full.lastIndexOf(time)
+  if (at <= 0 || at + time.length != full.length) return [ full ] // (a locale putting the time first: as it is, one part)
+  return [ full.slice(0, at).trimEnd(), time ]
+}
+
 // the browser's time zone (IANA name), sent with requests: the server reads
 // date-time search values in it
 export function browserTimeZone() {

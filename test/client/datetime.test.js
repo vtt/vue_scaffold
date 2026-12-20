@@ -4,7 +4,7 @@
 process.env.TZ = 'America/Chicago'
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { toInput, fromInput, display } from '../../frontend/datetime'
+import { toInput, fromInput, display, displayParts } from '../../frontend/datetime'
 import { createGlobals } from '../../frontend/globals'
 import VsInputDatetime from '../../frontend/components/inputs/VsInputDatetime.vue'
 import VsOutputDatetime from '../../frontend/components/outputs/VsOutputDatetime.vue'
@@ -14,6 +14,21 @@ describe('datetime.js', () => {
     expect(toInput('datetime', '2026-12-24T21:30:00.000Z')).toBe('2026-12-24T15:30') // 3:30 pm in Chicago
     expect(fromInput('datetime', '2026-12-25T09:15')).toBe('2026-12-25T15:15:00.000Z')
     expect(display('datetime', '2026-12-24T21:30:00.000Z')).toBe(new Date(2026, 11, 24, 15, 30).toLocaleString())
+  })
+
+  it('a date-time shown as its date and its time, each whole: never broken in three in a narrow column', () => {
+    const at = new Date(2026, 11, 24, 15, 30)
+    expect(displayParts('2026-12-24T21:30:00.000Z').join(' ')).toBe(at.toLocaleString())    // (the locale's own text, split before the time)
+    expect(displayParts('2026-12-24T21:30:00.000Z')[1]).toBe(at.toLocaleTimeString())
+    expect(displayParts('not a time')).toEqual([ 'not a time' ])
+    expect(displayParts(null)).toEqual([])
+    const cell = mount(VsOutputDatetime, { props: { data: { value: '2026-12-24T21:30:00.000Z' }, options: {} } })
+    const parts = cell.findAll('span.vs-datetime-part').map((span) => span.text())
+    expect(parts[1]).toBe(at.toLocaleTimeString())
+    expect(parts[0]).toContain(at.toLocaleDateString())
+    expect(cell.text()).toBe(`${parts[0]} ${parts[1]}`)                                    // (a space between: side by side where there's room)
+    const date = mount({ extends: VsOutputDatetime, kind: 'date' }, { props: { data: { value: '2026-12-24' }, options: {} } })
+    expect(date.findAll('span.vs-datetime-part')).toHaveLength(0)                          // (a date alone: one value, as before)
   })
 
   it('a date stays the same day (it was shown as the day before west of UTC)', () => {
