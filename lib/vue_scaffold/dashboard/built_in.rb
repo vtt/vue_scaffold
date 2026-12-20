@@ -7,6 +7,7 @@
 #   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too
 #   d.sign_ins                    # signed in today, sessions, locked out, wrong passwords pending, disabled
 #   d.database                    # the database's size, its largest tables (tables: 10), the rest in a "+N more" line
+#   d.top_queries                 # the queries taking the database's time (pg_stat_statements; queries: 10)
 #
 # Labels from the locale (dashboard.*), English by default.
 class VueScaffold::Dashboard
@@ -34,8 +35,45 @@ class VueScaffold::Dashboard
       table(title || BuiltIn.t(:database, 'Database'), columns: columns, **{ admin: true, refresh: 600, id: 'database' }.merge(options)) { |_user| BuiltIn.database_data(tables) }
     end
 
+    # queries: how many shown. PostgreSQL's pg_stat_statements: the library
+    # preloaded (shared_preload_libraries) and the extension created in the
+    # app's database; else the widget says what's missing
+    def top_queries(title = nil, queries: 10, **options)
+      columns = [ BuiltIn.t(:calls, 'Calls'), BuiltIn.t(:total_time, 'Total'), BuiltIn.t(:mean_time, 'Mean'), BuiltIn.t(:rows, 'Rows'), BuiltIn.t(:query, 'Query') ]
+      table(title || BuiltIn.t(:top_queries, 'Top queries'), columns: columns, **{ admin: true, refresh: 300, id: 'top_queries' }.merge(options)) { |_user| BuiltIn.top_queries_data(queries) }
+    end
+
     class << self
       def t(key, default) = I18n.t("dashboard.#{key}", default: default)
+
+      # 850 ms, 12.3 s, 4.2 min, 1.5 h
+      def duration(ms)
+        ms = ms.to_f
+        return "#{ms < 10 ? ms.round(1) : ms.round} ms" if ms < 1000
+        return "#{(ms / 1000).round(1)} s" if ms < 60_000
+        return "#{(ms / 60_000).round(1)} min" if ms < 3_600_000
+        "#{(ms / 3_600_000).round(1)} h"
+      end
+
+      # this database's statements by their total time, the first row all of
+      # them together and since when they're counted (pg_stat_statements_reset)
+      def top_queries_data(limit)
+        conn = ActiveRecord::Base.connection
+        unless conn.select_value("SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements'")
+          loaded = conn.select_value('SHOW shared_preload_libraries').to_s.split(',').map(&:strip).include?('pg_stat_statements')
+          return [ [ '', '', '', '', loaded ? t(:statements_no_extension, 'pg_stat_statements is loaded but not created in this database: CREATE EXTENSION pg_stat_statements') :
+                                              t(:statements_not_loaded, "pg_stat_statements isn't loaded: shared_preload_libraries = 'pg_stat_statements' in PostgreSQL's settings, a restart, then CREATE EXTENSION pg_stat_statements") ] ]
+        end
+        mine = 'dbid = (SELECT oid FROM pg_database WHERE datname = current_database())'
+        calls, total, rows = conn.select_rows("SELECT COALESCE(sum(calls), 0), COALESCE(sum(total_exec_time), 0), COALESCE(sum(rows), 0) FROM pg_stat_statements WHERE #{mine}").first
+        since = conn.select_value('SELECT stats_reset FROM pg_stat_statements_info') rescue nil
+        top = conn.select_rows(<<~SQL)
+          SELECT calls, total_exec_time, mean_exec_time, rows, query FROM pg_stat_statements
+          WHERE #{mine} ORDER BY total_exec_time DESC LIMIT #{limit.to_i}
+        SQL
+        [ [ calls.to_i, duration(total), '', rows.to_i, t(:statements_all, 'all, since %{since}') % { since: ago(since && Time.zone.parse(since.to_s)) } ] ] +
+          top.map { |c, tot, mean, r, query| [ c.to_i, duration(tot), duration(mean), r.to_i, query.to_s.gsub(/\s+/, ' ').strip.truncate(300) ] }
+      end
 
       # "12 min ago", "3 h ago", "2 days ago"
       def ago(time)

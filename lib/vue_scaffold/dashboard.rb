@@ -14,7 +14,7 @@
 #       d.scaffold 'Recent activity', model: 'Audit', area: :main        # a model's list
 #       d.scaffold 'To moderate', model: 'Post', search: { status: 4 }   # ...searched first
 #       d.component('Weather', 'my-weather', area: :main) { |user| {...} } # the app's Vue component
-#       d.replication; d.failed_jobs; d.sign_ins; d.database           # ready-made (dashboard/built_in.rb)
+#       d.replication; d.failed_jobs; d.sign_ins; d.database; d.top_queries # ready-made (dashboard/built_in.rb)
 #     end
 #   end
 #

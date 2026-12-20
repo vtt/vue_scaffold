@@ -38,9 +38,10 @@ class DashboardTest < ScaffoldTestCase
     board.failed_jobs extra: ->(_user) { [ [ 2.hours.ago, 'AppJob', 'dead', "boom\nat line 1" ], [ 10.seconds.ago, 'NewerJob', 'retrying', 'oops' ] ] }
     board.sign_ins 'Who signed in', area: :right
     board.database tables: 3
+    board.top_queries queries: 5
     assert_empty board.payload(data.member)                                                    # (admins only, by default)
     widgets = board.payload(data.admin).index_by { |w| w[:id] }
-    assert_equal %w[database failed_jobs replication sign_ins], widgets.keys.sort
+    assert_equal %w[database failed_jobs replication sign_ins top_queries], widgets.keys.sort
     assert_kind_of Hash, widgets['replication'][:data]
     assert_equal [ [ 'just now', 'NewerJob', 'retrying', 'oops' ], [ '2 h ago', 'AppJob', 'dead', "boom\nat line 1" ] ], widgets['failed_jobs'][:data].first(2) # (the app's own, newest first)
     assert_equal 'Who signed in', widgets['sign_ins'][:title]
@@ -51,6 +52,15 @@ class DashboardTest < ScaffoldTestCase
     assert_equal 3, largest.size
     assert(largest.all? { |name, _| name.include?('.') })                                   # (schema.table)
     assert_match(/\A\+\d+ more tables\z/, more.first)                                     # (the rest in one line, their size together)
+    assert_equal %w[Calls Total Mean Rows Query], widgets['top_queries'][:columns]
+    first, *top = widgets['top_queries'][:data]
+    if top.empty? # (no pg_stat_statements here: what's missing said instead)
+      assert_match(/pg_stat_statements/, first.last)
+    else # (all of them first, then at most 5)
+      assert_match(/\Aall, since /, first.last)
+      assert_operator top.size, :<=, 5
+    end
+    assert_equal [ '0.4 ms', '850 ms', '12.3 s', '4.2 min', '1.5 h' ], [ 0.4, 850, 12_300, 252_000, 5_400_000 ].map { VueScaffold::Dashboard::BuiltIn.duration(_1) }
     open_to_all = VueScaffold::Dashboard.new.tap { |b| b.sign_ins(admin: false, if: ->(user) { user }) }
     assert_equal 5, open_to_all.payload(data.member).first[:data].size                       # (admin: false: whoever the app's if: lets in)
   end

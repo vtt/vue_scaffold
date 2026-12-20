@@ -540,6 +540,7 @@ config.dashboard do |d|
   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ] ] } # ...and your job queue's, merged by time
   d.sign_ins area: :right          # signed in today, sessions, locked out, wrong passwords pending, disabled
   d.database tables: 15            # the database's size, its largest tables (a partitioned one counted whole), the rest in one "+N more tables" line
+  d.top_queries queries: 15        # where the database's time goes: the statements by total time, all of them first (pg_stat_statements)
 end
 ```
 
@@ -549,9 +550,18 @@ end
 | `failed_jobs` (`limit:`, 10) | `failed_jobs` | 120 s |
 | `sign_ins` | `sign_ins` | 300 s |
 | `database` (`tables:`, 10) | `database` | 600 s |
+| `top_queries` (`queries:`, 10) | `top_queries` | 300 s |
+
+`top_queries` needs PostgreSQL's `pg_stat_statements`: in
+`shared_preload_libraries` (a restart) and `CREATE EXTENSION
+pg_stat_statements` in the app's database; until then the widget says which
+is missing. Each row: calls, total and mean time, rows, the statement (values
+as `$1`, never the data); the counts since the last restart or
+`pg_stat_statements_reset()`, each node its own.
 
 Their labels come from the locale (`dashboard.*`), English by default.
 
 Blocks run only for users who see the widget. A block that raises shows its
-error inside its own widget, and the other widgets still load. On phones
-the widgets stack.
+error inside its own widget, and the other widgets still load. On a desktop,
+a main widget is at most a quarter of the column's height (a long one
+scrolls inside; one alone fills the column). On phones the widgets stack.

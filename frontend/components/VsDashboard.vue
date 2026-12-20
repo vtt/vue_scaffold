@@ -201,6 +201,12 @@
   flex: 0 0 auto;
   max-height: 60vh;
 }
+/* desktops: none above a quarter of the column's height (the dashboard's) */
+@media screen and (min-width: 769px) {
+  .vs-dashboard-main > .vs-dashboard-widget {
+    max-height: 25%;
+  }
+}
 .vs-dashboard-main > .vs-dashboard-widget:only-child {
   flex: 1 1 0;
   max-height: none;
