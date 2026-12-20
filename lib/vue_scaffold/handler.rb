@@ -1228,6 +1228,9 @@ module VueScaffold
       total = limit.positive? ? query.unscope(:order, :select, :includes, :preload, :eager_load).count : 0
       remote = limit.positive? && (total > limit || search.present? || offset.positive?)
       unless remote
+        # by the model's own label order (vs_select_order of its own: the
+        # database's, as a searched page's), else by label in Ruby (a to z by eye)
+        return { 'select' => select_labels(model, query.reorder(model.vs_select_order, model.arel_table[model.primary_key].asc), key), 'sorted' => true } if !own_order && VueScaffold::Model.own_select_order?(model)
         rows = select_labels(model, query, key)
         return { 'select' => own_order ? rows : rows.sort_by { |_, label| label.to_s.downcase }, 'sorted' => true }
       end

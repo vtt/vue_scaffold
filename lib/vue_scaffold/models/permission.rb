@@ -94,7 +94,7 @@ module VueScaffold::Models::Permission
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
       query = self.respond_to?(:authorized_query) ? self.authorized_query(user) : self.unscoped # (visitors too: their rules, never every record)
-      query = query.joins(:group).reorder('groups.name, permissions.name')
+      query = query.joins(:group).reorder(Arel.sql("CONCAT(permissions.name, ' (', groups.name, ')'), permissions.id")) # (by the label shown, a to z)
       query = query.where("CONCAT(permissions.name, ' (', groups.name, ')') ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
       query = query.limit(count) if count

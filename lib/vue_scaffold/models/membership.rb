@@ -108,7 +108,7 @@ module VueScaffold::Models::Membership
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
       query = self.authorized_query(user)
-      query = query.joins(:group, :user).reorder('groups.name, users.name')
+      query = query.joins(:group, :user).reorder(Arel.sql("CONCAT(users.name, ' (', groups.name, ')'), memberships.id")) # (by the label shown, a to z)
       query = query.where("CONCAT(users.name, ' (', groups.name, ')') ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
       query = query.limit(count) if count

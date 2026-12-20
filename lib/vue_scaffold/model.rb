@@ -97,6 +97,9 @@ module VueScaffold
       model.arel_table[column].asc
     end
 
+    # the model orders its select by its label itself (vs_select_order of its own)
+    def self.own_select_order?(model) = model.respond_to?(:vs_select_order) && model.method(:vs_select_order).owner != VueScaffold::Model::ClassMethods
+
     def self.column_aliases(model, col)
       col = col.to_s
       return [ col ] unless model.respond_to?(:reflect_on_all_associations)

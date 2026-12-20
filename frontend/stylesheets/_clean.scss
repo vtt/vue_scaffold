@@ -8,6 +8,7 @@ html[data-vs-theme="clean"] {
   --vc-bg: #f4f6fb;
   --vc-surface: #ffffff;
   --vc-surface-2: #f8f9fc;
+  --vc-stripe: #f3f6fb;   /* every other row of a list (the hover a shade further) */
   --vc-hover: #f1f4fa;
   --vc-line: #e3e7ef;
   --vc-line-strong: #d3d9e4;
@@ -32,7 +33,7 @@ html[data-vs-theme="clean"] {
   --vs-theme-page: var(--vc-bg);
   --vs-theme-page-end: var(--vc-bg);
   --vs-theme-link: var(--vc-accent);
-  --vs-theme-row: var(--vc-surface);
+  --vs-theme-row: var(--vc-stripe);
   --vs-theme-row-marked: var(--vc-accent-soft);
   --vs-theme-nested-odd: var(--vc-surface);
   --vs-theme-nested-odd-marked: var(--vc-accent-soft);
@@ -59,6 +60,7 @@ html[data-vs-theme="clean"] {
     --vc-bg: #0f131a;
     --vc-surface: #171c25;
     --vc-surface-2: #1c2230;
+    --vc-stripe: #1d2330;
     --vc-hover: #222a3a;
     --vc-line: #283041;
     --vc-line-strong: #343e52;
@@ -97,6 +99,37 @@ html[data-vs-theme="clean"] .vs-view > .vs-list-top > .vs-header > h2 {
   letter-spacing: -0.01em;
 }
 html[data-vs-theme="clean"] hr { background-color: var(--vc-line); }
+/* preformatted text and code (Bulma's whitesmoke under the theme's text:
+   white on white when dark): the theme's own surface, light or dark; the
+   dashboard's text widgets keep theirs (none) */
+html[data-vs-theme="clean"] pre:not(.vs-dashboard-text) {
+  background-color: var(--vc-surface-2);
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius-sm);
+}
+html[data-vs-theme="clean"] code {
+  background-color: var(--vc-hover);
+  color: var(--vc-text);
+}
+html[data-vs-theme="clean"] pre code {
+  background-color: transparent;
+  color: inherit;
+}
+/* a page's own tables (a help page's): the theme's header text and lines
+   (Bulma's near-black header and light lines: unreadable when dark), every
+   other row a shade apart as the lists */
+html[data-vs-theme="clean"] .content table th,
+html[data-vs-theme="clean"] .content table thead th {
+  color: var(--vc-muted);
+  font-weight: 600;
+}
+html[data-vs-theme="clean"] .content table td,
+html[data-vs-theme="clean"] .content table th {
+  border-color: var(--vc-line);
+}
+html[data-vs-theme="clean"] .content table tbody tr:nth-child(odd) {
+  background-color: var(--vc-stripe);
+}
 
 /* the navbar: a white bar under a hairline; dark text, the accent on hover */
 html[data-vs-theme="clean"] .vs-navbar {
@@ -181,11 +214,14 @@ html[data-vs-theme="clean"] tr.vs-table-header th:last-child {
   padding: 8px 10px;
 }
 html[data-vs-theme="clean"] th .vs-dimmed { color: var(--vc-line-strong); }
-html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr,
+html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr {
+  background-color: var(--vc-surface);
+}
+/* every other row a shade apart (striped, light or dark), nested lists too */
 html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr:nth-child(odd),
 html[data-vs-theme="clean"] .vs-even > .vs-table-container > table > tbody > tr:nth-child(odd),
 html[data-vs-theme="clean"] .vs-odd > .vs-table-container > table > tbody > tr:nth-child(odd) {
-  background-color: var(--vc-surface);
+  background-color: var(--vc-stripe);
 }
 html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-row:hover { background-color: var(--vc-hover); }
 html[data-vs-theme="clean"] .vs-table-container > table > tbody > tr.vs-marked,
@@ -447,6 +483,7 @@ html[data-vs-theme="clean"] .vs-editor-dropdown, html[data-vs-theme="clean"] .vs
 /* help */
 html[data-vs-theme="clean"] .vs-help-container > aside { background-color: var(--vc-surface); border-color: var(--vc-line); }
 html[data-vs-theme="clean"] .vs-help-aside li > a { color: var(--vc-text); border-bottom-color: var(--vc-line); }
+html[data-vs-theme="clean"] .vs-help-aside ul ul { border-left-color: var(--vc-line); } /* (a page's children's indent: the theme's line, not a white strip when dark) */
 html[data-vs-theme="clean"] .vs-help .active > a { background-color: var(--vc-accent-soft); color: var(--vc-accent); }
 
 /* phones: rows as separate cards on the page's grey */

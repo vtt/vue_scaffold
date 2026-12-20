@@ -23,6 +23,15 @@ class FormSelectsTest < ScaffoldTestCase
     assert_nil project.dig('options', 'remote')
   end
 
+  test "few, from a model ordering its select itself (vs_select_order of its own): in that order, the database's, as a searched page" do
+    Project.define_singleton_method(:vs_select_order) { Arel.sql('projects.name DESC') }
+    assert VueScaffold::Model.own_select_order?(Project)
+    assert_equal %w[Zeta Gemini Gamma Epsilon Delta Beta Apollo], labels(field(scaffold(:get, '/en/tasks/new'), 'project'))
+  ensure
+    Project.singleton_class.send(:remove_method, :vs_select_order)
+    assert_not VueScaffold::Model.own_select_order?(Project)
+  end
+
   test "more than the limit: the first by name, how many more; a search finds the rest, by the form's refresh of that field alone; the current one always there" do
     VueScaffold.config.select_limit = 3
     project = field(scaffold(:get, '/en/tasks/new'), 'project')
@@ -53,6 +62,16 @@ class FormSelectsTest < ScaffoldTestCase
     assert_equal %w[Epsilon Gamma Gemini], labels(page.({ value: zeta, offset: 3 }))     # (not again)
     VueScaffold.config.select_limit = 1
     assert_equal [ %w[Zeta], 0 ], labels(page.({ value: nil, search: 'et', offset: 1 })).then { |l| [ l, page.({ value: nil, search: 'et', offset: 1 }).dig('options', 'more') ] } # (the search's second page)
+  end
+
+  test "a polymorphic one's records labelled by their model (memberships, permissions, translations): by the label shown, a to z, as the database orders it" do
+    %w[zed ann].each { |login| VueScaffold::Membership.create!(user: GemData.user(login), group: data.records[:other_group], enabled: true) } # (more than one: their order to check)
+    [ VueScaffold::Membership, VueScaffold::Permission, VueScaffold::Translation ].each do |model|
+      labels = model.to_label(data.admin, nil, nil, 50).map(&:last)
+      assert_operator labels.size, :>, 1, model.name
+      in_order = ActiveRecord::Base.connection.select_values(ActiveRecord::Base.sanitize_sql([ 'SELECT x FROM unnest(ARRAY[?]::text[]) x ORDER BY x', labels ]))
+      assert_equal in_order, labels, model.name
+    end
   end
 
   test "a polymorphic one's records: limited and searched alike" do

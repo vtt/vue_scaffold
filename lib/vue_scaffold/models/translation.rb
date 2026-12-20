@@ -48,7 +48,7 @@ module VueScaffold::Models::Translation
 
     def to_label(user = nil, filter = nil, offset = nil, count = nil)
       query = self.respond_to?(:authorized_query) ? self.authorized_query(user) : self.unscoped # (visitors too: their rules, never every record)
-      query = query.joins(:language).reorder('languages.code, key')
+      query = query.joins(:language).reorder(Arel.sql("CONCAT(languages.code, ':', key), translations.id")) # (by the label shown, a to z)
       query = query.where("CONCAT(languages.code, ':', key) ILIKE ?", "%#{filter}%") if filter
       query = query.offset(offset) if offset
       query = query.limit(count) if count
