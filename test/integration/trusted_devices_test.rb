@@ -1,7 +1,7 @@
 require 'test_helper'
 
 # Trusted devices (VueScaffold::TrustedDevice): off until a site turns them
-# on; then, after a sign-in on the sign-in pages, "Stay signed in on this
+# on; then, after a sign-in (the pages, or the dialog as JSON), "Stay signed in on this
 # device?" once; a yes leaves a token in an HttpOnly cookie (its digest
 # alone stored) that signs the browser in again when its session is gone;
 # a change that should sign the user out (password, one-time password,
@@ -56,6 +56,47 @@ class TrustedDevicesTest < ScaffoldTestCase
     assert_equal VueScaffold::TrustedDevice.digest(device_cookie), device.token_digest
     assert_not_equal device_cookie, device.token_digest
     assert VueScaffold::Audit.unscoped.exists?(item_id: member.id, message: 'device_remembered')
+  end
+
+  # the login dialog's own sign-in (JSON), then its question, by the same rule
+  def sign_in_dialog(user = member) = post('/en/sessions', params: { login: user.login, password: GemData::PASSWORD }, as: :json)
+  def offer = (get('/en/login/remember', as: :json) && response.parsed_body)
+
+  test 'the login dialog asks too: the offer as JSON, a yes remembers this browser (204), asked once' do
+    setting('session_trusted_device_days', 30)
+    sign_in_dialog
+    assert_response :ok
+    assert_equal({ 'offer' => true, 'days' => 30 }, offer)
+    post '/en/login/remember', params: { remember: '1' }, as: :json
+    assert_response :no_content
+    assert device_cookie.present?
+    assert_equal member.id, VueScaffold::TrustedDevice.sole.user_id
+    assert_equal false, offer['offer'] # (asked: not again this session)
+    lose_session
+    get '/secret'
+    assert_response :ok # (the device signs it in again)
+  end
+
+  test 'the dialog: not now keeps nothing; off, or not signed in, never offered; the answer without a session refused' do
+    setting('session_trusted_device_days', 30)
+    sign_in_dialog
+    post '/en/login/remember', params: { remember: '0' }, as: :json
+    assert_response :no_content
+    assert_nil device_cookie
+    assert_empty VueScaffold::TrustedDevice.all
+    assert_equal false, offer['offer']
+    reset!
+    assert_equal false, offer['offer']
+    post '/en/login/remember', params: { remember: '1' }, as: :json
+    assert_response :unauthorized
+    setting('session_trusted_device_days', 0)
+    sign_in_dialog
+    assert_equal({ 'offer' => false, 'days' => 0 }, offer)
+  end
+
+  test 'the dialog is told where to ask (a meta tag of the layout)' do
+    get '/en/projects'
+    assert_select 'meta[name="vs-session-remember"][content="/en/login/remember"]'
   end
 
   test 'only a sign-in just now may remember its browser (not an old session)' do

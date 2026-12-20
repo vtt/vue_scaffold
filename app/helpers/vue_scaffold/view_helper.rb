@@ -19,6 +19,8 @@ module VueScaffold::ViewHelper
       tag.meta(name: 'vs-session-reset-password', content: urls.reset_password_sessions_path(locale: I18n.locale)),
       # a remembered device (VueScaffold::TrustedDevice): the dialog resumes with it before asking
       tag.meta(name: 'vs-session-resume', content: urls.vue_scaffold_login_resume_path(locale: I18n.locale)),
+      # "Stay signed in on this device?": the dialog asks it after its own sign-in, as the pages do
+      tag.meta(name: 'vs-session-remember', content: urls.vue_scaffold_login_remember_path(locale: I18n.locale)),
       # the providers: [{ key, url, label }] (labels translated: the login form shows before the client has translations)
       tag.meta(name: 'vs-session-sso', content: VueScaffold::Security.sso_providers(request).to_json),
       # what an authenticator app files the one-time passwords under (VsInputOTP's QR code)

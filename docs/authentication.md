@@ -266,9 +266,15 @@ From least to most:
 
 Off until a site turns it on: set **`session_trusted_device_days`** (Settings;
 0, the default, is off) to the days a remembered device may go unused, 30
-say. Then, after every sign-in on the sign-in pages (a password, a one-time
-password, single sign-on, a password reset), the user is asked once
-**"Stay signed in on this device?"** (`/login/remember`):
+say. Then, after every sign-in (a password, a one-time password, a passkey,
+single sign-on, a password reset), the user is asked once
+**"Stay signed in on this device?"**: by the sign-in pages
+(`/login/remember`), and by the login dialog the app shows (an installed
+app opens on it; a session that ended shows it too). The dialog asks the
+same endpoint as JSON (the `vs-session-remember` meta tag): `GET` answers
+`{ offer:, days: }` by the pages' rule (devices on, a sign-in just now and
+not by a device, this browser not remembered for the user yet, not asked
+yet this session), and `POST remember=1|0` answers 204.
 
 - **Yes:** the browser gets a random token in an HttpOnly, SameSite=Lax cookie
   (`vs_device`; Secure over HTTPS) that the page's scripts can't read; the

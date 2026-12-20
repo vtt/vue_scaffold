@@ -161,16 +161,22 @@ class VueScaffold::LoginsController < VueScaffold.config.parent_controller.const
     redirect_to login_page, status: :see_other
   end
 
-  # "Stay signed in on this device?", once, after a sign-in
+  # "Stay signed in on this device?", once, after a sign-in. As JSON (the
+  # login dialog, after its own sign-in): whether to ask it, and the days
+  # an unused device lasts ({ offer:, days: }), by the same rule as the pages
   def remember
+    return render(json: { offer: signed_in? && authenticator.offer_trust?, days: VueScaffold::TrustedDevice.days }) if request.format.json?
     return redirect_to(login_page, status: :see_other) unless signed_in?
     @return_to = session[:vs_trust_return] || '/'
   end
 
+  # The answer (remember=1: yes); JSON: 204, the dialog going on itself
   def trust
-    return redirect_to(login_page, status: :see_other) unless signed_in?
+    json = request.format.json?
+    return (json ? head(:unauthorized) : redirect_to(login_page, status: :see_other)) unless signed_in?
     session[:vs_trust_asked] = true
-    VueScaffold::TrustedDevice.remember!(current_user, self) if params[:remember] == '1' && authenticator.may_trust?
+    VueScaffold::TrustedDevice.remember!(current_user, self) if params[:remember].to_s == '1' && authenticator.may_trust?
+    return head(:no_content) if json
     redirect_to VueScaffold::Authenticator.local_path(session.delete(:vs_trust_return)) || '/', status: :see_other
   end
 

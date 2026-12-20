@@ -11,6 +11,11 @@
       </header>
       <div class="modal-card-body">
         <div v-if="timeout.visible" v-html="safe_html($i18n.translate('security', 'texts.session_expiring_text', 'Your session will expire in %{timeout} seconds due to inactivity').replace('%{timeout}', timeout.interval))"></div>
+        <!-- signed in: "Stay signed in on this device?", as the sign-in pages ask it -->
+        <template v-else-if="remember.visible">
+          <p class="vs-auth-remember">{{ $i18n.translate('security', 'pages.remember_help', 'You won\'t be asked to sign in here again for %{days} days without using it, or until you sign out on it.').replace('%{days}', remember.days) }}</p>
+          <p class="vs-auth-remember is-warning">{{ $i18n.translate('security', 'pages.remember_warning', 'Only choose this on a device of your own: anyone using it can open your account.') }}</p>
+        </template>
         <template v-else-if="update_password">
           <vs-input v-model="new_password" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.new_password', 'New password')" :options="{  minlength: password_minimum_length, description: password_rules, autocomplete: 'new-password', placeholder: $i18n.translate('security', 'texts.required', 'Required'), icon: 'fa-key', required: true, vertical: true }" key="new_password" ref="new_password" ui="password">
           </vs-input>
@@ -50,7 +55,11 @@
           <vs-input v-else-if="enabled_otp" v-model="otp" @enter="check_inputs" @input="message=''" :label="$i18n.translate('security', 'labels.one_time_password', 'One time password')" :options="{ minlength: enabled_otp ? 1 : 0, placeholder: enabled_otp ? $i18n.translate('security', 'texts.required', 'Required') : $i18n.translate('security', 'texts.optional', 'Optional'), icon: 'fa-user-lock', vertical: true }" key="otp" ref="otp">
           </vs-input>
         </template>
-        <template v-if="!timeout.visible">
+        <template v-if="remember.visible && !timeout.visible">
+          <button @click="answer_remember(true)" type="button" class="button is-link is-fullwidth vs-auth-submit">{{ $i18n.translate('security', 'pages.remember_yes', 'Yes, stay signed in') }}</button>
+          <button @click="answer_remember(false)" type="button" class="button is-fullwidth vs-auth-remember-no">{{ $i18n.translate('security', 'pages.remember_no', 'Not now') }}</button>
+        </template>
+        <template v-else-if="!timeout.visible">
           <p v-if="message" class="vs-auth-message" :class="{ 'is-help': message == reset_help }" v-html="safe_html(message)" role="alert"></p>
           <button @click="check_inputs" type="button" class="button is-link is-fullwidth vs-auth-submit">{{ submit_label }}</button>
           <div v-if="reset_password > 0" class="vs-auth-links"><a @click="close">{{ $i18n.translate('security', 'pages.back_to_login', 'Back to sign in') }}</a></div>
@@ -109,10 +118,7 @@
           } else if (result == 'failed') {
             this.message = this.$i18n.translate('security', 'texts.sso_failed', 'Single sign-on failed. Please try again.');
           } else if (result == 'ok') {
-            this.$transport.reconnect();
-            this.visible = false;
-            if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
-            else window.location.reload();
+            this.signed_in();
           }
           this.sso.win.close();
         }
@@ -205,6 +211,7 @@
       title: function() {
         const t = (key, fallback) => this.$i18n.translate('security', key, fallback);
         if (this.timeout.visible) return t('texts.session_expiring_title', 'Session expiring soon');
+        if (this.remember.visible) return t('pages.remember_title', 'Stay signed in on this device?');
         if (this.reset_password > 0) return t('texts.reset_password', 'Reset your password');
         if (this.update_password) return t('texts.update_password', 'Set a new password');
         if (this.sso_code) return t('labels.one_time_password', 'One time password');
@@ -224,6 +231,7 @@
       return {
         passkeys: passkeysSupported(), // (the browser can use them: the button shown)
         resuming: false, // (a remembered device being tried, before the dialog)
+        remember: { visible: false, url: null, days: 0 }, // "Stay signed in on this device?" after a sign-in here
         sso: {
           prompt: false,
           providers: [],  // [{ key, url, label }]: a link each
@@ -264,6 +272,36 @@
       }
     },
     methods: {
+      // Signed in here (password, code, passkey, single sign-on): "Stay
+      // signed in on this device?" first when the server would ask it (the
+      // sign-in pages' rule: remembered devices on, this browser not
+      // remembered yet), then the socket again and the request retried
+      signed_in: async function() {
+        const el = document.querySelector('meta[name="vs-session-remember"]');
+        const url = el && el.getAttribute('content');
+        if (isLocalPath(url)) {
+          try {
+            const response = await this.$http({ url: url, vsTransport: 'http' });
+            if (response.data && response.data.offer) {
+              this.message = '';
+              this.remember = { visible: true, url: url, days: response.data.days };
+              return; // (its answer goes on: answer_remember)
+            }
+          } catch (e) {} // (not asked: on as before)
+        }
+        this.finish_sign_in();
+      },
+      answer_remember: function(yes) {
+        const url = this.remember.url;
+        this.remember = { visible: false, url: null, days: 0 };
+        this.$http({ method: 'POST', url: url, vsTransport: 'http', data: { remember: yes ? '1' : '0' } }).catch(() => {}).finally(() => this.finish_sign_in());
+      },
+      finish_sign_in: function() {
+        this.$transport.reconnect();
+        this.visible = false;
+        if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
+        else window.location.reload();
+      },
       // A remembered device (VueScaffold::TrustedDevice): its cookie signs
       // this browser in again at the resume URL (204), the socket then
       // reconnecting; true when it did (false: the dialog asks)
@@ -303,6 +341,7 @@
         }
       },
       close: function() {
+        if (this.remember.visible) return this.answer_remember(false); // (closed: not now; the sign-in goes on)
         this.sso_code = false;
         this.enabled_otp = false;
         this.otp_required = false;
@@ -486,10 +525,7 @@
           } else {
             this.otp = '';
             this.otp_secret = '';
-            this.$transport.reconnect();
-            this.visible = false;
-            if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
-            else window.location.reload();
+            this.signed_in();
           }
         }).catch((error) => {
           if (error.response.status == 412) {
@@ -534,10 +570,7 @@
         this.message = '';
         const result = await passkeySignIn({ optionsUrl: this.urls.session + '/passkey_options', signInUrl: this.urls.session + '/passkey' });
         if (result.status == 200) {
-          this.$transport.reconnect();
-          this.visible = false;
-          if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
-          else window.location.reload();
+          this.signed_in();
         } else if (result.status == 423) {
           this.message = this.$i18n.translate('security', 'texts.login_locked', 'Too many failed attempts.<br>Account temporarily locked!');
         } else if (result.status == 406) {
@@ -558,10 +591,7 @@
           this.sso_code = false;
           this.otp = '';
           this.otp_secret = '';
-          this.$transport.reconnect();
-          this.visible = false;
-          if (this.retry && this.retry.target) this.retry.target.dispatchEvent(this.retry);
-          else window.location.reload();
+          this.signed_in();
         }).catch((error) => {
           const status = error.response && error.response.status;
           this.otp = '';
@@ -691,6 +721,21 @@
   margin-top: 0.5em;
   border-radius: 10px;
   font-weight: 600;
+}
+.vs-auth-remember {
+  margin-bottom: 0.75em;
+  font-size: 0.9rem;
+}
+.vs-auth-remember.is-warning {
+  padding: 0.6em 0.8em;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--bulma-warning, #ffb70f) 14%, transparent);
+}
+.vs-authentication .vs-auth-remember-no {
+  height: 2.75em;
+  margin-top: 0.5em;
+  border-radius: 10px;
 }
 .vs-auth-links {
   margin-top: 1em;

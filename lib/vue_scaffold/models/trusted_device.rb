@@ -2,7 +2,7 @@
 # (app/models/vue_scaffold/trusted_device.rb includes it).
 #
 # A device a user chose to stay signed in on ("Stay signed in on this
-# device?", after a sign-in on the sign-in pages): the browser keeps a random
+# device?", after a sign-in: the sign-in pages or the login dialog): the browser keeps a random
 # token in an HttpOnly cookie (COOKIE), this its SHA-256 only. A request with
 # no session (or one timed out) and a valid token gets a new session
 # (VueScaffold::Authentication; auth 'device'), with no password or code.
