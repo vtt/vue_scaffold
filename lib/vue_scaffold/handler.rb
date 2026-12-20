@@ -197,6 +197,12 @@ module VueScaffold
         @searching = {} unless @searching.is_a?(Hash)
         @searching['columns'] = {} unless @searching['columns'].is_a?(Hash)
         @searching['text'] = '' unless @searching['text'].is_a?(String)
+        # a list opened afresh (no search sent, not nested): its default search
+        # (config search defaults), shown in the search form, changed or
+        # cleared there like any other
+        if !params.key?('_searching_') && @nesting.blank? && @list_config['search']['defaults'].present?
+          @searching['columns'] = @list_config['search']['defaults'].transform_values { |v| { 'value1' => '', 'value2' => '', 'unit' => 'MB' }.merge(v) }
+        end
         # search conditions go into a subquery of record ids, so joins (to
         # has-many associations too) never repeat a record in the list
         searched = @model.unscoped

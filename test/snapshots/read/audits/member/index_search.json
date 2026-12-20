@@ -111,6 +111,18 @@
             },
             "ui": "string"
           },
+          "api": {
+            "search_any": true,
+            "array": false,
+            "required": false,
+            "sortable": true,
+            "search_ui": "string",
+            "label": "API",
+            "options": {
+              "placeholder": ""
+            },
+            "ui": "string"
+          },
           "created_at": {
             "array": false,
             "required": true,
@@ -129,7 +141,14 @@
             "message",
             "item_type"
           ],
-          "optional_columns": [],
+          "optional_columns": [
+            "api"
+          ],
+          "defaults": {
+            "api": {
+              "operator": "is_null"
+            }
+          },
           "columns": [
             "created_at",
             "location",

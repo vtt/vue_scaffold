@@ -141,6 +141,9 @@ en:
       gt: ">"
       gte: ">="
       file_any: Any
+      any: "Any"
+      none: "None"
+      has_value: "Has a value"
       has_file: Has a file
       has_item: Has item
       is_null: Is null
@@ -373,6 +376,9 @@ vi:
       gt: ">"
       gte: ">="
       file_any: Bất kỳ
+      any: "Bất kỳ"
+      none: "Không có"
+      has_value: "Có giá trị"
       has_file: Có tệp
       has_item: Có phần tử
       is_null: Trống

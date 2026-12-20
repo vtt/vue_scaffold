@@ -317,7 +317,7 @@ module VueScaffold::Models::Audit
           columns: [ :created_at, :location, :node, :operator, :event, :data, :children ]
         },
         show: {
-          columns: [ :id, :data, :event, :operator, :location, :node, :message, :created_at ]
+          columns: [ :id, :data, :event, :operator, :location, :node, :api, :message, :created_at ]
         },
         columns: {
           location: { css_class: 'vs-center' },
@@ -332,9 +332,12 @@ module VueScaffold::Models::Audit
           },
           children: { css_class: '', search_sql: 'audits.message', show_nested_column: true },
           data: { ui: :string, css_class: 'vs-center', search_sql: "concat_ws(' ', audits.item_type, #{audit_data_label_sql})", sort_sql: audit_data_label_sql }, # (its hook shows the model's name: searched by it, or the class; sorted by it)
-          operator: { search_sql: audit_operator_search_sql, sort_sql: audit_operator_search_sql } # (as shown: none, a visitor's or the system's)
+          operator: { search_sql: audit_operator_search_sql, sort_sql: audit_operator_search_sql }, # (as shown: none, a visitor's or the system's)
+          api: { search_any: true } # (the API path an entry was made through: any, none, one)
         },
-        search: { text: [ :operator, :event, :message, :item_type ]  },
+        # the screen opens without what came through an API (tools polling
+        # and syncing: most of the trail); Further options shows it
+        search: { text: [ :operator, :event, :message, :item_type ], optional_columns: [ :api ], defaults: { api: { operator: 'is_null' } } },
         sorting: { created_at: :desc }
       }
     end

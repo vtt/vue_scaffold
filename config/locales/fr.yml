@@ -412,6 +412,9 @@ fr:
       gt: ">"
       gte: ">="
       file_any: Indifférent
+      any: "Indifférent"
+      none: "Aucun"
+      has_value: "Renseigné"
       has_file: A un fichier
       has_item: Contient l'élément
       is_null: Est vide

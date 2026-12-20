@@ -728,6 +728,8 @@ module VueScaffold
           # search action
           config['search'] ||= {}
           config['search']['optional_columns'] ||= []
+          # the search a list opens with (not nested): { column: { operator:, value1: } }
+          config['search']['defaults'] = config['search']['defaults'].to_h { |col, v| [ col.to_s, v.to_h.transform_keys(&:to_s).transform_values(&:to_s) ] } if config['search']['defaults'].present?
           unless config['search']['columns'].is_a?(Array)
             config['search']['columns'] = []
             config['list']['columns'].each do |col|

@@ -121,7 +121,7 @@
                       <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                       <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                       <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                      <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
+                      <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['', 'is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                     </div>
                     <div v-if="['between', 'range_overlaps', 'file_size_between'].includes(searching.columns[col].operator)" class="control">
                       <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
@@ -177,7 +177,7 @@
                         <input v-else-if="search_kind(col) == 'date'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="date">
                         <input v-else-if="search_kind(col) == 'datetime'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="datetime-local">
                         <input v-else-if="search_kind(col) == 'time'" v-model="searching.columns[col].value1" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" type="time">
-                        <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
+                        <input v-else v-model="searching.columns[col].value1" @keyup.enter="search" :disabled="['', 'is_null', 'is_not_null'].indexOf(searching.columns[col].operator) >= 0" class="input" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" :type="search_kind(col) == 'number' ? 'number' : 'text'">
                       </div>
                       <div v-if="['between', 'range_overlaps', 'file_size_between'].includes(searching.columns[col].operator)" class="control">
                         <vs-duration v-if="search_kind(col) == 'duration'" v-model="searching.columns[col].value2"></vs-duration>
@@ -1037,6 +1037,17 @@
         this.marks = {};
         this.search_reset();
         this.search_text_reset();
+        this.search_show_current();
+      },
+      // the search the list has (its default, config search defaults, when
+      // it opened) shown in the search form: changed or cleared there
+      search_show_current: function() {
+        const current = (this.scaffold.searching || {}).columns || {};
+        for (const col in current) {
+          if (!(col in this.searching.columns) || !current[col] || typeof current[col] != 'object') continue;
+          Object.assign(this.searching.columns[col], current[col]);
+          if (this.scaffold.config.search.optional_columns.indexOf(col) >= 0) this.searching.optional = true;
+        }
       },
       mark: function(item) {
         if (item._mark_) {
@@ -1350,6 +1361,14 @@
       search_operators: function(col) {
         var operators = [];
         const ui = this.scaffold.config.columns[col].search_ui;
+        if (this.scaffold.config.columns[col].search_any) { // any (no condition: the default), none, has one; or which (Audits' API: any, none, an endpoint)
+          const t = (key, fallback) => this.$i18n.translate('scaffold', 'search.' + key, fallback);
+          operators.push({ value: '', label: t('any', 'Any') });
+          operators.push({ value: 'is_null', label: t('none', 'None') });
+          operators.push({ value: 'is_not_null', label: t('has_value', 'Has a value') });
+          for (const op of [ 'contains', 'not_contains', 'begins_with', 'ends_with', 'equals' ]) operators.push({ value: op, label: t(op, op) });
+          return operators;
+        }
         if (ui == 'file') { // any (no condition: the default), has a file, or none; its name, size, type
           const t = (key, fallback) => this.$i18n.translate('scaffold', 'search.' + key, fallback);
           // (first, so the default: "has a file" was, and needing no value it
@@ -1422,7 +1441,8 @@
       // another operator of a file column searches something else (a name, a
       // size, a type), of a to-many one a count or names: its values start over
       search_operator_changed: function(col) {
-        if ([ 'file', 'count' ].indexOf(this.scaffold.config.columns[col].search_ui) < 0) return;
+        const column = this.scaffold.config.columns[col];
+        if ([ 'file', 'count' ].indexOf(column.search_ui) < 0 && !(column.search_any && [ '', 'is_null', 'is_not_null' ].includes(this.searching.columns[col].operator))) return;
         const condition = this.searching.columns[col];
         condition.value1 = '';
         condition.value2 = '';

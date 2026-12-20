@@ -412,6 +412,9 @@ de:
       gt: ">"
       gte: ">="
       file_any: Beliebig
+      any: "Beliebig"
+      none: "Keiner"
+      has_value: "Mit Wert"
       has_file: Hat eine Datei
       has_item: Hat Element
       is_null: Ist leer

@@ -66,6 +66,16 @@
           }
         },
         {
+          "column": "api",
+          "label": "API",
+          "value": null,
+          "ui": "string",
+          "options": {
+            "placeholder": "",
+            "readonly": true
+          }
+        },
+        {
           "column": "message",
           "label": "Message",
           "value": null,
