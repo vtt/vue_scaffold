@@ -59,6 +59,11 @@ module VueScaffold
     # a YAML file with ERB, not checked in (VueScaffold::SSO.load_file).
     # Default config/sso.yml; none there: no single sign-on.
     attr_accessor :sso_file
+    # ->(identity) { }: called each time an account (a VueScaffold::Identity,
+    # its kept claims in data['claims']: keep_claims) signs in or is linked,
+    # e.g. to fetch what the app keeps from it (a photo). Its errors are
+    # logged, never failing the sign-in; keep it quick (queue a job).
+    attr_accessor :sso_identity_used
     # ->(claims, request) { user or nil }: who a single sign-on signs in
     # (default: the user with the claims' email; see sso_signup).
     attr_accessor :sso_user

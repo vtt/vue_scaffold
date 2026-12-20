@@ -351,14 +351,27 @@ module VueScaffold::SSO
   # The provider's keep_claims (e.g. Entra ID's oid: its directory's id for
   # the person) kept on the account they sign in or connect with, in its
   # data's "claims": an app finds the account by them (refreshed each time)
+  # Then config.sso_identity_used, with the account (each sign-in and link,
+  # its claims kept or not).
   def keep_claims!(claims, key = nil)
+    identity = identity_for(claims, key) or return
     provider = providers[key_for(key).to_s]
     names = provider.respond_to?(:keep_claims) ? Array(provider.keep_claims) : []
-    return if names.empty?
-    identity = identity_for(claims, key) or return
     kept = claims.to_h.transform_keys(&:to_s).slice(*names).transform_values(&:to_s)
-    return if identity.data.to_h['claims'] == kept
-    VueScaffold.trusted_write { VueScaffold::Audit.disable { identity.update_columns(data: identity.data.to_h.merge('claims' => kept)) } }
+    if names.any? && identity.data.to_h['claims'] != kept
+      VueScaffold.trusted_write { VueScaffold::Audit.disable { identity.update_columns(data: identity.data.to_h.merge('claims' => kept)) } }
+    end
+    identity_used!(identity)
+  end
+
+  # config.sso_identity_used, called with an account just signed in with or
+  # linked; its failure logged, never the sign-in's
+  def identity_used!(identity)
+    hook = VueScaffold.config.sso_identity_used or return
+    hook.call(identity)
+  rescue StandardError => e
+    (VueScaffold.config.logger || Rails.logger)&.error("sso_identity_used: #{e.class}: #{e.message}")
+    nil
   end
 
   # Records an identity for the user (the account linked): config key and

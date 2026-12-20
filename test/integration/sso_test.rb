@@ -301,6 +301,25 @@ class SsoTest < ScaffoldTestCase
     assert_equal 'directory-id-2', VueScaffold::Identity.find_by!(subject: 'subject-1').data.dig('claims', 'oid')
   end
 
+  test 'config.sso_identity_used: called with the account at each sign-in (its claims kept first, unchanged ones too); a failing hook never fails the sign-in' do
+    VueScaffold.config.sso = VueScaffold::SSO::OpenIDConnect.new(issuer: ISSUER, client_id: CLIENT_ID, client_secret: 's3cret', keep_claims: %w[oid])
+    used = []
+    VueScaffold.config.sso_identity_used = ->(identity) { used << [ identity.subject, identity.data.dig('claims', 'oid') ] }
+    @claims = { oid: 'directory-id-1' }
+    2.times do
+      start
+      assert_equal 'ok', callback
+      reset!
+    end
+    assert_equal [ [ 'subject-1', 'directory-id-1' ] ] * 2, used                    # (the second: its claims unchanged, called still)
+    VueScaffold.config.sso_identity_used = ->(_identity) { raise 'the app failed' }
+    start
+    assert_equal 'ok', callback
+    assert signed_in?
+  ensure
+    VueScaffold.config.sso_identity_used = nil
+  end
+
   test 'without config.sso there is no single sign-on' do
     VueScaffold.config.sso = nil
     get '/en/projects'

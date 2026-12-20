@@ -488,6 +488,12 @@ connects with (its `data["claims"]`, refreshed at each sign-in), for the
 app to find the account by them: Entra ID's `oid` is the person's id in
 its directory (Microsoft Graph's user id).
 
+`config.sso_identity_used = ->(identity) { ... }` is called each time an
+account signs in or is connected, after its claims are kept: the moment to
+fetch what the app keeps from it (postgrid copies the person's Office 365
+photo as their picture). Keep it quick, queuing a job for anything slow; an
+error in it is logged and never fails the sign-in.
+
 The settings are `OpenIDConnect.new`'s. A key it doesn't know stops the
 app with the list of known ones, so a typo is caught rather than ignored.
 `config.sso_file` names another file; `config.sso`, when set, is used
