@@ -130,13 +130,25 @@ module VueScaffold
       # different primaries.
       def routing_alerts(conn, alerts, now)
         state = Routing.state(conn) or return
-        Routing.votes(conn).each do |origin, vote|
-          next if vote[:routing] == state[:digest] || now - vote[:at] > VOTE_FRESH
+        votes = Routing.votes(conn)
+        Witness.all(conn).each do |origin, node, _|
+          at = votes.dig(origin, :at)
+          next if at && now - at < UNREACHABLE
+          alerts["witness_unreachable:#{node}"] = "The witness #{node} hasn't answered #{at ? "for #{duration(now - at)}" : 'yet'}: " \
+                                                  'without its vote a split of this cluster may leave no majority, and on_primary blocks refused everywhere'
+        end
+        votes.each do |origin, vote|
+          next if vote[:witness] || vote[:routing] == state[:digest] || now - vote[:at] > VOTE_FRESH
           peer = conn.select_value("SELECT node FROM #{SCHEMA}.vs_nodes WHERE origin = #{origin.to_i}") || "origin #{origin}"
           alerts["primary_settings:#{peer}"] = "#{peer}'s primary settings differ from this node's (#{vote[:routing] || 'none'}; here: #{state[:digest]}): " \
                                                "replication.yml's primary (priority and timings) must be the same on every node; until it is, no node votes for a primary and on_primary blocks are refused"
         end
         return unless Node.peers(conn).any?
+        members = Node.peers(conn).size + 1 + Witness.all(conn).size
+        if members.even?
+          alerts['even_members'] = "This cluster has #{members} voting members (nodes and witnesses): a split into two halves leaves no majority, " \
+                                   'and on_primary blocks are refused on both sides; a witness (bin/rails vue_scaffold:replication:witness) makes the count odd'
+        end
         stale = state[:routed_at].nil? || now - state[:routed_at] >= ROUTING
         if stale
           alerts['no_majority'] = "This node's replicator hasn't voted for #{state[:routed_at] ? duration(now - state[:routed_at]) : 'a while'}: " \
@@ -146,7 +158,7 @@ module VueScaffold
                                   '(a split, a tie, or a primary out of reach); on_primary blocks are refused here meanwhile'
         end
         return unless state[:disagree_since] && now - state[:disagree_since] >= ROUTING
-        votes = Routing.votes(conn).values.map { |v| v[:node] || 'none' }
+        votes = Routing.votes(conn).values.reject { |v| v[:witness] }.map { |v| v[:node] || 'none' }
         alerts['primary_disagree'] = "The nodes this one reaches have backed different primaries for #{duration(now - state[:disagree_since])} " \
                                      "(this node: #{state[:primary] || 'none'}; the others: #{votes.join(', ')})"
       end

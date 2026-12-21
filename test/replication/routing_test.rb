@@ -14,8 +14,8 @@ class RoutingTest < ActiveSupport::TestCase
     votes.to_h { |origin, vote| [ origin, Obs.new(vote: vote, eligible: eligible, same_settings: same, sent_at: at, answered_at: at) ] }
   end
 
-  def step(election, now:, peers:, vote:, members: [ 1, 2, 3 ], order: [ 1, 2, 3 ], own_eligible: true, own_active: true)
-    election.step(now: now, members: members, order: order, peers: peers, own_eligible: own_eligible, own_active: own_active, vote: vote)
+  def step(election, now:, peers:, vote:, members: [ 1, 2, 3 ], order: [ 1, 2, 3 ], own_eligible: true, own_active: true, witnesses: [])
+    election.step(now: now, members: members, order: order, peers: peers, own_eligible: own_eligible, own_active: own_active, vote: vote, witnesses: witnesses)
   end
 
   test 'settings: defaults, checks; the digest covers what every node must share' do
@@ -109,5 +109,18 @@ class RoutingTest < ActiveSupport::TestCase
   test 'priority from settings; members not listed come after, by origin' do
     e = R::Election.new(settings, me: 1, started_at: 0)
     assert_equal 3, step(e, now: 0, peers: seen({ 2 => nil, 3 => nil }, at: 0), vote: nil, order: [ 3, 1, 2 ]).wanted
+  end
+
+  test 'witnesses count for the majority only: never a candidate, not waited for at the start' do
+    e = R::Election.new(settings, me: 1, started_at: 0)
+    witness = { 9 => Obs.new(vote: 1, eligible: false, same_settings: false, sent_at: 0, answered_at: 0) }
+    two = { members: [ 1, 2 ], order: [ 1, 2 ], witnesses: [ 9 ] }
+    assert_equal 1, step(e, now: 0, peers: seen({ 2 => 1 }, at: 0).merge(witness), vote: nil, **two).wanted
+    # 2 cut off: itself and the witness, 2 of 3
+    assert_equal 10, step(e, now: 1, peers: witness, vote: 1, **two).exclusive_until
+    # the witness backing another: a tie of one each, not a majority
+    other = { 9 => Obs.new(vote: 2, eligible: false, same_settings: false, sent_at: 0, answered_at: 0) }
+    assert_nil step(e, now: 1, peers: other, vote: 1, **two).exclusive_until
+    assert_not step(e, now: 1, peers: seen({ 2 => 1 }, at: 0).merge(other), vote: 1, **two).disagree # (the witness's vote isn't a disagreement)
   end
 end

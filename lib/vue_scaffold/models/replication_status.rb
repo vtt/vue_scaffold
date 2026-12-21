@@ -87,6 +87,11 @@ module VueScaffold::Models::ReplicationNode
         return { style: style, value: text }
       end
       return { style: nil, value: 'Gone' } if record.state == 'gone'
+      if record.state == 'witness' # (replication-routing.md §10: only votes)
+        vote = VueScaffold::Replication::Routing.votes(conn)[record.origin.to_i]
+        return { style: 'is-danger', value: 'Witness: not answering' } unless vote && Time.now - vote[:at] < 60
+        return { style: nil, value: "Witness: backs #{vote[:node] || 'no primary'}" }
+      end
       peer = VueScaffold::Replication::Status.peers(conn)[record.origin.to_i]
       if peer&.dig(:error)
         since = peer[:error_since] ? I18n.l(peer[:error_since].in_time_zone, format: :short) : '?'
@@ -107,7 +112,9 @@ module VueScaffold::Models::ReplicationNode
     def replication_node_last_contact_column(record, _config)
       me = VueScaffold::Replication::Node.state(ActiveRecord::Base.connection)
       return { style: nil, value: '' } if me.nil? || record.origin == me[:origin]
-      at = VueScaffold::Replication::Status.peers(ActiveRecord::Base.connection).dig(record.origin.to_i, :contacted_at)
+      at = if record.state == 'witness' then VueScaffold::Replication::Routing.votes(ActiveRecord::Base.connection).dig(record.origin.to_i, :at)
+           else VueScaffold::Replication::Status.peers(ActiveRecord::Base.connection).dig(record.origin.to_i, :contacted_at)
+           end
       { style: nil, value: at ? I18n.l(at.in_time_zone, format: :short) : 'Never' }
     end
 

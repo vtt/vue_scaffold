@@ -28,6 +28,7 @@ module VueScaffold
     autoload :Routing, 'vue_scaffold/replication/routing'
     autoload :Voting, 'vue_scaffold/replication/voting'
     autoload :Primary, 'vue_scaffold/replication/primary'
+    autoload :Witness, 'vue_scaffold/replication/witness'
     autoload :NotExclusive, 'vue_scaffold/replication/primary'
     autoload :PrimaryLost, 'vue_scaffold/replication/primary'
     autoload :LockOutsidePrimary, 'vue_scaffold/replication/primary'

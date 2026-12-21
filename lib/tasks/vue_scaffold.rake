@@ -205,6 +205,26 @@ namespace :vue_scaffold do
       puts "#{name}: removed."
     end
 
+    desc 'Add a witness (replication-routing.md §10): NAME=w1 ADDRESS=10.77.0.9[:port][/database] [ADMIN=conninfo allowed to create the schema and role; default: this app\'s database user]'
+    task witness: :environment do
+      s = settings.call
+      name = ENV['NAME'].presence or abort 'NAME=<witness name>'
+      address = ENV['ADDRESS'].presence or abort 'ADDRESS=<host[:port][/database] on the mesh>'
+      conn = ActiveRecord::Base.connection
+      state = VueScaffold::Replication::Node.state(conn) or abort 'Not a node (run vue_scaffold:replication:init or join first).'
+      db = ActiveRecord::Base.connection_db_config.configuration_hash
+      conninfo = VueScaffold::Replication::Settings.address_conninfo(address, db[:database])
+      admin = ENV['ADMIN'].presence || [ conninfo, ("user=#{db[:username]}" if db[:username]), ("password=#{db[:password]}" if db[:password]) ].compact.join(' ')
+      witness = VueScaffold::Replication::Sql.connect(admin.include?('host=') ? admin : "#{conninfo} #{admin}")
+      begin
+        VueScaffold::Replication::Witness.install!(witness, epoch: state[:epoch], password: s.password)
+      ensure
+        witness.close
+      end
+      VueScaffold::Replication::Witness.register!(conn, node: name, conninfo: conninfo)
+      puts "#{name}: a witness at #{conninfo} (it replicates to the other nodes with membership; remove it with vue_scaffold:replication:remove NAME=#{name})."
+    end
+
     desc "Compare this node's replicated tables and their settings with its peers' (PEER=name: only that one; TABLES=a,b: only those), every peer, not only those after this node"
     task check: :environment do
       settings.call

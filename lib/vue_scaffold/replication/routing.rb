@@ -78,16 +78,18 @@ module VueScaffold
           withdrawing: [ true, 't', 'true' ].include?(row[5]), not_exclusive_since: time[row[6]], disagree_since: time[row[7]], routed_at: time[row[8]] }
       end
 
-      # Each active peer's vote as last read here: {origin => {vote:, node:, eligible:, routing:, at:}}.
+      # Each active peer's and witness's vote as last read here:
+      # {origin => {vote:, node: (the primary's), eligible:, routing:, at:, witness:}}.
       def self.votes(conn)
-        conn.select_rows(<<~SQL).to_h do |peer, vote, node, eligible, routing, at|
-          SELECT s.peer, s.vote, n.node, s.vote_eligible, s.vote_routing, s.vote_at
+        conn.select_rows(<<~SQL).to_h do |peer, vote, node, eligible, routing, at, witness|
+          SELECT s.peer, s.vote, n.node, s.vote_eligible, s.vote_routing, s.vote_at, p.state = 'witness'
           FROM #{SCHEMA}.vs_peer_status s
-          JOIN #{SCHEMA}.vs_nodes p ON p.origin = s.peer AND p.state = 'active' -- (a removed peer's last vote left out)
+          JOIN #{SCHEMA}.vs_nodes p ON p.origin = s.peer AND p.state IN ('active', 'witness') -- (a removed one's last vote left out)
           LEFT JOIN #{SCHEMA}.vs_nodes n ON n.origin = s.vote AND n.state = 'active'
           WHERE s.vote_at IS NOT NULL
         SQL
-          [ peer.to_i, { vote: vote&.to_i, node: node, eligible: [ true, 't', 'true' ].include?(eligible), routing: routing, at: Time.parse(at.to_s) } ]
+          [ peer.to_i, { vote: vote&.to_i, node: node, eligible: [ true, 't', 'true' ].include?(eligible), routing: routing, at: Time.parse(at.to_s),
+                         witness: [ true, 't', 'true' ].include?(witness) } ]
         end
       end
 
@@ -126,10 +128,12 @@ module VueScaffold
         # node's included). order: every member in priority order. peers:
         # {origin => Observation}. own_active: this node active (not stopped
         # or joining: those vote for no one); own_eligible: and not catching
-        # up. vote: this node's current vote (nil: none).
+        # up. vote: this node's current vote (nil: none). witnesses: the
+        # witnesses' origins (§10), their observations in peers too: counted
+        # for the majority only.
         # Returns the vote wanted now (the caller changes to it when the lease
         # allows, §5.2), and exclusive_until for the current vote.
-        def step(now:, members:, order:, peers:, own_eligible:, vote:, own_active: true)
+        def step(now:, members:, order:, peers:, own_eligible:, vote:, own_active: true, witnesses: [])
           reached = members.select { |o| o == @me || answered?(peers[o], now) }
           fit = members.select do |o|
             if o == @me then own_active && own_eligible
@@ -159,7 +163,7 @@ module VueScaffold
             else vote
             end
           votes = reached.reject { |o| o == @me }.map { |o| peers[o].vote }.compact.uniq
-          Result.new(wanted: wanted, exclusive_until: exclusive_until(now, members, peers, vote, reached), reached: reached,
+          Result.new(wanted: wanted, exclusive_until: exclusive_until(now, members, witnesses, peers, vote, reached), reached: reached,
                      disagree: (votes + [ vote ].compact).uniq.size > 1, settings_differ: differ)
         end
 
@@ -179,12 +183,12 @@ module VueScaffold
         # majority of the members (itself included) back it, each vote counted
         # until it was asked for plus the lease (§5.2). The moment the majority
         # would lapse; nil when it doesn't hold. A cluster of one: for ever.
-        def exclusive_until(now, members, peers, vote, reached)
+        def exclusive_until(now, members, witnesses, peers, vote, reached)
           return nil unless vote && members.include?(@me) && reached.include?(vote)
-          needed = members.size / 2 + 1
-          backing = members.reject { |o| o == @me }.filter_map do |o|
+          needed = (members.size + witnesses.size) / 2 + 1
+          backing = (members.reject { |o| o == @me } + witnesses).filter_map do |o|
             obs = peers[o]
-            next unless obs&.vote == vote && obs.same_settings && obs.sent_at
+            next unless obs&.vote == vote && (obs.same_settings || witnesses.include?(o)) && obs.sent_at
             until_ = obs.sent_at + @settings.lease
             until_ if until_ > now
           end

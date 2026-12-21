@@ -69,7 +69,8 @@ module VueScaffold
         s = SCHEMA
         local.execute("UPDATE #{s}.vs_state SET routing = #{local.quote(@settings.digest)} WHERE routing IS DISTINCT FROM #{local.quote(@settings.digest)}")
         peers = Node.peers(local)
-        refresh_voters(peers, me)
+        witnesses = Witness.all(local) # (§10: asked for this node's vote, counted for majorities only)
+        refresh_voters(peers.map { |p| p + [ false ] } + witnesses.map { |w| w + [ true ] }, me)
         @started_at ||= @clock.call
         @election ||= Routing::Election.new(@settings, me: me[:origin], started_at: @started_at)
         vote, withdrawing, free, catching = local.select_rows(<<~SQL).first
@@ -85,9 +86,10 @@ module VueScaffold
         listed = @settings.priority.filter_map { |name| names.key(name) }
         order = listed + (members.sort - listed)
         now = @clock.call
-        observed = @mutex.synchronize { @observations.slice(*members) }
+        observed = @mutex.synchronize { @observations.slice(*(members + witnesses.map(&:first))) }
+        names.merge!(witnesses.to_h { |origin, node, _| [ origin, node ] })
         result = @election.step(now: now, members: members, order: order, peers: observed, own_active: me[:state] == 'active',
-                                own_eligible: !catching, vote: vote)
+                                own_eligible: !catching, vote: vote, witnesses: witnesses.map(&:first))
 
         changed = false
         if result.wanted == vote
@@ -111,6 +113,8 @@ module VueScaffold
           end
         end
 
+        # what the witnesses are asked for from now on: this node's vote, not one being withdrawn
+        @asking_for = changed ? result.wanted : (withdrawing ? nil : vote)
         until_ = changed || withdrawing ? nil : result.exclusive_until
         exclusive = if until_.nil? then 'NULL'
                     elsif until_ == Float::INFINITY then "'infinity'"
@@ -155,34 +159,46 @@ module VueScaffold
         end
       end
 
-      # A thread per active peer reading its vote; a removed one's stops.
+      # A thread per active peer reading its vote, and per witness asking for
+      # this node's (peers: [origin, node, conninfo, witness?]); a removed one's stops.
       def refresh_voters(peers, me)
-        current = peers.select { |_, _, info| info }.to_h { |origin, node, info| [ origin, [ node, info ] ] }
+        current = peers.select { |_, _, info, _| info }.to_h { |origin, node, info, witness| [ origin, [ node, info, witness ] ] }
         (@voters.keys - current.keys).each do |origin|
           voter = @voters.delete(origin)
           voter[:stopping] = true
           voter[:wake] << :stop
           @mutex.synchronize { @observations.delete(origin) }
         end
-        current.each do |origin, (node, info)|
+        current.each do |origin, (node, info, witness)|
           next if @voters[origin] && @voters[origin][:info] == info && @voters[origin][:thread].alive?
           if (old = @voters.delete(origin))
             old[:stopping] = true
             old[:wake] << :stop
           end
-          voter = { info: info, node: node, wake: Queue.new, stopping: false }
-          voter[:thread] = Thread.new { voter_loop(origin, voter, me[:epoch]) }
+          voter = { info: info, node: node, wake: Queue.new, stopping: false, witness: witness }
+          voter[:thread] = Thread.new { voter_loop(origin, voter, me) }
           @voters[origin] = voter
         end
       end
 
-      def voter_loop(origin, voter, epoch)
+      def voter_loop(origin, voter, me)
         conn = nil
         until @stopping || voter[:stopping]
           begin
             conn ||= Sql.peer(voter[:info], @peer_credentials, statement_timeout: PEER_TIMEOUT, deadline: PEER_TIMEOUT)
             sent = @clock.call
-            answer = JSON.parse(conn.exec_params("SELECT #{SCHEMA}.vs_vote($1::uuid)", [ epoch ]).getvalue(0, 0))
+            if voter[:witness]
+              answer = Witness.ask(conn, epoch: me[:epoch], primary: @asking_for, me: me[:origin], lease: @settings.lease)
+              answered = @clock.call
+              raise "#{voter[:node]}: #{answer['status']}" unless answer['status'] == 'active'
+              obs = Routing::Observation.new(vote: answer['vote']&.to_i, eligible: false, same_settings: false, routing: nil,
+                                             sent_at: sent, answered_at: answered)
+              @mutex.synchronize { @observations[origin] = obs }
+              voter[:failed] = nil
+              voter[:wake].pop(timeout: @settings.vote_every) unless @stopping || voter[:stopping]
+              next
+            end
+            answer = JSON.parse(conn.exec_params("SELECT #{SCHEMA}.vs_vote($1::uuid)", [ me[:epoch] ]).getvalue(0, 0))
             answered = @clock.call
             raise "#{voter[:node]} answered as origin #{answer['origin']}" if answer['status'] == 'active' && answer['origin'].to_i != origin
             active = answer['status'] == 'active'

@@ -1,7 +1,7 @@
 # Replication: one primary, on demand (design)
 
-Status: the election (§3, §5) and `on_primary` (§4, §6) built; the witness
-(§10) next. An addition to the replication module ([replication.md](replication.md),
+Status: the election (§3, §5), `on_primary` (§4, §6) and the witness (§10)
+built. An addition to the replication module ([replication.md](replication.md),
 "the design" below).
 
 Every node keeps writing its own database at local speed: multi-master, last
@@ -326,7 +326,7 @@ in a block.
 - **Alerts**: `no_majority` (this node not exclusive for 2 minutes, or its
   replicator not voting: blocks refused here); `primary_disagree` (peers this
   node reaches back different primaries for 2 minutes); `primary_settings`
-  (§3.1).
+  (§3.1); `witness_unreachable` and `even_members` (§10).
 - **Nodes page**: the primary, whether this node is exclusive, each peer's vote.
 - **Unique claims** (design §10), **any-node jobs** (§14.3), the job backend
   and Action Cable: unchanged.
@@ -357,42 +357,51 @@ is normally nothing (§5.4); during a switch, up to `timeout`.
 
 ## 10. The witness
 
-A cluster of two data nodes has a tie in every split, so lock-dependent work
-(on_primary blocks) stops on both sides until they reconnect. A **witness** is a third member
-that only votes: with it, one side holds 2 of 3.
+A cluster of two data nodes has a tie in every split, so `on_primary` blocks
+stop on both sides until they reconnect; four nodes can split two and two.
+A **witness** is a member that only votes: with it, one side holds 2 of 3.
 
 **No program of its own: a small PostgreSQL on the mesh.** Votes are read
 through PostgreSQL already (a replicator calls the peer's `vs_vote`). A data
-node judges who is primary because it reaches the others and serves users;
-a witness does neither, so it doesn't judge: it gives its one vote
-consistently, and that's a SQL function.
+node judges who is primary because it reaches the others; a witness doesn't
+judge: it gives its one vote consistently, and that's a SQL function
+(`witness.rb`).
 
 - **Its vote is a lease that nodes ask for**:
-  `vs_witness_vote(primary, node)`. Granted when the witness holds no vote,
-  when its vote has expired (unrenewed for `lease`, on the witness's own
-  database clock), or when asked for the primary it already backs; then it
-  renews. Asked for another primary while its vote is live: refused, with the
-  primary it backs. Each replicator that reaches it asks every round for its
-  own vote's primary.
+  `vs_witness_vote(epoch, primary, node, lease_ms)`. Granted when the witness
+  backs no one, when its vote has gone unrenewed for `lease` (on the
+  witness's own database clock), or when asked for the primary it already
+  backs: then renewed. Asked for another primary while its vote is live:
+  refused, answering the primary it backs. Each data node's replicator asks
+  every vote interval for its own vote's primary (not while withdrawing it,
+  §5.2: then it only looks).
 - Read like any vote (§5.2): the asker counts it valid until the moment it
-  sent the request plus `lease`; the witness stamps `vote_read_at` and keeps
-  its vote at least `lease` after the last grant or read.
-- **A split of one from one**: the side that reaches the witness holds its
-  vote, 2 of 3; the other isn't exclusive. Both sides reach it but not each
-  other: the first keeps it while it renews, the other is refused, one
-  majority. Neither reaches it: both wait, as a tie does.
+  sent the request plus `lease`; the witness keeps it at least `lease` after
+  its last renewal, so it never changes within a promise.
+- **A split of one from one**: the side whose primary the witness backs keeps
+  renewing it, 2 of 3; the other asks for its own primary, is refused, and
+  isn't exclusive. Neither reaches it: both wait, as a tie does.
 - **Setup**: any small server in a third place (a cheap VPS, or a server
-  already running PostgreSQL), with WireGuard and PostgreSQL; the `vs_peer`
-  role and `pg_hba.conf` line as for a node (design §3.2).
-  `bin/rails vue_scaffold:replication:witness HOST=… ` (run from any node)
-  installs one schema (`admin.vs_witness`: the vote; two functions) and
-  registers it in membership with `state: witness`, its address and no
-  origin. No Ruby, no app, no data there; nothing to deploy when the app
-  changes.
-- It counts as a member only for majorities (§5.1): never sent changes,
-  never a primary, not in `priority`. Its own alerts are a data node's: a
-  witness not answering for 10 minutes. Removing it is removing a node
-  (design §12.6).
+  already running PostgreSQL 18+), with WireGuard and PostgreSQL; a database
+  for it and the `pg_hba.conf` line as for a node (design §3.2). From any node:
+
+  ```
+  bin/rails vue_scaffold:replication:witness NAME=w1 ADDRESS=10.77.0.9[:port][/database]
+  ```
+
+  installs its schema (`admin.vs_witness`: the vote; the function, granted to
+  the peer role, whose password it sets) and records it in membership with
+  state `witness`, its address and an origin number of its own (never used
+  for changes). `ADMIN=<conninfo>`: who installs it (default: this app's
+  database user). No Ruby, no app, no data there; nothing to deploy when the
+  app changes.
+- It counts as a member only for majorities (§5.1): never sent changes, never
+  a candidate, not in `priority`, not waited for at a replicator's start, its
+  vote never a disagreement or a settings difference. Removing it is removing
+  a node (`vue_scaffold:replication:remove NAME=w1`).
+- **Alerts**: `witness_unreachable` (not answering for 10 minutes); and,
+  whatever the witnesses, `even_members` (an even number of voting members:
+  a split into halves leaves no majority).
 - Later, if wanted: granting any-node job claims (design §14.3), so two data
   nodes and a witness run those jobs with one data node down.
 
@@ -423,5 +432,5 @@ PostgreSQL witness needs nothing new on the nodes' side.
    `voting.rb`).
 2. `on_primary`, `exclusive?`/`exclusive!`, `NotExclusive`/`PrimaryLost` and
    their 503s, locks outside blocks. **Built** (`primary.rb`).
-3. The witness (§10).
+3. The witness (§10). **Built** (`witness.rb`; `test/replication/witness_test.rb`).
 4. A soak profile for blocks; postgrid on it, three nodes locally, then staging.
