@@ -38,4 +38,16 @@ class PolymorphicTypesTest < ScaffoldTestCase
     assert_includes Link.authorized_query(user).pluck(:id), link.id
     assert_equal 403, scaffold(:post, '/en/links', { target_type: 'Project', target_id: data[:other_project].id, name: 'elsewhere' }).status
   end
+
+  test "two types reaching one ancestor (a project's link, its task's link): each type's branch reaches it, neither taken for a cycle" do
+    team = VueScaffold::Group.create!(name: 'Links', enabled: true)
+    user = VueScaffold::User.create!(login: 'linker', name: 'Linker', email: 'linker@example.org', password: GemData::PASSWORD, enabled: true)
+    VueScaffold::Membership.create!(group: team, user: user, enabled: true)
+    VueScaffold::Permission.create!(group: team, name: 'read', item: data[:project], permissible_self: false, permissible_descendants: true, enabled: true)
+    task = Task.create!(project: data[:project], name: 'linked')
+    on_project = Link.create!(target: data[:project], name: 'on the project')
+    on_task = Link.create!(target: task, name: 'on its task')
+    Link.create!(target: data[:other_project], name: 'elsewhere')
+    assert_equal [ on_project.id, on_task.id ].sort, Link.authorized_query(user).pluck(:id).sort
+  end
 end

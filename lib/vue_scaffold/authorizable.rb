@@ -100,7 +100,7 @@ module VueScaffold::Authorizable
       query = allow_ids.count > 0 ? self.unscoped.where(id: allow_ids) : self.none
       if !VueScaffold::NON_PERMISSIBLES.include?(self.name)
         # get parents'authorized query checking on descendants flag
-        descendants << self.name
+        descendants += [ self.name ] # (this path's own: sibling parents reaching one ancestor each get it, not "cyclic")
         self.reflect_on_all_associations(:belongs_to).each do |assoc|
           if tree_association?(assoc) # a tree (its parent its own model): a node granted for its descendants reaches its subtree
             next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(self)
