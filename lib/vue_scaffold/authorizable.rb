@@ -109,7 +109,9 @@ module VueScaffold::Authorizable
             roots = mine.select(&:permissible_descendants).map(&:item_id) - fences # (granted and denied below it: denied, as in parent chains)
             query = query.or(self.unscoped.where("#{self.quoted_table_name}.#{connection.quote_column_name(primary_key)} IN (#{subtree_sql(assoc, roots, fences)})")) if roots.any?
           elsif assoc.options[:polymorphic]
-            self.unscoped.distinct.pluck(assoc.foreign_type).each do |poly_type|
+            # the types declared (an empty table's too: its first row is
+            # created under them) and any stored besides
+            (VueScaffold::Paths.polymorphic_parents(self, assoc.name).map(&:name) | self.unscoped.distinct.pluck(assoc.foreign_type).compact).each do |poly_type|
               model = poly_type.safe_constantize rescue nil
               next if self.const_defined?(:SKIP_AUTHORIZATIONS) && self.const_get(:SKIP_AUTHORIZATIONS).include?(model)
               if VueScaffold.rules_pass_down?(model) # (a parent with rules of its own, the platform's models: nothing)

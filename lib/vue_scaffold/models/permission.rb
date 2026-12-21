@@ -211,9 +211,7 @@ module VueScaffold::Models::Permission
     skipped = model.const_defined?(:SKIP_AUTHORIZATIONS) ? Array(model.const_get(:SKIP_AUTHORIZATIONS)) : []
     model.reflect_on_all_associations(:belongs_to).flat_map do |assoc|
       parents = if assoc.polymorphic?
-        VueScaffold::Paths.registry.values.select do |other|
-          other.reflect_on_all_associations.any? { |a| %i[has_many has_one].include?(a.macro) && a.options[:as] == assoc.name && (a.klass == model rescue false) }
-        end
+        VueScaffold::Paths.polymorphic_parents(model, assoc.name)
       else
         [ (assoc.klass rescue nil) ].compact
       end

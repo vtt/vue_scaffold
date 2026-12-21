@@ -856,30 +856,24 @@ module VueScaffold
           assoc = @model.reflections[col]
           options['column'] = assoc.foreign_key
           if @config['columns'][col]['association']['polymorphic']
-            assoc_names ||= begin
-              names = []
-              ActiveRecord::Base.descendants.each do |m|
-                next if m.abstract_class || !VueScaffold.named_model?(m) || !(m.table_exists? rescue false) # a model without a table offers nothing
-                m.reflect_on_all_associations(:has_many).each do |m_assoc|
-                  names << m.name if m_assoc.options[:as] && m_assoc.klass == @model
-                end
-              end
-              names
-            end
             poly_column = @model.reflections[col].foreign_type
             poly_type = record ? record[poly_column] : @batch_values&.dig(poly_column)
-            # offered: the scaffolded models (an app's internal ones, with no
-            # screen of their own, never), and the type a saved record has
-            # whatever it is (kept, not emptied; never one a form sends)
+            # offered: the models declaring this association (has_many or
+            # has_one as: it) and scaffolded (an app's internal ones, with
+            # no screen of their own, never), and the type a saved record
+            # has whatever it is (kept, not emptied; never one a form sends)
             saved_type = record&.persisted? ? record.attribute_in_database(poly_column) : nil
-            offered = assoc_names.select { |name| name.safe_constantize.respond_to?(:vs_config) || name == saved_type }
+            declared = VueScaffold::Paths.polymorphic_parents(@model, col).select { |m| m.respond_to?(:vs_config) && (m.table_exists? rescue false) }
+            offered = declared.map(&:name)
+            offered << saved_type if saved_type && !offered.include?(saved_type)
+            label = ->(name) { (klass = name.safe_constantize) ? VueScaffold.human_model_name(klass) : name }
             poly_options = {
               required: options['required'] || !@model.columns_hash[poly_column].null,
               error: nil,
               input: false,
               column: poly_column,
               dependencies: [ col ] + Array(options['dependencies']).map(&:to_s), # (what follows the record follows its type too)
-              select: offered.sort.map { |m| [m, m] }
+              select: offered.map { |m| [ m, label.(m) ] }.sort_by { |_, l| l.to_s.downcase }
             }
             # only a type the form offers; its records only where the user
             # may list them (admins: all; others, visitors included: by the

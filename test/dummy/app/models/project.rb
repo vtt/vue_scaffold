@@ -3,6 +3,7 @@ class Project < ApplicationRecord
   scaffold :auditing, :commenting
   include VueScaffold::Serializable
   has_many :tasks, inverse_of: :project, dependent: :destroy
+  has_many :links, as: :target, inverse_of: :target, dependent: :destroy
   validates :name, presence: true, uniqueness: true
 
   # importing tasks is a file upload (ProjectsController#import)

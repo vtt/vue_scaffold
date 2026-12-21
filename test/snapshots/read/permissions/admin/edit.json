@@ -80,8 +80,32 @@
                 "Badge"
               ],
               [
+                "VueScaffold::Configuration",
+                "Configuration"
+              ],
+              [
                 "Gadget",
                 "Gadget"
+              ],
+              [
+                "VueScaffold::Help",
+                "Help"
+              ],
+              [
+                "VueScaffold::HelpTranslation",
+                "Help translation"
+              ],
+              [
+                "VueScaffold::Language",
+                "Language"
+              ],
+              [
+                "Link",
+                "Link"
+              ],
+              [
+                "VueScaffold::Menu",
+                "Menu"
               ],
               [
                 "Project",
@@ -92,28 +116,8 @@
                 "Task"
               ],
               [
-                "VueScaffold::Configuration",
-                "VueScaffold::Configuration"
-              ],
-              [
-                "VueScaffold::Help",
-                "VueScaffold::Help"
-              ],
-              [
-                "VueScaffold::HelpTranslation",
-                "VueScaffold::HelpTranslation"
-              ],
-              [
-                "VueScaffold::Language",
-                "VueScaffold::Language"
-              ],
-              [
-                "VueScaffold::Menu",
-                "VueScaffold::Menu"
-              ],
-              [
                 "VueScaffold::Translation",
-                "VueScaffold::Translation"
+                "Translation"
               ]
             ]
           },

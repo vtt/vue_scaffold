@@ -1,6 +1,7 @@
 # The dummy app's own tables: projects and their tasks, with a column of
 # every kind the scaffold handles (text, integer, date, date-time, boolean,
 # array, a file) and a secret. A task may have no project (a model-wide grant places it).
+# Links: a polymorphic child of either.
 class CreateProjects < ActiveRecord::Migration[8.1]
   def change
     uuidv7 = VueScaffold::AuditPartitions.uuidv7_sql(connection)
@@ -26,5 +27,13 @@ class CreateProjects < ActiveRecord::Migration[8.1]
       t.timestamps
     end
     add_index :tasks, [ :project_id, :name ], unique: true
+    # two polymorphic parents, each declared by its own models (a project's
+    # or a task's links; a badge holding them): PolymorphicTypesTest
+    create_table :links, id: :uuid, default: -> { uuidv7 } do |t|
+      t.references :target, type: :uuid, polymorphic: true, null: false
+      t.references :holder, type: :uuid, polymorphic: true
+      t.string :name, null: false
+      t.timestamps
+    end
   end
 end

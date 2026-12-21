@@ -1,6 +1,7 @@
 class Task < ApplicationRecord
   scaffold :auditing, :commenting
   belongs_to :project, optional: true, inverse_of: :tasks
+  has_many :links, as: :target, inverse_of: :target, dependent: :destroy
   validates :name, presence: true, uniqueness: { scope: :project_id }
 
   def self.complete_authorized_for?(user, record = nil, options = {})

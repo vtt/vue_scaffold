@@ -152,5 +152,15 @@ module VueScaffold::Paths
     end
   end
 
-  def reset! = (@registry = nil)
+  # The models a polymorphic belongs_to of `model` may point at: those
+  # declaring it (a has_many or has_one `as:` its name, to `model`). Its
+  # form offers these; its grants come down from these, an empty table's
+  # too (not only the types stored so far).
+  def polymorphic_parents(model, name)
+    (@polymorphic_parents ||= {})[[ model.name, name.to_sym ]] ||= registry.values.select do |other|
+      other.reflect_on_all_associations.any? { |a| %i[has_many has_one].include?(a.macro) && a.options[:as]&.to_sym == name.to_sym && (a.klass == model rescue false) }
+    end.sort_by(&:name)
+  end
+
+  def reset! = (@registry = @polymorphic_parents = nil)
 end
