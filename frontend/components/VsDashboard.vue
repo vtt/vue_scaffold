@@ -248,6 +248,12 @@
 .vs-dashboard-values td:last-child {
   word-break: break-word;
 }
+/* the side columns' (narrow) values one under another: right-aligned, digits the same width; the middle's wide ones as written */
+.vs-dashboard-left .vs-dashboard-values td:last-child,
+.vs-dashboard-right .vs-dashboard-values td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .vs-dashboard-table th {
   text-align: left;
   border-bottom: 1px solid #ddd;
