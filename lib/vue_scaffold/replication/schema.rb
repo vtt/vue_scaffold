@@ -1003,7 +1003,7 @@ module VueScaffold
         -- Returns true when applied (not held).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_apply_one(o smallint, p_seq bigint, p_xid xid8, ch jsonb) RETURNS boolean LANGUAGE plpgsql AS $$
         DECLARE
-          num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb;
+          num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb; attnums jsonb;
         BEGIN
           -- a settled unique value's loser (§10): why, beside the values (a node
           -- without this knows nothing of it, and isn't paused by it)
@@ -1026,12 +1026,15 @@ module VueScaffold
           END IF;
           small := '{}';
           IF ch->>'op' <> 'D' THEN
-            -- column names to this node's numbers (vs_attnums: generated, no catalog lookup)
+            -- column names to this node's numbers (vs_attnums: generated, no
+            -- catalog lookup; once a change: it parses the table's whole map,
+            -- a call a column was a fifth of applying, profiled)
+            attnums := #{SCHEMA}.vs_attnums(num);
             SELECT coalesce(array_agg(a.num) FILTER (WHERE e.key NOT LIKE '^%'), '{}'),
                    coalesce(jsonb_object_agg(CASE WHEN e.key LIKE '^%' THEN '^' ELSE '' END || a.num::text, e.value)
                             FILTER (WHERE e.key LIKE '^%' OR NOT (ch->'large') ? e.key), '{}')
               INTO cols, small
-              FROM jsonb_each(vals) e, LATERAL (SELECT (#{SCHEMA}.vs_attnums(num)->>ltrim(e.key, '^'))::int2 AS num) a
+              FROM jsonb_each(vals) e, LATERAL (SELECT (attnums->>ltrim(e.key, '^'))::int2 AS num) a
               WHERE a.num IS NOT NULL;
           END IF;
           IF ch->'vals' ? '~' THEN small := small || jsonb_build_object('~', ch->'vals'->'~'); END IF;

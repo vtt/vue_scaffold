@@ -58,7 +58,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   H = ReplicationHarness
   R = VueScaffold::Replication
   LOCAL_COLUMNS = { 'app.parents' => %w[child_count] }.freeze
-  CONVERGE = 600 # seconds for the healed nodes to converge
+  CONVERGE = 600 # seconds for the healed nodes to converge, and
+  CONVERGE_PER_TRANSACTION = 0.02 # as many more for each transaction they lacked when healed (a long split's
+                                  # backlog is caught up, however slowly; one not moving still fails at 600 s)
 
   # A TCP proxy: one node's replicator (and claims) to another's PostgreSQL.
   class Link
@@ -513,6 +515,14 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       id = pick(conn, 'app.children') or return
       conn.execute("DELETE FROM app.children WHERE id = '#{id}'")
     when 84...86
+      # (full: 30 of them deleted instead; else 30 parents a write in 50
+      # outgrew the single deletes, and a long run's tables grew past
+      # SOAK_ROWS: 1.9 million parents in the 5-day run)
+      if full?(node) # (through the primary key, as pick: never a scan of the table; in the ledger, as single deletes)
+        gone = conn.select_values("DELETE FROM app.parents WHERE id IN (SELECT id FROM app.parents WHERE id >= gen_random_uuid() ORDER BY id LIMIT 30) RETURNING id")
+        @ledger_lock.synchronize { gone.each { |id| @ledger[:deleted][pack(id)] = node.name } }
+        return
+      end
       conn.execute('BEGIN')
       conn.execute("INSERT INTO app.parents (name, n) SELECT 'batch ' || g, g FROM generate_series(1, 30) g")
       id = conn.select_value("SELECT id FROM app.parents WHERE name = 'batch 1' ORDER BY id DESC LIMIT 1")
@@ -646,6 +656,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
     else
       return if @pending.any? { |t| t[:migration] && t.alive? }
+      # (at most COLUMNS a run: every one stays, so the table widens for good;
+      # the 5-day run's 556 by its third day made every applied change cost
+      # ever more, a column map and an UPDATE as wide, the rounds slowing as
+      # it grew, and PostgreSQL's 1,600 (dropped ones counted) was near)
+      return if @columns.size >= COLUMNS
       column, order = @deploy_lock.synchronize do
         c = "extra_#{@columns.size + 1}"
         @columns << c
@@ -664,6 +679,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       @pending << thread
     end
   end
+
+  COLUMNS = 40 # the rolling deploys' columns, at most
 
   # ---- the extended profile: long outages, one at a time ----
 
@@ -1044,18 +1061,20 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     started = monotonic
     stable = 0
     last = nil
+    limit = nil
     until stable >= 3
       check_threads!
       state = convergence
+      limit ||= CONVERGE + (CONVERGE_PER_TRANSACTION * lacking(state)).round # (the backlog as healed)
       stable = state == last && state[:converged] ? stable + 1 : 0
       last = state
-      if monotonic - started > CONVERGE
+      if monotonic - started > limit
         diagnose(state)
-        flunk "round #{number}: not converged after #{CONVERGE}s: #{state.inspect} (#{@dir})"
+        flunk "round #{number}: not converged after #{limit}s: #{state.inspect} (#{@dir})"
       end
       sleep 2
     end
-    event("round #{number}: converged in #{(monotonic - started).round}s; #{state_counts}")
+    event("round #{number}: converged in #{(monotonic - started).round}s (of #{limit}); #{state_counts}")
     @nodes.combination(2).each do |a, b|
       id = R::Consistency.check!(a.sql, peers: [ [ b.origin, b.name, b.conninfo ] ], connect: ->(info) { R::Sql.connect(info) }, settle: -> { true }).first
       state, rows, mismatches, detail, error = a.sql.select_rows("SELECT state, rows, mismatches, detail, error FROM admin.vs_checks WHERE id = '#{id}'").first
@@ -1168,11 +1187,17 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     pid = @replicators[node.name]
     rss = (File.read("/proc/#{pid}/status")[/VmRSS:\s+(\d+)/, 1].to_i rescue nil)
     conn = R::Sql.connect("#{node.conninfo} connect_timeout=5")
+    # the large tables by the planner's estimate (reltuples, kept by
+    # autovacuum): counted, every node's log and data were read in full
+    # every 5 minutes, millions of rows by the end, pushing what the
+    # replicators use out of memory (the 5-day run's rounds slowed as they
+    # grew); the small ones (held, staging, conflicts) counted
+    estimate = ->(table) { "(SELECT greatest(reltuples, 0)::bigint FROM pg_class WHERE oid = '#{table}'::regclass)" }
     row = conn.select_rows(<<~SQL).first
-      SELECT (SELECT count(*) FROM admin.vs_transactions), (SELECT count(*) FROM admin.vs_changes),
+      SELECT #{estimate.('admin.vs_transactions')}, #{estimate.('admin.vs_changes')},
              (SELECT count(*) FROM admin.vs_held), (SELECT count(*) FROM admin.vs_staging),
-             (SELECT count(*) FROM admin.vs_conflicts), (SELECT count(*) FROM admin.vs_tombstones),
-             (SELECT count(*) FROM app.parents), (SELECT count(*) FROM app.children), pg_database_size(current_database()),
+             (SELECT count(*) FROM admin.vs_conflicts), #{estimate.('admin.vs_tombstones')},
+             #{estimate.('app.parents')}, #{estimate.('app.children')}, pg_database_size(current_database()),
              (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database())
     SQL
     %w[transactions changes held staging conflicts tombstones parents children db_bytes connections].zip(row.map(&:to_i)).to_h
@@ -1279,6 +1304,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     staging = @nodes.sum { |n| n.value('SELECT count(*) FROM admin.vs_staging').to_i }
     { converged: behind.empty? && held.zero? && staging.zero?, heads: heads, behind: behind, held: held, staging: staging }
   end
+
+  # how many transactions the nodes lack between them (convergence's behind)
+  def lacking(state) = state[:behind].sum { |line| line[/lacks (\d+)/, 1].to_i }
 
   def state_counts
     rows = @nodes.first.value('SELECT count(*) FROM app.parents')

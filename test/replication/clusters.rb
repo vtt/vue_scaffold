@@ -48,7 +48,9 @@ module SoakClusters
         port = #{server.port}
         unix_socket_directories = ''
         max_connections = 200
-        shared_buffers = '128MB'
+        shared_buffers = '1GB'        # (128MB, the default: by the end of a long run every node's
+        effective_cache_size = '4GB'  #   tables outgrew it, and the rounds slowed as they grew)
+        max_wal_size = '4GB'          # (1GB: checkpoints forced under load)
         fsync = on                    # crashes are real: what's committed must survive them
         synchronous_commit = on
         log_min_messages = warning
