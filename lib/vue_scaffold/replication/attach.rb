@@ -81,9 +81,9 @@ module VueScaffold
       # [[table, [columns], parent]].
       def unindexed_foreign_keys(conn)
         conn.select_rows(<<~SQL).map { |table, cols, parent| [ table, PG::TextDecoder::Array.new.decode(cols), parent ] }
-          SELECT c.conrelid::regclass::text, array_agg(a.attname ORDER BY k.n), c.confrelid::regclass::text
+          SELECT #{SCHEMA}.vs_table_name(c.conrelid), array_agg(a.attname ORDER BY k.n), #{SCHEMA}.vs_table_name(c.confrelid)
           FROM pg_constraint c
-          JOIN #{SCHEMA}.vs_tables t ON t.name = c.conrelid::regclass::text
+          JOIN #{SCHEMA}.vs_tables t ON t.name = #{SCHEMA}.vs_table_name(c.conrelid)
           CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY k(attnum, n)
           JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
           WHERE c.contype = 'f' AND c.conparentid = 0
@@ -148,7 +148,7 @@ module VueScaffold
       # life a write saw); keys to other columns are left to fk_guard.
       def parents(conn, table)
         conn.select_rows(<<~SQL).map { |name, num, parent, action| [ name, num.to_i, parent, action ] }
-          SELECT a.attname, a.attnum, c.confrelid::regclass::text, c.confdeltype
+          SELECT a.attname, a.attnum, #{SCHEMA}.vs_table_name(c.confrelid), c.confdeltype
           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
           WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0 AND cardinality(c.conkey) = 1
             AND EXISTS (SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.confrelid AND p.attname = '__vs_sync__' AND NOT p.attisdropped)

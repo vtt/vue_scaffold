@@ -45,7 +45,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb)] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
         role = Schema.peer_role
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
@@ -343,6 +343,14 @@ module VueScaffold
       SQL
 
       def functions_sql = <<~SQL
+        -- A table's name as vs_tables holds it (schema.table), from the
+        -- catalogs: regclass::text leaves out the schema of a table the
+        -- search path finds (the replication functions run with admin on it:
+        -- admin's tables came out unqualified, matching no vs_tables row).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_table_name(p_rel oid) RETURNS text LANGUAGE sql STABLE AS $$
+          SELECT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = p_rel
+        $$;
+
         -- The clock (§5): (ms since 2025, counter, origin) packed in a bigint.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_now() RETURNS bigint LANGUAGE sql VOLATILE AS $$
           SELECT ((floor(extract(epoch FROM #{CLOCK}) * 1000)::bigint - #{EPOCH_MS}) << 20)
@@ -640,11 +648,11 @@ module VueScaffold
         DECLARE fk record; cid uuid;
         BEGIN
           FOR fk IN
-            SELECT c.conrelid::regclass::text AS child, a.attname AS col
+            SELECT #{SCHEMA}.vs_table_name(c.conrelid) AS child, a.attname AS col
             FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
             WHERE c.confrelid = p_tbl::regclass AND c.contype = 'f' AND c.conparentid = 0 AND c.confdeltype IN ('r', 'a') AND cardinality(c.conkey) = 1
               AND c.confkey[1] = (SELECT r.attnum FROM pg_attribute r WHERE r.attrelid = c.confrelid AND r.attname = 'id' AND NOT r.attisdropped)
-              AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_tables t WHERE t.name = c.conrelid::regclass::text)
+              AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_tables t WHERE t.name = #{SCHEMA}.vs_table_name(c.conrelid))
           LOOP
             FOR cid IN EXECUTE format('SELECT id FROM %s WHERE %I = $1', fk.child, fk.col) USING p_id LOOP
               PERFORM #{SCHEMA}.vs_delete_row(fk.child, cid);
@@ -784,7 +792,7 @@ module VueScaffold
             col := substr(k, 2);
             pid := p_vals->>col;
             CONTINUE WHEN pid IS NULL;
-            SELECT c.confrelid::regclass::text, c.confdeltype INTO ptbl, action
+            SELECT #{SCHEMA}.vs_table_name(c.confrelid), c.confdeltype INTO ptbl, action
               FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
               WHERE c.conrelid = p_tbl::regclass AND c.contype = 'f' AND c.conparentid = 0 AND cardinality(c.conkey) = 1 AND a.attname = col
                 AND c.confkey[1] = (SELECT r.attnum FROM pg_attribute r WHERE r.attrelid = c.confrelid AND r.attname = 'id' AND NOT r.attisdropped);
