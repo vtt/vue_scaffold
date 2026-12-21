@@ -28,7 +28,7 @@ module VueScaffold
                          'vs_membership()', 'vs_unregister(uuid)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
                          'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
-                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()' ].freeze
+                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()', 'vs_vote(uuid)' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       JOBS = "#{SCHEMA}.vs_jobs".freeze
       JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
@@ -90,6 +90,21 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind bigint;
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind_at timestamptz;
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS catching_up_since timestamptz;
+        -- routing (replication-routing.md): this node's routing settings as
+        -- "mode:digest" (§3.1), its vote (the primary's origin, §3.2) and since
+        -- when, when a peer last read it (§5.2), withdrawn: answering no vote
+        -- until a lease after that last read, before changing it; until when
+        -- it's exclusive (§5.1, this database's clock), since when it isn't,
+        -- and since when the peers it reaches back other primaries (§7)
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS routing text;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS vote smallint;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS vote_since timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS vote_read_at timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS vote_withdrawn_at timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS exclusive_until timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS not_exclusive_since timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS disagree_since timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS routed_at timestamptz;
         -- membership (§3.1): replicated like the app's tables
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_nodes (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -300,6 +315,13 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_offset_ms integer;
         ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_rtt_ms integer;
         ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS clock_at timestamptz;
+        -- each peer's vote as this node last read it (routing §5.2): the
+        -- primary it backs, whether it's fit to be one, its routing settings,
+        -- and when it answered
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS vote smallint;
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS vote_eligible boolean;
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS vote_routing text;
+        ALTER TABLE #{SCHEMA}.vs_peer_status ADD COLUMN IF NOT EXISTS vote_at timestamptz;
         -- the time service here, every minute while a peer is cut off (§5.4)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_clock_log (
           id bigserial PRIMARY KEY,
@@ -440,6 +462,26 @@ module VueScaffold
             'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
             'now', vs_now());
+        END $$;
+
+        -- This node's vote, for a peer's replicator (routing §5.2): read
+        -- every few seconds. Answering a vote promises it for a lease
+        -- (vote_read_at); a vote being withdrawn is answered as none, so the
+        -- node can change it once the last promise has run out.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_vote(p_epoch uuid) RETURNS jsonb
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+        DECLARE st vs_state; status text; vote smallint;
+        BEGIN
+          SELECT * INTO st FROM vs_state FOR UPDATE;
+          IF NOT FOUND THEN RETURN jsonb_build_object('status', 'uninitialized'); END IF;
+          status := CASE WHEN st.epoch <> p_epoch THEN 'epoch' WHEN NOT vs_same_database() THEN 'copy' ELSE st.state END;
+          IF status = 'active' AND st.vote IS NOT NULL AND st.vote_withdrawn_at IS NULL THEN
+            vote := st.vote;
+            UPDATE vs_state SET vote_read_at = now();
+          END IF;
+          RETURN jsonb_build_object('status', status, 'origin', st.origin, 'vote', vote, 'routing', st.routing,
+            -- catching up as Node.catching_up reads it: a replicator that hasn't looked lately isn't
+            'catching', st.catching_up_since IS NOT NULL AND st.behind_at > now() - interval '#{Node::CATCH_UP_FRESH} seconds');
         END $$;
 
         -- A node joining through this one (§12.2): a new origin number, and its

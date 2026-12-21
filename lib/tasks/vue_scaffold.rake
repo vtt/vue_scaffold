@@ -236,7 +236,7 @@ namespace :vue_scaffold do
       s = settings.call
       logger = Logger.new($stdout)
       replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: logger,
-                                                            peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds,
+                                                            peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds, routing: s.routing,
                                                             on_applied: lambda {
                                                               ActiveRecord::Base.connection_pool.with_connection do
                                                                 VueScaffold::Replication::Hooks.run!

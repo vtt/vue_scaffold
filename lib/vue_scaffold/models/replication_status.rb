@@ -78,6 +78,12 @@ module VueScaffold::Models::ReplicationNode
           text += "; clock #{clock[:offset].zero? ? 'with' : "#{VueScaffold::Replication::Clock.span(clock[:offset])} #{clock[:offset].positive? ? 'ahead of' : 'behind'}"} the others'"
           style ||= 'is-warning' if clock[:offset].abs >= VueScaffold::Replication::Clock::WARN_MS
         end
+        if (routing = VueScaffold::Replication::Routing.state(conn)) && routing[:mode] == 'primary'
+          # (replication-routing.md §7: the primary, and whether locks hold here)
+          text += "; primary #{routing[:primary] || 'none'}#{' (withdrawing its vote)' if routing[:withdrawing]}, " +
+                  (routing[:exclusive] ? 'exclusive' : 'not exclusive: lock-dependent work refused')
+          style ||= 'is-warning' unless routing[:exclusive]
+        end
         return { style: style, value: text }
       end
       return { style: nil, value: 'Gone' } if record.state == 'gone'
@@ -92,6 +98,9 @@ module VueScaffold::Models::ReplicationNode
       text = lacking.zero? ? 'Up to date' : "Lacks #{lacking} of this node's transactions"
       offset = VueScaffold::Replication::Clock.offsets(conn)[record.origin.to_i]
       text += "; clock #{offset.negative? ? '-' : '+'}#{VueScaffold::Replication::Clock.span(offset)} from this node's" if offset
+      if (vote = VueScaffold::Replication::Routing.votes(conn)[record.origin.to_i]) && VueScaffold::Replication::Routing.state(conn)&.dig(:mode) == 'primary'
+        text += "; backs #{vote[:node] || 'no primary'}#{' (not a candidate: catching up or stopped)' unless vote[:eligible]}"
+      end
       { style: lacking.zero? ? nil : 'is-warning', value: text }
     end
 

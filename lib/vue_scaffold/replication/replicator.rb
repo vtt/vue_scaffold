@@ -5,6 +5,8 @@
 # every 10 minutes it prunes the log (§7.6). Senders measure the peers'
 # clocks (§5.3); while a peer is cut off the time service is logged every
 # minute, and clocks found apart on reconnecting are recorded (§5.4).
+# With routing settings it also votes for the primary (Voting, in its own
+# thread: replication-routing.md).
 # `bin/rails vue_scaffold:replication:run` runs one; tests drive senders directly.
 module VueScaffold
   module Replication
@@ -18,14 +20,16 @@ module VueScaffold
 
       Peer = Struct.new(:origin, :node, :conninfo, :wake, :thread, :stopping, keyword_init: true)
 
-      attr_reader :errors
+      attr_reader :errors, :voting
 
       # local_conninfo: this node's database; peers come from vs_nodes (their
       # address), logged in with peer_credentials ("user=vs_peer password=...").
       # on_applied: called (in the main loop) after changes are applied here
       # and every poll: the app's hooks (Hooks.run!).
-      def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL, on_applied: nil)
+      # routing: Routing::Settings (replication.yml's routing), voting on.
+      def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL, on_applied: nil, routing: nil)
         @on_applied = on_applied
+        @voting = routing && Voting.new(local_conninfo, routing, peer_credentials: peer_credentials, logger: logger)
         @local_conninfo = local_conninfo
         @peer_credentials = peer_credentials
         Replication.check_keep!(keep_seconds, 'the replicator')
@@ -40,12 +44,17 @@ module VueScaffold
 
       def run
         listener = Thread.new { listen_loop }
+        voting = @voting && Thread.new { @voting.run }
         last_prune = 0
         last_clock = 0
         until @stopping
           unless listener.alive? # (never expected: it rescues everything; a safeguard, as for the senders)
             log('listener ended; started again')
             listener = Thread.new { listen_loop }
+          end
+          if voting && !voting.alive? # (the same)
+            log('voting ended; started again')
+            voting = Thread.new { @voting.run }
           end
           local = nil
           begin
@@ -82,10 +91,12 @@ module VueScaffold
         end
         @peers.each_value { |peer| peer.thread.join(5) }
         listener.join(5)
+        voting&.join(10)
       end
 
       def stop
         @stopping = true
+        @voting&.stop
         @tick << :stop
         @peers.each_value { |peer| peer.wake << :stop }
       end

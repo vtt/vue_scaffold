@@ -64,6 +64,7 @@ module VueScaffold
         end
         refusal_alerts(conn, alerts, now)
         settings_alerts(conn, alerts)
+        routing_alerts(conn, alerts, now)
         jobs_alert(conn, alerts)
         alerts
       end
@@ -117,6 +118,37 @@ module VueScaffold
                                        'attached since its deploy (bin/rails vue_scaffold:replication:attach), or values one node claims another takes unclaimed, ' \
                                        'and columns one keeps local another overwrites'
         end
+      end
+
+      ROUTING = 2 * 60     # not exclusive, or the peers backing other primaries, this long (routing §7)
+      VOTE_FRESH = 10 * 60 # a peer's vote read this recently counts for routing_settings
+
+      # Routing (replication-routing.md §7): a peer whose routing settings
+      # differ from this node's (every node votes for no one meanwhile); with
+      # routing to one primary, this node not exclusive for two minutes (a
+      # split or a tie: lock-dependent work refused here), or the peers it
+      # reaches backing different primaries.
+      def routing_alerts(conn, alerts, now)
+        state = Routing.state(conn) or return
+        Routing.votes(conn).each do |origin, vote|
+          next if vote[:routing] == state[:digest] || now - vote[:at] > VOTE_FRESH
+          peer = conn.select_value("SELECT node FROM #{SCHEMA}.vs_nodes WHERE origin = #{origin.to_i}") || "origin #{origin}"
+          alerts["routing_settings:#{peer}"] = "#{peer}'s routing settings differ from this node's (#{vote[:routing] || 'none'} here: #{state[:digest]}): " \
+                                               "mode, priority and timings must be the same on every node; until they are, no node votes for a primary"
+        end
+        return unless state[:mode] == 'primary' && Node.peers(conn).any?
+        stale = state[:routed_at].nil? || now - state[:routed_at] >= ROUTING
+        if stale
+          alerts['no_majority'] = "This node's replicator hasn't voted for #{state[:routed_at] ? duration(now - state[:routed_at]) : 'a while'}: " \
+                                  'it isn\'t exclusive, and lock-dependent work is refused here'
+        elsif state[:not_exclusive_since] && now - state[:not_exclusive_since] >= ROUTING
+          alerts['no_majority'] = "This node hasn't been exclusive for #{duration(now - state[:not_exclusive_since])}: no majority of the nodes agrees on its primary " \
+                                  '(a split, a tie, or a primary out of reach); lock-dependent work is refused here meanwhile'
+        end
+        return unless state[:disagree_since] && now - state[:disagree_since] >= ROUTING
+        votes = Routing.votes(conn).values.map { |v| v[:node] || 'none' }
+        alerts['primary_disagree'] = "The nodes this one reaches have backed different primaries for #{duration(now - state[:disagree_since])} " \
+                                     "(this node: #{state[:primary] || 'none'}; the others: #{votes.join(', ')})"
       end
 
       # This node's clock against the others' (§5.3: the median, so the node

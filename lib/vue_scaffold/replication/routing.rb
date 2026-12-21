@@ -1,0 +1,200 @@
+require 'digest'
+require 'json'
+
+# Routing to one primary (docs/design/replication-routing.md): the settings
+# (§3.1) and the election (§3.2, §5), as plain Ruby on a monotonic clock so
+# the rules are tested without servers. Voting (voting.rb) runs it in the
+# replicator against the databases.
+module VueScaffold
+  module Replication
+    module Routing
+      MODES = %w[local primary].freeze
+      READS = %w[local primary].freeze
+
+      # replication.yml's `routing:` section (§3.1); absent: local.
+      class Settings
+        attr_reader :mode, :priority, :reads, :read_your_writes, :lease, :switch_after, :failback_after, :guard_locks, :lock_max
+
+        def initialize(hash = nil)
+          h = (hash || {}).transform_keys(&:to_s)
+          unknown = h.keys - %w[mode priority reads read_your_writes lease switch_after failback_after guard_locks lock_max]
+          raise ArgumentError, "replication.yml routing: unknown #{unknown.join(', ')}" if unknown.any?
+          @mode = (h['mode'] || 'local').to_s
+          raise ArgumentError, "replication.yml routing mode: #{MODES.join(' or ')}, not #{@mode.inspect}" unless MODES.include?(@mode)
+          @priority = Array(h['priority']).map(&:to_s)
+          raise ArgumentError, "replication.yml routing priority: a node twice (#{@priority.inspect})" if @priority.uniq.size != @priority.size
+          @reads = (h['reads'] || 'local').to_s
+          raise ArgumentError, "replication.yml routing reads: #{READS.join(' or ')}, not #{@reads.inspect}" unless READS.include?(@reads)
+          @read_your_writes = Routing.seconds(h.fetch('read_your_writes', '2s'), 'read_your_writes')
+          @lease = Routing.seconds(h.fetch('lease', '10s'), 'lease')
+          @switch_after = Routing.seconds(h.fetch('switch_after', '15s'), 'switch_after')
+          @failback_after = h['failback_after'] == false ? false : Routing.seconds(h.fetch('failback_after', '5m'), 'failback_after')
+          @guard_locks = h.fetch('guard_locks', true) ? true : false
+          @lock_max = Routing.seconds(h.fetch('lock_max', '5s'), 'lock_max')
+          raise ArgumentError, 'replication.yml routing lease: at least 2s' if @lease < 2
+          # §5.3: the old primary stops being exclusive (lease) and its
+          # guarded transactions end (lock_max) before the others switch
+          if @switch_after < @lease + @lock_max
+            raise ArgumentError, "replication.yml routing: switch_after (#{@switch_after}s) must be at least lease + lock_max (#{@lease + @lock_max}s)"
+          end
+        end
+
+        def primary? = @mode == 'primary'
+
+        # What must be the same on every node (§3.1): compared in each vote,
+        # as "mode:digest" (vs_state.routing). Timings included: a lease one
+        # node counts longer than another promises would break §5.2.
+        def digest
+          @digest ||= "#{@mode}:" + Digest::SHA256.hexdigest(JSON.generate([ @mode, @priority, @lease, @switch_after, @failback_after, @lock_max ]))[0, 16]
+        end
+
+        # How often a replicator reads its peers' votes: a few times a lease,
+        # so a vote read is seldom near its end.
+        def vote_every = [ @lease / 4.0, 1.0 ].max
+
+        # A peer counts as reached when it answered a vote this recently.
+        def reach_window = vote_every * 2.5
+      end
+
+      # This node's routing as its replicator last recorded it (vs_state), or
+      # nil before it has: {mode:, primary: (node), primary_origin:,
+      # exclusive:, exclusive_until:, withdrawing:, not_exclusive_since:,
+      # disagree_since:, routed_at:, digest:}.
+      def self.state(conn)
+        row = conn.select_rows(<<~SQL).first
+          SELECT st.routing, st.vote, n.node, coalesce(st.exclusive_until > now(), false), st.exclusive_until,
+                 st.vote_withdrawn_at IS NOT NULL, st.not_exclusive_since, st.disagree_since, st.routed_at
+          FROM #{SCHEMA}.vs_state st LEFT JOIN #{SCHEMA}.vs_nodes n ON n.origin = st.vote AND n.state = 'active'
+        SQL
+        return nil unless row && row[0]
+        time = ->(v) { v && (v.to_s == 'infinity' ? Float::INFINITY : Time.parse(v.to_s)) }
+        until_ = time[row[4]]
+        { mode: row[0].split(':').first, digest: row[0], primary_origin: row[1]&.to_i, primary: row[2],
+          exclusive: [ true, 't', 'true' ].include?(row[3]),
+          exclusive_until: until_ == Float::INFINITY ? 'infinity' : until_&.utc&.iso8601(3),
+          withdrawing: [ true, 't', 'true' ].include?(row[5]), not_exclusive_since: time[row[6]], disagree_since: time[row[7]], routed_at: time[row[8]] }
+      end
+
+      # Each active peer's vote as last read here: {origin => {vote:, node:, eligible:, routing:, at:}}.
+      def self.votes(conn)
+        conn.select_rows(<<~SQL).to_h do |peer, vote, node, eligible, routing, at|
+          SELECT s.peer, s.vote, n.node, s.vote_eligible, s.vote_routing, s.vote_at
+          FROM #{SCHEMA}.vs_peer_status s
+          JOIN #{SCHEMA}.vs_nodes p ON p.origin = s.peer AND p.state = 'active' -- (a removed peer's last vote left out)
+          LEFT JOIN #{SCHEMA}.vs_nodes n ON n.origin = s.vote AND n.state = 'active'
+          WHERE s.vote_at IS NOT NULL
+        SQL
+          [ peer.to_i, { vote: vote&.to_i, node: node, eligible: [ true, 't', 'true' ].include?(eligible), routing: routing, at: Time.parse(at.to_s) } ]
+        end
+      end
+
+      def self.seconds(value, name)
+        return value.to_f if value.is_a?(Numeric)
+        match = value.to_s.match(/\A(\d+(?:\.\d+)?)\s*(ms|s|m|h)?\z/) or raise ArgumentError, "replication.yml routing #{name}: a duration (10s, 5m), not #{value.inspect}"
+        number, unit = match.captures
+        number.to_f * { nil => 1, 'ms' => 0.001, 's' => 1, 'm' => 60, 'h' => 3600 }.fetch(unit)
+      end
+
+      # A peer's vote as this node last read it (§5.2): sent_at, when the
+      # question went out, and answered_at, on this node's monotonic clock.
+      # vote: the origin it backs (nil: none, or withdrawing); eligible: an
+      # active node not catching up; same_settings: its routing digest
+      # (routing) is ours.
+      Observation = Struct.new(:vote, :eligible, :same_settings, :routing, :sent_at, :answered_at, keyword_init: true)
+
+      # One node's election (§3.2) and exclusivity (§5.1): `step` each turn
+      # with what the node knows now; it remembers since when each member has
+      # been fit or unfit to be primary (hysteresis, failback). Times are
+      # seconds on one monotonic clock.
+      class Election
+        START_WAIT = 60 # a vote only once every peer answered, or after this
+
+        Result = Struct.new(:wanted, :exclusive_until, :reached, :disagree, :settings_differ, keyword_init: true)
+
+        def initialize(settings, me:, started_at:)
+          @settings = settings
+          @me = me
+          @started_at = started_at
+          @fit_since = {}
+          @unfit_since = {}
+        end
+
+        # now: monotonic seconds. members: the active members' origins (this
+        # node's included). order: every member in priority order. peers:
+        # {origin => Observation}. own_active: this node active (not stopped
+        # or joining: those vote for no one); own_eligible: and not catching
+        # up. vote: this node's current vote (nil: none).
+        # Returns the vote wanted now (the caller changes to it when the lease
+        # allows, §5.2), and exclusive_until for the current vote.
+        def step(now:, members:, order:, peers:, own_eligible:, vote:, own_active: true)
+          reached = members.select { |o| o == @me || answered?(peers[o], now) }
+          fit = members.select do |o|
+            if o == @me then own_active && own_eligible
+            else reached.include?(o) && peers[o].eligible && peers[o].same_settings
+            end
+          end
+          members.each do |o|
+            if fit.include?(o)
+              @fit_since[o] ||= now
+              @unfit_since.delete(o)
+            else
+              @unfit_since[o] ||= now
+              @fit_since.delete(o)
+            end
+          end
+          (@fit_since.keys - members).each { |o| @fit_since.delete(o) }
+          (@unfit_since.keys - members).each { |o| @unfit_since.delete(o) }
+
+          differ = reached.reject { |o| o == @me || peers[o].same_settings }
+          ready = (@ready ||= reached.size == members.size || now - @started_at >= START_WAIT) # (once: starting only)
+          candidate = order.find { |o| fit.include?(o) } || @me # (a node always reaches itself: cut off from everyone, it serves its side)
+          wanted =
+            if differ.any? || !ready || !own_active then nil # (settings apart: votes for no one, §3.1)
+            elsif vote.nil? || !members.include?(vote) then candidate
+            elsif unfit_for(vote, now) >= @settings.switch_after then candidate
+            elsif (back = failback(order, vote, now)) then back
+            else vote
+            end
+          votes = reached.reject { |o| o == @me }.map { |o| peers[o].vote }.compact.uniq
+          Result.new(wanted: wanted, exclusive_until: exclusive_until(now, members, peers, vote, reached), reached: reached,
+                     disagree: (votes + [ vote ].compact).uniq.size > 1, settings_differ: differ)
+        end
+
+        private
+
+        def answered?(obs, now) = obs&.answered_at && now - obs.answered_at <= @settings.reach_window
+
+        def unfit_for(origin, now) = @unfit_since[origin] ? now - @unfit_since[origin] : 0
+
+        # A node earlier in priority than the primary, fit for failback_after.
+        def failback(order, vote, now)
+          return nil unless @settings.failback_after
+          order.take_while { |o| o != vote }.find { |o| @fit_since[o] && now - @fit_since[o] >= @settings.failback_after }
+        end
+
+        # §5.1: this node has a vote, reaches that primary, and a strict
+        # majority of the members (itself included) back it, each vote counted
+        # until it was asked for plus the lease (§5.2). The moment the majority
+        # would lapse; nil when it doesn't hold. A cluster of one: for ever.
+        def exclusive_until(now, members, peers, vote, reached)
+          return nil unless vote && members.include?(@me) && reached.include?(vote)
+          needed = members.size / 2 + 1
+          backing = members.reject { |o| o == @me }.filter_map do |o|
+            obs = peers[o]
+            next unless obs&.vote == vote && obs.same_settings && obs.sent_at
+            until_ = obs.sent_at + @settings.lease
+            until_ if until_ > now
+          end
+          return nil if backing.size + 1 < needed
+          lapse = ([ Float::INFINITY ] + backing.sort.reverse)[needed - 1]
+          if vote != @me # (and reaching the primary: its own answer no older than a lease)
+            reach = peers[vote]&.sent_at
+            return nil unless reach && reach + @settings.lease > now
+            lapse = [ lapse, reach + @settings.lease ].min
+          end
+          lapse
+        end
+      end
+    end
+  end
+end

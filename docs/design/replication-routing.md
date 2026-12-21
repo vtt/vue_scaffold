@@ -1,6 +1,8 @@
 # Replication: routing to one primary (design)
 
-Status: **draft for review**, nothing built. An optional mode of the
+Status: phase 1 built (§13): settings, votes, the election, leases and
+`exclusive_until`, with alerts, health and the Nodes page. The app doesn't
+route yet (phase 2). An optional mode of the
 replication module ([replication.md](replication.md), "the design" below):
 `routing: primary`. Every node's app sends its writes to **one elected
 primary's PostgreSQL**, so the cluster behaves like one database for locks,
@@ -68,8 +70,8 @@ design, §11). So:
   mesh, and sends each request's database work to the primary or to its own
   database (§4).
 - The **primary** is chosen by each node's replicator on its own, from
-  reachability, catching up and a configured priority (§3). Nodes report
-  their choice to each other in hellos (§5).
+  reachability, catching up and a configured priority (§3). Each replicator
+  reads its peers' choices every few seconds with `vs_vote` (§5.2).
 - **Exclusive** is a node's knowledge that a strict majority of the cluster,
   itself included, currently agrees on its primary and reaches it (§5). Lock
   guarantees hold exactly while the node is exclusive.
@@ -96,9 +98,10 @@ production:
 ```
 
 `mode` and `priority` must be the same on every node: the replicator
-compares a digest of the `routing` settings with its peers' in `vs_hello`
-(as it does for the secrets, design §3.1), and a node whose settings differ
-alerts and votes for no one (its app then routes to its own database and is
+compares a digest of the `routing` settings (mode, priority and timings) with
+its peers' in each vote it reads (`vs_state.routing`, as `mode:digest`), and
+while a peer it reaches differs it alerts (`routing_settings`) and votes for
+no one (its app then routes to its own database and is
 never exclusive).
 
 ### 3.2 The rule
@@ -106,7 +109,7 @@ never exclusive).
 Each round, every replicator computes its **candidate**:
 
 > the first node in `priority` that is active, that this node reaches, and
-> that isn't catching up (design §15, as reported in its hellos).
+> that isn't catching up (design §15, as reported in its vote).
 
 A node always reaches itself, so there is always a candidate: a node cut off
 from everyone chooses itself and serves its side.
@@ -127,17 +130,19 @@ from everyone chooses itself and serves its side.
   candidate once it has heard from every peer, or after a minute (as catching
   up does, design §15). Nobody is exclusive until a majority agrees.
 
-The vote is node-local state (`admin.vs_state`: `primary`, `primary_since`,
-`vote_read_at`), not replicated.
+The vote is node-local state (`admin.vs_state`: `vote`, `vote_since`,
+`vote_read_at`, `vote_withdrawn_at`), not replicated. Starting waits once,
+when the replicator starts; afterwards a peer out of reach only counts
+against it as a candidate.
 
 ### 3.3 Reachable
 
 "Reaches" means the replicator's own connection to that node's PostgreSQL
-answered within the last round (a hello or a delivery), the same contact the
-alerts use (`vs_peer_status`). The app's connection to the primary uses the
+answered a vote within the last 2.5 vote intervals (§5.2: a quarter of the
+lease, at least a second; 6.25 s with the defaults). The app's connection to the primary uses the
 same mesh path, so the two rarely disagree; when the app can't reach the
 primary but the replicator can, the request fails as with any database
-outage, and the next round's hello settles it.
+outage, and the next round's vote settles it.
 
 ## 4. Where the app's queries go
 
@@ -234,7 +239,8 @@ A node is **exclusive** when:
 2. it reaches `P` now;
 3. a **strict majority** of the cluster's active members, itself included,
    have a valid vote for `P` (§5.2), as this node knows directly from their
-   hellos (never relayed: a vote counts only from a node this one reaches).
+   votes as it read them (never relayed: a vote counts only from a node this
+   one reaches).
 
 Strict majority of the active members and witnesses (§11; leaving and
 removed nodes don't count): 2 of 3, 3 of 4, 3 of 5. A tie (2 of 4, 1 of 2)
@@ -260,26 +266,37 @@ primaries, which is then one server, whose locks hold.
 A vote is valid for `lease` (10 s), counted so that no two clocks are
 compared:
 
-- Node A's sender asks B for its hello, noting the moment it **sent** the
-  request on A's monotonic clock, `t0`. B's answer carries B's vote.
-- B promises not to change its vote until `lease` after the last hello that
-  read it: `vs_hello` stamps `vote_read_at` in B's `vs_state` (B's database
-  clock), and B's replicator changes its vote only when
-  `now() - vote_read_at > lease`.
+- Node A's replicator asks B for its vote (`vs_vote`, every quarter of a
+  lease, at least every second, on a connection of its own: a long delivery
+  never holds a vote back), noting the moment it **sent** the request on A's
+  monotonic clock, `t0`. B's answer carries B's vote.
+- B promises not to change its vote until `lease` after the last read that
+  carried it: `vs_vote` stamps `vote_read_at` in B's `vs_state` (B's database
+  clock, the row locked so a read and a change are never concurrent).
+- **Withdrawing first.** Its peers read B's vote every few seconds, so B
+  could never wait out a lease after the last read. To change it, B first
+  withdraws it (`vote_withdrawn_at`): from then on `vs_vote` answers no vote
+  and stamps nothing. Once `now() - vote_read_at > lease`, B votes anew.
+  Peers stop counting B's vote at its first answer of none; B stops counting
+  itself at once (its `exclusive_until` cleared when it withdraws). A vote
+  wanted again before the change (the old primary back) is kept: the
+  withdrawal is dropped. From no vote, B votes at once (nothing promised).
 - So B's vote was in force at some moment after `t0` and stays so for
   `lease` after that: A counts it valid until `t0 + lease`, on its own clock.
 
 Only clock rates matter (a few parts per million), not offsets. A node's own
-vote is valid while it hasn't changed it. Each round the replicator works out
+vote is valid while it hasn't changed it. Each second the replicator works out
 `exclusive_until`: the earliest moment at which one of the votes making the
-majority expires, or `nil`. It writes that to `vs_state` in its database's
-clock.
+majority expires (and no later than the primary's own answer plus `lease`:
+reaching it), or `nil`. It writes that to `vs_state` in its database's
+clock, half a second short (the database's clock read a moment after the
+monotonic one). A replicator that stops leaves it to lapse on its own.
 
 ### 5.3 The handover
 
 The primary `P` is cut off alone at `t` (3 nodes):
 
-1. P's last hellos from b and c were sent before `t`, so P stops being
+1. P's last vote reads from b and c were sent before `t`, so P stops being
    exclusive by `t + lease` (10 s) at the latest. Guarded transactions on P
    are limited to `lock_max` (5 s, by `SET LOCAL transaction_timeout`,
    PostgreSQL 17+), so none outlives `t + lease + lock_max` (15 s).
@@ -454,7 +471,7 @@ stops on both sides until they reconnect. A **witness** is a third member
 that only votes: with it, one side holds 2 of 3.
 
 **No program of its own: a small PostgreSQL on the mesh.** Votes are read
-through PostgreSQL already (a replicator calls the peer's `vs_hello`). A data
+through PostgreSQL already (a replicator calls the peer's `vs_vote`). A data
 node judges who is primary because it reaches the others and serves users;
 a witness does neither, so it doesn't judge: it gives its one vote
 consistently, and that's a SQL function.
@@ -521,8 +538,10 @@ PostgreSQL witness needs nothing new on the nodes' side.
 
 ## 13. Phases
 
-1. Settings, the vote (`vs_state`, hellos), the candidate rule, leases,
-   `exclusive_until`; alerts, status, health. Unit tests.
+1. Settings, the vote (`vs_state`, `vs_vote`), the candidate rule, leases,
+   `exclusive_until`; alerts, status, health. Unit tests. **Built**
+   (`routing.rb`, `voting.rb`; `test/replication/routing_test.rb`,
+   `voting_test.rb`).
 2. Shards per node, the middleware, ActionCable and job wrappers, reads and
    `read_your_writes`, catching up through the primary, the retry of a
    dropped request (§4.3).

@@ -25,6 +25,8 @@ module VueScaffold
     autoload :Refusals, 'vue_scaffold/replication/refusals'
     autoload :Declarations, 'vue_scaffold/replication/declarations'
     autoload :WriteCheck, 'vue_scaffold/replication/write_check'
+    autoload :Routing, 'vue_scaffold/replication/routing'
+    autoload :Voting, 'vue_scaffold/replication/voting'
 
     require_relative 'replication/copy_tables' # (COPY_SKIP_DATA: what a node's copy leaves out)
 
