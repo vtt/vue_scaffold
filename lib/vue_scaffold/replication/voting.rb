@@ -1,15 +1,14 @@
-# The replicator's part in routing (docs/design/replication-routing.md):
+# The replicator's part in choosing the primary (docs/design/replication-routing.md):
 # reads each peer's vote every few seconds (vs_vote, §5.2), runs the election
 # (Routing::Election) every second, and records the outcome in this node's
 # vs_state: its vote, and until when it's exclusive, in this database's
-# clock. The app reads them from there (phase 2 on).
+# clock. Replication.on_primary reads them from there.
 #
 # Changing a vote (§5.2): answering a vote promises it for a lease. So a node
 # first withdraws it (its answers say none from then on), waits until a lease
 # has passed since the last answer that carried it, and only then votes anew.
 #
-# In local mode only the settings' digest is kept current (peers compare it,
-# §3.1), and no vote is held.
+# A node without peers votes for itself and is exclusive for ever.
 module VueScaffold
   module Replication
     class Voting
@@ -69,11 +68,6 @@ module VueScaffold
         me = Node.state(local) or return
         s = SCHEMA
         local.execute("UPDATE #{s}.vs_state SET routing = #{local.quote(@settings.digest)} WHERE routing IS DISTINCT FROM #{local.quote(@settings.digest)}")
-        unless @settings.primary?
-          local.execute("UPDATE #{s}.vs_state SET vote = NULL, vote_since = NULL, vote_withdrawn_at = NULL, exclusive_until = NULL, " \
-                        'not_exclusive_since = NULL, disagree_since = NULL WHERE vote IS NOT NULL OR exclusive_until IS NOT NULL')
-          return
-        end
         peers = Node.peers(local)
         refresh_voters(peers, me)
         @started_at ||= @clock.call

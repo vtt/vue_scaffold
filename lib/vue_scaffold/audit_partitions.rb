@@ -4,9 +4,9 @@
 # Partitioned on id, the primary key. Ids are UUIDv7, which begin with their
 # creation time, so a month is a range of ids. Audit ids are made in Ruby
 # (SecureRandom.uuid_v7: Audit.generate, and Audit before create); the
-# column's default makes UUIDv7 too, for rows inserted without one: uuidv7()
-# on PostgreSQL 18+, the gem's admin.vs_uuidv7() before. (A UUIDv4 would land
-# in the default partition.)
+# column's default makes UUIDv7 too, for rows inserted without one:
+# PostgreSQL's uuidv7() (18+, the gem's minimum). (A UUIDv4 would land in the
+# default partition.)
 #
 # A partition is created for the current month and MONTHS_AHEAD months after
 # it (ensure!, run by the schema migration, once a day per process on the
@@ -21,21 +21,8 @@ module VueScaffold::AuditPartitions
   def connection = ::ActiveRecord::Base.connection
   def schema = VueScaffold::SCHEMA
 
-  # UUIDv7 in SQL: built in on PostgreSQL 18+, the gem's function before
-  def uuidv7_sql(conn = connection) = conn.database_version >= 180000 ? 'uuidv7()' : "#{schema}.vs_uuidv7()"
-
-  # UUIDv7 for PostgreSQL before 18: Unix time in ms (48 bits), version 7,
-  # random bits (the variant bits come from gen_random_uuid's).
-  def create_uuidv7_function!(conn = connection, force: false)
-    return if conn.database_version >= 180000 && !force
-    conn.execute <<~SQL
-      CREATE OR REPLACE FUNCTION #{schema}.vs_uuidv7(at timestamptz DEFAULT clock_timestamp()) RETURNS uuid AS $$
-        SELECT encode(set_bit(set_bit(set_bit(set_bit(
-          overlay(uuid_send(gen_random_uuid()) PLACING substring(int8send(floor(extract(epoch FROM at) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
-          52, 1), 53, 1), 54, 1), 55, 0), 'hex')::uuid
-      $$ LANGUAGE sql VOLATILE
-    SQL
-  end
+  # UUIDv7 in SQL (PostgreSQL 18+)
+  def uuidv7_sql(_conn = nil) = 'uuidv7()'
 
   # The partition key column of an existing partitioned table ('id'), or nil
   # when the table is not partitioned.
@@ -53,7 +40,6 @@ module VueScaffold::AuditPartitions
   # tests; the app's table is 'audits'.
   def create_table!(conn = connection, name: 'audits', from: nil)
     table = "#{schema}.#{name}"
-    create_uuidv7_function!(conn)
     conn.execute <<~SQL
       CREATE TABLE #{table} (
         id uuid NOT NULL DEFAULT #{uuidv7_sql(conn)},

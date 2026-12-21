@@ -189,6 +189,8 @@ module VueScaffold::Cable
           VueScaffold::Audit.set(operator: nil, user_id: current_user&.id, user_login: current_user&.login)
           VueScaffold::Live.with_origin(origin, view) do
             run(model, action, all_params, path, verb, user, current_user, store, navbar_cache_key, i18n_cache_key)
+          rescue VueScaffold::Replication::NotExclusive, VueScaffold::Replication::PrimaryLost => e # (on_primary: as a controller answers, replication-routing.md §6.2)
+            Result.new(status: 503, status_text: e.message, json: { error: e.message }, headers: e.is_a?(VueScaffold::Replication::NotExclusive) ? { 'retry-after' => '60' } : {})
           end
         end
       end

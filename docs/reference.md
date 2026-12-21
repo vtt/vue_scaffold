@@ -345,11 +345,9 @@ configurations, the install generator, and the README's examples, which they
 run as written.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs them on every push to
-`main` and every pull request, on Ruby 3.3 and 3.4 with PostgreSQL 16, 17
-and 18, so both UUIDv7 paths are tested: the built-in `uuidv7()` and the
-gem's `admin.vs_uuidv7()`. The client's tests (below) run in a job of their
-own. A failing test shows as an annotation on the run's summary page. Tables a test creates take their id default from
-`VueScaffold::AuditPartitions.uuidv7_sql`, never a hard-coded `uuidv7()`.
+`main` and every pull request, on Ruby 3.3 and 3.4 with PostgreSQL 18 (the
+gem's minimum). The client's tests (below) run in a job of their own. A
+failing test shows as an annotation on the run's summary page.
 
 What every screen returns is kept as JSON snapshots in `test/snapshots`
 (ids and times replaced by placeholders). After a change that is meant to

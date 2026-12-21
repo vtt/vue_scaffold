@@ -1,7 +1,7 @@
 require 'test_helper'
 require_relative 'harness'
 
-# Routing to one primary, phase 1 (docs/design/replication-routing.md): three
+# Choosing the primary (docs/design/replication-routing.md): three
 # nodes' replicators vote (Voting, short timings), choose the first in
 # priority, switch when it's cut off and go back when it's fit again; never
 # two nodes exclusive on different primaries.
@@ -11,7 +11,7 @@ class VotingTest < ActiveSupport::TestCase
   H = ReplicationHarness
   R = VueScaffold::Replication
 
-  SETTINGS = { mode: 'primary', lease: '2s', switch_after: '3s', lock_max: '1s', failback_after: '4s' }.freeze
+  SETTINGS = { lease: '2s', switch_after: '3s', lock_max: '1s', failback_after: '4s' }.freeze
 
   setup do
     @nodes = H.build(3)
@@ -69,9 +69,9 @@ class VotingTest < ActiveSupport::TestCase
 
   test 'a vote is a promise for a lease; a withdrawn one is answered as none' do
     epoch = @a.value('SELECT epoch FROM admin.vs_state')
-    @a.exec("UPDATE admin.vs_state SET vote = #{@a.origin}, routing = 'primary:x'")
+    @a.exec("UPDATE admin.vs_state SET vote = #{@a.origin}, routing = 'v1:x'")
     answer = JSON.parse(@a.sql.exec_params('SELECT admin.vs_vote($1::uuid)', [ epoch ]).getvalue(0, 0))
-    assert_equal [ 'active', @a.origin, @a.origin, 'primary:x', false ], answer.values_at('status', 'origin', 'vote', 'routing', 'catching')
+    assert_equal [ 'active', @a.origin, @a.origin, 'v1:x', false ], answer.values_at('status', 'origin', 'vote', 'routing', 'catching')
     assert @a.value('SELECT vote_read_at IS NOT NULL FROM admin.vs_state') == 't'
     @a.exec('UPDATE admin.vs_state SET vote_withdrawn_at = now(), vote_read_at = NULL')
     assert_nil JSON.parse(@a.sql.exec_params('SELECT admin.vs_vote($1::uuid)', [ epoch ]).getvalue(0, 0))['vote']
@@ -85,8 +85,8 @@ class VotingTest < ActiveSupport::TestCase
     start
     wait_for('all on a, exclusive') { @nodes.all? { |n| state(n) == [ @a.origin, true ] } }
     report = R::Health.report(@b.sql)
-    assert_equal({ mode: 'primary', primary: 'a', exclusive: true }, report[:routing].slice(:mode, :primary, :exclusive))
-    assert_equal({ 'a' => 'a', 'c' => 'a' }, report[:routing][:votes])
+    assert_equal({ primary: 'a', exclusive: true }, report[:primary].slice(:primary, :exclusive))
+    assert_equal({ 'a' => 'a', 'c' => 'a' }, report[:primary][:votes])
     assert_equal 'active', report[:status]
 
     cut_off_a(true)
@@ -100,7 +100,7 @@ class VotingTest < ActiveSupport::TestCase
     assert @votings.all? { |v| v.errors.empty? }, @votings.flat_map { |v| Array.new(v.errors.size) { v.errors.pop } }.map(&:message).inspect
   end
 
-  test 'routing settings apart: no node votes, and the alert names the peer' do
+  test 'primary settings apart: no node votes, and the alert names the peer' do
     @votings = @nodes.each_with_index.map do |node, i|
       R::Voting.new(node.conninfo, R::Routing::Settings.new(SETTINGS.merge(priority: i.zero? ? %w[b a c] : %w[a b c])))
     end
@@ -109,14 +109,7 @@ class VotingTest < ActiveSupport::TestCase
     sleep 1
     assert(@nodes.all? { |n| state(n) == [ nil, false ] })
     alerts = R::Alerts.current(@b.sql)
-    assert_match(/a's routing settings differ/, alerts['routing_settings:a'])
-    assert_nil alerts['routing_settings:c']
-  end
-
-  test 'local mode: the digest recorded, no vote held' do
-    start(mode: 'local')
-    wait_for('the digest') { @nodes.all? { |n| n.value('SELECT routing FROM admin.vs_state').to_s.start_with?('local:') } }
-    assert(@nodes.all? { |n| state(n) == [ nil, false ] })
-    assert_nil R::Health.report(@a.sql).dig(:routing, :primary)
+    assert_match(/a's primary settings differ/, alerts['primary_settings:a'])
+    assert_nil alerts['primary_settings:c']
   end
 end

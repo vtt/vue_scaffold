@@ -1,51 +1,50 @@
 require 'digest'
 require 'json'
 
-# Routing to one primary (docs/design/replication-routing.md): the settings
-# (§3.1) and the election (§3.2, §5), as plain Ruby on a monotonic clock so
-# the rules are tested without servers. Voting (voting.rb) runs it in the
-# replicator against the databases.
+# One primary for blocks of code that need it (docs/design/
+# replication-routing.md): the settings (§3.1) and the election (§3.2, §5), as
+# plain Ruby on a monotonic clock so the rules are tested without servers.
+# Voting (voting.rb) runs it in the replicator against the databases;
+# Replication.on_primary (primary.rb) uses its outcome.
 module VueScaffold
   module Replication
     module Routing
-      MODES = %w[local primary].freeze
-      READS = %w[local primary].freeze
-
-      # replication.yml's `routing:` section (§3.1); absent: local.
+      # replication.yml's `primary:` section (§3.1); every key optional.
       class Settings
-        attr_reader :mode, :priority, :reads, :read_your_writes, :lease, :switch_after, :failback_after, :guard_locks, :lock_max
+        KEYS = %w[priority lease switch_after failback_after lock_max timeout locks_outside].freeze
+        LOCKS_OUTSIDE = %w[log raise ignore].freeze
+
+        attr_reader :priority, :lease, :switch_after, :failback_after, :lock_max, :timeout, :locks_outside
 
         def initialize(hash = nil)
           h = (hash || {}).transform_keys(&:to_s)
-          unknown = h.keys - %w[mode priority reads read_your_writes lease switch_after failback_after guard_locks lock_max]
-          raise ArgumentError, "replication.yml routing: unknown #{unknown.join(', ')}" if unknown.any?
-          @mode = (h['mode'] || 'local').to_s
-          raise ArgumentError, "replication.yml routing mode: #{MODES.join(' or ')}, not #{@mode.inspect}" unless MODES.include?(@mode)
+          unknown = h.keys - KEYS
+          raise ArgumentError, "replication.yml primary: unknown #{unknown.join(', ')} (#{KEYS.join(', ')})" if unknown.any?
           @priority = Array(h['priority']).map(&:to_s)
-          raise ArgumentError, "replication.yml routing priority: a node twice (#{@priority.inspect})" if @priority.uniq.size != @priority.size
-          @reads = (h['reads'] || 'local').to_s
-          raise ArgumentError, "replication.yml routing reads: #{READS.join(' or ')}, not #{@reads.inspect}" unless READS.include?(@reads)
-          @read_your_writes = Routing.seconds(h.fetch('read_your_writes', '2s'), 'read_your_writes')
+          raise ArgumentError, "replication.yml primary priority: a node twice (#{@priority.inspect})" if @priority.uniq.size != @priority.size
           @lease = Routing.seconds(h.fetch('lease', '10s'), 'lease')
           @switch_after = Routing.seconds(h.fetch('switch_after', '15s'), 'switch_after')
           @failback_after = h['failback_after'] == false ? false : Routing.seconds(h.fetch('failback_after', '5m'), 'failback_after')
-          @guard_locks = h.fetch('guard_locks', true) ? true : false
           @lock_max = Routing.seconds(h.fetch('lock_max', '5s'), 'lock_max')
-          raise ArgumentError, 'replication.yml routing lease: at least 2s' if @lease < 2
+          # on_primary's wait for exclusivity (and the primary's database) by default, in seconds
+          @timeout = Routing.seconds(h.fetch('timeout', '3s'), 'timeout')
+          # a lock taken outside on_primary in a cluster (§6.3): logged, raised, or ignored; default
+          # raised in development and test, logged elsewhere
+          @locks_outside = h['locks_outside']&.to_s
+          raise ArgumentError, "replication.yml primary locks_outside: #{LOCKS_OUTSIDE.join(', ')}" if @locks_outside && !LOCKS_OUTSIDE.include?(@locks_outside)
+          raise ArgumentError, 'replication.yml primary lease: at least 2s' if @lease < 2
           # §5.3: the old primary stops being exclusive (lease) and its
-          # guarded transactions end (lock_max) before the others switch
+          # blocks end (lock_max) before the others switch
           if @switch_after < @lease + @lock_max
-            raise ArgumentError, "replication.yml routing: switch_after (#{@switch_after}s) must be at least lease + lock_max (#{@lease + @lock_max}s)"
+            raise ArgumentError, "replication.yml primary: switch_after (#{@switch_after}s) must be at least lease + lock_max (#{@lease + @lock_max}s)"
           end
         end
 
-        def primary? = @mode == 'primary'
-
-        # What must be the same on every node (§3.1): compared in each vote,
-        # as "mode:digest" (vs_state.routing). Timings included: a lease one
-        # node counts longer than another promises would break §5.2.
+        # What must be the same on every node (§3.1): compared in each vote
+        # (vs_state.routing). Timings included: a lease one node counts
+        # longer than another promises would break §5.2.
         def digest
-          @digest ||= "#{@mode}:" + Digest::SHA256.hexdigest(JSON.generate([ @mode, @priority, @lease, @switch_after, @failback_after, @lock_max ]))[0, 16]
+          @digest ||= 'v1:' + Digest::SHA256.hexdigest(JSON.generate([ @priority, @lease, @switch_after, @failback_after, @lock_max ]))[0, 16]
         end
 
         # How often a replicator reads its peers' votes: a few times a lease,
@@ -54,10 +53,14 @@ module VueScaffold
 
         # A peer counts as reached when it answered a vote this recently.
         def reach_window = vote_every * 2.5
+
+        def locks_outside_rule
+          @locks_outside || (defined?(Rails) && (Rails.env.development? || Rails.env.test?) ? 'raise' : 'log')
+        end
       end
 
       # This node's routing as its replicator last recorded it (vs_state), or
-      # nil before it has: {mode:, primary: (node), primary_origin:,
+      # nil before it has: {primary: (node), primary_origin:,
       # exclusive:, exclusive_until:, withdrawing:, not_exclusive_since:,
       # disagree_since:, routed_at:, digest:}.
       def self.state(conn)
@@ -69,7 +72,7 @@ module VueScaffold
         return nil unless row && row[0]
         time = ->(v) { v && (v.to_s == 'infinity' ? Float::INFINITY : Time.parse(v.to_s)) }
         until_ = time[row[4]]
-        { mode: row[0].split(':').first, digest: row[0], primary_origin: row[1]&.to_i, primary: row[2],
+        { digest: row[0], primary_origin: row[1]&.to_i, primary: row[2],
           exclusive: [ true, 't', 'true' ].include?(row[3]),
           exclusive_until: until_ == Float::INFINITY ? 'infinity' : until_&.utc&.iso8601(3),
           withdrawing: [ true, 't', 'true' ].include?(row[5]), not_exclusive_since: time[row[6]], disagree_since: time[row[7]], routed_at: time[row[8]] }

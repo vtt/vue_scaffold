@@ -5,7 +5,7 @@
 # every 10 minutes it prunes the log (§7.6). Senders measure the peers'
 # clocks (§5.3); while a peer is cut off the time service is logged every
 # minute, and clocks found apart on reconnecting are recorded (§5.4).
-# With routing settings it also votes for the primary (Voting, in its own
+# With primary settings it also votes for the primary (Voting, in its own
 # thread: replication-routing.md).
 # `bin/rails vue_scaffold:replication:run` runs one; tests drive senders directly.
 module VueScaffold
@@ -26,7 +26,7 @@ module VueScaffold
       # address), logged in with peer_credentials ("user=vs_peer password=...").
       # on_applied: called (in the main loop) after changes are applied here
       # and every poll: the app's hooks (Hooks.run!).
-      # routing: Routing::Settings (replication.yml's routing), voting on.
+      # routing: Routing::Settings (replication.yml's primary), voting on.
       def initialize(local_conninfo, logger: nil, peer_credentials: nil, keep_seconds: nil, poll: POLL, on_applied: nil, routing: nil)
         @on_applied = on_applied
         @voting = routing && Voting.new(local_conninfo, routing, peer_credentials: peer_credentials, logger: logger)

@@ -226,8 +226,8 @@ Removing a month also removes those deletions from the recycle bin.
 
 - Audit ids are UUIDv7, which begin with their creation time, so each month is
   a range of ids. Ruby makes them (`SecureRandom.uuid_v7`), and the column's
-  default makes them too for rows inserted another way: `uuidv7()` on
-  PostgreSQL 18+, the gem's `admin.vs_uuidv7()` before 18. An id from
+  default makes them too for rows inserted another way: PostgreSQL's
+  `uuidv7()`. An id from
   elsewhere (say a UUIDv4) lands in the `audits_default` partition.
 - Partitions exist for the current month and the three after it. They are
   kept ahead once a day per process, on the first request; for a cron job,

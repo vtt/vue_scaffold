@@ -93,15 +93,14 @@ The rest of the documentation, in [docs/](docs/):
 ## Requirements
 
 - Ruby 3.3+ (for `SecureRandom.uuid_v7`), Rails 8.1+
-- PostgreSQL. The gem's tables live in the schema `admin`. Primary keys are
-  time-ordered UUIDv7, which keep indexes compact as tables grow: `uuidv7()`
-  on PostgreSQL 18+, and before 18 the gem's SQL function `admin.vs_uuidv7()`
-  (created by the gem's migration). To give an app's own tables the same
-  defaults: `ALTER TABLE ... ALTER COLUMN id SET DEFAULT admin.vs_uuidv7()`
-  (only the default changes; existing ids stay).
+- PostgreSQL 18+ (the gem's migration refuses an older server). The gem's
+  tables live in the schema `admin`. Primary keys are time-ordered UUIDv7,
+  which keep indexes compact as tables grow: PostgreSQL's `uuidv7()`. To give
+  an app's own tables the same defaults: `ALTER TABLE ... ALTER COLUMN id SET
+  DEFAULT uuidv7()` (only the default changes; existing ids stay).
 - **`db/structure.sql`, not `db/schema.rb`** (`config.active_record.schema_format
   = :sql`, which the generator sets): `db/schema.rb` leaves out the `admin`
-  schema and the uuidv7 function, so a test database (or `db:schema:load`)
+  schema, so a test database (or `db:schema:load`)
   built from it would have none of the gem's tables.
 - ActionCable: the `async` adapter in development, and a multi-process
   adapter (Redis, or Rails 8's Solid Cable) in production.

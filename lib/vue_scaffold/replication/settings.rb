@@ -8,7 +8,7 @@
 #     keep: 7d                      # at least 3d (MIN_KEEP)
 #     alerts_to: [ ops@example.org ]  # alert emails (absent: the site admins; []: none)
 #     check_at: '03:30'               # the daily consistency check with the peers after this node (false: never)
-#     routing: { mode: primary, priority: [ fsn, hel ] }  # one primary for the cluster's writes (replication-routing.md §3.1; default local)
+#     primary: { priority: [ fsn, hel ] }  # which node on_primary blocks use (replication-routing.md §3.1)
 #
 # Absent file (or no section for the environment): replication is off.
 # Only this node's own facts: what replication does differently for some
@@ -28,7 +28,7 @@ module VueScaffold
         section && new(section)
       end
 
-      attr_reader :node, :address, :password, :seeds, :keep_seconds, :jobs_owner, :alerts_to, :check_at, :routing
+      attr_reader :node, :address, :password, :seeds, :keep_seconds, :jobs_owner, :alerts_to, :check_at, :primary
 
       # (once here; now the code's: Declarations)
       MOVED = { 'local_tables' => 'vs_local_table', 'local_columns' => 'vs_local_columns', 'unique_after_the_fact' => 'vs_unique_after_the_fact',
@@ -53,7 +53,8 @@ module VueScaffold
         # the daily consistency check (§15): "HH:MM" (default 03:30), false never
         @check_at = h['check_at'] == false ? false : h['check_at']&.to_s
         raise ArgumentError, "replication.yml check_at: HH:MM or false, not #{h['check_at'].inspect}" if @check_at && !@check_at.match?(/\A\d{1,2}:\d{2}\z/)
-        @routing = Routing::Settings.new(h['routing'])
+        raise ArgumentError, 'replication.yml: routing is now primary (priority, lease, switch_after, failback_after, lock_max, timeout, locks_outside)' if h.key?('routing')
+        @primary = Routing::Settings.new(h['primary'])
       end
 
       # How peers reach a node's database: host and port on the mesh, the app's

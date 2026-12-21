@@ -1,6 +1,5 @@
-# The gem's tests (bin/test, against test/dummy) on each supported Ruby and
-# PostgreSQL. PostgreSQL 18 has uuidv7() built in; before 18 the gem's
-# migration creates admin.vs_uuidv7(), so both paths are tested.
+# The gem's tests (bin/test, against test/dummy) on each supported Ruby, on
+# PostgreSQL 18 (the gem's minimum).
 # The Vue client's tests (npm test, test/client) run in a job of their own.
 name: CI
 
@@ -25,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         ruby: [ '3.3', '3.4' ]
-        postgres: [ '16', '17', '18' ]
+        postgres: [ '18' ]
 
     services:
       postgres:

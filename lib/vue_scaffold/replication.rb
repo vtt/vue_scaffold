@@ -27,6 +27,10 @@ module VueScaffold
     autoload :WriteCheck, 'vue_scaffold/replication/write_check'
     autoload :Routing, 'vue_scaffold/replication/routing'
     autoload :Voting, 'vue_scaffold/replication/voting'
+    autoload :Primary, 'vue_scaffold/replication/primary'
+    autoload :NotExclusive, 'vue_scaffold/replication/primary'
+    autoload :PrimaryLost, 'vue_scaffold/replication/primary'
+    autoload :LockOutsidePrimary, 'vue_scaffold/replication/primary'
 
     require_relative 'replication/copy_tables' # (COPY_SKIP_DATA: what a node's copy leaves out)
 
@@ -56,6 +60,11 @@ module VueScaffold
     # config/replication.yml for this environment, or nil (replication off).
     def settings = (defined?(@settings) ? @settings : (@settings = Settings.load))
     def enabled? = !settings.nil?
+
+    # A block on the primary, while this node is exclusive (primary.rb).
+    def on_primary(timeout: nil, &) = Primary.run(timeout: timeout, &)
+    def exclusive? = Primary.exclusive?
+    def exclusive! = (exclusive? || raise(NotExclusive))
 
     # This node's own database, from the app's database configuration.
     def local_conninfo
@@ -109,7 +118,7 @@ module VueScaffold
       end
       conn.select_values(<<~SQL).each { |f| conn.execute("DROP FUNCTION IF EXISTS #{f} CASCADE") }
         SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = '#{SCHEMA}' AND p.proname LIKE 'vs\\_%' AND p.proname <> 'vs_uuidv7'
+        WHERE n.nspname = '#{SCHEMA}' AND p.proname LIKE 'vs\\_%' AND p.proname <> 'vs_uuidv7' -- (an older install's, not replication's)
       SQL
       conn.select_values(<<~SQL).each { |t| conn.execute("DROP TABLE IF EXISTS #{t} CASCADE") }
         SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

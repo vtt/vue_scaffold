@@ -38,8 +38,8 @@ three nodes in three data centres (`fsn`, `hel`, `ie`), 25–45 ms apart.
 **Non-goals**
 
 - Strong consistency. Changes reach the other nodes about one round trip after
-  commit, or when a partition heals. Locks are not cluster-wide (except with
-  `routing: primary`, [replication-routing.md](replication-routing.md)). The
+  commit, or when a partition heals. Locks are not cluster-wide (except inside
+  `on_primary` blocks, [replication-routing.md](replication-routing.md)). The
   exception is unique indexes, checked with every live node before saving (§10).
 - Replicating DDL. Migrations run on each node as today.
 - Setting up the network. The WireGuard mesh is the servers' (a checklist, §3.2,
@@ -726,9 +726,11 @@ what was just pruned. So each node records how far it pruned each origin
   their own writes, and the gem has no routing of its own to build or maintain.
   Round robin without stickiness is not supported: a user could save on one node
   and load the next page from another before the change arrived there.
-- **Optionally, one primary** (`routing: primary`): every node's app writes to
-  one elected node's database, so locks and unique indexes behave as on one
-  database outside splits. A separate design: [replication-routing.md](replication-routing.md).
+- **One primary, on demand** (`VueScaffold::Replication.on_primary { … }`): a
+  block that needs one database's guarantees (a lock that keeps out every
+  writer, the latest value) runs its database work on a primary the
+  replicators elect, while a majority agrees on it; everything else stays
+  local. A separate design: [replication-routing.md](replication-routing.md).
 
 ## 9. Applying changes: the conflict rules
 

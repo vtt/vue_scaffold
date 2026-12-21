@@ -59,26 +59,7 @@ class AuditPartitionsTest < ActiveSupport::TestCase
       WHERE c.column_name = 'id' AND c.data_type = 'uuid' AND t.table_type = 'BASE TABLE' AND c.table_schema NOT IN ('pg_catalog', 'information_schema')
     SQL
     assert_operator defaults.size, :>, 10
-    assert_equal [], defaults.reject { |_, default| [ 'uuidv7()', 'admin.vs_uuidv7()' ].include?(default) }
-  end
-
-  test 'the UUIDv7 SQL: built in on PostgreSQL 18+, the gem function before' do
-    version = Struct.new(:database_version)
-    assert_equal 'uuidv7()', Partitions.uuidv7_sql(version.new(180001))
-    assert_equal 'admin.vs_uuidv7()', Partitions.uuidv7_sql(version.new(170005))
-  end
-
-  test 'before PostgreSQL 18, the gem makes UUIDv7 in SQL' do
-    connection = VueScaffold::Audit.connection
-    Partitions.create_uuidv7_function!(connection, force: true) # (created on its own before 18)
-    now = connection.select_value('SELECT admin.vs_uuidv7()::text')
-    at = connection.select_value("SELECT admin.vs_uuidv7('2026-12-01 00:00:00+00')::text")
-    assert_equal [ '7', '7' ], [ version(now), version(at) ]
-    assert_includes %w[8 9 a b], now[19]                                               # RFC 9562 variant
-    assert_in_delta Time.now.to_f * 1000, now.delete('-')[0, 12].to_i(16), 5_000      # its time is now (ms)
-    assert_equal Time.utc(2026, 12, 1).to_i * 1000, at.delete('-')[0, 12].to_i(16)
-  ensure
-    connection.execute('DROP FUNCTION IF EXISTS admin.vs_uuidv7(timestamptz)') if connection.database_version >= 180000 # before 18 the gem's tables use it
+    assert_equal [], defaults.reject { |_, default| default == 'uuidv7()' }
   end
 
   def retention(value) = VueScaffold::Configuration.unscoped.find_or_initialize_by(name: 'audits_retention_months').tap { |c| c.category = 'integer'; c.value = value.to_s }

@@ -1,13 +1,13 @@
 require 'test_helper'
 
-# Routing to one primary (docs/design/replication-routing.md): the settings
+# The primary for on_primary blocks (docs/design/replication-routing.md): the settings
 # (§3.1), the election (§3.2) and exclusivity (§5), on a made-up monotonic
 # clock; no servers.
 class RoutingTest < ActiveSupport::TestCase
   R = VueScaffold::Replication::Routing
   Obs = R::Observation
 
-  def settings(**options) = R::Settings.new({ mode: 'primary', lease: '10s', switch_after: '15s', lock_max: '5s', failback_after: '5m' }.merge(options))
+  def settings(**options) = R::Settings.new({ lease: '10s', switch_after: '15s', lock_max: '5s', failback_after: '5m' }.merge(options))
 
   # peers' observations: {origin => vote}, all answered at `at`, fit, same settings
   def seen(votes, at:, eligible: true, same: true)
@@ -18,20 +18,20 @@ class RoutingTest < ActiveSupport::TestCase
     election.step(now: now, members: members, order: order, peers: peers, own_eligible: own_eligible, own_active: own_active, vote: vote)
   end
 
-  test 'settings: local by default; primary checked; the digest covers what every node must share' do
-    assert_not R::Settings.new(nil).primary?
+  test 'settings: defaults, checks; the digest covers what every node must share' do
+    defaults = R::Settings.new(nil)
+    assert_equal [ [], 10.0, 15.0, 5.0, 300.0, 3.0 ], [ defaults.priority, defaults.lease, defaults.switch_after, defaults.lock_max, defaults.failback_after, defaults.timeout ]
+    assert_equal 'raise', defaults.locks_outside_rule # (test)
     s = settings(priority: %w[fsn hel])
-    assert s.primary?
-    assert_equal [ 10.0, 15.0, 5.0, 300.0, 'local', 2.0 ], [ s.lease, s.switch_after, s.lock_max, s.failback_after, s.reads, s.read_your_writes ]
-    assert_match(/\Aprimary:\h{16}\z/, s.digest)
-    assert_equal s.digest, settings(priority: %w[fsn hel], reads: 'primary').digest # (reads are each node's own)
+    assert_match(/\Av1:\h{16}\z/, s.digest)
+    assert_equal s.digest, settings(priority: %w[fsn hel], timeout: '10s', locks_outside: 'log').digest # (each node's own)
     assert_not_equal s.digest, settings(priority: %w[hel fsn]).digest
     assert_not_equal s.digest, settings(priority: %w[fsn hel], lease: '9s').digest
     assert_equal false, settings(failback_after: false).failback_after
-    assert_equal 0.25, settings(read_your_writes: '250ms').read_your_writes
+    assert_equal 0.25, settings(timeout: '250ms').timeout
     error = assert_raises(ArgumentError) { settings(switch_after: '14s') }
     assert_match(/switch_after \(14.0s\) must be at least lease \+ lock_max \(15.0s\)/, error.message)
-    [ { mode: 'both' }, { reads: 'any' }, { lease: '1s', switch_after: '20s' }, { priority: %w[a a] }, { lease: 'soon' }, { primery: 'x' } ].each do |bad|
+    [ { mode: 'primary' }, { locks_outside: 'warn' }, { lease: '1s', switch_after: '20s' }, { priority: %w[a a] }, { lease: 'soon' }, { primery: 'x' } ].each do |bad|
       assert_raises(ArgumentError, bad.inspect) { settings(**bad) }
     end
   end
