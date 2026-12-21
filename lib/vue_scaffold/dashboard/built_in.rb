@@ -3,8 +3,8 @@
 # of the app's own as the first argument; any widget option):
 #
 #   d.replication                 # this node, the setup (one node, or the peers and how far behind), open alerts
-#   d.failed_jobs                 # replicated jobs failed in the last 7 days, with their errors
-#   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too
+#   d.failed_jobs                 # replicated jobs that failed (kept with the log), with their errors
+#   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too (unresolved: dead, failing)
 #   d.sign_ins                    # signed in today, sessions, locked out, wrong passwords pending, disabled
 #   d.database                    # the database's size, its largest tables (tables: 10), the rest in a "+N more" line
 #   d.top_queries                 # the queries taking the database's time (pg_stat_statements; queries: 10)
@@ -20,7 +20,7 @@ class VueScaffold::Dashboard
     # each, merged in by time (newest first); limit: how many shown
     def failed_jobs(title = nil, extra: nil, limit: 10, **options)
       columns = [ BuiltIn.t(:when, 'When'), BuiltIn.t(:job, 'Job'), BuiltIn.t(:state, 'State'), BuiltIn.t(:error, 'Error') ]
-      table(title || BuiltIn.t(:failed_jobs, 'Failed jobs'), columns: columns, **{ admin: true, refresh: 120, id: 'failed_jobs', empty: BuiltIn.t(:no_failed_jobs, 'No job failed in the last 7 days') }.merge(options)) do |user|
+      table(title || BuiltIn.t(:failed_jobs, 'Failed jobs'), columns: columns, **{ admin: true, refresh: 120, id: 'failed_jobs', empty: BuiltIn.t(:no_unresolved_failed_jobs, 'No failed jobs') }.merge(options)) do |user|
         BuiltIn.failed_jobs_data(user, extra: extra, limit: limit)
       end
     end
@@ -125,7 +125,7 @@ class VueScaffold::Dashboard
       def failed_jobs_data(user, extra:, limit:)
         rows = VueScaffold::Replication.enabled? ? ActiveRecord::Base.connection.select_rows(<<~SQL) : []
           SELECT finished_at, job_class, error FROM #{VueScaffold::SCHEMA}.vs_jobs
-          WHERE state = 'failed' AND finished_at > now() - interval '7 days' ORDER BY finished_at DESC LIMIT #{limit.to_i}
+          WHERE state = 'failed' ORDER BY finished_at DESC LIMIT #{limit.to_i}
         SQL
         jobs = rows.map { |at, job, error| [ Time.zone.parse(at.to_s), job, t(:replicated_failed, 'replicated, failed'), error.to_s.gsub(/\s+/, ' ').strip.sub(/\A\|+/, '') ] }
         jobs += Array(extra&.call(user))
