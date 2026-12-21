@@ -133,16 +133,20 @@ module VueScaffold
         @info_lock.synchronize do
           return @info if @info && Process.clock_gettime(Process::CLOCK_MONOTONIC) - @info_at < REFRESH
           conn = ActiveRecord::Base.connection
-          claimed = conn.select_values("SELECT name FROM #{SCHEMA}.vs_tables WHERE claimed")
+          # not installed yet (setup not run): nothing claimed. Asked, not
+          # tried: a failed query would abort the caller's transaction (a
+          # write at boot, a job queued, inside one) even once rescued
+          return NOT_INSTALLED unless conn.select_value("SELECT to_regclass('#{SCHEMA}.vs_tables') IS NOT NULL")
+          claimed = conn.select_values("SELECT name FROM #{SCHEMA}.vs_tables WHERE claimed AND to_regclass(name) IS NOT NULL") # (a table dropped, its row still there: not read)
           indexes = claimed.to_h { |t| [ t, Uniques.indexes(conn, t) ] }
           columns = indexes.values.flatten.to_h { |ix| [ ix.name, ix.columns ] }
           tables = indexes.transform_values { |ixs| ixs.flat_map(&:columns).uniq }
           @info_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           @info = { claimed: claimed, columns: columns, tables: tables }
         end
-      rescue ActiveRecord::StatementInvalid
-        { claimed: [], columns: {}, tables: {} } # replication not installed yet
       end
+
+      NOT_INSTALLED = { claimed: [].freeze, columns: {}.freeze, tables: {}.freeze }.freeze
 
       # This process's connections to the live peers: [[origin, conn]], kept
       # open, re-read from membership every REFRESH seconds. A peer that can't

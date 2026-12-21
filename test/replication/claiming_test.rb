@@ -28,6 +28,28 @@ class ReplicationClaimingTest < ActiveSupport::TestCase
     R::Claiming.limit = R::Claims::LIMIT
   end
 
+  # Replication not installed yet (setup not run) and a write in a
+  # transaction (a job queued at boot, which skiplock wraps in one): the
+  # claims are skipped without a failed query, which would abort the
+  # caller's transaction even once rescued
+  test 'not installed yet: nothing claimed, and the caller\'s transaction goes on' do
+    conn = ActiveRecord::Base.connection
+    conn.execute("ALTER TABLE #{VueScaffold::SCHEMA}.vs_tables RENAME TO vs_tables_hidden") # (as before setup; the test's transaction puts it back)
+    R::Claiming.reset!
+    conn.transaction do
+      assert_equal [], R::Claiming.info[:claimed]
+      assert_not R::Claiming.claimed?('public.projects')
+      assert_equal 1, conn.select_value('SELECT 1').to_i # (aborted, this would raise PG::InFailedSqlTransaction)
+    end
+  end
+
+  test 'a claimed table dropped, its row still listed: left out, the others still claimed' do
+    conn = ActiveRecord::Base.connection
+    conn.execute("INSERT INTO #{VueScaffold::SCHEMA}.vs_tables (num, name, claimed) SELECT coalesce(max(num), 0) + 1, 'public.gone_table', true FROM #{VueScaffold::SCHEMA}.vs_tables")
+    R::Claiming.reset!
+    assert_equal [ 'public.projects' ], R::Claiming.info[:claimed] & [ 'public.projects', 'public.gone_table' ]
+  end
+
   test 'a save claims its unique value first, then passes the database\'s check' do
     project = Project.create!(name: 'Apollo X')
     assert project.persisted?
