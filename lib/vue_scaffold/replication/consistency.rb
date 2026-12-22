@@ -132,7 +132,7 @@ module VueScaffold
       end
 
       def decode(value, column)
-        return JSON.parse(value.to_s.presence || '[]') if column == 'groups'
+        return JSON.parse(value.to_s.presence || '[]').map(&:sort).sort if column == 'groups' # (sets: a node attached before groups were ordered, or in another order, agrees)
         value.is_a?(Array) ? value : PG::TextDecoder::Array.new.decode(value.to_s)
       end
 

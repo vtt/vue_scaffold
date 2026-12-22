@@ -28,6 +28,20 @@ class ReplicationColumnsTest < ActiveSupport::TestCase
     assert_equal %w[1 5], parent(id).last(2)
   end
 
+  test "groups from CHECKs sharing a column: the same on every node whatever order the constraints were made in (a copy's pg_dump makes them by name); compared as sets" do
+    checks = { 'zz_name_starts' => 'CHECK (name IS NOT NULL OR starts_on IS NULL)', 'aa_name_ends' => 'CHECK (name IS NOT NULL OR ends_on IS NULL)' }
+    [ [ @a, checks.to_a ], [ @b, checks.to_a.reverse ] ].each do |node, order|
+      order.each { |name, check| node.exec("ALTER TABLE app.parents ADD CONSTRAINT #{name} #{check}") }
+      VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
+    end
+    groups = ->(node) { JSON.parse(node.value("SELECT groups::text FROM admin.vs_tables WHERE name = 'app.parents'")) }
+    assert_equal [ %w[name starts_on ends_on] ], groups.(@a)                                     # (one group, in the table's column order)
+    assert_equal groups.(@a), groups.(@b)
+    assert_empty VueScaffold::Replication::Consistency.settings_differences(@a.sql, @b.sql)
+    @b.exec(%(UPDATE admin.vs_tables SET groups = '[["ends_on", "name", "starts_on"]]' WHERE name = 'app.parents')) # (as an older attach left it)
+    assert_empty VueScaffold::Replication::Consistency.settings_differences(@a.sql, @b.sql)  # (a group is a set)
+  end
+
   test 'jsonb: different keys set on two nodes both stay; a removed key stays removed' do
     id = @a.value(%(INSERT INTO app.parents (name, prefs) VALUES ('p', '{"x": 1, "y": 1}') RETURNING id))
     H.sync(@nodes)

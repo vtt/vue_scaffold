@@ -111,7 +111,7 @@ module VueScaffold
           SELECT array_agg(a.attname ORDER BY a.attnum) FROM pg_constraint c
           JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
           WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'c' AND cardinality(c.conkey) > 1
-          GROUP BY c.oid
+          GROUP BY c.oid, c.conname ORDER BY c.conname
         SQL
         # groups that share a column are one group; a grouped column isn't merged by key
         groups = []
@@ -122,6 +122,10 @@ module VueScaffold
           groups -= joined
           groups << (joined.flatten + g).uniq
         end
+        # in the table's column order, each group and the list: the same on
+        # every node, whatever order its constraints were made in (a node
+        # copied by pg_dump makes them by name; the consistency check compares)
+        groups = groups.map { |g| g.sort_by { replicated.index(it) } }.sort_by { |g| replicated.index(g.first) }
         merged -= groups.flatten
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_tables SET groups = #{conn.quote(JSON.generate(groups))}::jsonb,
