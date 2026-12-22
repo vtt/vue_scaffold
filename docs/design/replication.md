@@ -1355,6 +1355,50 @@ What `remove` leaves to the operator, for a node gone for good:
 - **Traffic**: its load balancer pool entry (and the app's own: an email app's
   MX record and SPF address, say).
 
+### 12.7 Rebuilding a node's server
+
+A node whose server is reinstalled (a new OS release, a new disk) keeps its
+name: it is removed while its server is rebuilt, then made a copy of a live
+node again by a deploy and joined under the same name with a new origin. The
+steps are a removal (§12.6) and a new node (§12.2):
+
+1. **Its traffic elsewhere.** Nothing may write on its database while it drains;
+   its database and replicator keep running for the drain:
+
+   | On the node | During the drain | Why |
+   |---|---|---|
+   | its load balancer / DNS entry, then the web server (nginx) | off (traffic moved to the other nodes first) | users' writes |
+   | the app server (Puma) | off | the app; with skiplock in async mode, its jobs too |
+   | the job queue's own service (skiplock standalone, ...) | off | jobs write, the scheduled ones too |
+   | the app's other services (an email app's daemons, say) | off | they write as well (a mail server keeps the mail queued meanwhile) |
+   | PostgreSQL | **on** | the drain asks it how far the node got |
+   | the replicator (`vs-replicate-<stage>`) | **on** | it hands over the node's last changes |
+
+2. **Removed, drained**, on another node:
+   `bin/rails vue_scaffold:replication:remove NAME=<node> DRAIN=1`. It returns once
+   every other node holds everything the node wrote (else it's refused, saying
+   who lacks what, and nothing is removed). Without the removal, the node down
+   while its server is rebuilt would still count: every claim fails (§10: an
+   active node out of reach), it holds back pruning, and what it hadn't sent is
+   lost with its disk. With two nodes left, the `even_members` alert is expected
+   until it's back. Owner jobs (`jobs: owner:` naming it) wait meanwhile.
+3. **The server rebuilt**: the deploy user and its sudo rule, PostgreSQL; no
+   database (the deploy makes it). Its SSH host key is new: accepted again on
+   the machine deploying. Its `server` line in the stage file stays as it was
+   (`vs_node:`, `mesh:`).
+4. **Deployed**, every node (no `HOSTS`/`ROLES`): its empty database makes it
+   a copy (§12.2). The mesh is set up again on every node first (the node's
+   new WireGuard key reaches the others' `wg0.conf`, applied live), the copy is
+   made from a live node over the mesh, and after `deploy:finished` it joins
+   under its name with a new origin (a join marks earlier registrations of its
+   name gone), its CRON schedules checked (`vue_scaffold:jobs:schedules`).
+5. **Its traffic back**: its load balancer / DNS entry, once `bin/rails
+   vue_scaffold:replication:status` shows it caught up.
+
+No deploy between 2 and 4: a deploy looks at every node of the stage first
+and stops while one is out of reach, and a removed node still running would
+be taken for a live one.
+
 ## 13. Schema changes and rolling deploys
 
 - Every transaction carries its origin's schema version. A change naming a table or
