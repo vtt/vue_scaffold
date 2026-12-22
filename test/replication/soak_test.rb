@@ -506,7 +506,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       conn.execute("UPDATE app.parents SET #{set} WHERE id = '#{id}'")
     when 55...60
       id = pick(conn, 'app.parents') or return
-      deleted = conn.select_value("DELETE FROM app.parents WHERE id = '#{id}' RETURNING id")
+      deleted = in_doubt([ id ]) { conn.select_value("DELETE FROM app.parents WHERE id = '#{id}' RETURNING id") }
       @ledger_lock.synchronize { @ledger[:deleted][pack(id)] = node.name } if deleted
     when 60...78
       id = pick(conn, 'app.parents') or return
@@ -519,7 +519,9 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       # outgrew the single deletes, and a long run's tables grew past
       # SOAK_ROWS: 1.9 million parents in the 5-day run)
       if full?(node) # (through the primary key, as pick: never a scan of the table; in the ledger, as single deletes)
-        gone = conn.select_values("DELETE FROM app.parents WHERE id IN (SELECT id FROM app.parents WHERE id >= gen_random_uuid() ORDER BY id LIMIT 30) RETURNING id")
+        ids = conn.select_values('SELECT id FROM app.parents WHERE id >= gen_random_uuid() ORDER BY id LIMIT 30') # (first: known if the delete's reply is lost)
+        return if ids.empty?
+        gone = in_doubt(ids) { conn.select_values("DELETE FROM app.parents WHERE id IN (#{ids.map { |i| "'#{i}'" }.join(', ')}) RETURNING id") }
         @ledger_lock.synchronize { gone.each { |id| @ledger[:deleted][pack(id)] = node.name } }
         return
       end
@@ -1257,6 +1259,20 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     event("LONG: #{node.name}'s loss (ledger): #{missing.size} insert(s) and #{undone.size} delete(s) on no other node: " \
           "#{everyone ? 'lost with it' : "unsure (#{@nodes.size - 1 - reached} node(s) out of reach)"}")
     count('ledger: writes lost with a database', missing.size + undone.size) if everyone
+  end
+
+  # a delete whose connection drops before its reply (its server crashed, or
+  # every connection terminated, a moment after the commit, or before it)
+  # may or may not have happened: its rows unsure, never counted as kept
+  # (found: d's delete committed 24 ms before its server's crash; the writer
+  # reconnected, the ledger still held the row as kept, and the check
+  # flunked a row every node had rightly deleted)
+  def in_doubt(ids)
+    yield
+  rescue PG::ConnectionBad, PG::UnableToSend, PG::AdminShutdown, PG::CrashShutdown
+    @ledger_lock.synchronize { @ledger[:unsure].merge(ids.map { |id| pack(id) }) }
+    count('ledger: deletes in doubt', ids.size)
+    raise
   end
 
   # the ledger's inserts not deleted and its deletes, neither set aside
