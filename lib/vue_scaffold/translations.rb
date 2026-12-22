@@ -83,6 +83,27 @@ module VueScaffold::Translations
     VueScaffold::Language.set_available_locales
   end
 
+  # the job that records key, if it's missing (once: every process looks up
+  # the same keys, the shared cache says one has). Best effort: a lookup never
+  # fails for it. A queue that can't take jobs yet (a new database: db:migrate
+  # boots the app before the jobs table exists) leaves it to a later process,
+  # with recording off for this one (one failure logged, not one a key). In
+  # a savepoint: a lookup inside a transaction (a migration's, db:seed's)
+  # loses only the job's insert, never the transaction (PostgreSQL aborts a
+  # transaction at its first failed statement; a savepoint rolls back alone).
+  def record_missing(key, options)
+    return if @recording_off
+    cache_key = "vue_scaffold/missing_translation/#{I18n.default_locale}/#{key}"
+    return unless Rails.cache.write(cache_key, true, unless_exist: true, expires_in: 1.day)
+    ActiveRecord::Base.transaction(requires_new: true) do
+      VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(job_options(options)))
+    end
+  rescue ActiveRecord::ActiveRecordError, ActiveJob::EnqueueError => e
+    @recording_off = true
+    Rails.cache.delete(cache_key) if cache_key
+    Rails.logger.warn("[VueScaffold::Translations] not recording translations in this process: #{e.class}: #{e.message.lines.first&.strip}")
+  end
+
   def check_missing(locale, key, options)
     scope = options['scope']
     key = "#{Array(scope).join('.')}.#{key}" if scope # (a scope may be one Symbol: :'number.human.storage_units')
@@ -92,9 +113,7 @@ module VueScaffold::Translations
     # recorded once (every process finds the same keys missing: one job for
     # them all, the shared cache says so), a minute on (a scheduled job: in
     # time order with the others, never ahead of them all as a job for now is)
-    if Rails.cache.write("vue_scaffold/missing_translation/#{I18n.default_locale}/#{key}", true, unless_exist: true, expires_in: 1.day)
-      VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(job_options(options)))
-    end
+    record_missing(key, options)
     if options['default'].is_a?(Array)
       # Work on a copy: options['default'] is the caller's array, and Rails 7.1+
       # ends it with a sentinel it needs back to humanize missing labels.
