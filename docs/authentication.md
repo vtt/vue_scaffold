@@ -863,6 +863,20 @@ models can't load while initializers run. If the app still has a `User` of
 its own (an `app/models/user.rb`), the gem stops with an error rather than
 replace it. Delete that file once its code has moved (see below).
 
+Any of the gem's models gets a short name the same way, with
+`config.aliases` (each name the app's choice; a model by its short name or
+its full one; the same checks as `alias_user`):
+
+```ruby
+VueScaffold.configure do |config|
+  config.aliases = { 'Group' => :group, 'Membership' => :membership, 'Audit' => 'VueScaffold::Audit' }
+end
+```
+
+Pick names the app and its gems don't use already (`Session`, `Permission`,
+`Language` and `Audit` are common ones): a name already defined stops the
+boot with an error rather than replace it.
+
 The alias is only a second name. Stored types stay `VueScaffold::User` (audit
 entries, comments, polymorphic columns), and the screen, its URL (`/admin/users`)
 and translations (`activerecord.models.user`) are the same with or without

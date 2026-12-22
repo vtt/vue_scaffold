@@ -34,6 +34,7 @@ VueScaffold.configure do |config|
   config.permissions = %w[archive publish]      # your own permission names, offered on the Permissions screen
   config.themes = %w[blue gold graphite forest burgundy dark clean] # color themes users choose from (the default; see Color themes)
   config.alias_user = 'User'                    # User as a name for VueScaffold::User (see Integrating an app with existing users)
+  config.aliases = { 'Group' => :group, 'Audit' => :audit } # the same for any of the gem's models (names the app picks)
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
   config.replication_role = 'vs_peer'           # the role replication peers log in as: the same on every node; apps sharing a PostgreSQL server each their own

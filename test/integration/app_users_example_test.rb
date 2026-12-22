@@ -127,7 +127,26 @@ end
 class AliasUserTest < ActiveSupport::TestCase
   teardown do
     VueScaffold.config.alias_user = nil
-    Object.send(:remove_const, :VsAliasProbe) if Object.const_defined?(:VsAliasProbe, false)
+    VueScaffold.config.aliases = nil
+    %i[VsAliasProbe VsGroupProbe VsAuditProbe].each { |name| Object.send(:remove_const, name) if Object.const_defined?(name, false) }
+  end
+
+  test 'config.aliases: any of the gem models, by its short or full name; not a model of the gem; a clash with alias_user' do
+    VueScaffold.config.aliases = { 'VsGroupProbe' => :group, VsAuditProbe: 'VueScaffold::Audit' }
+    VueScaffold.apply_aliases!
+    assert_same VueScaffold::Group, VsGroupProbe
+    assert_same VueScaffold::Audit, VsAuditProbe
+    VueScaffold.apply_aliases!                                                                  # (again: kept)
+    assert_same VueScaffold::Group, VsGroupProbe
+    VueScaffold.config.aliases = { 'VsGroupProbe' => :application_record }
+    assert_raises(ArgumentError) { VueScaffold.apply_aliases! }                                 # (abstract: not a model)
+    VueScaffold.config.aliases = { 'VsGroupProbe' => 'String' }
+    assert_raises(ArgumentError) { VueScaffold.apply_aliases! }
+    VueScaffold.config.aliases = { 'VsGroupProbe' => :no_such_model }
+    assert_raises(ArgumentError) { VueScaffold.apply_aliases! }
+    VueScaffold.config.alias_user = 'VsAliasProbe'
+    VueScaffold.config.aliases = { 'VsAliasProbe' => :group }
+    assert_match(/also config.alias_user/, assert_raises(ArgumentError) { VueScaffold.apply_aliases! }.message)
   end
 
   test 'defines the name, keeps it on a second call, and refuses a class of the app' do

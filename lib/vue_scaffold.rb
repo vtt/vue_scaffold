@@ -94,27 +94,49 @@ module VueScaffold
     end
     def configure
       yield(config)
-      apply_user_alias! if @code_ready
+      apply_aliases! if @code_ready
     end
 
-    # Points config.alias_user (e.g. 'User') at VueScaffold::User. Called by
+    # Points config.aliases' names (and config.alias_user's) at the gem's
+    # models: { 'User' => :user, 'Group' => 'VueScaffold::Group' }. Called by
     # the engine's to_prepare, once the gem's models can load (not while
-    # initializers run) and after each reload, which makes a new
-    # VueScaffold::User; then by every configure after that.
-    def apply_user_alias!
+    # initializers run) and after each reload, which makes new classes; then
+    # by every configure after that.
+    def apply_aliases!
       @code_ready = true
-      name = config.alias_user.to_s
-      return if name.empty?
-      raise ArgumentError, "config.alias_user must be a top-level constant name, not #{name.inspect}" unless name.match?(/\A[A-Z]\w*\z/)
+      wanted = {}
+      wanted[config.alias_user.to_s] = 'VueScaffold::User' if config.alias_user.present?
+      (config.aliases || {}).each do |name, model|
+        target = model_for_alias(name, model)
+        raise ArgumentError, "config.aliases: #{name} is also config.alias_user (#{wanted[name.to_s]})" if wanted[name.to_s] && wanted[name.to_s] != target
+        wanted[name.to_s] = target
+      end
+      wanted.each { |name, target| define_alias(name, target) }
+    end
+    alias apply_user_alias! apply_aliases! # (its older name)
+
+    # a model of the gem's by its name: :group, 'Group' or 'VueScaffold::Group'
+    def model_for_alias(name, model)
+      target = model.to_s.start_with?('VueScaffold::') ? model.to_s : "VueScaffold::#{model.to_s.camelize}"
+      klass = target.safe_constantize
+      valid = klass.is_a?(Class) && klass < VueScaffold::ApplicationRecord && !klass.abstract_class?
+      raise ArgumentError, "config.aliases: #{name} => #{model.inspect} is not one of the gem's models (VueScaffold::Group, :group...)" unless valid
+      klass.name
+    end
+
+    def define_alias(name, target)
+      label = target == 'VueScaffold::User' && name == config.alias_user.to_s ? 'config.alias_user' : 'config.aliases'
+      raise ArgumentError, "#{label} must be a top-level constant name, not #{name.inspect}" unless name.match?(/\A[A-Z]\w*\z/)
+      model = target.constantize
       if Object.const_defined?(name, false)
         current = Object.const_get(name, false)
-        return if current.equal?(VueScaffold::User)
-        unless current.is_a?(Class) && current.name == 'VueScaffold::User' # the class before a reload
-          raise ArgumentError, "config.alias_user: #{name} is already defined by the app (#{current.inspect}); remove it or choose another name"
+        return if current.equal?(model)
+        unless current.is_a?(Class) && current.name == target # the class before a reload
+          raise ArgumentError, "#{label}: #{name} is already defined by the app (#{current.inspect}); remove it or choose another name"
         end
         Object.send(:remove_const, name)
       end
-      Object.const_set(name, VueScaffold::User)
+      Object.const_set(name, model)
     end
 
     # True when an authorization query grants nothing (built from .none).

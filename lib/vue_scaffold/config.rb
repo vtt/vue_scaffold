@@ -166,6 +166,11 @@ module VueScaffold
     # to_prepare, and each configure after it), again after every reload.
     # Associations still need class_name: 'VueScaffold::User'.
     attr_accessor :alias_user
+    # Top-level names for any of the gem's models, the same way:
+    # { 'Group' => :group, 'Audit' => 'VueScaffold::Audit' } (the app picks
+    # each name; one it defines itself stops the boot). Only second names:
+    # stored types, associations' class_name, screens stay VueScaffold::...
+    attr_accessor :aliases
     # The PostgreSQL role replication peers log in as (docs/design/
     # replication.md §3.2): 'vs_peer' by default. A role is the server's,
     # shared by every database there: apps sharing a PostgreSQL server each

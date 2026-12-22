@@ -11,8 +11,8 @@ module VueScaffold
     config.to_prepare { VueScaffold::Paths.reset!; VueScaffold::Model.clear_configs } # code reloaded: configs rebuilt
     # every scaffolded model's vs_config is readable, or the app doesn't start (on each reload in development)
     config.to_prepare { VueScaffold::Model.check_configs! }
-    # config.alias_user ('User' = VueScaffold::User): now the models can load
-    config.to_prepare { VueScaffold.apply_user_alias! }
+    # config.aliases, config.alias_user ('User' = VueScaffold::User): now the models can load
+    config.to_prepare { VueScaffold.apply_aliases! }
 
     # the gem's migration (db/migrate) runs with the host's db:migrate
     initializer 'vue_scaffold.migrations' do |app|
