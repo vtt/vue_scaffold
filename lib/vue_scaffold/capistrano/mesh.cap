@@ -59,6 +59,7 @@ root = ->(script) { VueScaffold::CapistranoSudo.args(script) }
 mesh_nodes = lambda do
   roles(:all).select { |host| host.properties.fetch(:mesh) }.tap do |nodes|
     abort 'No server has a mesh: address (config/deploy/<stage>.rb: server ..., vs_node: ..., mesh: 10.77.0.x)' if nodes.empty?
+    VueScaffold::CapistranoNodes.check_settings!(nodes) # (mesh_port: the stage's, not a server's)
     names = nodes.map { |h| h.properties.fetch(:mesh) }
     abort "Mesh addresses used twice: #{names.tally.select { |_, n| n > 1 }.keys.join(', ')}" if names.uniq.size != names.size
   end

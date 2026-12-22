@@ -42,6 +42,27 @@ namespace :vue_scaffold do
 end
 
 namespace :vue_scaffold do
+  namespace :jobs do
+    # skiplock schedules the CRON jobs when its master worker starts (in the
+    # app's process), and a failure there only shows in its log: a node
+    # whose app started before it could write (a copy not joined yet) has
+    # none until its next start. Run after a join (replication:nodes:join).
+    desc "Check the job queue's CRON schedules (skiplock): every job class with a CRON has its row; missing ones scheduled, else an error"
+    task schedules: :environment do
+      next puts('vue_scaffold:jobs:schedules: no skiplock here') unless defined?(Skiplock::Cron) && defined?(Skiplock::Job)
+      Rails.application.eager_load!
+      wanted = ActiveJob::Base.descendants.select { |job| job.name && job.const_defined?('CRON') }.map(&:name).sort
+      have = -> { Skiplock::Job.where.not(cron: nil).distinct.pluck(:job_class) }
+      missing = wanted - have.call
+      next puts("CRON jobs: all #{wanted.size} scheduled") if missing.empty?
+      puts "CRON jobs not scheduled: #{missing.join(', ')}; scheduling them"
+      Skiplock::Cron.setup
+      still = wanted - have.call
+      abort "CRON jobs still not scheduled: #{still.join(', ')} (skiplock's log says why)" if still.any?
+      puts "CRON jobs: #{missing.size} scheduled now, all #{wanted.size} in place"
+    end
+  end
+
   namespace :sessions do
     desc 'Delete expired sessions (not written for longer than session_expiry; immutable users\' stay)'
     task cleanup: :environment do

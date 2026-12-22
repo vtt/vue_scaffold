@@ -38,6 +38,9 @@
 #
 # Settings: :vs_schema ('admin'), :vs_database_config (shared/config/database.yml,
 # plain YAML), :vs_copy_skip_data (job queues' tables, replication's history), :vs_restore_jobs (4),
+# After the joins, fetch(:vs_joined_nodes) names the nodes that joined in
+# this deploy: an app's first writes there hook in with
+#   after 'replication:nodes:join', 'app:first_writes'
 # :vs_seed_tasks (%w[db:seed]: the first node's, empty), :vs_seeded_marker (a
 # file the app's own seeding looks for: written on the first node and the
 # copies), :vs_replication_keep ('7d'), :vs_replication_password (the ERB),
@@ -74,7 +77,19 @@ module VueScaffold
     module_function
 
     # every node of the stage, whatever HOSTS or ROLES say
-    def all = ::Capistrano::Configuration.env.servers.to_a.select { |h| h.properties.fetch(:vs_node) && h.properties.fetch(:mesh) }
+    def all = ::Capistrano::Configuration.env.servers.to_a.select { |h| h.properties.fetch(:vs_node) && h.properties.fetch(:mesh) }.tap { |nodes| check_settings!(nodes) }
+
+    # settings the stage file may only set for the whole stage: on a server
+    # line they'd be ignored, the stage's used instead, nothing said
+    STAGE_ONLY = %i[mesh_port].freeze
+    def check_settings!(nodes)
+      nodes.each do |host|
+        STAGE_ONLY.each do |key|
+          next if host.properties.fetch(key).nil?
+          abort "#{name(host)}: #{key}: on its server line is the stage's setting, every node's the same (set :#{key}, #{host.properties.fetch(key).inspect} in config/deploy/<stage>.rb)"
+        end
+      end
+    end
     def name(host) = host.properties.fetch(:vs_node).to_s
     def mesh(host) = host.properties.fetch(:mesh).to_s
 
@@ -386,18 +401,27 @@ namespace :replication do
       end
     end
 
-    # after the deploy, the replicators running: each copy joins, one at a time, then replicates
+    # after the deploy, the replicators running: each copy joins, one at a time, then replicates.
+    # The nodes joined: fetch(:vs_joined_nodes) (their vs_node names), for
+    # the app's first writes there: after 'replication:nodes:join', 'app:task'
     task :join do
+      set :vs_joined_nodes, []
       next unless fetch(:vs_nodes_around_deploy)
       pending = nodes_lib.all.select { |h| ::Capistrano::Configuration.env.filter([ h ]).any? }
+      joined = []
       nodes_lib.on(pending, in: :sequence) do |host|
         next unless test("[ -f #{fetch :vs_join_marker} ]")
         within(current_path) { with(rails_env: nodes_lib.rails_env(self)) { execute :bundle, :exec, :rails, 'vue_scaffold:replication:join' } }
         execute :rm, '-f', fetch(:vs_join_marker)
         service = fetch(:vs_replicate_service)
         execute :sudo, "-n service #{service} start" if test("[ -f /etc/systemd/system/#{service}.service ]")
+        # the job queue's CRON schedules: made when the app started, maybe
+        # before it could write here (vue_scaffold:jobs:schedules)
+        within(current_path) { with(rails_env: nodes_lib.rails_env(self)) { execute :bundle, :exec, :rails, 'vue_scaffold:jobs:schedules' } }
+        joined << nodes_lib.name(host)
         info "#{nodes_lib.name(host)}: joined and replicating"
       end
+      set :vs_joined_nodes, joined
     end
   end
 end

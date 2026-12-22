@@ -1231,7 +1231,14 @@ rows, and migrated with the release. The job queue's rows are left behind
 joins, its database refuses every replicated write (`VS503`). Joins come
 after `deploy:finished`, once the replicators run again (a join's
 registration reaches the others through them), one at a time; each node's
-replicator starts after its join. A node's `replication.yml`, when it has no
+replicator starts after its join, then `vue_scaffold:jobs:schedules` checks
+its job queue's CRON schedules (skiplock makes them when the app starts,
+possibly before the copy could write: missing ones are scheduled, else the
+deploy stops saying so). The nodes joined are `fetch(:vs_joined_nodes)`
+(their `vs_node` names): an app's first writes on a new node (its own
+records there) hook in after the join, `after 'replication:nodes:join',
+'app:first_writes'`. `:mesh_port` is the stage's, every node's: on a server
+line it stops the deploy rather than be ignored. A node's `replication.yml`, when it has no
 section for the stage, is written from the stage file (node, address, the
 others as seeds, `keep`, `:vs_replication_settings`); one that has a section
 is left as it is.
