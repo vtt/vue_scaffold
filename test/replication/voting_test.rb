@@ -92,7 +92,7 @@ class VotingTest < ActiveSupport::TestCase
     cut_off_a(true)
     wait_for('b and c on b, exclusive') { [ @b, @c ].all? { |n| state(n) == [ @b.origin, true ] } }
     assert_equal [ @a.origin, false ], state(@a) # (a still reaches b and c: backs itself, alone)
-    assert R::Routing.state(@a.sql)[:disagree_since]
+    wait_for('a sees b and c back another') { R::Routing.state(@a.sql)[:disagree_since] } # (at a's next round: CI found it asked before)
 
     cut_off_a(false)
     wait_for('back on a, exclusive') { @nodes.all? { |n| state(n) == [ @a.origin, true ] } }
