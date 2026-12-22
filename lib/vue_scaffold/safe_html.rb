@@ -22,11 +22,12 @@ module VueScaffold::SafeHtml
                          data-youtube-video allow allowfullscreen frameborder].freeze
   VIDEO_SRC = %r{\Ahttps://(www\.)?(youtube\.com|youtube-nocookie\.com)/embed/}
   # the classes editor content may carry: what the editor makes (headings,
-  # tables, code languages) and Bulma's text helpers; never the app's
-  # layout classes (modal is-active, is-overlay: a page drawn over the app)
+  # tables, code languages), Bulma's text helpers and Font Awesome's icons
+  # (<i class="fas fa-bars">: the help pages show the app's buttons); never
+  # the app's layout classes (modal is-active, is-overlay: a page drawn over the app)
   EDITOR_CLASSES = /\A(title|subtitle|is-[1-7]|table|is-(bordered|striped|narrow|fullwidth|hoverable)|notification|box|content|tag|tags|
                      is-(info|success|warning|danger|primary|link|light|dark|small|medium|large)|has-text-[a-z-]+|has-background-[a-z-]+|
-                     language-[\w+#-]+)\z/x
+                     language-[\w+#-]+|fa[srb]?|fa-[a-z0-9-]+)\z/x
 
   included do
     before_validation :vs_clean_text

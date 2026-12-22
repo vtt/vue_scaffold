@@ -107,12 +107,19 @@ module VueScaffold::Helps
     digest(help.title, help.content, meta)
   end
 
-  # the page's file values, for its digest (as current reads them back)
+  # the page's file values, for its digest (as current reads them back: its
+  # HTML as saving leaves it, VueScaffold::SafeHtml, else the sanitizer's
+  # changes would read as someone's edit and the page never follow its file)
   def loaded(page)
-    attrs = attributes(page, nil)
+    attrs = saved(VueScaffold::Help, attributes(page, nil))
     meta = { 'parent' => page.meta['parent'].presence, 'order' => attrs[:order], 'icon' => attrs[:icon],
              'access' => attrs[:access], 'role' => attrs[:role], 'target' => attrs[:target], 'hide_empty' => page.meta['hide_empty'] || nil }
     digest(attrs[:title], attrs[:content], meta)
+  end
+
+  # attributes as a save leaves them (the HTML columns sanitized)
+  def saved(klass, attrs)
+    VueScaffold::SafeHtml.clean_columns(klass, attrs)
   end
 
   # Creates the missing pages, brings the unedited ones up to date (force:
@@ -151,7 +158,7 @@ module VueScaffold::Helps
     return if page.i18n.empty? || !VueScaffold::HelpTranslation.table_exists?
     codes = VueScaffold::Language.unscoped.where(code: page.i18n.keys).pluck(:code)
     page.i18n.slice(*codes).each do |code, text|
-      wanted = digest(text['title'], text['content'])
+      wanted = saved(VueScaffold::HelpTranslation, text).then { |t| digest(t['title'], t['content']) } # (as saved: see loaded)
       label = "#{page.name} (#{code})"
       row = help.translations.find_by(code: code)
       if row.nil?

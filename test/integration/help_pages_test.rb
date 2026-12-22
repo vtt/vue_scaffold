@@ -54,6 +54,22 @@ class HelpPagesTest < ScaffoldTestCase
     assert_equal [ 'Ours', [] ], [ help('t.hand').title, help('t.hand').translations.to_a ]          # (nor its translations)
   end
 
+  test "a page the sanitizer changes (a link's rel, a class it doesn't keep) still follows its file; Font Awesome's icons are kept" do
+    body = ->(word) { %(<p>#{word} <i class="fas fa-bars"></i> <span class="modal is-active">x</span> <a href="https://example.com" target="_blank" rel="noopener">site</a></p>) }
+    page('en', 't.page', { 'title' => 'Page' }, body.('One'))
+    page('vi', 't.page', { 'title' => 'Trang' }, body.('Một'))
+    sync
+    content = help('t.page').content
+    assert_includes content, '<i class="fas fa-bars"></i>'
+    assert_includes content, 'rel="noopener noreferrer"'
+    assert_includes content, '<span>x</span>'
+    assert_equal({ created: [], updated: [], kept: [] }, sync)                                       # (as loaded: not taken for an edit)
+    page('en', 't.page', { 'title' => 'Page' }, body.('Two'))
+    page('vi', 't.page', { 'title' => 'Trang' }, body.('Hai'))
+    assert_equal [ [ 't.page', 't.page (vi)' ], [] ], sync.values_at(:updated, :kept)
+    assert_includes help('t.page').translations.sole.content, 'Hai <i class="fas fa-bars"></i>'
+  end
+
   test "each language on its own: an unedited one follows its file, an edited one is kept while the English still follows; a language the app hasn't: not loaded" do
     page('en', 't.page', { 'title' => 'Page' }, '<p>One</p>')
     page('vi', 't.page', { 'title' => 'Trang' }, '<p>Một</p>')
