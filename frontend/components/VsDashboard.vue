@@ -195,7 +195,10 @@
    max_height (a CSS length: '50%' of its column's height, '200px', 'none'):
    by default a quarter of the column on desktops, 60% of the screen on
    phones. A long one scrolls inside; a column scrolls past the screen. A
-   widget alone in its column fills it, whatever its max_height. */
+   widget alone in its column fills it, whatever its max_height. On a
+   desktop, a column's last widget fills what the others leave, down to the
+   screen's bottom; a longer one shows it all, past the bottom (the column
+   scrolls), unless it has a max_height of its own. */
 .vs-dashboard-left,
 .vs-dashboard-right,
 .vs-dashboard-main {
@@ -212,6 +215,12 @@
   .vs-dashboard-right > .vs-dashboard-widget,
   .vs-dashboard-main > .vs-dashboard-widget {
     max-height: var(--vs-dashboard-max-height, 25%);
+  }
+  .vs-dashboard-left > .vs-dashboard-widget:last-child,
+  .vs-dashboard-right > .vs-dashboard-widget:last-child,
+  .vs-dashboard-main > .vs-dashboard-widget:last-child {
+    flex: 1 0 auto;
+    max-height: var(--vs-dashboard-max-height, none);
   }
 }
 .vs-dashboard-left > .vs-dashboard-widget:only-child,

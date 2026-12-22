@@ -531,7 +531,10 @@ end
   column's height, `'200px'`, `'20em'`, `'40vh'`, or `'none'` for no limit.
   Unset: `'25%'` on a desktop, 60% of the screen on a phone. A longer one
   scrolls inside; a column scrolls past the screen. A widget alone in its
-  column fills it, whatever its `max_height`.
+  column fills it, whatever its `max_height`. On a desktop, a column's last
+  widget fills what the others leave, down to the screen's bottom; a longer
+  one shows all of it, past the bottom (the column scrolls), unless given a
+  `max_height`.
 - `id`: the default is the parameterized title (a title with a hyphen,
   "Sign-ins", keeps it: give `id:` when a test or a refresh names it).
 
@@ -570,4 +573,5 @@ Their labels come from the locale (`dashboard.*`), English by default.
 Blocks run only for users who see the widget. A block that raises shows its
 error inside its own widget, and the other widgets still load. On a desktop,
 a widget is at most a quarter of its column's height, or its `max_height:`
-(a long one scrolls inside; a widget alone in its column fills it). On phones the widgets stack.
+(a long one scrolls inside; a widget alone in its column fills it; a
+column's last widget fills the rest of it, or shows all of it: the column scrolls). On phones the widgets stack.
