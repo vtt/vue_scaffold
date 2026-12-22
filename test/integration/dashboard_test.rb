@@ -38,7 +38,7 @@ class DashboardTest < ScaffoldTestCase
     board.failed_jobs extra: ->(_user) { [ [ 2.hours.ago, 'AppJob', 'dead', "boom\nat line 1" ], [ 10.seconds.ago, 'NewerJob', 'retrying', 'oops' ] ] }
     board.sign_ins 'Who signed in', area: :right
     board.database tables: 3
-    board.top_queries queries: 5
+    board.top_queries queries: 5, max_height: '50%'
     assert_empty board.payload(data.member)                                                    # (admins only, by default)
     widgets = board.payload(data.admin).index_by { |w| w[:id] }
     assert_equal %w[database failed_jobs replication sign_ins top_queries], widgets.keys.sort
@@ -54,6 +54,9 @@ class DashboardTest < ScaffoldTestCase
     assert_match(/\A\+\d+ more tables\z/, more.first)                                     # (the rest in one line, their size together)
     assert_equal %w[Calls Total Mean Rows Query], widgets['top_queries'][:columns]
     assert widgets['top_queries'][:striped]                                                  # (every other row shaded)
+    assert_equal '50%', widgets['top_queries'][:max_height]                                 # (its most: half the column, not a quarter)
+    board.text('Fixed', max_height: '200px') { '' }
+    assert_raises(ArgumentError) { board.text('Not a length', max_height: '1px; color: red') { '' } } # (a CSS length only)
     first, *top = widgets['top_queries'][:data]
     if top.empty? # (no pg_stat_statements here: what's missing said instead)
       assert_match(/pg_stat_statements/, first.last)

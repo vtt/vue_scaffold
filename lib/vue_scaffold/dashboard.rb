@@ -20,7 +20,10 @@
 #
 # Options for every widget: area (:left, :main or :right; :side means :left;
 # the side panels appear only when they hold a widget), order, refresh (seconds),
-# admin: true (admins only), if: ->(user) { ... } (who sees it). A block
+# admin: true (admins only), if: ->(user) { ... } (who sees it), max_height
+# (a widget's greatest height, in any column, never a fixed one: a CSS length,
+# '50%' of its column's height, '200px', 'none'; '25%' by default on
+# desktops; one alone in its column fills it regardless). A block
 # receives the user (nil for a visitor, when the Anonymous group holds the
 # dashboard permission) and returns the widget's data; it runs only for users
 # who see the widget, and a failing block shows an error in its widget only.
@@ -32,6 +35,7 @@
 class VueScaffold::Dashboard
   TYPES = %i[values table text html frame scaffold component].freeze
   AREAS = %i[left main right].freeze
+  MAX_HEIGHT = /\A(none|\d+(\.\d+)?(px|%|em|rem|vh))\z/ # (a main widget's most: a CSS length, never any other CSS)
 
   Widget = Struct.new(:id, :type, :title, :area, :order, :refresh, :visibility, :data, :options, keyword_init: true)
 
@@ -67,6 +71,9 @@ class VueScaffold::Dashboard
     area = (options.delete(:area) || :main).to_sym
     area = :left if area == :side
     raise ArgumentError, "dashboard widget #{id}: area must be one of #{AREAS.join(', ')}" unless AREAS.include?(area)
+    max_height = options[:max_height]
+    raise ArgumentError, "dashboard widget #{id}: max_height must be a CSS length ('50%', '200px', '20em', '40vh') or 'none'" unless max_height.nil? || MAX_HEIGHT.match?(max_height.to_s)
+    options[:max_height] = max_height.to_s if max_height
     @widgets << Widget.new(id: id, type: type, title: title.to_s, area: area,
                            order: options.delete(:order) || @widgets.size, refresh: options.delete(:refresh),
                            visibility: { admin: admin, if: condition }, data: block, options: options)

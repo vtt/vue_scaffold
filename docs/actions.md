@@ -526,6 +526,12 @@ end
 - `refresh`: seconds between reloads of that widget.
 - `admin: true`: admins only.
 - `if: ->(user) { ... }`: show the widget only to some users.
+- `max_height`: a widget's greatest height, in any column (it is never
+  taller than its content: not a fixed height), a CSS length: `'50%'` of its
+  column's height, `'200px'`, `'20em'`, `'40vh'`, or `'none'` for no limit.
+  Unset: `'25%'` on a desktop, 60% of the screen on a phone. A longer one
+  scrolls inside; a column scrolls past the screen. A widget alone in its
+  column fills it, whatever its `max_height`.
 - `id`: the default is the parameterized title (a title with a hyphen,
   "Sign-ins", keeps it: give `id:` when a test or a refresh names it).
 
@@ -563,5 +569,5 @@ Their labels come from the locale (`dashboard.*`), English by default.
 
 Blocks run only for users who see the widget. A block that raises shows its
 error inside its own widget, and the other widgets still load. On a desktop,
-a main widget is at most a quarter of the column's height (a long one
-scrolls inside; one alone fills the column). On phones the widgets stack.
+a widget is at most a quarter of its column's height, or its `max_height:`
+(a long one scrolls inside; a widget alone in its column fills it). On phones the widgets stack.

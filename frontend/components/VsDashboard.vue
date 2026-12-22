@@ -1,7 +1,7 @@
 <template>
   <div v-if="visible" class="vs-dashboard">
     <div v-for="column in columns" :key="column.area" :class="'vs-dashboard-' + column.area">
-      <fieldset v-for="widget in column.widgets" :key="widget.id" class="vs-dashboard-widget" :class="'vs-dashboard-widget-' + widget.type">
+      <fieldset v-for="widget in column.widgets" :key="widget.id" class="vs-dashboard-widget" :class="'vs-dashboard-widget-' + widget.type" :style="widget.max_height ? { '--vs-dashboard-max-height': widget.max_height } : null">
         <legend>{{ widget.title }}</legend>
         <div class="vs-dashboard-body">
           <vs-dashboard-widget :widget="widget"></vs-dashboard-widget>
@@ -191,34 +191,34 @@
   background-color: transparent;
 }
 .vs-dashboard:hover::-webkit-scrollbar-thumb, .vs-dashboard *:hover::-webkit-scrollbar-thumb { background-color: #ccc }
-/* main widgets at their own height, none above 60% of the screen (a long
-   list scrolls in its widget), the column scrolling past the screen: shared
-   evenly, a dozen of them got 70px each. One alone fills the column. */
+/* every widget (left, main, right) at its own height, never above its
+   max_height (a CSS length: '50%' of its column's height, '200px', 'none'):
+   by default a quarter of the column on desktops, 60% of the screen on
+   phones. A long one scrolls inside; a column scrolls past the screen. A
+   widget alone in its column fills it, whatever its max_height. */
+.vs-dashboard-left,
+.vs-dashboard-right,
 .vs-dashboard-main {
   overflow-y: auto;
 }
+.vs-dashboard-left > .vs-dashboard-widget,
+.vs-dashboard-right > .vs-dashboard-widget,
 .vs-dashboard-main > .vs-dashboard-widget {
   flex: 0 0 auto;
-  max-height: 60vh;
+  max-height: var(--vs-dashboard-max-height, 60vh);
 }
-/* desktops: none above a quarter of the column's height (the dashboard's) */
 @media screen and (min-width: 769px) {
+  .vs-dashboard-left > .vs-dashboard-widget,
+  .vs-dashboard-right > .vs-dashboard-widget,
   .vs-dashboard-main > .vs-dashboard-widget {
-    max-height: 25%;
+    max-height: var(--vs-dashboard-max-height, 25%);
   }
 }
+.vs-dashboard-left > .vs-dashboard-widget:only-child,
+.vs-dashboard-right > .vs-dashboard-widget:only-child,
 .vs-dashboard-main > .vs-dashboard-widget:only-child {
   flex: 1 1 0;
   max-height: none;
-}
-/* side widgets keep their height; the last one takes the rest and scrolls */
-.vs-dashboard-left > .vs-dashboard-widget,
-.vs-dashboard-right > .vs-dashboard-widget {
-  flex: none;
-}
-.vs-dashboard-left > .vs-dashboard-widget:last-child,
-.vs-dashboard-right > .vs-dashboard-widget:last-child {
-  flex: 1 1 0;
 }
 .vs-dashboard-body {
   overflow: auto;
