@@ -88,9 +88,11 @@ html[data-vs-theme="clean"] a { color: var(--vc-accent); }
 html[data-vs-theme="clean"] .title, html[data-vs-theme="clean"] .subtitle, html[data-vs-theme="clean"] .label,
 html[data-vs-theme="clean"] label, html[data-vs-theme="clean"] strong, html[data-vs-theme="clean"] .content,
 html[data-vs-theme="clean"] .content h1, html[data-vs-theme="clean"] .content h2, html[data-vs-theme="clean"] .content h3,
+html[data-vs-theme="clean"] .content h4, html[data-vs-theme="clean"] .content h5, html[data-vs-theme="clean"] .content h6,
 html[data-vs-theme="clean"] .modal-card-title, html[data-vs-theme="clean"] .table,
 html[data-vs-theme="clean"] .dropdown-item, html[data-vs-theme="clean"] .menu-list a,
-html[data-vs-theme="clean"] pre, html[data-vs-theme="clean"] h1, html[data-vs-theme="clean"] h2, html[data-vs-theme="clean"] h3 {
+html[data-vs-theme="clean"] pre, html[data-vs-theme="clean"] h1, html[data-vs-theme="clean"] h2, html[data-vs-theme="clean"] h3,
+html[data-vs-theme="clean"] h4, html[data-vs-theme="clean"] h5, html[data-vs-theme="clean"] h6 { /* (every heading: Bulma's dark heading colour is unreadable when dark) */
   color: var(--vc-text);
 }
 html[data-vs-theme="clean"] .vs-view > .vs-header > h2,
