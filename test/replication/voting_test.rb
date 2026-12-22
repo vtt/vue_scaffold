@@ -84,9 +84,9 @@ class VotingTest < ActiveSupport::TestCase
     monitor!
     start
     wait_for('all on a, exclusive') { @nodes.all? { |n| state(n) == [ @a.origin, true ] } }
-    report = R::Health.report(@b.sql)
+    report = nil # (b exclusive with a's vote and its own, c's read at b's next round: CI and a loaded machine found it asked before)
+    wait_for("b's report: a and c voting a") { (report = R::Health.report(@b.sql))[:primary][:votes] == { 'a' => 'a', 'c' => 'a' } }
     assert_equal({ primary: 'a', exclusive: true }, report[:primary].slice(:primary, :exclusive))
-    assert_equal({ 'a' => 'a', 'c' => 'a' }, report[:primary][:votes])
     assert_equal 'active', report[:status]
 
     cut_off_a(true)
