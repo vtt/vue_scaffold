@@ -9,7 +9,10 @@
 #   server 'ie.example.org',  user: 'postgrid', roles: [...], vs_node: 'ie',  mesh: '10.77.0.3', ntp: :aws
 #
 # (endpoint: its public address when the hostname isn't it; ntp: :hetzner,
-# :aws or a list of servers, else detected.) Needs sudo for the deploy user,
+# :aws or a list of servers, else detected; mesh_ssh_port: its sshd's own port,
+# which a new node's copy of its database uses over the mesh, when
+# Capistrano's port is another machine's, a container host's forward: else
+# Capistrano's when sshd listens on it there, else 22.) Needs sudo for the deploy user,
 # on db: servers too: with its password, asked once per run at the first
 # prompt and again for a server that refuses it (VS_SUDO_PASSWORD in the
 # environment instead, for a script), or without (NOPASSWD: nothing asked). Each task can be run again: it changes

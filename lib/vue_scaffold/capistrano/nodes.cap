@@ -77,6 +77,20 @@ module VueScaffold
     def all = ::Capistrano::Configuration.env.servers.to_a.select { |h| h.properties.fetch(:vs_node) && h.properties.fetch(:mesh) }
     def name(host) = host.properties.fetch(:vs_node).to_s
     def mesh(host) = host.properties.fetch(:mesh).to_s
+
+    # The port a copy reaches the node's sshd on over the mesh: its own
+    # (mesh_ssh_port: 22 on the server's line), else Capistrano's port when
+    # sshd listens on it there, else 22. Capistrano's may be another
+    # machine's: a container's host forwarding 2200 to its 22, a port that
+    # exists only outside (ctx: on that node)
+    def mesh_ssh_port(ctx, host)
+      set = host.properties.fetch(:mesh_ssh_port)
+      return set.to_i if set
+      port = (host.port || 22).to_i
+      return port if port == 22
+      ctx.test("ss -Hltn 'sport = :#{port}' | grep -q .") ? port : 22
+    end
+
     def filtered?(nodes) = ::Capistrano::Configuration.env.filter(nodes).size < nodes.size
     # on these hosts, HOSTS or not
     # Each host connected through a copy, like Capistrano's own on: SSHKit
@@ -314,7 +328,7 @@ namespace :replication do
       plan[:copies].map(&:last).uniq.each do |source|
         nodes_lib.on([ source ]) do |host|
           key = capture(:cat, '/etc/ssh/ssh_host_ed25519_key.pub').split[0, 2].join(' ')
-          host_keys[host] = { key: key, db: nodes_lib.database(self), user: host.user || capture(:whoami).strip, port: host.port || 22 }
+          host_keys[host] = { key: key, db: nodes_lib.database(self), user: host.user || capture(:whoami).strip, port: nodes_lib.mesh_ssh_port(self, host) }
         end
       end
       nodes_lib.on(plan[:copies].map(&:first), in: :parallel) do |host|
@@ -348,7 +362,12 @@ namespace :replication do
             env = { 'PGHOST' => src[:db][:host], 'PGPORT' => src[:db][:port], 'PGUSER' => src[:db][:username],
                     'PGPASSFILE' => (src[:db][:password] && "#{remote}/pgpass") }.compact.map { |k, v| "#{k}=#{Shellwords.escape(v.to_s)}" }.join(' ')
             dump = "env #{env} #{nodes_lib.dump_command(self, src[:db][:database])}"
-            info "#{nodes_lib.name(host)}: copying #{nodes_lib.name(source)}'s database over the mesh ..."
+            target = "#{src[:user]}@#{nodes_lib.mesh(source)}"
+            unless test("ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=#{known} -o ConnectTimeout=10 -p #{src[:port]} #{Shellwords.escape(target)} true")
+              abort "#{nodes_lib.name(host)}: can't SSH to #{nodes_lib.name(source)} over the mesh (#{target}, port #{src[:port]}): its sshd on that port, its firewall on wg0? " \
+                    "(mesh_ssh_port: on #{nodes_lib.name(source)}'s server line sets the port; nothing copied yet)"
+            end
+            info "#{nodes_lib.name(host)}: copying #{nodes_lib.name(source)}'s database over the mesh (ssh port #{src[:port]}) ..."
             execute "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=#{known} -p #{src[:port]} " \
                     "#{Shellwords.escape("#{src[:user]}@#{nodes_lib.mesh(source)}")} #{Shellwords.escape(dump)} > #{dir}/copy.dump"
           ensure

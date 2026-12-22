@@ -156,7 +156,7 @@ mesh address. Its clock matters most: the database stamps each change (§5).
 **With Capistrano** (`bin/rails g vue_scaffold:replication`: the example
 settings, and `require "vue_scaffold/capistrano"` in the Capfile), each node a
 server with `vs_node:` and `mesh:` (and `nat: true`, `relay:`, `endpoint:`,
-`ntp:`, `db: { host:, port:, ssh: }` as needed; a `db:` server is reached
+`ntp:`, `db: { host:, port:, ssh: }`, `mesh_ssh_port:` (its sshd's own port, for a new node's copy over the mesh, when Capistrano reaches it through another machine's forward: else Capistrano's port when sshd listens on it there, else 22) as needed; a `db:` server is reached
 with its node as SSH jump host, and isn't a server of the stage): `replication:mesh:plan` shows every node's WireGuard
 config, `replication:mesh` sets it up (each private key made and kept on its
 server) and pings across the mesh, `replication:chrony` and
