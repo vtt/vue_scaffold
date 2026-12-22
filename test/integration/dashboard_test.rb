@@ -37,7 +37,7 @@ class DashboardTest < ScaffoldTestCase
     board.replication
     board.failed_jobs extra: ->(_user) { [ [ 2.hours.ago, 'AppJob', 'dead', "boom\nat line 1" ], [ 10.seconds.ago, 'NewerJob', 'retrying', 'oops' ] ] }
     board.sign_ins 'Who signed in', area: :right
-    board.database tables: 3
+    board.database limit: 3
     board.top_queries queries: 5, max_height: '50%'
     assert_empty board.payload(data.member)                                                    # (admins only, by default)
     widgets = board.payload(data.admin).index_by { |w| w[:id] }
@@ -52,6 +52,14 @@ class DashboardTest < ScaffoldTestCase
     assert_equal 3, largest.size
     assert(largest.all? { |name, _| name.include?('.') })                                   # (schema.table)
     assert_match(/\A\+\d+ more tables\z/, more.first)                                     # (the rest in one line, their size together)
+    assert_equal({ 'Size' => 'right' }, widgets['database'][:align])                         # (sizes right-aligned)
+    count = more.first[/\d+/].to_i + 3
+    [ :none, 0, nil ].each do |none|                                                           # no limit: every table, no "more" line
+      all = VueScaffold::Dashboard.new.tap { |b| b.database(limit: none) }.payload(data.admin).sole[:data]
+      assert_equal [ count, false ], [ all.size - 1, all.last.first.start_with?('+') ], none.inspect
+    end
+    assert_equal 5, VueScaffold::Dashboard.new.tap { |b| b.database(tables: 4) }.payload(data.admin).sole[:data].size - 1 # (tables: the older name; + the more line)
+    assert_raises(ArgumentError) { board.table('Bad align', columns: %w[A], align: { 'A' => 'up' }) { [] } }
     assert_equal %w[Calls Total Mean Rows Query], widgets['top_queries'][:columns]
     assert widgets['top_queries'][:striped]                                                  # (every other row shaded)
     assert_equal '50%', widgets['top_queries'][:max_height]                                 # (its most: half the column, not a quarter)

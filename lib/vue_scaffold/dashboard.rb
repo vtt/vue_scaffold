@@ -5,7 +5,7 @@
 #       d.values 'Version', area: :left, admin: true do |user|      # label => value
 #         { 'Branch' => '...', 'Commit' => '...' }
 #       end
-#       d.table 'Database', area: :right, columns: %w[Table Size] do |user| # (striped: true: every other row shaded)
+#       d.table 'Database', area: :right, columns: %w[Table Size] do |user| # (striped: true: every other row shaded; align: { 'Size' => :right })
 #         [ [ 'users', '1 MB' ], ... ]                                 # rows (none: empty:, else "Nothing")
 #       end
 #       d.text('Mail queue', area: :main, refresh: 60) { |user| `mailq` } # preformatted
@@ -35,6 +35,7 @@
 class VueScaffold::Dashboard
   TYPES = %i[values table text html frame scaffold component].freeze
   AREAS = %i[left main right].freeze
+  ALIGN = %w[left center right].freeze # (a table's columns: align: { 'Size' => :right })
   MAX_HEIGHT = /\A(none|\d+(\.\d+)?(px|%|em|rem|vh))\z/ # (a main widget's most: a CSS length, never any other CSS)
 
   Widget = Struct.new(:id, :type, :title, :area, :order, :refresh, :visibility, :data, :options, keyword_init: true)
@@ -74,6 +75,11 @@ class VueScaffold::Dashboard
     max_height = options[:max_height]
     raise ArgumentError, "dashboard widget #{id}: max_height must be a CSS length ('50%', '200px', '20em', '40vh') or 'none'" unless max_height.nil? || MAX_HEIGHT.match?(max_height.to_s)
     options[:max_height] = max_height.to_s if max_height
+    if (align = options[:align])
+      valid = align.is_a?(Hash) && align.values.all? { |a| ALIGN.include?(a.to_s) }
+      raise ArgumentError, "dashboard widget #{id}: align must be { column => #{ALIGN.join(' | ')} }" unless valid
+      options[:align] = align.to_h { |column, a| [ column.to_s, a.to_s ] }
+    end
     @widgets << Widget.new(id: id, type: type, title: title.to_s, area: area,
                            order: options.delete(:order) || @widgets.size, refresh: options.delete(:refresh),
                            visibility: { admin: admin, if: condition }, data: block, options: options)

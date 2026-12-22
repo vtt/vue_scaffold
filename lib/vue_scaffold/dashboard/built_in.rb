@@ -30,9 +30,14 @@ class VueScaffold::Dashboard
     end
 
     # tables: how many of the largest shown
-    def database(title = nil, tables: 10, **options)
-      columns = [ BuiltIn.t(:table, 'Table'), BuiltIn.t(:size, 'Size') ]
-      table(title || BuiltIn.t(:database, 'Database'), columns: columns, **{ admin: true, refresh: 600, id: 'database' }.merge(options)) { |_user| BuiltIn.database_data(tables) }
+    # limit: how many tables shown, the largest first (the rest in one "+N
+    # more tables" line); none (nil, 0 or :none): every one. (tables: its
+    # older name.) Sizes right-aligned.
+    def database(title = nil, limit: 25, tables: nil, **options)
+      limit = tables unless tables.nil?
+      limit = nil if limit.to_s == 'none' || limit.to_i <= 0
+      columns = [ BuiltIn.t(:table, 'Table'), size = BuiltIn.t(:size, 'Size') ]
+      table(title || BuiltIn.t(:database, 'Database'), columns: columns, **{ admin: true, refresh: 600, id: 'database', align: { size => :right } }.merge(options)) { |_user| BuiltIn.database_data(limit) }
     end
 
     # queries: how many shown. PostgreSQL's pg_stat_statements: the library
@@ -154,7 +159,7 @@ class VueScaffold::Dashboard
           ORDER BY bytes DESC, 1
         SQL
         pretty = ->(bytes) { conn.select_value("SELECT pg_size_pretty(#{bytes.to_i}::bigint)") }
-        shown, rest = sized.first(limit.to_i), sized.drop(limit.to_i)
+        shown, rest = limit ? [ sized.first(limit), sized.drop(limit) ] : [ sized, [] ] # (no limit: every table)
         rows = [ [ t(:total, 'Total'), conn.select_value('SELECT pg_size_pretty(pg_database_size(current_database()))') ] ]
         rows += shown.map { |name, bytes| [ name, pretty.(bytes) ] }
         rows << [ t(:more_tables, '+%{count} more tables') % { count: rest.size }, pretty.(rest.sum(&:last)) ] if rest.any?

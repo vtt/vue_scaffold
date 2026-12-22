@@ -511,7 +511,7 @@ end
 | Widget | Shows |
 | --- | --- |
 | `values` | label/value pairs from a hash |
-| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing"; `striped: true` shades every other row, as the lists do |
+| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing"; `striped: true` shades every other row, as the lists do; `align: { 'Size' => :right }` aligns a column (`left`, `center`, `right`; right: digits the same width) |
 | `text` | preformatted text |
 | `html` | trusted HTML |
 | `frame` | a page in an iframe |
@@ -548,7 +548,7 @@ config.dashboard do |d|
   d.failed_jobs                    # replicated jobs that failed (kept with the log, at least 3 days), with their errors
   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ] ] } # ...and your job queue's, merged by time
   d.sign_ins area: :right          # signed in today, sessions, locked out, wrong passwords pending, disabled
-  d.database tables: 15            # the database's size, its largest tables (a partitioned one counted whole), the rest in one "+N more tables" line
+  d.database limit: 15             # the database's size, its largest tables (a partitioned one counted whole), the rest in one "+N more tables" line; limit: :none (or 0) every table
   d.top_queries queries: 15        # where the database's time goes: the statements by total time, all of them first (pg_stat_statements)
 end
 ```
@@ -558,7 +558,7 @@ end
 | `replication` | `replication` | 60 s |
 | `failed_jobs` (`limit:`, 10) | `failed_jobs` | 120 s |
 | `sign_ins` | `sign_ins` | 300 s |
-| `database` (`tables:`, 10) | `database` | 600 s |
+| `database` (`limit:`, 25; `:none` or 0: all) | `database` | 600 s |
 | `top_queries` (`queries:`, 10) | `top_queries` | 300 s |
 
 `top_queries` needs PostgreSQL's `pg_stat_statements`: in

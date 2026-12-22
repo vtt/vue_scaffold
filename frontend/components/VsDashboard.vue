@@ -32,10 +32,12 @@
         case 'table': {
           const rows = w.data || [];
           // no rows: the widget's empty: text, else the lists' "Nothing"
-          const body = rows.length ? rows.map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j }, cell == null ? '-' : String(cell)))))
+          // (align: { column: 'right' }: that column's cells and title, e.g. sizes; digits the same width)
+          const aligned = (c) => (w.align && w.align[c] ? { style: { textAlign: w.align[c] }, class: { 'vs-dashboard-numeric': w.align[c] == 'right' } } : {});
+          const body = rows.length ? rows.map((row, i) => h('tr', { key: i }, (Array.isArray(row) ? row : (w.columns || []).map((c) => row[c])).map((cell, j) => h('td', { key: j, ...aligned((w.columns || [])[j]) }, cell == null ? '-' : String(cell)))))
             : [ h('tr', { key: 'empty' }, [ h('td', { class: 'vs-dashboard-empty', colspan: Math.max((w.columns || []).length, 1) }, w.empty || this.$i18n.translate('scaffold', 'texts.nothing', 'Nothing')) ]) ];
           return h('table', { class: [ 'vs-dashboard-table', { 'vs-dashboard-striped': w.striped } ] }, [ // (striped: every other row shaded, as the lists')
-            h('thead', h('tr', (w.columns || []).map((c) => h('th', { key: c }, c)))),
+            h('thead', h('tr', (w.columns || []).map((c) => h('th', { key: c, ...aligned(c) }, c)))),
             h('tbody', body)
           ]);
         }
@@ -144,8 +146,8 @@
 }
 .vs-dashboard-left,
 .vs-dashboard-right {
-  width: 220px;
-  flex: 0 0 220px;
+  width: 230px;
+  flex: 0 0 230px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -261,6 +263,9 @@
 .vs-dashboard-left .vs-dashboard-values td:last-child,
 .vs-dashboard-right .vs-dashboard-values td:last-child {
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.vs-dashboard-numeric {
   font-variant-numeric: tabular-nums;
 }
 .vs-dashboard-table th {
