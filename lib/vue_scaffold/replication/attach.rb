@@ -125,7 +125,7 @@ module VueScaffold
         # in the table's column order, each group and the list: the same on
         # every node, whatever order its constraints were made in (a node
         # copied by pg_dump makes them by name; the consistency check compares)
-        groups = groups.map { |g| g.sort_by { replicated.index(it) } }.sort_by { |g| replicated.index(g.first) }
+        groups = groups.map { |g| g.sort_by { |column| replicated.index(column) } }.sort_by { |g| replicated.index(g.first) }
         merged -= groups.flatten
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_tables SET groups = #{conn.quote(JSON.generate(groups))}::jsonb,

@@ -78,7 +78,7 @@ class DashboardTest < ScaffoldTestCase
     assert_equal %q(UPDATE t /* it's */ SET "it's" = '…'), masked.(%q(UPDATE t /* it's */ SET "it's" = E'a\'b'))
     assert_equal %q(DO '…' z), masked.(%q(DO $a$ x $b$ 'y' $a$ z))
     assert_equal %q(ALTER ROLE r PASSWORD '…'), masked.(%q(ALTER ROLE r PASSWORD 's3cret-cut-sh))   # (cut short: to its end)
-    assert_equal [ '0.4 ms', '850 ms', '12.3 s', '4.2 min', '1.5 h' ], [ 0.4, 850, 12_300, 252_000, 5_400_000 ].map { VueScaffold::Dashboard::BuiltIn.duration(_1).tr("\u00a0", ' ') } # (a no-break space)
+    assert_equal [ '0.4 ms', '850 ms', '12.3 s', '4.2 min', '1.5 h' ], [ 0.4, 850, 12_300, 252_000, 5_400_000 ].map { |value| VueScaffold::Dashboard::BuiltIn.duration(value).tr("\u00a0", ' ') } # (a no-break space)
     open_to_all = VueScaffold::Dashboard.new.tap { |b| b.sign_ins(admin: false, if: ->(user) { user }) }
     assert_equal 5, open_to_all.payload(data.member).first[:data].size                       # (admin: false: whoever the app's if: lets in)
   end

@@ -138,7 +138,7 @@ module VueScaffold
       dir = b.capture(:mktemp, '-d').strip
       env = { pghost: db[:host], pgport: db[:port], pguser: db[:username], pgdatabase: db[:database] }.compact
       if db[:password]
-        escape = ->(v) { v.to_s.gsub(/[\\:]/) { "\\#{_1}" } }
+        escape = ->(v) { v.to_s.gsub(/[\\:]/) { |char| "\\#{char}" } }
         b.upload!(StringIO.new("*:*:*:#{escape.call(db[:username] || '*')}:#{escape.call(db[:password])}\n"), "#{dir}/pgpass")
         b.execute :chmod, '600', "#{dir}/pgpass"
         env[:pgpassfile] = "#{dir}/pgpass"
@@ -324,7 +324,7 @@ namespace :replication do
         first = plan[:first]
         # (a cluster beyond the stage, at a seed of an existing replication.yml: not a new one beside it)
         nodes_lib.on([ first ]) do
-          seeds = capture(:cat, fetch(:replication_config)).scan(/^\s*seeds:\s*\[([^\]]*)\]/).flatten.join(',').split(',').map { _1.strip.delete(%q('")) }.reject(&:empty?)
+          seeds = capture(:cat, fetch(:replication_config)).scan(/^\s*seeds:\s*\[([^\]]*)\]/).flatten.join(',').split(',').map { |seed| seed.strip.delete(%q('")) }.reject(&:empty?)
           (seeds - nodes.map { |h| nodes_lib.mesh(h) }).each do |seed|
             abort "#{seed} (a seed in #{nodes_lib.name(first)}'s replication.yml, not in the stage) answers: a cluster may live there; not starting another" if test("timeout 3 bash -c #{Shellwords.escape("</dev/tcp/#{seed}/5432")}")
           end
@@ -368,7 +368,7 @@ namespace :replication do
             remote = capture(:mktemp, '-d').strip
             execute :chmod, '700', remote
             if src[:db][:password]
-              escape = ->(v) { v.to_s.gsub(/[\\:]/) { "\\#{_1}" } }
+              escape = ->(v) { v.to_s.gsub(/[\\:]/) { |char| "\\#{char}" } }
               upload!(StringIO.new("*:*:*:#{escape.call(src[:db][:username] || '*')}:#{escape.call(src[:db][:password])}\n"), "#{remote}/pgpass")
               execute :chmod, '600', "#{remote}/pgpass"
             end
