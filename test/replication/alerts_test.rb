@@ -17,7 +17,17 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
 
   teardown do
     R.remove_instance_variable(:@settings)
+    Alerts.connect = nil
+    Alerts.reset_peer_alerts!
     H.teardown(@nodes)
+  end
+
+  def settings(alerts = {}) = R.instance_variable_set(:@settings, R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'to' => [ 'ops@example.org' ] }.merge(alerts)))
+
+  # c not answering for 20 minutes, as `node` sees it
+  def c_down(node = @a)
+    R::Status.error!(node.sql, @c.origin, 'could not connect to server')
+    node.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes' WHERE peer = #{@c.origin}")
   end
 
   def on(node = @a) = node.rows('SELECT key FROM admin.vs_alerts WHERE cleared_at IS NULL ORDER BY key').flatten
@@ -49,18 +59,88 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     R::Refusals.reset!
   end
 
-  test 'a peer not answering for 10 minutes: an alert, emailed when it starts and when it clears, not on every check' do
+  test 'a peer not answering for 10 minutes: an alert at once, emailed once on for the delay (30 min) and when it clears, not on every check' do
     R::Status.error!(@a.sql, @c.origin, 'could not connect to server')
     assert_empty Alerts.current(@a.sql), 'not yet: it may be a blip'
     @a.exec("UPDATE admin.vs_peer_status SET error_since = now() - interval '20 minutes' WHERE peer = #{@c.origin}")
-    assert_enqueued_emails(1) { Alerts.check!(@a.sql) }
-    assert_equal [ 'unreachable:c' ], on
+    now = Time.now
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now) }
+    assert_equal [ 'unreachable:c' ], on, 'on the Alerts page at once'
     assert_match(/c hasn't answered for 20 min: could not connect/, @a.value('SELECT message FROM admin.vs_alerts'))
-    assert_enqueued_emails(0) { Alerts.check!(@a.sql) }
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now + 29.minutes) }
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql, now: now + 31.minutes) }
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now + 2.hours) }
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql, now: now + 25.hours) } # (still on a day later: again)
     R::Status.contact!(@a.sql, @c.origin)
-    assert_enqueued_emails(1) { Alerts.check!(@a.sql) }
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql, now: now + 26.hours) }
     assert_empty on
     assert_equal '1', @a.value('SELECT count(*) FROM admin.vs_alerts WHERE cleared_at IS NOT NULL')
+  end
+
+  test 'a blip that clears within the delay: on the Alerts page, no email at all; repeat 0: no reminder; delay 0: at once' do
+    c_down
+    now = Time.now
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now) }
+    R::Status.contact!(@a.sql, @c.origin)
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now + 5.minutes) }
+    assert_equal '1', @a.value("SELECT count(*) FROM admin.vs_alerts WHERE key = 'unreachable:c' AND cleared_at IS NOT NULL")
+    settings('delay' => '0', 'repeat' => '0')
+    c_down
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql, now: now) }
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now + 3.days) }
+  end
+
+  test 'level critical: only the node or the data in trouble emailed; the rest on the Alerts page alone' do
+    settings('delay' => '0', 'level' => 'critical')
+    @a.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind, state, finished_at) VALUES (gen_random_uuid(), 'X', '{}', 'any', 'failed', now())")
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql) }
+    assert_equal [ 'jobs_failed' ], on
+    c_down
+    assert_enqueued_email_with(VueScaffold::ReplicationMailer, :alert_notice, args: ->(args) { args[2].map(&:first).grep(/c hasn't answered/).one? && args[2].none? { |m, _| m.include?('job') } }) do
+      Alerts.check!(@a.sql)
+    end
+  end
+
+  test 'once per cluster: what a node before this one has on too, that one emails; what only this one sees, or its own, it emails' do
+    settings('delay' => '0')
+    Alerts.connect = ->(info) { R::Sql.connect(info) }
+    c_down(@a)
+    c_down(@b)
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql) } # (a: the first node, nobody before it)
+    assert_enqueued_emails(0) { Alerts.check!(@b.sql) } # (b: a has it on, and emails it)
+    assert_equal [ 'unreachable:c' ], on(@b), 'still on b\'s Alerts page'
+    # only b has lost c: b tells
+    R::Status.contact!(@a.sql, @c.origin)
+    Alerts.check!(@a.sql)
+    Alerts.reset_peer_alerts!
+    assert_enqueued_emails(1) { Alerts.check!(@b.sql) }
+    # a pair's alert, each naming the other: the same one; a node's own: each its own
+    assert_equal 'settings:a+b', Alerts.normalized('settings:b', 'a')
+    assert_equal 'settings:a+b', Alerts.normalized('settings:a', 'b')
+    assert_equal 'unreachable:c', Alerts.normalized('unreachable:c', 'b')
+    [ @a, @b ].each { |node| node.exec("INSERT INTO admin.vs_held (origin, seq, tbl, id, op, v, created_at) VALUES (3, 1, 'app.parents', gen_random_uuid(), 'U', 1, now() - interval '2 hours')") }
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql) }
+    Alerts.reset_peer_alerts!
+    assert_enqueued_emails(1) { Alerts.check!(@b.sql) } # (b's held changes: b's own)
+    # a node before it not answering: as if it had nothing on
+    Alerts.connect = ->(_) { raise PG::ConnectionBad, 'down' }
+    Alerts.reset_peer_alerts!
+    c_down(@b)
+    @b.exec("UPDATE admin.vs_alerts SET notified_at = NULL WHERE key = 'unreachable:c'")
+    @b.exec("UPDATE admin.vs_alerts SET cleared_at = now() WHERE key = 'unreachable:c'") # (anew)
+    assert_enqueued_emails(1) { Alerts.check!(@b.sql) }
+  end
+
+  test "replication.yml's alerts: to, delay, repeat, level; alerts_to as before; wrong ones refused" do
+    s = R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'to' => [ 'ops@example.org' ], 'delay' => '1h', 'repeat' => '0', 'level' => 'critical' })
+    assert_equal [ [ 'ops@example.org' ], 3600, 0, 'critical' ], [ s.alerts_to, s.alerts_delay, s.alerts_repeat, s.alerts_level ]
+    s = R::Settings.new('node' => 'a', 'address' => 'x', 'alerts_to' => [])
+    assert_equal [ [], 1800, 86_400, 'all' ], [ s.alerts_to, s.alerts_delay, s.alerts_repeat, s.alerts_level ]
+    assert_nil R::Settings.new('node' => 'a', 'address' => 'x').alerts_to
+    assert_raises(ArgumentError) { R::Settings.new('node' => 'a', 'address' => 'x', 'alerts_to' => [], 'alerts' => { 'to' => [] }) }
+    assert_raises(ArgumentError) { R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'level' => 'some' }) }
+    assert_raises(ArgumentError) { R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'delay' => 'soon' }) }
+    assert_raises(ArgumentError) { R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'every' => '1h' }) }
   end
 
   test 'a peer lacking this node\'s changes for 15 minutes while answering; a paused delivery' do

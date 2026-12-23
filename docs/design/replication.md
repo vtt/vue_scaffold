@@ -1659,8 +1659,8 @@ rows as usual.
   single node too: which jobs, how many of each, the latest error, and that the
   failure is the job's own, not replication's). Kept in
   `admin.vs_alerts` (the Alerts page: those on first, cleared ones kept 30
-  days), emailed when one starts, daily while it lasts, and when it clears: to
-  `alerts_to` in replication.yml, or else the site admins (`alerts_to: []`:
+  days) as each starts and clears, and emailed as §15.1 says: to `alerts: to`
+  in replication.yml (`alerts_to`, the same), or else the site admins (`[]`:
   none). The email, "Replication check on <node>", says the setup checked: a
   single node (no peers, nothing replicated between nodes) or the active nodes. Also this node's clock off from the others' (`clock`, over 1 s;
   `clock_fault`, over 60 s; §5.3) and, for a day, a split whose clocks were
@@ -1707,6 +1707,38 @@ rows as usual.
   isn't compared. Each run reads every replicated row of both nodes once. What it
   doesn't do: repair (a mismatch is fixed by saving the row again on the node
   whose value is right: the newer version replicates).
+- **Alert emails (§15.1)**, replication.yml's `alerts:`, the same on every
+  node (the replicator reads it as it starts):
+
+  ```yaml
+  alerts:
+    to: [ ops@example.org ]   # absent: the site admins; []: none
+    delay: 30m                # on this long before it's emailed
+    repeat: 24h               # emailed again while it lasts (0: never)
+    level: all                # or critical
+  ```
+
+  An alert is emailed once it has been on for `delay`: one that clears sooner
+  (a restart, a deploy's few minutes without a majority, a peer briefly
+  behind) is on the Alerts page and nowhere else, and sends nothing when it
+  clears either; only an alert that was emailed has its end emailed. Then
+  again every `repeat` while it lasts. `level: critical` emails only the node
+  or the data in trouble now (`Alerts::CRITICAL`: stopped, unreachable,
+  paused, lacking, inconsistent, check_failed, clock_fault, catching_up,
+  no_majority); the rest (settings, even_members, unindexed_fk, jobs_failed,
+  refused...) stay on the Alerts page. Once per cluster, not once per node:
+  each node checks on its own, so three nodes seeing a peer down once sent
+  three emails, and three more when it came back. Now an alert another node
+  can see too is emailed by a node only if no node before it (a lower
+  origin) that it reaches has it on (`vs_alert_keys()`, a peer function, read
+  at most once a minute): that node emails it. A pair's alerts (each naming
+  the other: `settings`, `inconsistent`, `check_failed`, `primary_settings`,
+  `clock_split`) count as one. So with every node reaching the others the
+  first one tells; a node seeing what the others don't (a link only it has
+  lost), or cut off from the nodes before it, tells too; and a node's own
+  (`stopped`, `held`, `catching_up`, `clock`, `clock_fault`, `refused`) each
+  node emails. A node before it on an older version (no function) counts as
+  having nothing on.
 - **Turning it off**: `vue_scaffold:replication:uninstall CONFIRM=yes` takes
   replication out of a database (triggers, version columns, its tables and
   menus); the data stays.

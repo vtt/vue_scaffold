@@ -1,8 +1,17 @@
 # Replication alerts (§15): what's wrong now, checked by the replicator (with
-# its hooks, every poll), kept in admin.vs_alerts (the Alerts page), and
-# emailed when an alert starts, daily while it lasts, and when it clears: to
-# replication.yml's alerts_to, or else the site admins (alerts_to: [] sends
-# none, as in development).
+# its hooks, every poll), kept in admin.vs_alerts (the Alerts page) as it
+# starts and clears. Emailed (§15.1, replication.yml's alerts:) once it has
+# been on for `delay` (30 min: a blip that clears sooner sends nothing),
+# again every `repeat` (24 h) while it lasts, and when it clears (only one
+# that was emailed); `level: critical`: only CRITICAL's kinds. To alerts' to
+# (alerts_to), or else the site admins ([]: none, as in development).
+#
+# Once per cluster, not once per node: an alert another node can see too (a
+# peer down, settings that differ, failed replicated jobs...) is emailed by
+# this node only when no node before it (a lower origin) that it reaches has
+# it on; that one emails it. So a node seeing what the others don't (a link
+# only it has lost) still tells. An alert about this node itself (NODE_OWN:
+# stopped, its clock, its held changes...) is its own to email.
 module VueScaffold
   module Replication
     module Alerts
@@ -11,7 +20,18 @@ module VueScaffold
       UNREACHABLE = 10 * 60   # a peer not answering this long
       LACKING = 15 * 60       # a peer lacking this node's changes this long (while answering)
       HELD = 60 * 60          # changes waiting here for a row or parent this long
-      REPEAT = 24 * 60 * 60   # an alert still on: emailed again after this
+      REPEAT = 24 * 60 * 60   # an alert still on: emailed again after this (alerts: repeat)
+      DELAY = 30 * 60         # on this long before it's emailed (alerts: delay)
+      # about this node itself: each node emails its own
+      NODE_OWN = %w[stopped held catching_up clock clock_fault refused].freeze
+      # about a pair of nodes, each of the two naming the other: the same alert
+      PAIRWISE = %w[inconsistent check_failed settings primary_settings clock_split].freeze
+      # level: critical: the node or the data in trouble now
+      CRITICAL = %w[stopped unreachable paused lacking inconsistent check_failed clock_fault catching_up no_majority].freeze
+      PEER_ALERTS_FOR = 60    # the peers' alerts read at most this often (seconds)
+
+      # conninfo -> Sql, a peer's database (tests: their own connection)
+      singleton_class.attr_accessor :connect
 
       # {key => message}: what's wrong now.
       def current(conn, now: Time.now)
@@ -191,31 +211,93 @@ module VueScaffold
         end
       end
 
-      # Records what's wrong now, clears what isn't, and emails what's new,
-      # what's still on after REPEAT, and what cleared. Returns the alerts on.
+      # Records what's wrong now, clears what isn't, and emails (§15.1) what
+      # has been on for the delay, what's still on after the repeat, and what
+      # cleared after being emailed. Returns the alerts on.
       def check!(conn = ActiveRecord::Base.connection, now: Time.now)
         on = current(conn, now: now)
         s = SCHEMA
-        existing = conn.select_rows("SELECT key, notified_at FROM #{s}.vs_alerts WHERE cleared_at IS NULL").to_h { |k, n| [ k, n && Time.parse(n.to_s) ] }
-        to_send = []
+        delay, repeat, level = email_settings
+        existing = conn.select_rows("SELECT key, since, notified_at FROM #{s}.vs_alerts WHERE cleared_at IS NULL")
+                       .to_h { |k, since, n| [ k, [ Time.parse(since.to_s), n && Time.parse(n.to_s) ] ] }
+        due = []
         on.each do |key, message|
           if existing.key?(key)
             conn.execute("UPDATE #{s}.vs_alerts SET message = #{conn.quote(message)} WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
-            to_send << [ key, message, false ] if existing[key].nil? || now - existing[key] >= REPEAT
+            since, notified = existing[key]
           else
-            conn.execute("INSERT INTO #{s}.vs_alerts (key, message) VALUES (#{conn.quote(key)}, #{conn.quote(message)})")
-            to_send << [ key, message, false ]
+            conn.execute("INSERT INTO #{s}.vs_alerts (key, message, since) VALUES (#{conn.quote(key)}, #{conn.quote(message)}, #{conn.quote(now.utc.iso8601(6))})")
+            since, notified = now, nil
           end
+          next unless emailed?(key, level)
+          due << [ key, message, false ] if notified.nil? ? now - since >= delay : repeat.positive? && now - notified >= repeat
         end
         (existing.keys - on.keys).each do |key|
           message = conn.select_value("SELECT message FROM #{s}.vs_alerts WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
           conn.execute("UPDATE #{s}.vs_alerts SET cleared_at = now() WHERE key = #{conn.quote(key)} AND cleared_at IS NULL")
-          to_send << [ key, message, true ]
+          due << [ key, message, true ] if existing[key][1] # (emailed: its end too; one never emailed ends quietly)
         end
-        notify(conn, to_send) if to_send.any?
+        if (others = elsewhere(conn, due.reject(&:last).map(&:first))).any?
+          due.reject! { |key, _, cleared| !cleared && others.include?(key) } # (a node before this one emails them)
+        end
+        notify(conn, due) if due.any?
         conn.execute("DELETE FROM #{s}.vs_alerts WHERE cleared_at < now() - interval '30 days'")
         on
       end
+
+      # [delay, repeat, level]: replication.yml's alerts:, else the defaults
+      def email_settings
+        settings = Replication.settings
+        return [ DELAY, REPEAT, 'all' ] unless settings
+        [ settings.alerts_delay, settings.alerts_repeat, settings.alerts_level ]
+      end
+
+      def emailed?(key, level) = level != 'critical' || CRITICAL.include?(kind(key))
+
+      def kind(key) = key.split(':', 2).first
+
+      # The same alert as other nodes name it: a pair's alert (each of the
+      # two naming the other) named by both nodes, the rest as they are.
+      def normalized(key, node)
+        kind, peer = key.split(':', 2)
+        PAIRWISE.include?(kind) && peer ? "#{kind}:#{[ node, peer ].sort.join('+')}" : key
+      end
+
+      # Of `keys` (this node's, to email now), those a node before this one
+      # (a lower origin) that it reaches has on too: that node emails them.
+      # Not NODE_OWN's (each node's own); a node not answering has none.
+      def elsewhere(conn, keys)
+        keys = keys.reject { |key| NODE_OWN.include?(kind(key)) }
+        return [] if keys.empty?
+        me = Node.state(conn) or return []
+        theirs = peer_alerts(conn, me[:origin])
+        keys.select { |key| theirs.include?(normalized(key, me[:node])) }
+      end
+
+      # The alerts on at the active nodes before this one, normalized; read
+      # at most every PEER_ALERTS_FOR seconds (an alert waiting on them is
+      # checked every poll).
+      def peer_alerts(conn, origin)
+        clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        cached = @peer_alerts
+        return cached[:keys] if cached && cached[:origin] == origin && clock - cached[:at] < PEER_ALERTS_FOR
+        keys = Set.new
+        conn.select_rows("SELECT node, conninfo FROM #{SCHEMA}.vs_nodes WHERE state = 'active' AND origin < #{origin.to_i} ORDER BY origin").each do |node, info|
+          peer = nil
+          begin
+            peer = (connect || ->(i) { Sql.peer(i, Replication.settings&.peer_credentials, statement_timeout: 10, deadline: 15) }).call(info)
+            peer.select_values("SELECT * FROM #{SCHEMA}.vs_alert_keys()").each { |key| keys << normalized(key, node) }
+          rescue StandardError
+            next # (not reached: it isn't telling anyone; this node does)
+          ensure
+            peer&.close
+          end
+        end
+        @peer_alerts = { origin: origin, at: clock, keys: keys }
+        keys
+      end
+
+      def reset_peer_alerts! = (@peer_alerts = nil)
 
       def notify(conn, alerts)
         recipients = self.recipients

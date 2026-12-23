@@ -28,7 +28,7 @@ module VueScaffold
                          'vs_membership()', 'vs_unregister(uuid)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
                          'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
-                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()', 'vs_vote(uuid)' ].freeze
+                         'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()', 'vs_vote(uuid)', 'vs_alert_keys()' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
       JOBS = "#{SCHEMA}.vs_jobs".freeze
       JOB_CLAIMS = 'vs_jobs'.freeze  # the claims' index name for any-node jobs (§14.3)
@@ -577,6 +577,12 @@ module VueScaffold
         $$;
         -- each replicated table's settings, as attaching left them: what a
         -- peer's consistency check compares with its own (§15)
+        -- The alerts on here (§15.1): a peer emails one only if no node before
+        -- it that it reaches has it on (that node emails it)
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_alert_keys() RETURNS SETOF text
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          SELECT key FROM vs_alerts WHERE cleared_at IS NULL ORDER BY key
+        $$;
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_table_settings()
         RETURNS TABLE (name text, local_columns text[], unique_opt_out text[], groups jsonb, merge_columns text[])
         LANGUAGE sql STABLE SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$

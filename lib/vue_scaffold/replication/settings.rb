@@ -6,7 +6,11 @@
 #     password: <%= Rails.application.credentials.replication_password %>
 #     seeds: [ 10.77.0.2 ]
 #     keep: 7d                      # at least 3d (MIN_KEEP)
-#     alerts_to: [ ops@example.org ]  # alert emails (absent: the site admins; []: none)
+#     alerts:                         # alert emails (§15.1)
+#       to: [ ops@example.org ]       # absent: the site admins; []: none (alerts_to: [...], the same)
+#       delay: 30m                    # on this long before it's emailed (a blip that clears sooner: none)
+#       repeat: 24h                   # emailed again while it lasts (0: never)
+#       level: all                    # all, or critical (stopped, unreachable, diverged...: Alerts::CRITICAL)
 #     check_at: '03:30'               # the daily consistency check with the peers after this node (false: never)
 #     primary: { priority: [ fsn, hel ] }  # which node on_primary blocks use (replication-routing.md §3.1)
 #
@@ -28,7 +32,9 @@ module VueScaffold
         section && new(section)
       end
 
-      attr_reader :node, :address, :password, :seeds, :keep_seconds, :jobs_owner, :alerts_to, :check_at, :primary
+      attr_reader :node, :address, :password, :seeds, :keep_seconds, :jobs_owner, :alerts_to, :alerts_delay, :alerts_repeat, :alerts_level, :check_at, :primary
+
+      ALERT_LEVELS = %w[all critical].freeze
 
       # (once here; now the code's: Declarations)
       MOVED = { 'local_tables' => 'vs_local_table', 'local_columns' => 'vs_local_columns', 'unique_after_the_fact' => 'vs_unique_after_the_fact',
@@ -41,15 +47,26 @@ module VueScaffold
         @address = h.fetch('address').to_s
         @password = h['password'].to_s
         @seeds = Array(h['seeds']).map(&:to_s)
-        @keep_seconds = duration(h.fetch('keep', '7d'))
+        @keep_seconds = duration(h.fetch('keep', '7d'), 'keep')
         Replication.check_keep!(@keep_seconds, 'replication.yml')
         if (moved = MOVED.keys & h.keys).any?
           raise ArgumentError, "replication.yml: #{moved.join(', ')} moved to the app's code, the same on every node: " \
                                "#{moved.map { |k| MOVED[k] }.join(', ')} on its models (VueScaffold::Replication::Declarations); take them out of this file"
         end
         @jobs_owner = (h['jobs'] || {})['owner']&.to_s # vs_replicated owner jobs without their own (§14)
-        # who gets alert emails (§15): absent, the site admins; [] none
-        @alerts_to = h.key?('alerts_to') ? Array(h['alerts_to']).map(&:to_s) : nil
+        # alert emails (§15.1): who (absent, the site admins; [] none), after
+        # how long on, how often again, which
+        alerts = h['alerts'] || {}
+        raise ArgumentError, "replication.yml alerts: to, delay, repeat, level (a mapping), not #{alerts.inspect}" unless alerts.is_a?(Hash)
+        alerts = alerts.transform_keys(&:to_s)
+        raise ArgumentError, "replication.yml alerts: #{(alerts.keys - %w[to delay repeat level]).join(', ')} unknown (to, delay, repeat, level)" if (alerts.keys - %w[to delay repeat level]).any?
+        raise ArgumentError, 'replication.yml: alerts_to and alerts: to, one of them' if h.key?('alerts_to') && alerts.key?('to')
+        to = alerts.key?('to') ? alerts['to'] : h['alerts_to']
+        @alerts_to = alerts.key?('to') || h.key?('alerts_to') ? Array(to).map(&:to_s) : nil
+        @alerts_delay = duration(alerts.fetch('delay', '30m'), 'alerts delay')
+        @alerts_repeat = duration(alerts.fetch('repeat', '24h'), 'alerts repeat')
+        @alerts_level = alerts.fetch('level', 'all').to_s
+        raise ArgumentError, "replication.yml alerts level: #{ALERT_LEVELS.join(' or ')}, not #{@alerts_level.inspect}" unless ALERT_LEVELS.include?(@alerts_level)
         # the daily consistency check (§15): "HH:MM" (default 03:30), false never
         @check_at = h['check_at'] == false ? false : h['check_at']&.to_s
         raise ArgumentError, "replication.yml check_at: HH:MM or false, not #{h['check_at'].inspect}" if @check_at && !@check_at.match?(/\A\d{1,2}:\d{2}\z/)
@@ -71,9 +88,9 @@ module VueScaffold
 
       private
 
-      def duration(value)
+      def duration(value, name)
         return value.to_i if value.is_a?(Integer)
-        match = value.to_s.match(/\A(\d+)\s*([smhd]?)\z/) or raise ArgumentError, "replication.yml: keep #{value.inspect}"
+        match = value.to_s.match(/\A(\d+)\s*([smhd]?)\z/) or raise ArgumentError, "replication.yml #{name}: a duration (30m, 24h, 7d), not #{value.inspect}"
         number, unit = match.captures
         number.to_i * { '' => 1, 's' => 1, 'm' => 60, 'h' => 3600, 'd' => 86_400 }.fetch(unit)
       end

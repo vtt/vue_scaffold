@@ -10,7 +10,11 @@ production:
   keep: 7d                        # changes kept at least this long (for new nodes; 3d at least)
   # Optional:
   # jobs: { owner: node1 }        # the node running vs_replicated owner jobs without their own
-  # alerts_to: [ ops@example.org ]  # who gets the alert emails (absent: every site admin; []: none, the status page only)
+  # alerts:                         # the alert emails, the same on every node (the Alerts page shows them all)
+  #   to: [ ops@example.org ]       # who (absent: every site admin; []: none, the status page only)
+  #   delay: 30m                    # on this long before it's emailed (one that clears sooner: no email)
+  #   repeat: 24h                   # emailed again while it lasts (0: never)
+  #   level: all                    # or critical: only a node or the data in trouble (stopped, unreachable, diverged...)
   # check_at: '03:30'             # the daily consistency check with the peers, after this time (false: never)
   # primary: { priority: [ node1, node2 ] }  # the node on_primary blocks use, the same on every node (replication-routing.md)
 # Only this node's own facts here. What replication does differently for
