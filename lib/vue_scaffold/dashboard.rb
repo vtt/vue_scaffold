@@ -31,7 +31,7 @@
 # may see. Its search: the list searched as it opens (the viewer can clear
 # it): { column => value } (equal), or { column => { operator:, value1:,
 # value2: } } (the advanced search's operators), each a search column of the
-# model's list.
+# model's list; or ->(user) { that hash }, for the one viewing (their id).
 class VueScaffold::Dashboard
   TYPES = %i[values table text html frame scaffold component].freeze
   AREAS = %i[left main right].freeze
@@ -109,7 +109,9 @@ class VueScaffold::Dashboard
   def content(widget, user)
     case widget.type
     when :scaffold
-      search = widget.options[:search].presence
+      search = widget.options[:search]
+      search = search.call(user) if search.respond_to?(:call) # (->(user) { ... }: searched for the one viewing)
+      search = search.presence
       search &&= { columns: search.to_h { |column, value| [ column.to_s, value.is_a?(Hash) ? value.transform_keys(&:to_s) : { 'operator' => 'eq', 'value1' => value.to_s } ] } }
       { url: widget.options[:model].constantize.vs_collection_path, search: search }
     when :frame

@@ -736,7 +736,7 @@ module VueScaffold
           unless config['search']['columns'].is_a?(Array)
             config['search']['columns'] = []
             config['list']['columns'].each do |col|
-              config['search']['columns'] << col if config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql')
+              config['search']['columns'] << col if (config['columns'].key?(col.to_s) && config['columns'][col.to_s].key?('search_sql')) || model.respond_to?("vs_search_#{col}")
             end
           end
           unless config['search']['text'].is_a?(Array)
@@ -759,6 +759,11 @@ module VueScaffold
             config[k]['columns'].each do |c|
               config['columns'][c] ||= {}
             end
+          end
+          # a search column the model searches itself (vs_search_<column>):
+          # a column of its own, labeled, though listed nowhere else
+          (config['search']['columns'] + config['search']['optional_columns']).each do |c|
+            config['columns'][c.to_s] ||= {} if model.respond_to?("vs_search_#{c}")
           end
           # (an association's keys are shown by its own column; a plain column
           # named *_id, a tenant_id or client_id, is labeled like any other)

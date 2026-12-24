@@ -36,7 +36,7 @@ end
 | `create.columns` | every editable column (not `id`, `lock_version`, timestamps, generated columns, custom types) |
 | `update.columns` | the create columns |
 | `batch.columns` | the update columns that are neither unique nor associations |
-| `search.columns` | list columns that have a `search_sql` |
+| `search.columns` | list columns that have a `search_sql` (or a [search hook](#searching-in-ruby-vs_search_column)) |
 | `search.text` | string, `citext` and text columns among the list columns (searched by the text box) |
 | `search.optional_columns` | none; extra fields a user can add to the advanced search |
 
@@ -119,6 +119,39 @@ local time: the browser sends its time zone with each request. Set `search_ui: :
 to search by a fixed list. Set `search_ui: :duration` on an integer column that
 holds seconds (a run time, a call length) to search it with hours, minutes and
 seconds boxes: `1:30:00` finds 5400.
+
+#### Searching in Ruby (`vs_search_<column>`)
+
+For what one SQL expression can't say (the person searching: "mine", their
+groups; a JSON or array lookup; a polymorphic association by its record's
+name), the model searches the column itself with a class method:
+
+```ruby
+class Device < ApplicationRecord
+  def self.vs_config = { columns: { mine: { search_ui: :select, options: { select: { 'yes' => :yes } } } },
+                         search: { optional_columns: [ :mine ] } }
+
+  # condition: the advanced search's { 'operator', 'value1', 'value2' };
+  # user: the person searching. Returns the query, narrowed.
+  def self.vs_search_mine(query, condition, user:)
+    condition['value1'] == 'yes' ? query.where(owner_id: user.id) : query
+  end
+end
+```
+
+The method takes the place of the column's `search_sql` (none is needed):
+a list column with one is a search column by default, and a search-only
+column (listed in `search.columns` or `optional_columns` alone) is a column
+of its own, labeled like any other. As with `search_sql`, a column the
+person may not read is never searched, and the query goes into the list's
+subquery of ids, so a join never repeats a row. The text box doesn't use
+it. A dashboard widget can open its list searched by such a column (see
+[Dashboard](actions.md#dashboard)).
+
+A polymorphic `belongs_to` has no one table to join: its `search_sql` must
+stand alone, a subquery
+(`(SELECT projects.name FROM projects WHERE links.target_type = 'Project' AND projects.id = links.target_id)`),
+or search it in Ruby.
 
 **Common `options`:**
 

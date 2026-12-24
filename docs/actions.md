@@ -515,7 +515,7 @@ end
 | `text` | preformatted text |
 | `html` | trusted HTML |
 | `frame` | a page in an iframe |
-| `scaffold` | a model's list, with its context menu; shown only to users who may list the model, the rows they may see. `search:` opens it searched (the user can reset it): `{ column => value }` (equal) or `{ column => { operator:, value1:, value2: } }` (the advanced search's operators), each a search column of its list |
+| `scaffold` | a model's list, with its context menu; shown only to users who may list the model, the rows they may see. `search:` opens it searched (the user can reset it): `{ column => value }` (equal) or `{ column => { operator:, value1:, value2: } }` (the advanced search's operators), each a search column of its list; or `->(user) { ... }` returning that hash, for the one viewing (`search: ->(user) { { mine: 'yes' } }`, with a [search in Ruby](screens.md#searching-in-ruby-vs_search_column)) |
 | `component` | your own Vue component, registered with `setup(app)` (see [The Vue client](client.md#the-vue-client)); it receives `data` and `widget` props |
 
 **Options:**

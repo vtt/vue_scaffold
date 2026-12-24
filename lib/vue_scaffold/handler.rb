@@ -213,6 +213,12 @@ module VueScaffold
             next unless v.is_a?(Hash)
             next if !@list_config['search']['columns'].try(:include?, k) && !@list_config['search']['optional_columns'].try(:include?, k)
             next if (v['value1'].to_s.length == 0 && !['is_null', 'is_not_null'].include?(v['operator'])) || !@config['columns'].key?(k)
+            if (hook = search_hook(k)) # (the model's own search of it: no search_sql needed)
+              next unless column_readable?(k)
+              searched = @model.public_send(hook, searched, v.slice('operator', 'value1', 'value2', 'unit'), user: @user)
+              searching = true
+              next
+            end
             next if @config['columns'][k]['search_sql'].blank? && @config['columns'][k]['search_ui'].to_s != 'count' # (a count: none needed)
             next unless column_readable?(k) # (a hidden column: never searched, it would reveal its values)
             if (counted = children_count_condition(searched, k, v))
@@ -1503,9 +1509,20 @@ module VueScaffold
       (@association_page_ids ||= {})[col] ||= @records.map { |r| r[assoc.foreign_key] }.compact.uniq
     end
 
+    # A column the model searches itself: its class method
+    # vs_search_<column>(query, condition, user:) (condition: the advanced
+    # search's operator, value1, value2), returning the query narrowed; in
+    # place of its search_sql, for what SQL alone can't say (the person
+    # searching: "mine", their groups; a JSON lookup)
+    def search_hook(col)
+      name = "vs_search_#{col}"
+      name if @model.respond_to?(name)
+    end
+
     def search_joins(query, col)
       if @config['columns'][col]['association']
         return query if @model.reflections[col].options[:class_name] == @model.name
+        return query if @model.reflections[col].polymorphic? # (no one table to join: its search_sql stands alone, a subquery)
         @config['search']['joins'].key?(col) ? query.left_joins(col.to_sym => @config['search']['joins'][col]) : query.left_joins(col.to_sym)
       elsif @config['columns'][col].key?('joins') && @config['search']['joins'].key?(@config['columns'][col]['joins'].to_s)
         query.left_joins(@config['columns'][col]['joins'] => @config['search']['joins'][@config['columns'][col]['joins'].to_s])

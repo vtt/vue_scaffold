@@ -92,6 +92,13 @@ class DashboardTest < ScaffoldTestCase
     assert_nil users[:search]
   end
 
+  test "a list's widget searched for the one viewing: search: ->(user) { ... }, called for each" do
+    board = VueScaffold::Dashboard.new
+    board.scaffold 'Mine', model: 'VueScaffold::User', search: ->(user) { { login: user.login } }
+    assert_equal({ columns: { 'login' => { 'operator' => 'eq', 'value1' => 'admin' } } }, board.payload(data.admin).first[:search])
+    assert_equal({ columns: { 'login' => { 'operator' => 'eq', 'value1' => 'member' } } }, board.payload(data.member).first[:search])
+  end
+
   test 'an unknown area is a configuration error' do
     error = assert_raises(ArgumentError) { VueScaffold::Dashboard.new.text('Oops', area: :top) { '' } }
     assert_match(/left, main, right/, error.message)
