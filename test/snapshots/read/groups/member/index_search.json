@@ -239,9 +239,9 @@
       },
       "sorting": {
         "_order_": [
-          "name"
+          "updated_at"
         ],
-        "name": "sort-down",
+        "updated_at": "sort-up",
         "_default_": true
       }
     }

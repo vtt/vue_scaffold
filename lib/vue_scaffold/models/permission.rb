@@ -140,8 +140,7 @@ module VueScaffold::Models::Permission
         search: { 
           columns: [ :group, :item_type, :description, :enabled, :permissible_self, :permissible_descendants ],
           text: [ 'group', 'item_type', 'name', 'description' ]
-        },
-        sorting: { group: :asc, name: :asc, enabled: :asc }
+        }
       }
     end
   end

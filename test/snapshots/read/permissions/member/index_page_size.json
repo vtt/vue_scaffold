@@ -233,9 +233,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "Create",
-            "sort_value": "create",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
+            "value": "Expunge",
+            "sort_value": "expunge",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Expunge</span>"
           },
           "item_type": {
             "style": null,
@@ -287,7 +287,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "Projects: Apollo / Project ~ Apollo / create",
+          "_label_": "Projects: Apollo / Project ~ Apollo / expunge",
           "_lock_version_": 0,
           "_highlight_": false,
           "_scaffold_": null,
@@ -305,9 +305,9 @@
           },
           "name": {
             "style": "color: #b86e00; font-weight: 600",
-            "value": "Delete",
-            "sort_value": "delete",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Delete</span>"
+            "value": "Recover",
+            "sort_value": "recover",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recover</span>"
           },
           "item_type": {
             "style": null,
@@ -359,7 +359,7 @@
           "_actions_": {
             "show": true
           },
-          "_label_": "Projects: Apollo / Project ~ Apollo / delete",
+          "_label_": "Projects: Apollo / Project ~ Apollo / recover",
           "_lock_version_": 0,
           "_highlight_": false,
           "_scaffold_": null,
@@ -382,13 +382,9 @@
       },
       "sorting": {
         "_order_": [
-          "group",
-          "name",
-          "enabled"
+          "updated_at"
         ],
-        "group": "sort-down",
-        "name": "sort-down",
-        "enabled": "sort-down",
+        "updated_at": "sort-up",
         "_default_": true
       }
     }

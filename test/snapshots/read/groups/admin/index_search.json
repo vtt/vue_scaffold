@@ -280,11 +280,11 @@
           "id": "<uuid:1>",
           "name": {
             "style": "color: teal",
-            "value": "Anonymous"
+            "value": "Projects: Apollo"
           },
           "description": {
             "style": null,
-            "value": "Visitors (nobody signed in): what this group is granted, they may do; signed-in users too"
+            "value": null
           },
           "enabled": {
             "style": null,
@@ -297,12 +297,12 @@
           },
           "permissions": {
             "style": null,
-            "value": 0,
+            "value": 7,
             "link": true
           },
           "memberships": {
             "style": null,
-            "value": 0,
+            "value": 1,
             "link": true
           },
           "notes": {
@@ -324,14 +324,14 @@
             "value": "<time>"
           },
           "_actions_": {
-            "add_user": false,
+            "add_user": true,
             "update": true,
-            "delete": false,
+            "delete": true,
             "show": true,
             "serialize": true
           },
-          "_label_": "Anonymous",
-          "_lock_version_": 1,
+          "_label_": "Projects: Apollo",
+          "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -406,11 +406,11 @@
           "id": "<uuid:3>",
           "name": {
             "style": "color: teal",
-            "value": "Projects: Apollo"
+            "value": "Anonymous"
           },
           "description": {
             "style": null,
-            "value": null
+            "value": "Visitors (nobody signed in): what this group is granted, they may do; signed-in users too"
           },
           "enabled": {
             "style": null,
@@ -423,12 +423,12 @@
           },
           "permissions": {
             "style": null,
-            "value": 7,
+            "value": 0,
             "link": true
           },
           "memberships": {
             "style": null,
-            "value": 1,
+            "value": 0,
             "link": true
           },
           "notes": {
@@ -450,14 +450,14 @@
             "value": "<time>"
           },
           "_actions_": {
-            "add_user": true,
+            "add_user": false,
             "update": true,
-            "delete": true,
+            "delete": false,
             "show": true,
             "serialize": true
           },
-          "_label_": "Projects: Apollo",
-          "_lock_version_": 0,
+          "_label_": "Anonymous",
+          "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
           "_scaffold_": null,
@@ -543,9 +543,9 @@
       },
       "sorting": {
         "_order_": [
-          "name"
+          "updated_at"
         ],
-        "name": "sort-down",
+        "updated_at": "sort-up",
         "_default_": true
       }
     }

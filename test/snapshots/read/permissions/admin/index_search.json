@@ -325,493 +325,7 @@
           "id": "<uuid:1>",
           "group": {
             "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Create",
-            "sort_value": "create",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / create",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:4>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Delete",
-            "sort_value": "delete",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Delete</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / delete",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:5>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Expunge",
-            "sort_value": "expunge",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Expunge</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / expunge",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:6>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Read",
-            "sort_value": "read",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": true
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / read",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:7>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Recover",
-            "sort_value": "recover",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recover</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / recover",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:8>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
-            "id": "<uuid:2>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Recycle bin",
-            "sort_value": "recycle",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recycle bin</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Apollo",
-            "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / recycle",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:9>",
-          "group": {
-            "style": null,
-            "value": "Projects: Apollo",
+            "value": "Projects: Gemini",
             "id": "<uuid:2>",
             "link": true
           },
@@ -830,251 +344,8 @@
           },
           "item": {
             "style": null,
-            "value": "Apollo",
+            "value": "Gemini",
             "id": "<uuid:3>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Apollo / Project ~ Apollo / update",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:10>",
-          "group": {
-            "style": null,
-            "value": "Projects: Gemini",
-            "id": "<uuid:11>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Create",
-            "sort_value": "create",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Gemini",
-            "id": "<uuid:12>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": false
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Gemini / Project ~ Gemini / create",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:13>",
-          "group": {
-            "style": null,
-            "value": "Projects: Gemini",
-            "id": "<uuid:11>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Read",
-            "sort_value": "read",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Gemini",
-            "id": "<uuid:12>",
-            "link": true
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": true
-              },
-              {
-                "label": "Descendants",
-                "value": true
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Projects: Gemini / Project ~ Gemini / read",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:14>",
-          "group": {
-            "style": null,
-            "value": "Projects: Gemini",
-            "id": "<uuid:11>",
-            "link": true
-          },
-          "name": {
-            "style": "color: #b86e00; font-weight: 600",
-            "value": "Update",
-            "sort_value": "update",
-            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Update</span>"
-          },
-          "item_type": {
-            "style": null,
-            "value": "Project"
-          },
-          "_routes_": {
-            "item": "/en/projects"
-          },
-          "item": {
-            "style": null,
-            "value": "Gemini",
-            "id": "<uuid:12>",
             "link": true
           },
           "description": {
@@ -1132,6 +403,735 @@
           "_modified_": false
         },
         {
+          "id": "<uuid:4>",
+          "group": {
+            "style": null,
+            "value": "Projects: Gemini",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Create",
+            "sort_value": "create",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Gemini",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Gemini / Project ~ Gemini / create",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:5>",
+          "group": {
+            "style": null,
+            "value": "Projects: Gemini",
+            "id": "<uuid:2>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Read",
+            "sort_value": "read",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Gemini",
+            "id": "<uuid:3>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Gemini / Project ~ Gemini / read",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:6>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Expunge",
+            "sort_value": "expunge",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Expunge</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / expunge",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:9>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Recover",
+            "sort_value": "recover",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recover</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / recover",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:10>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Recycle bin",
+            "sort_value": "recycle",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Recycle bin</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / recycle",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:11>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Delete",
+            "sort_value": "delete",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Delete</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / delete",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:12>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Update",
+            "sort_value": "update",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Update</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / update",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:13>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Create",
+            "sort_value": "create",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Create</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / create",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
+          "id": "<uuid:14>",
+          "group": {
+            "style": null,
+            "value": "Projects: Apollo",
+            "id": "<uuid:7>",
+            "link": true
+          },
+          "name": {
+            "style": "color: #b86e00; font-weight: 600",
+            "value": "Read",
+            "sort_value": "read",
+            "html": "<span title=\"Exceeds what the parent group &#39;Projects: Administrators&#39; holds\"><i class=\"fas fa-exclamation-triangle\" aria-hidden=\"true\"></i> Read</span>"
+          },
+          "item_type": {
+            "style": null,
+            "value": "Project"
+          },
+          "_routes_": {
+            "item": "/en/projects"
+          },
+          "item": {
+            "style": null,
+            "value": "Apollo",
+            "id": "<uuid:8>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": true
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Projects: Apollo / Project ~ Apollo / read",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
           "id": "<uuid:15>",
           "group": {
             "style": null,
@@ -1141,8 +1141,8 @@
           },
           "name": {
             "style": null,
-            "value": "Comment",
-            "sort_value": "comment"
+            "value": "Recycle bin",
+            "sort_value": "recycle"
           },
           "item_type": {
             "style": null,
@@ -1202,7 +1202,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / comment",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recycle",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1221,8 +1221,8 @@
           },
           "name": {
             "style": null,
-            "value": "Create",
-            "sort_value": "create"
+            "value": "Recover",
+            "sort_value": "recover"
           },
           "item_type": {
             "style": null,
@@ -1250,7 +1250,7 @@
             "value": [
               {
                 "label": "Self",
-                "value": false
+                "value": true
               },
               {
                 "label": "Descendants",
@@ -1282,7 +1282,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / create",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recover",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1301,18 +1301,21 @@
           },
           "name": {
             "style": null,
-            "value": "Dashboard",
-            "sort_value": "dashboard"
+            "value": "Expunge",
+            "sort_value": "expunge"
           },
           "item_type": {
             "style": null,
-            "value": null
+            "value": "VueScaffold::Language"
+          },
+          "_routes_": {
+            "item": "/en/languages"
           },
           "item": {
             "style": null,
-            "value": null,
-            "id": null,
-            "link": null
+            "value": "en : English",
+            "id": "<uuid:17>",
+            "link": true
           },
           "description": {
             "style": null,
@@ -1331,7 +1334,7 @@
               },
               {
                 "label": "Descendants",
-                "value": false
+                "value": true
               }
             ]
           },
@@ -1359,7 +1362,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English /  ~  / dashboard",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / expunge",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1458,8 +1461,8 @@
           },
           "name": {
             "style": null,
-            "value": "Expunge",
-            "sort_value": "expunge"
+            "value": "Update",
+            "sort_value": "update"
           },
           "item_type": {
             "style": null,
@@ -1519,7 +1522,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / expunge",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / update",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1530,83 +1533,6 @@
         },
         {
           "id": "<uuid:22>",
-          "group": {
-            "style": null,
-            "value": "Translation: English",
-            "id": "<uuid:16>",
-            "link": true
-          },
-          "name": {
-            "style": null,
-            "value": "Help",
-            "sort_value": "help"
-          },
-          "item_type": {
-            "style": null,
-            "value": null
-          },
-          "item": {
-            "style": null,
-            "value": null,
-            "id": null,
-            "link": null
-          },
-          "description": {
-            "style": null,
-            "value": null
-          },
-          "enabled": {
-            "style": null,
-            "value": true
-          },
-          "permissible": {
-            "style": null,
-            "value": [
-              {
-                "label": "Self",
-                "value": true
-              },
-              {
-                "label": "Descendants",
-                "value": false
-              }
-            ]
-          },
-          "notes": {
-            "style": null,
-            "value": 0,
-            "link": true
-          },
-          "audits": {
-            "style": null,
-            "value": 1,
-            "link": true
-          },
-          "updated_by": {
-            "style": null,
-            "value": null
-          },
-          "updated_at": {
-            "style": null,
-            "value": "<time>"
-          },
-          "_actions_": {
-            "update": true,
-            "delete": true,
-            "show": true,
-            "serialize": true
-          },
-          "_label_": "Translation: English /  ~  / help",
-          "_lock_version_": 0,
-          "_highlight_": false,
-          "_mark_": false,
-          "_scaffold_": null,
-          "_panel_": null,
-          "_deleted_": false,
-          "_modified_": false
-        },
-        {
-          "id": "<uuid:23>",
           "group": {
             "style": null,
             "value": "Translation: English",
@@ -1686,6 +1612,86 @@
           "_modified_": false
         },
         {
+          "id": "<uuid:23>",
+          "group": {
+            "style": null,
+            "value": "Translation: English",
+            "id": "<uuid:16>",
+            "link": true
+          },
+          "name": {
+            "style": null,
+            "value": "Create",
+            "sort_value": "create"
+          },
+          "item_type": {
+            "style": null,
+            "value": "VueScaffold::Language"
+          },
+          "_routes_": {
+            "item": "/en/languages"
+          },
+          "item": {
+            "style": null,
+            "value": "en : English",
+            "id": "<uuid:17>",
+            "link": true
+          },
+          "description": {
+            "style": null,
+            "value": null
+          },
+          "enabled": {
+            "style": null,
+            "value": true
+          },
+          "permissible": {
+            "style": null,
+            "value": [
+              {
+                "label": "Self",
+                "value": false
+              },
+              {
+                "label": "Descendants",
+                "value": true
+              }
+            ]
+          },
+          "notes": {
+            "style": null,
+            "value": 0,
+            "link": true
+          },
+          "audits": {
+            "style": null,
+            "value": 1,
+            "link": true
+          },
+          "updated_by": {
+            "style": null,
+            "value": null
+          },
+          "updated_at": {
+            "style": null,
+            "value": "<time>"
+          },
+          "_actions_": {
+            "update": true,
+            "delete": true,
+            "show": true,
+            "serialize": true
+          },
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / create",
+          "_lock_version_": 0,
+          "_highlight_": false,
+          "_mark_": false,
+          "_scaffold_": null,
+          "_panel_": null,
+          "_deleted_": false,
+          "_modified_": false
+        },
+        {
           "id": "<uuid:24>",
           "group": {
             "style": null,
@@ -1695,8 +1701,8 @@
           },
           "name": {
             "style": null,
-            "value": "Recover",
-            "sort_value": "recover"
+            "value": "Comment",
+            "sort_value": "comment"
           },
           "item_type": {
             "style": null,
@@ -1756,7 +1762,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recover",
+          "_label_": "Translation: English / VueScaffold::Language ~ en : English / comment",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1775,21 +1781,18 @@
           },
           "name": {
             "style": null,
-            "value": "Recycle bin",
-            "sort_value": "recycle"
+            "value": "Help",
+            "sort_value": "help"
           },
           "item_type": {
             "style": null,
-            "value": "VueScaffold::Language"
-          },
-          "_routes_": {
-            "item": "/en/languages"
+            "value": null
           },
           "item": {
             "style": null,
-            "value": "en : English",
-            "id": "<uuid:17>",
-            "link": true
+            "value": null,
+            "id": null,
+            "link": null
           },
           "description": {
             "style": null,
@@ -1808,7 +1811,7 @@
               },
               {
                 "label": "Descendants",
-                "value": true
+                "value": false
               }
             ]
           },
@@ -1836,7 +1839,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / recycle",
+          "_label_": "Translation: English /  ~  / help",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1855,21 +1858,18 @@
           },
           "name": {
             "style": null,
-            "value": "Update",
-            "sort_value": "update"
+            "value": "Dashboard",
+            "sort_value": "dashboard"
           },
           "item_type": {
             "style": null,
-            "value": "VueScaffold::Language"
-          },
-          "_routes_": {
-            "item": "/en/languages"
+            "value": null
           },
           "item": {
             "style": null,
-            "value": "en : English",
-            "id": "<uuid:17>",
-            "link": true
+            "value": null,
+            "id": null,
+            "link": null
           },
           "description": {
             "style": null,
@@ -1888,7 +1888,7 @@
               },
               {
                 "label": "Descendants",
-                "value": true
+                "value": false
               }
             ]
           },
@@ -1916,7 +1916,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "Translation: English / VueScaffold::Language ~ en : English / update",
+          "_label_": "Translation: English /  ~  / dashboard",
           "_lock_version_": 0,
           "_highlight_": false,
           "_mark_": false,
@@ -1940,13 +1940,9 @@
       },
       "sorting": {
         "_order_": [
-          "group",
-          "name",
-          "enabled"
+          "updated_at"
         ],
-        "group": "sort-down",
-        "name": "sort-down",
-        "enabled": "sort-down",
+        "updated_at": "sort-up",
         "_default_": true
       }
     }

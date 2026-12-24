@@ -200,8 +200,7 @@ module VueScaffold::Models::Group
           name: { css_class: 'vs-tight', sort_sql: 'name collate "C"' },
           memberships: { count_conditions: { enabled: true } }, # (counted: the enabled ones; the lists below show them all)
           permissions: { count_conditions: { enabled: true } }
-        },
-        sorting: { name: :asc }
+        }
       }
     end
   end
