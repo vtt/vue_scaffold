@@ -62,7 +62,7 @@
     computed: {
       logo: function() { return this.$util.shared.settings.site_logo || ''; },
       site_title: function() { return this.$util.shared.settings.site_title || ''; },
-      home: function() { return this.$util.path('', this.$i18n.locale) || '/'; }
+      home: function() { return this.$util.path('') || '/'; } // (where the Home menu goes: the mount path, no locale)
     },
     methods: {
       navigate: function(data, e) {

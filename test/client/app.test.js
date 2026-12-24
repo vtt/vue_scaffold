@@ -79,10 +79,10 @@ describe('App', () => {
       globals.$util.shared.settings.site_title = 'Acme'
       await nextTick()
       const brand = navbar.find('.vs-navbar-brand')
-      expect(brand.attributes('href')).toBe('/en/admin')
+      expect(brand.attributes('href')).toBe('/admin') // (as the Home menu: no locale)
       expect(brand.find('img').attributes()).toMatchObject({ src: '/images/logo.svg', alt: 'Acme' })
       await brand.trigger('click')
-      expect(navbar.emitted('navigate')[0][0]).toMatchObject({ url: '/en/admin', display: 0 })
+      expect(navbar.emitted('navigate')[0][0]).toMatchObject({ url: '/admin', display: 0 })
     })
   })
 
