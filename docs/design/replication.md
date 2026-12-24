@@ -1739,6 +1739,29 @@ rows as usual.
   (`stopped`, `held`, `catching_up`, `clock`, `clock_fault`, `refused`) each
   node emails. A node before it on an older version (no function) counts as
   having nothing on.
+- **The app's own alerts**: `config.alerts`, a callable or a list of them,
+  `->(now) { { key => message } }`, asked with the replicator's alerts every
+  poll (30 s), in the replicator's process (Rails loaded: they may read
+  models, run a quick command; keep them quick, they hold up its loop). A key
+  is `kind` or `kind:detail`, one alert each, on while it's returned. They're
+  stored, delayed, repeated and emailed like the gem's, once per cluster (a
+  node before this one with the same key on emails it); a key the gem uses
+  keeps the gem's message. `config.critical_alerts` names the app's kinds that
+  `level: critical` emails too; `config.node_own_alerts` its kinds about the
+  node itself, which each node emails (put the node in the key as well, and
+  the keys differ anyway). A callable that raises is an alert of its own,
+  `app_alerts_failed:<n>` (the node's, with the error and where it's
+  defined); the others and the gem's are checked all the same. With
+  replication not installed (no replicator) they're not asked.
+
+  ```ruby
+  config.alerts = [
+    ->(now) { WireguardPeer.silent_since(now - 20.minutes).to_h { |peer| [ "nat_tunnel_down:#{peer.id}", "#{peer.name}: no handshake for 20 min" ] } },
+    ->(_now) { %w[vpn-dns wg-quick@wg0].reject { |unit| system('systemctl', 'is-active', '--quiet', unit) }.to_h { |unit| [ "service_down:#{Socket.gethostname}:#{unit}", "#{unit} is down" ] } }
+  ]
+  config.critical_alerts = %w[nat_tunnel_down service_down]
+  config.node_own_alerts = %w[service_down]
+  ```
 - **Turning it off**: `vue_scaffold:replication:uninstall CONFIRM=yes` takes
   replication out of a database (triggers, version columns, its tables and
   menus); the data stays.

@@ -131,6 +131,50 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     assert_enqueued_emails(1) { Alerts.check!(@b.sql) }
   end
 
+  test "the app's own alerts (config.alerts): stored, delayed and emailed as the gem's; its critical and node-own kinds; one failing is an alert of its own, the rest go on" do
+    config = VueScaffold.config
+    saved = [ config.alerts, config.critical_alerts, config.node_own_alerts ]
+    tunnels = {}
+    config.alerts = ->(_now) { tunnels }
+    config.critical_alerts = %w[nat_tunnel_down]
+    config.node_own_alerts = %w[service_down]
+    now = Time.now
+    tunnels['nat_tunnel_down:12'] = 'Server X: no handshake on any exit node for 20 min'
+    assert_enqueued_emails(0) { Alerts.check!(@a.sql, now: now) }
+    assert_equal [ 'nat_tunnel_down:12' ], on, 'on the Alerts page at once'
+    assert_enqueued_email_with(VueScaffold::ReplicationMailer, :alert_notice, args: ->(args) { args[2].map(&:first).grep(/Server X: no handshake/).one? }) do
+      Alerts.check!(@a.sql, now: now + 31.minutes) # (on for the delay: emailed)
+    end
+    tunnels.clear
+    assert_enqueued_emails(1) { Alerts.check!(@a.sql, now: now + 40.minutes) } # (cleared, and it was emailed)
+    assert_empty on
+    # level critical: the app's critical kinds emailed, its others not
+    settings('delay' => '0', 'level' => 'critical')
+    tunnels.merge!('nat_tunnel_down:12' => 'down', 'disk_low' => 'disk 95% full')
+    assert_enqueued_email_with(VueScaffold::ReplicationMailer, :alert_notice, args: ->(args) { args[2].map(&:first) == [ 'down' ] }) { Alerts.check!(@a.sql) }
+    assert_equal %w[disk_low nat_tunnel_down:12], on
+    # once per cluster: what a node before it has on too, left to it; the app's node-own kinds each node's own
+    settings('delay' => '0')
+    Alerts.connect = ->(info) { R::Sql.connect(info) }
+    tunnels.replace('nat_tunnel_down:12' => 'down', 'service_down:b:vpn-dns' => 'vpn-dns down')
+    Alerts.check!(@a.sql)
+    @a.exec("INSERT INTO admin.vs_alerts (key, message, since) VALUES ('service_down:b:vpn-dns', 'as if a had it too', now()) ON CONFLICT DO NOTHING")
+    Alerts.reset_peer_alerts!
+    assert_enqueued_email_with(VueScaffold::ReplicationMailer, :alert_notice, args: ->(args) { args[2].map(&:first) == [ 'vpn-dns down' ] }) { Alerts.check!(@b.sql) }
+    # a callable that raises: an alert of its own (the node's), the other callables' and the gem's still checked
+    config.alerts = [ ->(_now) { raise 'no WireguardPeer table' }, ->(_now) { { 'disk_low' => 'disk 95% full' } } ]
+    current = Alerts.current(@a.sql)
+    assert_match(/\AThe app's alerts \(.*alerts_test\.rb:\d+\) failed: RuntimeError: no WireguardPeer table\z/, current['app_alerts_failed:1'])
+    assert_equal 'disk 95% full', current['disk_low']
+    assert_includes Alerts.node_own_kinds, 'app_alerts_failed'
+    # a key the gem has: the gem's message
+    c_down
+    config.alerts = ->(_now) { { 'unreachable:c' => 'the app says so' } }
+    assert_match(/c hasn't answered/, Alerts.current(@a.sql)['unreachable:c'])
+  ensure
+    config.alerts, config.critical_alerts, config.node_own_alerts = saved
+  end
+
   test "replication.yml's alerts: to, delay, repeat, level; alerts_to as before; wrong ones refused" do
     s = R::Settings.new('node' => 'a', 'address' => 'x', 'alerts' => { 'to' => [ 'ops@example.org' ], 'delay' => '1h', 'repeat' => '0', 'level' => 'critical' })
     assert_equal [ [ 'ops@example.org' ], 3600, 0, 'critical' ], [ s.alerts_to, s.alerts_delay, s.alerts_repeat, s.alerts_level ]

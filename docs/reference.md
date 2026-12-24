@@ -38,6 +38,9 @@ VueScaffold.configure do |config|
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
   config.replication_role = 'vs_peer'           # the role replication peers log in as: the same on every node; apps sharing a PostgreSQL server each their own
+  config.alerts = ->(now) { { 'kind:detail' => 'message' } } # the app's own replication alerts, or a list of such (see docs/design/replication.md, §15)
+  config.critical_alerts = %w[kind]             # the app's alert kinds that level: critical emails too
+  config.node_own_alerts = %w[kind]             # the app's alert kinds about the node itself: each node emails its own
   config.dashboard { |d| ... }                  # see Dashboard
 end
 ```

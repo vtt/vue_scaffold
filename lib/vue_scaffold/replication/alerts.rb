@@ -12,6 +12,13 @@
 # it on; that one emails it. So a node seeing what the others don't (a link
 # only it has lost) still tells. An alert about this node itself (NODE_OWN:
 # stopped, its clock, its held changes...) is its own to email.
+#
+# The app's own alerts (config.alerts: callables ->(now) { {key => message} })
+# join these, stored, delayed, repeated and emailed once per cluster the same;
+# config.critical_alerts and config.node_own_alerts name their kinds that
+# `level: critical` emails and that each node emails itself. One that raises
+# is an alert of its own (app_alerts_failed:<n>, the node's), never stopping
+# the rest.
 module VueScaffold
   module Replication
     module Alerts
@@ -86,7 +93,19 @@ module VueScaffold
         settings_alerts(conn, alerts)
         routing_alerts(conn, alerts, now)
         jobs_alert(conn, alerts)
+        app_alerts(alerts, now)
         alerts
+      end
+
+      # config.alerts' (each callable's {key => message}); the gem's own keep
+      # theirs (a key of the app's the same as one: the gem's message)
+      def app_alerts(alerts, now)
+        VueScaffold.config.alerts.each_with_index do |callable, i|
+          (callable.call(now) || {}).each { |key, message| alerts[key.to_s] ||= message.to_s }
+        rescue StandardError => e
+          where = callable.respond_to?(:source_location) && callable.source_location ? " (#{callable.source_location.join(':')})" : ''
+          alerts["app_alerts_failed:#{i + 1}"] = "The app's alerts#{where} failed: #{e.class}: #{e.message.to_s.truncate(300)}"
+        end
       end
 
       # Replicated jobs (§14) that failed in the last day: checked with the
@@ -252,7 +271,11 @@ module VueScaffold
         [ settings.alerts_delay, settings.alerts_repeat, settings.alerts_level ]
       end
 
-      def emailed?(key, level) = level != 'critical' || CRITICAL.include?(kind(key))
+      def emailed?(key, level) = level != 'critical' || critical_kinds.include?(kind(key))
+
+      # with the app's (config.critical_alerts, config.node_own_alerts)
+      def critical_kinds = CRITICAL + VueScaffold.config.critical_alerts.map(&:to_s)
+      def node_own_kinds = NODE_OWN + %w[app_alerts_failed] + VueScaffold.config.node_own_alerts.map(&:to_s)
 
       def kind(key) = key.split(':', 2).first
 
@@ -267,7 +290,8 @@ module VueScaffold
       # (a lower origin) that it reaches has on too: that node emails them.
       # Not NODE_OWN's (each node's own); a node not answering has none.
       def elsewhere(conn, keys)
-        keys = keys.reject { |key| NODE_OWN.include?(kind(key)) }
+        own = node_own_kinds
+        keys = keys.reject { |key| own.include?(kind(key)) }
         return [] if keys.empty?
         me = Node.state(conn) or return []
         theirs = peer_alerts(conn, me[:origin])

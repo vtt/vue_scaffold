@@ -111,6 +111,19 @@ module VueScaffold
     end
     # ->(controller, format) { text } for the dashboard's status report (?stat).
     attr_accessor :status_report
+    # The app's own replication alerts (Alerts page, emails: §15 of
+    # docs/design/replication.md): callables ->(now) { { key => message } },
+    # asked with the replicator's own, every poll (30 s; Rails loaded: they
+    # may read models). A key is "kind" or "kind:detail" (one alert each).
+    # critical_alerts: the kinds `level: critical` emails too; node_own_alerts:
+    # the kinds about the node itself (each node emails its own, never left to
+    # a node before it that has the same key).
+    attr_accessor :critical_alerts, :node_own_alerts
+    attr_reader :alerts
+
+    def alerts=(value)
+      @alerts = Array(value)
+    end
     # Origins besides the site's own allowed to make state-changing HTTP
     # requests (VueScaffold::OriginCheck), e.g. ['https://admin.example.com'].
     attr_accessor :allowed_origins
@@ -238,6 +251,9 @@ module VueScaffold
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil
+      @alerts = []
+      @critical_alerts = []
+      @node_own_alerts = []
       @allowed_origins = []
       @sync_menus = true
       @sync_helps = true
