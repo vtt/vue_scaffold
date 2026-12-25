@@ -504,6 +504,7 @@ module VueScaffold
       uploads.each { |col, upload| VueScaffold::Attachments.assign(record, col, upload) }
       documents.each { |col, document| record[col] = document }
       return unauthorized if record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'create')
+      return foreign_keys_refused(record) if foreign_keys_refused?(record)
       saved = safe_save(record)
       return unauthorized if @write_refused
       if saved
@@ -566,6 +567,7 @@ module VueScaffold
           documents.each { |col, document| @record[col] = document }
           # post-change authorization check
           return unauthorized if @record.respond_to?(:authorized_for?) && !@record.authorized_for?(@user, 'update')
+          return foreign_keys_refused(@record) if foreign_keys_refused?(@record)
               saved = safe_save(@record)
           return unauthorized if @write_refused
           if saved
@@ -605,6 +607,8 @@ module VueScaffold
             errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: I18n.t('scaffold.errors.stale_record'))
           elsif (record.assign_attributes(batch_update_data) || true) && record.respond_to?(:authorized_for?) && !record.authorized_for?(@user, 'update') # (and as it will be)
             errors << I18n.t('scaffold.texts.skip_error', label: hash['label'], reason: I18n.t('scaffold.errors.unauthorized'))
+          elsif foreign_keys_refused?(record)
+            errors << I18n.t('scaffold.texts.skip_error', label: record.to_label, reason: record.errors.full_messages.to_sentence)
           elsif safe_save(record)
             count = count + 1
           elsif @write_refused # a row the user may not write: skipped, the others go on
@@ -1071,6 +1075,60 @@ module VueScaffold
     # key, a not-null or check constraint, a value it cannot take) into the
     # record's errors instead of a failure; in a savepoint, so the
     # transaction around it carries on.
+    # A form's links (belongs_to) as its selects offer them: each one set or
+    # changed must name a record the select would offer this person (one
+    # they may read, within the model's vs_select_scope; a polymorphic one's
+    # of a type it declares) or a parent that lets them create there (a
+    # grant on its descendants), or the save is refused, the link's field
+    # marked "not included in the list" (a record that doesn't exist and one
+    # they may not see alike). Otherwise a link to a parent they may not see
+    # rides along with one they may create under (placement asks that one
+    # parent allow it), or a link names a record they could never pick.
+    # Links left as they are aren't asked (one that went out of their reach
+    # meanwhile stays); the nesting's parent was checked as the list opened;
+    # a model-wide create grant places a record under any parent (its links
+    # to parents aren't asked; to a user or a group they are); site admins
+    # pick anything.
+    def foreign_keys_refused?(record)
+      return false if VueScaffold.admin_user?(@user)
+      anywhere = record.respond_to?(:placement_model_wide_for?) && record.placement_model_wide_for?(@user, 'create') # (a model-wide create: under any parent, one they can't read included)
+      @model.reflect_on_all_associations(:belongs_to).each do |assoc|
+        key = assoc.foreign_key.to_s
+        type = assoc.foreign_type.to_s if assoc.polymorphic?
+        next unless record.will_save_change_to_attribute?(key) || (type && record.will_save_change_to_attribute?(type))
+        value = record[key]
+        next if value.blank?
+        next if anywhere && !VueScaffold::NON_PERMISSIBLES.include?(assoc.polymorphic? ? record[type].to_s : assoc.klass.name) && (!type || VueScaffold::Paths.polymorphic_parents(@model, assoc.name).any? { |model| model.name == record[type].to_s }) # (its parents, a declared type's; a link to the platform's records, a user or a group, still as its select offers)
+        next if @nesting_parent_record && @nesting_parent_association&.inverse_of&.name == assoc.name && value.to_s == @nesting_parent_record.id.to_s
+        declared = !type || VueScaffold::Paths.polymorphic_parents(@model, assoc.name).any? { |model| model.name == record[type].to_s }
+        next if declared && selectable?(assoc, record, value)
+        next if declared && record.respond_to?(:placement_parent_authorized_for?) && record.placement_parent_authorized_for?(@user, assoc, 'create') # (a parent they may create under, not read: their grant reaches its descendants only)
+        record.errors.add(assoc.name, :inclusion)
+      end
+      record.errors.any?
+    end
+
+    def selectable?(assoc, record, value)
+      if assoc.polymorphic?
+        klass = VueScaffold::Paths.polymorphic_parents(@model, assoc.name).find { |model| model.name == record[assoc.foreign_type].to_s }
+        return false unless klass && klass.respond_to?(:authorized_query) && !VueScaffold.unruled_model?(klass)
+        query = klass.authorized_query(@user)
+        key = klass.primary_key
+      else
+        klass = assoc.klass
+        return false if VueScaffold.unruled_model?(klass)
+        query = klass.respond_to?(:authorized_query) ? klass.authorized_query(@user) : klass.unscoped
+        query = klass.vs_select_scope(query) if klass.respond_to?(:vs_select_scope)
+        key = (assoc.options[:primary_key] || klass.primary_key).to_s
+      end
+      !VueScaffold.denied_query?(query) && query.where(key => value).exists?
+    end
+
+    def foreign_keys_refused(record)
+      @json['errors'] = record.errors
+      respond(@json, :not_acceptable)
+    end
+
     def safe_save(record)
       saved = false
       record.class.transaction(requires_new: true) { saved = record.save }

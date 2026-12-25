@@ -204,18 +204,54 @@ module VueScaffold::Authorizable
     return false if model_wide.any? { |p| !p.permissible_self } # model-wide deny
     return true if model_wide.any?(&:permissible_self)           # model-wide grant
     options = { user: user, permission: permission, permissions: permissions }
-    klass.reflect_on_all_associations(:belongs_to).any? do |assoc|
-      parent_key = self[assoc.foreign_key]
-      next false if parent_key.nil?
-      parent_class = assoc.polymorphic? ? self[assoc.foreign_type].to_s.safe_constantize : assoc.klass
-      next false unless VueScaffold.rules_pass_down?(parent_class) # (the platform's models: nothing)
-      next false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
-      # (a tree's parent is its own model: as one reached from below, not a cycle)
-      scope = parent_class.send(:get_query, options.dup, [ klass.send(:tree_association?, assoc) ? "#{klass.name} (child)" : klass.name ])
-      next false if VueScaffold.denied_query?(scope)
-      scope.where((assoc.polymorphic? ? parent_class.primary_key : assoc.join_primary_key) => parent_key).exists?
-    end
+    klass.reflect_on_all_associations(:belongs_to).any? { |assoc| placed_under?(assoc, options) }
   end
+
+  # returns boolean
+  # Whether `user` may hold records of this model anywhere under
+  # `permission`: a model-wide grant (its self flag), no model-wide deny.
+  def placement_model_wide_for?(user, permission = 'create')
+    user = VueScaffold.principal(user)
+    return false unless VueScaffold.principal?(user) && user.enabled
+    user = user.simulated_user if user.simulated_user
+    return true if user.admin?
+    permission = permission.to_s
+    permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { VueScaffold::Permission.unscoped.where(enabled: true, name: permission, group_id: user.grant_group_ids).to_a }
+    model_wide = permissions.select { |p| p.item_type == self.class.name && p.item_id.nil? }
+    model_wide.any?(&:permissible_self) && model_wide.none? { |p| !p.permissible_self }
+  end
+
+  # returns boolean
+  # Whether the parent this record's link `assoc` names lets `user` hold it
+  # under `permission` by itself (a grant reaching its descendants): what
+  # placement asks of any one of its parents. Model-wide grants aside (they
+  # place a record anywhere, not under a given parent).
+  def placement_parent_authorized_for?(user, assoc, permission = 'create')
+    user = VueScaffold.principal(user)
+    return false unless VueScaffold.principal?(user) && user.enabled
+    user = user.simulated_user if user.simulated_user
+    return true if user.admin?
+    permission = permission.to_s
+    permissions = VueScaffold.cache_fetch('permissions', permission, user.authorization_cache_key) { VueScaffold::Permission.unscoped.where(enabled: true, name: permission, group_id: user.grant_group_ids).to_a }
+    placed_under?(assoc, { user: user, permission: permission, permissions: permissions })
+  end
+
+  private
+
+  def placed_under?(assoc, options)
+    klass = self.class
+    parent_key = self[assoc.foreign_key]
+    return false if parent_key.nil?
+    parent_class = assoc.polymorphic? ? self[assoc.foreign_type].to_s.safe_constantize : assoc.klass
+    return false unless VueScaffold.rules_pass_down?(parent_class) # (the platform's models: nothing)
+    return false if klass.const_defined?(:SKIP_AUTHORIZATIONS) && klass.const_get(:SKIP_AUTHORIZATIONS).include?(parent_class)
+    # (a tree's parent is its own model: as one reached from below, not a cycle)
+    scope = parent_class.send(:get_query, options.dup, [ klass.send(:tree_association?, assoc) ? "#{klass.name} (child)" : klass.name ])
+    return false if VueScaffold.denied_query?(scope)
+    scope.where((assoc.polymorphic? ? parent_class.primary_key : assoc.join_primary_key) => parent_key).exists?
+  end
+
+  public
 
   # returns boolean
   def parent_change_pending?

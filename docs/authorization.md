@@ -593,7 +593,23 @@ action's and its Rollback is ignored, as everywhere in Rails).
 
 Requests only set **the form's own fields**: its columns (a `belongs_to` as
 its foreign key and type) and the attributes it lists (a password). Other
-parameters are ignored. Association writers (`group_ids=`, `notes=`) are
+parameters are ignored.
+
+**A link takes only what its select offers.** A `belongs_to` a create,
+update or batch update sets or changes must name a record the form's select
+would offer that person: one they may read (the model's rules, its
+`vs_select_scope`; a polymorphic one's of a type the association declares),
+or a parent that lets them create there (a grant on its descendants).
+Otherwise the field says "is not included in the list" (406), the same for a
+record that doesn't exist and one they can't see. Placement asks only that
+*one* of a record's parents allow it, so without this a request could slip
+a second link to a record the person can't see in beside an allowed one: a
+link with two parents put in another team's view, a DNS zone placed at a
+provider account the person can't read. Not asked: a link left as it is (one
+that went out of their reach meanwhile stays), the nested list's own parent,
+and, under a model-wide `create` grant (which places a record anywhere), its
+links to parents; its links to users and groups still are. Site admins pick
+anything. Association writers (`group_ids=`, `notes=`) are
 never called, because Rails writes them at once with SQL the checks above
 can't see. `update_all`, `delete_all`, bulk inserts, counters
 (`increment!`, `decrement!`, `update_counters`) and `touch` aren't checked
