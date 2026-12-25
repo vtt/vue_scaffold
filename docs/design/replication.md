@@ -160,8 +160,11 @@ server with `vs_node:` and `mesh:` (and `nat: true`, `relay:`, `endpoint:`,
 with its node as SSH jump host, and isn't a server of the stage): `replication:mesh:plan` shows every node's WireGuard
 config, `replication:mesh` sets it up (each private key made and kept on its
 server) and pings across the mesh, `replication:chrony` and
-`replication:pgsql` do 4 and 2. The replicator's service is stopped when a
-deploy starts and started when it ends (`replication:start/stop/status`); the
+`replication:pgsql` do 4 and 2. The replicator's service is stopped just
+before a deploy migrates (after a new node's copy, so the nodes keep
+replicating while it's made) and started when it ends; a deploy that stops
+on the way, an `abort` included (it skips `deploy:failed`), starts it again
+as it exits (`replication:start/stop/status`); the
 service itself (a systemd unit, its sudo rule) is the app's, as its servers
 run things.
 

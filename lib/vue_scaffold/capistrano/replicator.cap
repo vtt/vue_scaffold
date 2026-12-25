@@ -1,6 +1,9 @@
 # The replicator (bin/rails vue_scaffold:replication:run) as a service on each
-# node, stopped when a deploy starts and started when it finishes (changes
-# wait in the log meanwhile; nothing is lost). Only on a server whose
+# node, stopped just before the deploy migrates (after a new node's copy: the
+# nodes keep replicating while it's made) and started when it finishes
+# (changes wait in the log meanwhile; nothing is lost); a deploy that stops
+# after stopping it, an abort included (it skips deploy:failed), starts it
+# again on its way out. Only on a server whose
 # replication.yml has a section for the stage (replication on); elsewhere
 # these do nothing. The service itself (a systemd unit, its sudo rule) is the
 # app's: how its servers run things (bin/rails g vue_scaffold:replication
@@ -52,13 +55,24 @@ namespace :replication do
   end
 
   task :stop_for_deploy do
-    invoke 'replication:stop' if fetch(:vs_replicate_around_deploy)
+    next unless fetch(:vs_replicate_around_deploy)
+    set :vs_replicators_stopped, true
+    # a deploy stopping before it starts them (an error, an abort, ^C): started
+    # again on the way out, as it was (a copy not joined yet stays stopped)
+    at_exit do
+      next unless fetch(:vs_replicators_stopped)
+      warn 'The deploy stopped with the replicators stopped: starting them again'
+      Rake::Task['replication:start'].reenable
+      invoke 'replication:start'
+    end
+    invoke 'replication:stop'
   end
 
   task :start_after_deploy do
-    invoke 'replication:start' if fetch(:vs_replicate_around_deploy)
+    next unless fetch(:vs_replicate_around_deploy)
+    invoke 'replication:start'
+    set :vs_replicators_stopped, false
   end
 end
 
-before 'deploy:started', 'replication:stop_for_deploy'
 after 'deploy:finished', 'replication:start_after_deploy'

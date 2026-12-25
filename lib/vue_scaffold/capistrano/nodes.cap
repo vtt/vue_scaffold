@@ -432,10 +432,14 @@ end
 # already hooked there first)
 namespace :load do
   task :defaults do
+    # the replicators stopped after the copies (replicator.cap): the nodes
+    # keep replicating while a new one is copied
     if Rake::Task.task_defined?('deploy:migrate')
       before 'deploy:migrate', 'replication:nodes:prepare'
+      before 'deploy:migrate', 'replication:stop_for_deploy'
     else
       after 'deploy:updated', 'replication:nodes:prepare'
+      after 'deploy:updated', 'replication:stop_for_deploy'
     end
   end
 end
