@@ -32,7 +32,9 @@
 # (each changes only what differs). Not with HOSTS/ROLES: the mesh is every
 # node's. Each node's replication.yml, when it has no section for the stage, is
 # written from the stage file (node, address, the others as seeds, keep,
-# :vs_replication_settings); one that has a section is left as it is.
+# :vs_replication_settings), a copy's with the settings of the node it's
+# copied from that the stage file doesn't set (its alerts, say:
+# replication_yml.rb); one that has a section is left as it is.
 #
 #   cap <stage> replication:nodes      what a deploy would do with each node (touches nothing)
 #
@@ -52,6 +54,7 @@ require 'stringio'
 require 'json'
 require 'yaml'
 require_relative '../replication/copy_tables'
+require_relative 'replication_yml'
 
 namespace :load do
   task :defaults do
@@ -304,12 +307,20 @@ namespace :replication do
       if changing && nodes_lib.filtered?(nodes)
         abort "New nodes (#{([ plan[:first] ] + plan[:copies].map(&:first)).compact.map { |h| nodes_lib.name(h) }.join(', ')}): the mesh is every node's, deploy without HOSTS/ROLES"
       end
-      # replication.yml where it has no section for the stage
+      # replication.yml where it has no section for the stage; a copy's with
+      # the settings of the node it's copied from the stage file doesn't set
+      # (its alerts, say: replication_yml.rb)
+      sources = {}
+      plan[:copies].map(&:last).uniq.each do |source|
+        nodes_lib.on([ source ]) { sources[source] = capture(:cat, fetch(:replication_config)) if test("[ -r #{fetch :replication_config} ]") }
+      end
       nodes_lib.on(::Capistrano::Configuration.env.filter(nodes), in: :parallel) do |host|
         path = fetch(:replication_config)
         next if test("grep -q '^#{nodes_lib.rails_env(self)}:' #{path}")
-        upload! StringIO.new(nodes_lib.replication_yml(self, host, nodes, plan)), path
-        info "#{nodes_lib.name(host)}: #{path} written from the stage file"
+        source = plan[:copies].find { |copy, _| copy.equal?(host) }&.last
+        text = VueScaffold::CapistranoReplicationYml.with_inherited(nodes_lib.replication_yml(self, host, nodes, plan), source && sources[source], nodes_lib.rails_env(self))
+        upload! StringIO.new(text), path
+        info "#{nodes_lib.name(host)}: #{path} written from the stage file#{" and #{nodes_lib.name(source)}'s settings" if source && sources[source]}"
       end
       next unless changing
       # the mesh, time, PostgreSQL on it (each only what differs; a new node's PostgreSQL restarted for listen_addresses)

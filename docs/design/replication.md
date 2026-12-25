@@ -1243,8 +1243,12 @@ records there) hook in after the join, `after 'replication:nodes:join',
 'app:first_writes'`. `:mesh_port` is the stage's, every node's: on a server
 line it stops the deploy rather than be ignored. A node's `replication.yml`, when it has no
 section for the stage, is written from the stage file (node, address, the
-others as seeds, `keep`, `:vs_replication_settings`); one that has a section
-is left as it is.
+others as seeds, `keep`, `:vs_replication_settings`); a copy's also takes
+the settings of the node it's copied from that the stage file doesn't set
+(its `alerts:`, say), line for line from that node's own file, never its
+`node`, `address` or `seeds`. One that has a section is left as it is: a
+`vs_node` renamed after that names nothing on the server (edit its file, or
+start it afresh).
 
 Settings: `:vs_schema` (`admin`), `:vs_database_config`
 (`shared/config/database.yml`), `:vs_copy_skip_data` (the job queues'
