@@ -27,6 +27,10 @@ module VueScaffold
     # page shown ("of 10,025+": the last page counted when asked for). Nil
     # or 0: always exactly. Default 10,000.
     attr_accessor :list_count_limit
+    # A list's CSV download (list: { csv: true }): at most this many rows
+    # (the file's name says when it stopped there: ...-first-100000.csv).
+    # Nil or 0: all of them. Default 100,000.
+    attr_accessor :csv_download_limit
     # The sign-in pages (VueScaffold::LoginsController, for the app's own pages
     # that include VueScaffold::Authentication): their layout ('vue_scaffold/login',
     # a page of its own, by default; the app's views override its pages at
@@ -235,6 +239,7 @@ module VueScaffold
       @layout = 'application'
       @select_limit = 100
       @list_count_limit = 10_000
+      @csv_download_limit = 100_000
       @login_layout = 'vue_scaffold/login'
       @favicon = nil
       @logo = nil

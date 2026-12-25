@@ -81,6 +81,25 @@ describe('the Export action (VsScaffold.download_action)', () => {
   })
 })
 
+describe('the CSV export (list_state)', () => {
+  it('opens the list as it stands: its search, sort and nesting in the link', async () => {
+    const { default: VsScaffold } = await import('../../frontend/components/VsScaffold.vue')
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign }, writable: true })
+    const searching = { text: 'vpn', columns: { name: { operator: 'contains', value1: 'a' } } }
+    const sorting = { _order_: [ 'name' ], name: 'sort-down' }
+    const vm = { scaffold: { nesting: { parent: 'Group', parent_id: 7 }, searching, sorting }, $http: { get: vi.fn() } }
+    VsScaffold.methods.download_action.call(vm, { url: '/en/projects/download_csv', list_state: true }, 'collection', null, [])
+    const url = new URL(assign.mock.calls[0][0], 'https://example.org')
+    expect(url.pathname).toBe('/en/projects/download_csv')
+    expect(JSON.parse(url.searchParams.get('_searching_'))).toEqual(searching)
+    expect(JSON.parse(url.searchParams.get('_sorting_'))).toEqual(sorting)
+    expect(JSON.parse(url.searchParams.get('_nesting_'))).toEqual({ parent: 'Group', parent_id: 7 })
+    VsScaffold.methods.download_action.call(vm, { url: '/en/projects/serialize_all' }, 'collection', null, []) // (another download: no search sent)
+    expect(new URL(assign.mock.calls[1][0], 'https://example.org').searchParams.has('_searching_')).toBe(false)
+  })
+})
+
 describe('the status line, and a reload', () => {
   beforeEach(() => { vi.useFakeTimers(); sessionStorage.clear() })
   afterEach(() => vi.useRealTimers())

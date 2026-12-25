@@ -351,8 +351,10 @@ module VueScaffold
       def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s) || vs_download_actions.include?(action.to_s)
 
       # Built-in actions served over HTTP: export and import (files).
-      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : [])
+      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : []) + (vs_csv_download? ? %w[download_csv] : [])
       def vs_serializable? = include?(VueScaffold::Serializable)
+      # the list as a spreadsheet (list: { csv: true }): Handler::CsvDownload
+      def vs_csv_download? = !Thread.current[:vs_action_permission] && vs_normalized_config.dig('actions', 'download_csv').is_a?(Hash)
 
       # URLs of the model's actions, for configs and responses.
       def vs_collection_path(action = nil, locale: I18n.locale) = VueScaffold::Paths.collection(self, action, locale: locale)
@@ -874,6 +876,19 @@ module VueScaffold
                 config['actions'][name] = defaults.merge('permission' => permission).merge(config['actions'][name] || {})
               end
             end
+          end
+
+          # the list as a spreadsheet (list: { csv: true }, or the columns it
+          # may hold: csv: [ :address, :name ]; Handler::CsvDownload): as it
+          # stands, for whoever reads the list (read, always: its entry's label,
+          # icon or order may change, not that)
+          config['list']['csv'] = config['list']['csv'].map(&:to_s) if config['list']['csv'].is_a?(Array)
+          if config['list']['csv'].present? && config['actions']['download_csv'] != false
+            config['actions']['download_csv'] = { 'type' => 'collection', 'download' => true, 'list_state' => true, 'icon' => 'fa-file-csv',
+                                                  'label' => I18n.t('scaffold.actions.download_csv'), 'order' => 890 }
+                                                .merge(config['actions']['download_csv'] || {}).merge('permission' => 'read')
+          else
+            config['actions'].delete('download_csv')
           end
 
           # setup batch columns if enabled

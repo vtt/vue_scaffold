@@ -191,6 +191,8 @@ zh-CN:
       reset_api_token: 已重置 API 令牌
       reset_password_attempt: 请求重置密码
       reset_password_success: 密码重置成功
+      csv_downloaded: "已下载为 CSV：%{rows} 行（%{file}）"
+      csv_downloaded_searched: "已下载为 CSV：%{rows} 行（%{file}），搜索：%{search}"
       retention_removed: "已删除 %{month} 的审计记录：%{entries} 条（保留期限：%{months} 个月）"
     texts:
       device_label: "%{system} 上的 %{browser}（%{kind}）"
@@ -274,6 +276,7 @@ zh-CN:
     system: 系统
   scaffold:
     actions:
+      download_csv: "下载 CSV"
       create: 新建
       delete: 删除
       list: 刷新

@@ -60,6 +60,8 @@ en:
       reset_api_token: Reset API token successful
       reset_password_attempt: Reset password attempt
       reset_password_success: Reset password successful
+      csv_downloaded: "Downloaded as CSV: %{rows} rows (%{file})"
+      csv_downloaded_searched: "Downloaded as CSV: %{rows} rows (%{file}), searched: %{search}"
       retention_removed: "Audit trail of %{month} removed (entries: %{entries}; retention: %{months} months)"
     texts:
       device_label: "%{browser} on %{system} (%{kind})"
@@ -151,6 +153,8 @@ vi:
       reset_api_token: Đã tạo lại mã API
       reset_password_attempt: Yêu cầu đặt lại mật khẩu
       reset_password_success: Đặt lại mật khẩu thành công
+      csv_downloaded: "Đã tải xuống CSV: %{rows} dòng (%{file})"
+      csv_downloaded_searched: "Đã tải xuống CSV: %{rows} dòng (%{file}), tìm kiếm: %{search}"
       retention_removed: "Đã xóa nhật ký kiểm tra tháng %{month}: %{entries} mục (thời gian lưu giữ: %{months} tháng)"
     texts:
       device_label: "%{browser} trên %{system} (%{kind})"

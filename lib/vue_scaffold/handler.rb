@@ -1,6 +1,7 @@
 require 'vue_scaffold/handler/recycling'
 require 'vue_scaffold/handler/serialization'
 require 'vue_scaffold/handler/preferences'
+require 'vue_scaffold/handler/csv_download'
 
 module VueScaffold
   # Transport-independent scaffold request handling: list/search/sort/paging,
@@ -19,6 +20,7 @@ module VueScaffold
     include Recycling
     include Serialization
     include Preferences
+    include CsvDownload
 
     Result = Struct.new(:status, :json, keyword_init: true)
 
@@ -162,6 +164,64 @@ module VueScaffold
 
     # list
     def action_index
+      return @result unless list_query(paginate: true)
+      # the files stay in the database: their sizes come instead
+      @query = VueScaffold::Attachments.list_select(@query, @model, VueScaffold::Attachments.columns(@model).keys)
+      @records = @query.to_a
+      @query_ids = @records.map(&:id)
+      list_preload(@records)
+      items = []
+      @records.each do |record|
+        item = get_list_column_values(record)
+        # check authorization for member actions
+        actions = {}
+        batchable = false
+        @list_config['actions'].each do |k,v|
+          next if !v || k == 'mark' || (v['member'] != true && v['type'] != 'member')
+          if @model.respond_to?("#{k}_authorized_for?", true)
+            actions[k] = v['enabled'] == false ? false : @model.send("#{k}_authorized_for?", @user, record, { constraints: @query_ids, nesting: @nesting })
+          else
+            actions[k] = true
+          end
+          batchable = true if actions[k] && v['batch']
+        end
+        item['_actions_'] = actions
+        item['_label_'] = record.to_label
+        item['_lock_version_'] = record.try(:lock_version)
+        item['_highlight_'] = false
+        item['_mark_'] = false if batchable
+        item['_scaffold_'] = nil
+        item['_panel_'] = nil
+        item['_deleted_'] = false
+        item['_modified_'] = false
+        items << item
+      end
+      if params.key?('id')  # update row
+        @json.merge!({ item: items.first, '_id_': @record.id })
+      elsif params.key?('_select_') # ajax select
+        @json['items'] = items
+      else
+        @status = I18n.t('scaffold.status.listing', label: VueScaffold.human_model_name(@model, count: @count).downcase, start: @pagination_start, stop: @pagination_stop, total: count_text)
+        @json.merge!({
+          '_scaffold_': {
+            config: @list_config,
+            items: items,
+            nesting: @nesting,
+            pagination: @pagination,
+            preferences: scaffold_preferences,
+            searching: @searching,
+            sorting: @sorting
+          }
+        })
+      end
+      respond(@json, :ok)
+    end
+
+    # The list's query (@query), as the list has it: its scope, the user's
+    # rule, one row (@record), or the rows under the nesting's parent row,
+    # searched (@searching) and sorted (@sorting); a page of it (paginate),
+    # or all of it (Download CSV). False when refused (@result set).
+    def list_query(paginate:)
       if @model.respond_to?(:vs_list_scope)
         takes_user = @model.method(:vs_list_scope).parameters.any? { |type, name| name == :user || type == :keyrest } # (an app's own, older: without it)
         @query ||= takes_user ? @model.vs_list_scope(nesting: @nesting, params: params, user: @user) : @model.vs_list_scope(nesting: @nesting, params: params)
@@ -170,7 +230,10 @@ module VueScaffold
       filter_list_config
       if @model.respond_to?(:authorized_query)
         @query = @query.merge(@model.authorized_query(@user))
-        return halt(refusal_status) if VueScaffold.denied_query?(@query)
+        if VueScaffold.denied_query?(@query)
+          halt(refusal_status)
+          return false
+        end
       end
       if @record
         @query = @query.where(id: @record.id)
@@ -261,9 +324,11 @@ module VueScaffold
         # query should be constrained by search and authorization from here
         # get count before applying sorting
         VueScaffold.debug "sql = #{@query.to_sql}"
-        requested = (JSON.parse(params['_pagination_']) rescue {})
-        requested = {} unless requested.is_a?(Hash)
-        @count, @count_estimated = list_count(@query, requested['page'].to_s.to_i, list_page_size(requested['size']))
+        if paginate
+          requested = (JSON.parse(params['_pagination_']) rescue {})
+          requested = {} unless requested.is_a?(Hash)
+          @count, @count_estimated = list_count(@query, requested['page'].to_s.to_i, list_page_size(requested['size']))
+        end
         # checking for user sort parameters
         @sorting = JSON.parse(params['_sorting_']) rescue {}
         @sorting = {} unless @sorting.is_a?(Hash)
@@ -307,81 +372,37 @@ module VueScaffold
           @sorting['_default_'] = true
           @query = @query.reorder(config_sorting + sort_tie_breakers) if config_sorting.length > 0
         end
-        # pagination
-        @pagination = JSON.parse(params['_pagination_']).slice('page', 'size') rescue {}
-        @pagination = {} unless @pagination.is_a?(Hash)
-        pagination_size = @pagination['size'].to_s.to_i
-        session['page_size'] = pagination_size if pagination_size > 0 && pagination_size <= 100
-        pagination_size = (@user.try(:data).try(:[], 'preferences').try(:[], 'page_size') || session['page_size']  || 25).to_i if pagination_size <= 0 || pagination_size > 100
-        pagination_page = @pagination['page'].to_s.to_i
-        pagination_page = @count if pagination_page < 0
-        if pagination_page * pagination_size >= @count
-          page = @count / pagination_size
-          page = page + 1 unless @count % pagination_size == 0
-          pagination_page = page
-        end
-        pagination_page = 1 if pagination_page == 0
-        pagination_start = ((pagination_page - 1) * pagination_size) + 1
-        pagination_start = @count if pagination_start > @count
-        pagination_stop = ((pagination_page - 1) * pagination_size ) + pagination_size
-        pagination_stop = @count if pagination_stop > @count
-        @pagination['page'] = pagination_page
-        @pagination['size'] = pagination_size
-        @pagination['total'] = @count
-        @pagination['estimated'] = true if @count_estimated # (at least that many: the last page unknown)
-        @pagination['text'] = I18n.t('scaffold.view.pagination')
-        @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
+        list_paginate if paginate
       end
-      # the files stay in the database: their sizes come instead
-      @query = VueScaffold::Attachments.list_select(@query, @model, VueScaffold::Attachments.columns(@model).keys)
-      @records = @query.to_a
-      @query_ids = @records.map(&:id)
-      list_preload(@records)
-      items = []
-      @records.each do |record|
-        item = get_list_column_values(record)
-        # check authorization for member actions
-        actions = {}
-        batchable = false
-        @list_config['actions'].each do |k,v|
-          next if !v || k == 'mark' || (v['member'] != true && v['type'] != 'member')
-          if @model.respond_to?("#{k}_authorized_for?", true)
-            actions[k] = v['enabled'] == false ? false : @model.send("#{k}_authorized_for?", @user, record, { constraints: @query_ids, nesting: @nesting })
-          else
-            actions[k] = true
-          end
-          batchable = true if actions[k] && v['batch']
-        end
-        item['_actions_'] = actions
-        item['_label_'] = record.to_label
-        item['_lock_version_'] = record.try(:lock_version)
-        item['_highlight_'] = false
-        item['_mark_'] = false if batchable
-        item['_scaffold_'] = nil
-        item['_panel_'] = nil
-        item['_deleted_'] = false
-        item['_modified_'] = false
-        items << item
+      true
+    end
+
+    # a page of the list: the one asked for (_pagination_), in the size asked
+    # (remembered), else the user's
+    def list_paginate
+      @pagination = JSON.parse(params['_pagination_']).slice('page', 'size') rescue {}
+      @pagination = {} unless @pagination.is_a?(Hash)
+      pagination_size = @pagination['size'].to_s.to_i
+      session['page_size'] = pagination_size if pagination_size > 0 && pagination_size <= 100
+      pagination_size = (@user.try(:data).try(:[], 'preferences').try(:[], 'page_size') || session['page_size']  || 25).to_i if pagination_size <= 0 || pagination_size > 100
+      pagination_page = @pagination['page'].to_s.to_i
+      pagination_page = @count if pagination_page < 0
+      if pagination_page * pagination_size >= @count
+        page = @count / pagination_size
+        page = page + 1 unless @count % pagination_size == 0
+        pagination_page = page
       end
-      if params.key?('id')  # update row
-        @json.merge!({ item: items.first, '_id_': @record.id })
-      elsif params.key?('_select_') # ajax select
-        @json['items'] = items
-      else
-        @status = I18n.t('scaffold.status.listing', label: VueScaffold.human_model_name(@model, count: @count).downcase, start: pagination_start, stop: pagination_stop, total: count_text)
-        @json.merge!({
-          '_scaffold_': {
-            config: @list_config,
-            items: items,
-            nesting: @nesting,
-            pagination: @pagination,
-            preferences: scaffold_preferences,
-            searching: @searching,
-            sorting: @sorting
-          }
-        })
-      end
-      respond(@json, :ok)
+      pagination_page = 1 if pagination_page == 0
+      @pagination_start = ((pagination_page - 1) * pagination_size) + 1
+      @pagination_start = @count if @pagination_start > @count
+      @pagination_stop = ((pagination_page - 1) * pagination_size ) + pagination_size
+      @pagination_stop = @count if @pagination_stop > @count
+      @pagination['page'] = pagination_page
+      @pagination['size'] = pagination_size
+      @pagination['total'] = @count
+      @pagination['estimated'] = true if @count_estimated # (at least that many: the last page unknown)
+      @pagination['text'] = I18n.t('scaffold.view.pagination')
+      @query = @query.offset((pagination_page - 1) * pagination_size).limit(pagination_size)
     end
 
     def action_show
@@ -658,6 +679,7 @@ module VueScaffold
     def filter_list_config
       @list_config = @config.deep_dup
       ['batch', 'create', 'update', 'show', 'sorting'].each { |k| @list_config.delete(k) }
+      @list_config['list'].delete('csv') # (Download CSV's columns: the server's)
       # the parent's column, left out of a nested list (also when it has no rows yet)
       inverse = @nesting_parent_inverse_association_column
       @list_config['columns'][inverse]['association']['model'] ||= @nesting_parent_model.name if inverse && @list_config.dig('columns', inverse, 'association')

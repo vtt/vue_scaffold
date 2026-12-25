@@ -216,7 +216,8 @@ VueScaffold::Audit.set(message: 'imported', message_meta: { 'entries' => 12 })  
 
 A message is a translation key under `audit.messages` (shown in the
 reader's language); its `%{...}` values come from the entry's `meta`, as
-written (`month`, `entries`, `months`, `provider`): write them as they
+written (`month`, `entries`, `months`, `provider`, `device`, `secrets`,
+`rows`, `file`, `search`): write them as they
 should read, never something looked up again when the entry is shown.
 
 **Partitioned by month.** `admin.audits` is range-partitioned on `id`, so it
@@ -503,7 +504,9 @@ the signed-in user).
 
 `include VueScaffold::Serializable` gives a model **Export** and **Import**
 in its context menu: a backup of records with everything below them, to
-restore later or move to another database.
+restore later or move to another database. (A list as a spreadsheet, for
+people to read, is **Download CSV** instead: `list: { csv: true }`, see
+[Downloading a list as CSV](screens.md#downloading-a-list-as-csv-list--csv-true-).)
 
 | Menu entry | Does |
 | --- | --- |

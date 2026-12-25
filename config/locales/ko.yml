@@ -191,6 +191,8 @@ ko:
       reset_api_token: API 토큰 재발급 성공
       reset_password_attempt: 비밀번호 재설정 시도
       reset_password_success: 비밀번호 재설정 성공
+      csv_downloaded: "CSV로 다운로드함: %{rows}행 (%{file})"
+      csv_downloaded_searched: "CSV로 다운로드함: %{rows}행 (%{file}), 검색: %{search}"
       retention_removed: "%{month}의 감사 기록을 삭제했습니다: %{entries}건(보관 기간: %{months}개월)"
     texts:
       device_label: "%{system}의 %{browser} (%{kind})"
@@ -274,6 +276,7 @@ ko:
     system: 시스템
   scaffold:
     actions:
+      download_csv: "CSV 다운로드"
       create: 새로 만들기
       delete: 삭제
       list: 새로 고침

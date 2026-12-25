@@ -70,6 +70,75 @@ with `actions: { delete: false }`, or override parts of it:
 `actions: { delete: { confirm: false, label: 'Remove' } }`. Turn off row
 marking with `actions: { mark: false }`.
 
+### Downloading a list as CSV (`list: { csv: true }`)
+
+A model that asks for it gets **Download CSV** in its list's menu: the list
+as a spreadsheet, as it stands, for people to read or count in a
+spreadsheet program. (Not to be confused with **Export** and **Import**,
+the backup of whole records for restoring them: see
+[Export and import](audit.md#export-and-import).) Off unless the model turns
+it on:
+
+```ruby
+def self.vs_config
+  { list: { columns: [ :name, :server, :expires_at ], csv: true } }
+end
+```
+
+`csv: true` lets the file hold any of the list's columns. To say which, list
+them instead: `csv: [ :name, :server ]`. The file then holds those alone
+(of the list's columns: a name not in `list.columns` is never in it), in the
+order the person sees them, less those they hid. Leave out what only makes
+sense on the screen (`permissions`, `notes`, `audits`), or a column a
+spreadsheet shouldn't carry around.
+
+What the file holds:
+
+- **The rows the person's list has, every page:** their search (the text box
+  and the advanced search, the search defaults and
+  [`vs_search_<column>`](#searching-in-ruby-vs_search_column) hooks
+  included), their sort, the rows under the parent row of a nested list,
+  through the model's rule (`authorized_query`), exactly as `GET` of the
+  list would have them.
+- **The columns they see, in their order:** the list's columns (or those
+  of them `csv:` names) less those they hid with the Columns menu, in the
+  order they dragged them into (the parent's column left out of a nested
+  list, as on the screen), each readable to them (`column_readable?`);
+  secrets (`secrets:`) never. A header row of the columns' labels.
+- **Values as shown:** a [column hook](#column-hooks-computed-values-and-custom-inputs)'s
+  `value` (an `html_safe` value as its text, without its tags), an
+  association's label (empty where the person may not read the record), a
+  `has_many`'s count, a choice's label, a file's name, a range as
+  "from – to", an array's items joined with commas, times as
+  `YYYY-MM-DD HH:MM:SS` in the browser's time zone, dates as `YYYY-MM-DD`.
+- UTF-8 with a byte order mark (spreadsheets read it as UTF-8), RFC 4180
+  (CRLF lines, quoted fields where needed). A cell a spreadsheet would take
+  for a formula (beginning `=`, `+`, `-`, `@`, a tab or a carriage return;
+  a negative number aside) gets a `'` before it.
+
+**Large lists** are streamed as they're read, 500 rows at a time, in one
+read-only snapshot of the database (no row twice, or missed, while others
+write). At most `config.csv_download_limit` rows (default 100,000; `nil`: no
+limit): a list longer than that gives its first ones, and the file's name
+says so (`links-20261225-101500-first-100000.csv`).
+
+**Who may download it:** whoever may read the list. The `read` permission
+is all it takes (a spreadsheet of what they read on the screen anyway), and
+a model's config can't ask for another (the backup's `serialize` is for
+Export). Change its entry with `actions: { download_csv: { label: 'Spreadsheet',
+order: 50 } }`, or turn it off with `actions: { download_csv: false }`.
+
+**Every download is in the audit trail**, as a security entry on the model:
+who downloaded, the number of rows, the file's name and the search it had
+("Downloaded as CSV: 120 rows (links-20261225-101500.csv), searched:
+{"text":"vpn"}"), written once the file is sent, or when a download stops
+on the way, with the rows it had by then.
+
+The download is a link the browser opens (over HTTP, like Export:
+`VueScaffold::SerializationController`), `GET /<model path>/download_csv`
+carrying the list's `_searching_`, `_sorting_` and `_nesting_`; the socket
+answers it 405.
+
 ### Form groups
 
 Split a long form into sections:

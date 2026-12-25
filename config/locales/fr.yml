@@ -191,6 +191,8 @@ fr:
       reset_api_token: Jeton d'API réinitialisé
       reset_password_attempt: Tentative de réinitialisation du mot de passe
       reset_password_success: Mot de passe réinitialisé
+      csv_downloaded: "Téléchargé en CSV : %{rows} lignes (%{file})"
+      csv_downloaded_searched: "Téléchargé en CSV : %{rows} lignes (%{file}), recherche : %{search}"
       retention_removed: "Journal d'audit de %{month} supprimé : %{entries} entrées (conservation : %{months} mois)"
     texts:
       device_label: "%{browser} sur %{system} (%{kind})"
@@ -274,6 +276,7 @@ fr:
     system: Système
   scaffold:
     actions:
+      download_csv: "Télécharger en CSV"
       create: Nouveau
       delete: Supprimer
       list: Actualiser

@@ -7,3 +7,4 @@ gemspec
 gem 'pg'
 gem 'minitest'
 gem 'webmock'
+gem 'csv' # (the CSV export's tests read its files back; the gem writes them itself)

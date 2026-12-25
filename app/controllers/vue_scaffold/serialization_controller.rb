@@ -8,6 +8,8 @@
 #   GET  /projects/serialize_download   an export made in the background (_export_: its id)
 #   POST /projects/deserialize          import, keeping existing records
 #   POST /projects/deserialize_overwrite  import, overwriting them
+#   GET  /projects/download_csv         the list as a spreadsheet (list: { csv: true }),
+#                                     as searched and sorted (_searching_, _sorting_, _nesting_)
 #
 # The command runs through VueScaffold::Handler like a socket command: the
 # session's user, nesting, and the action's permission are checked there.
@@ -20,7 +22,8 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
   def perform
     target = VueScaffold::Paths.resolve(request.path, request.request_method)
     model = target&.model
-    return head(:not_found) unless model.respond_to?(:vs_serializable?) && model.vs_serializable? && VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action)
+    csv = target&.action == 'download_csv' && model.respond_to?(:vs_csv_download?) && model.vs_csv_download?
+    return head(:not_found) unless csv || (model.respond_to?(:vs_serializable?) && model.vs_serializable? && VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action))
     user = current_user.try(:simulated_user) || current_user # (a visitor: nil, the Anonymous group's grants decide)
     params[:id] = target.id if target.id
     handler = VueScaffold::Handler.new(model: model, action: target.action, params: params, session: session, path: request.path,
@@ -45,7 +48,7 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
   # The export, sent as it is written (a line at a time: never whole in
   # memory). Nothing buffers it on the way: no ETag, no proxy buffering.
   def stream_download(download)
-    headers['Content-Type'] = 'application/octet-stream'
+    headers['Content-Type'] = download['content_type'] || 'application/octet-stream'
     headers['Content-Disposition'] = ActionDispatch::Http::ContentDisposition.format(disposition: 'attachment', filename: download['filename'])
     headers['Cache-Control'] = 'no-cache'
     headers['X-Accel-Buffering'] = 'no'

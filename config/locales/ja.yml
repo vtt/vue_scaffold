@@ -191,6 +191,8 @@ ja:
       reset_api_token: API トークンを再発行しました
       reset_password_attempt: パスワードリセットの要求
       reset_password_success: パスワードのリセットに成功
+      csv_downloaded: "CSVでダウンロードしました: %{rows} 行 (%{file})"
+      csv_downloaded_searched: "CSVでダウンロードしました: %{rows} 行 (%{file})、検索: %{search}"
       retention_removed: "%{month} の監査証跡を削除しました: %{entries} 件（保持期間: %{months} か月）"
     texts:
       device_label: "%{system} の %{browser}（%{kind}）"
@@ -274,6 +276,7 @@ ja:
     system: システム
   scaffold:
     actions:
+      download_csv: "CSVをダウンロード"
       create: 新規作成
       delete: 削除
       list: 再読み込み

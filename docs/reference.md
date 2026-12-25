@@ -9,6 +9,7 @@ VueScaffold.configure do |config|
   config.layout = 'scaffold'                    # layout of the page shell (default 'application')
   config.select_limit = 100                     # a form's select of records: at most this many sent, the rest searched on the server
   config.list_count_limit = 10_000              # a list's "1-25 of N": counted no further than this past the page ("of 10,025+"); nil: always exactly
+  config.csv_download_limit = 100_000           # a list's Download CSV (list: { csv: true }): at most this many rows (the file named ...-first-100000.csv); nil: all
   config.export_queue_adapter = :async          # where exports from a screen run (ExportJob); nil: the app's job adapter
   config.favicon = '/icon.png'                  # the site's icon (a path here or an http(s) address); the site_icon setting overrides it; nil: none
   config.logo = '/logo.svg'                     # the site's logo (sign-in screens, navbar); the site_logo setting overrides it; nil: none

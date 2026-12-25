@@ -211,7 +211,7 @@ module VueScaffold::Models::Audit
 
     # An entry's message, translated, with the values it names (kept in its
     # meta: a retention removal's month, entries and months), escaped
-    MESSAGE_VALUES = %w[month entries months provider device secrets].freeze
+    MESSAGE_VALUES = %w[month entries months provider device secrets rows file search].freeze
 
     # its message in words, with its values (meta's, as written then: never
     # looked up again, an audit doesn't change; provider: a single sign-on

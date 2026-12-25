@@ -191,6 +191,8 @@ hi:
       reset_api_token: API टोकन सफलतापूर्वक रीसेट किया गया
       reset_password_attempt: पासवर्ड रीसेट का प्रयास
       reset_password_success: पासवर्ड सफलतापूर्वक रीसेट किया गया
+      csv_downloaded: "CSV के रूप में डाउनलोड किया गया: %{rows} पंक्तियाँ (%{file})"
+      csv_downloaded_searched: "CSV के रूप में डाउनलोड किया गया: %{rows} पंक्तियाँ (%{file}), खोज: %{search}"
       retention_removed: "%{month} का ऑडिट ट्रेल हटाया गया: %{entries} प्रविष्टियाँ (प्रतिधारण: %{months} महीने)"
     texts:
       device_label: "%{system} पर %{browser} (%{kind})"
@@ -274,6 +276,7 @@ hi:
     system: सिस्टम
   scaffold:
     actions:
+      download_csv: "CSV डाउनलोड करें"
       create: नया
       delete: हटाएँ
       list: रीफ़्रेश करें

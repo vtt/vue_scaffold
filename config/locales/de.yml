@@ -191,6 +191,8 @@ de:
       reset_api_token: API-Token erfolgreich neu erstellt
       reset_password_attempt: Versuch, das Passwort zurückzusetzen
       reset_password_success: Passwort erfolgreich zurückgesetzt
+      csv_downloaded: "Als CSV heruntergeladen: %{rows} Zeilen (%{file})"
+      csv_downloaded_searched: "Als CSV heruntergeladen: %{rows} Zeilen (%{file}), gesucht: %{search}"
       retention_removed: "Audit-Protokoll von %{month} entfernt: %{entries} Einträge (Aufbewahrung: %{months} Monate)"
     texts:
       device_label: "%{browser} auf %{system} (%{kind})"
@@ -274,6 +276,7 @@ de:
     system: System
   scaffold:
     actions:
+      download_csv: "CSV herunterladen"
       create: Neu
       delete: Löschen
       list: Neu laden

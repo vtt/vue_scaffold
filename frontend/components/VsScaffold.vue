@@ -1143,10 +1143,15 @@
         }
       },
       // Downloads an action's file (the built-in Export): one row, the marked
-      // rows, or the list (under its parent row when nested).
+      // rows, or the list (under its parent row when nested); the list as it
+      // stands (list_state: the CSV export), searched and sorted as shown.
       download_action: function(action, type, row, marks) {
         const params = { '_nesting_': this.scaffold.nesting };
         if (type == 'batch') params['_batch_'] = marks;
+        if (action.list_state) {
+          params['_searching_'] = this.scaffold.searching;
+          params['_sorting_'] = this.scaffold.sorting;
+        }
         const url = action.url.replace(':id', (type != 'batch' && row) ? row.id : 0);
         if (action.background) {
           // made in the background (an export): its progress at the bottom of
