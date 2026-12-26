@@ -29,6 +29,23 @@ class ListColumnOrderTest < ActiveSupport::TestCase
 
 end
 
+# A column's `required`: NOT NULL by default; a model's own says otherwise
+# (a nullable column its form must fill, a NOT NULL one the server fills in).
+class ColumnRequiredTest < ActiveSupport::TestCase
+  def built(columns)
+    original = Project.method(:vs_config)
+    Project.define_singleton_method(:vs_config) { original.call.deep_dup.tap { |config| config[:columns] = (config[:columns] || {}).merge(columns) } }
+    Project.send(:vs_build_normalized_config)['columns']
+  ensure
+    Project.define_singleton_method(:vs_config, original)
+  end
+
+  test 'NOT NULL by default; declared, as declared' do
+    assert_equal [ true, false ], built({}).values_at('name', 'budget').map { |column| column['required'] }
+    assert_equal [ false, true ], built(name: { required: false }, budget: { required: true }).values_at('name', 'budget').map { |column| column['required'] }
+  end
+end
+
 class RecycleListColumnOrderTest < ScaffoldTestCase
   test 'the recycle bin: Deleted at after them' do
     sign_in(data.admin)

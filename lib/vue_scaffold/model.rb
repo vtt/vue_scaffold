@@ -568,7 +568,7 @@ module VueScaffold
             type = VueScaffold::Model::TYPE_ALIASES[v.type] || v.type
             config['columns'][k]['type'] = type
             config['columns'][k]['array'] = v.array
-            config['columns'][k]['required'] = !v.null
+            config['columns'][k]['required'] = !v.null unless config['columns'][k].key?('required') # (declared: the model's say, e.g. a nullable column a form must fill)
             # arrays are searched as their values joined by spaces
             config['columns'][k]['search_sql'] ||= (v.array ? "array_to_string(#{model.table_name}.#{k}, ' ')" : "#{model.table_name}.#{k}")
             config['columns'][k]['sortable'] = true unless config['columns'][k].key?('sortable')
