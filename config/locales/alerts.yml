@@ -1,0 +1,40 @@
+en:
+  alerts:
+    levels:
+      info: info
+      warning: warning
+      critical: critical
+    mailers:
+      alerts_on: { one: "1 alert on", other: "%{count} alerts on" }
+      alerts_cleared: { one: "1 cleared", other: "%{count} cleared" }
+      intro: "The site's alerts:"
+      intro_node: "The site's alerts, from %{node}:"
+      what:
+        opened: Alert
+        repeated: Still on
+        cleared: Cleared
+      since: "since %{time}"
+      cleared_at: "cleared %{time}"
+      open: Open the alert
+      record: What it's about
+      page: "Maintenance > Alerts lists them; acknowledging an alert there stops the repeats."
+vi:
+  alerts:
+    levels:
+      info: thông tin
+      warning: cảnh báo
+      critical: nghiêm trọng
+    mailers:
+      alerts_on: { one: "1 cảnh báo đang bật", other: "%{count} cảnh báo đang bật" }
+      alerts_cleared: { one: "1 đã hết", other: "%{count} đã hết" }
+      intro: "Cảnh báo của trang:"
+      intro_node: "Cảnh báo của trang, từ %{node}:"
+      what:
+        opened: Cảnh báo
+        repeated: Vẫn còn
+        cleared: Đã hết
+      since: "từ %{time}"
+      cleared_at: "hết lúc %{time}"
+      open: Mở cảnh báo
+      record: Liên quan đến
+      page: "Bảo trì > Cảnh báo liệt kê chúng; xác nhận một cảnh báo ở đó sẽ ngừng gửi lại."

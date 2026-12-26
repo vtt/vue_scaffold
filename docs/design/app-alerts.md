@@ -1,7 +1,8 @@
 # App alerts: design
 
-Status: **being built**: step 1 (tables, `VueScaffold::Alerts`, the round)
-done; emails, the page and the move from the old API to come (§10). Asked for by an app on the gem
+Status: **being built**: steps 1 (tables, `VueScaffold::Alerts`, the round)
+and 2 (emails, `AlertsJob`, the rake task, the replicator's call) done; the
+page and the move from the old API to come (§10). Asked for by an app on the gem
 (its own alerts, apart from replication's); postgrid is the second user.
 
 **The rule (the user's, 2026-12-26): two separate components.**
@@ -278,7 +279,11 @@ Due in a round:
 - **repeated**: on, emailed `repeat` ago or more, not acknowledged;
 - **cleared**: cleared since the last round, and had been emailed.
 
-`notified_at` is set once the email is queued (`deliver_later`).
+`notified_at` is set once the email is queued (`deliver_later`). A cleared
+alert keeps it until its end is told, then it's emptied. An alert with no
+recipients (`to` returning none) is the page's only: never marked emailed,
+its end not told. A kind's `to` that raises is logged, and the site_email
+setting used instead.
 
 ## 8. The page, the widget, the API
 

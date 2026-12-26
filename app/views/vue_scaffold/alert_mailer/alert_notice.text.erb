@@ -1,0 +1,14 @@
+<%= @node ? t('alerts.mailers.intro_node', node: @node) : t('alerts.mailers.intro') %>
+
+<% @items.each do |item| -%>
+<%= t("alerts.mailers.what.#{item['what']}") %> (<%= t("alerts.levels.#{item['level']}") %><%= ", #{item['node']}" if item['node'] %>): <%= item['message'] %>
+  <%= t('alerts.mailers.since', time: VueScaffold::AlertMailer.time(item['since'])) %><%= "; #{t('alerts.mailers.cleared_at', time: VueScaffold::AlertMailer.time(item['cleared']))}" if item['cleared'] %>
+<% if item['url'] -%>
+  <%= item['url'] %>
+<% end -%>
+<% if item['record_url'] -%>
+  <%= t('alerts.mailers.record') %>: <%= item['record_url'] %>
+<% end -%>
+
+<% end -%>
+<%= t('alerts.mailers.page') %>

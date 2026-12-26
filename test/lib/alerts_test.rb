@@ -5,6 +5,8 @@ require 'test_helper'
 # the round (checks due, expiry, pruning). Replication is off here: one
 # node, the cluster's checks run here.
 class AlertsTest < ActiveSupport::TestCase
+  include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
   setup do
     VueScaffold.config.alerts.reset!
     @now = Time.utc(2026, 12, 26, 12, 0, 0)
@@ -136,7 +138,7 @@ class AlertsTest < ActiveSupport::TestCase
     assert_not VueScaffold::Alert.unscoped.exists?(key: 'old')
     assert_equal 0, VueScaffold::AlertEvent.unscoped.where(message: 'long gone').count
     VueScaffold::Alerts.round!(now: @now + 25.hours)
-    assert_equal %w[opened expired], events('copied_config:7')
+    assert_equal %w[opened emailed expired emailed], events('copied_config:7') # (a warning, on for the default delay: emailed, and its end)
   end
 
   test 'the old config.alerts = [callables] still feeds replication (until the move)' do
@@ -147,5 +149,83 @@ class AlertsTest < ActiveSupport::TestCase
     found = {}
     VueScaffold::Replication::Alerts.app_alerts(found, @now)
     assert_equal({ 'x' => 'y' }, found)
+  end
+
+  # -- emails (step 2)
+
+  def mails(now)
+    ActionMailer::Base.deliveries.clear
+    perform_enqueued_jobs { VueScaffold::Alerts.round!(now: now) }
+    ActionMailer::Base.deliveries.to_a
+  end
+
+  test 'emailed after its delay, again after its repeat unless acknowledged, and when it clears; info never' do
+    alerts.kind :disk, delay: 10.minutes, repeat: 1.hour
+    alerts.kind :note, level: :info
+    VueScaffold::Alerts.raise!('disk:/var', '95% full', now: @now)
+    VueScaffold::Alerts.raise!('note', 'for the page', now: @now)
+    assert_empty mails(@now + 9.minutes)
+    sent = mails(@now + 10.minutes)
+    assert_equal [ [ 'webmaster@www.example.com' ] ], sent.map(&:to) # (the site_email setting)
+    assert_match(/\] 1 alert on\z/, sent.first.subject)
+    assert_includes sent.first.text_part.body.to_s, 'Alert (warning): 95% full'
+    assert_empty mails(@now + 30.minutes)
+    sent = mails(@now + 70.minutes)
+    assert_includes sent.first.text_part.body.to_s, 'Still on (warning): 95% full'
+    alert('disk:/var').update_columns(acknowledged_at: @now + 71.minutes)
+    assert_empty mails(@now + 140.minutes)
+    VueScaffold::Alerts.clear!('disk:/var', now: @now + 141.minutes)
+    sent = mails(@now + 142.minutes)
+    assert_match(/\] 1 cleared\z/, sent.first.subject)
+    assert_empty mails(@now + 143.minutes)
+    assert_equal %w[opened emailed repeated cleared emailed], events('disk:/var')
+    assert_empty alert('note').events.where.not(event: 'opened')
+  end
+
+  test 'one that clears before its delay: nothing sent' do
+    alerts.kind :disk, delay: 10.minutes
+    VueScaffold::Alerts.raise!('disk:/var', 'full', now: @now)
+    VueScaffold::Alerts.clear!('disk:/var', now: @now + 5.minutes)
+    assert_empty mails(@now + 20.minutes)
+  end
+
+  test "recipients: a kind's own (given the alert), config.alerts.to, none (the page only); one email each with what's theirs" do
+    owner = GemData.user('owner')
+    alerts.to = -> { %w[ops@example.org] }
+    alerts.kind :copied_config, delay: 0, to: ->(alert) { [ 'ops@example.org', alert.record&.email, nil, ' ' ] }
+    alerts.kind :quiet, delay: 0, to: -> { [] }
+    alerts.kind :disk, delay: 0
+    VueScaffold::Alerts.raise!('copied_config:1', 'config used in two places', record: owner, now: @now)
+    VueScaffold::Alerts.raise!('disk:/var', 'full', now: @now)
+    VueScaffold::Alerts.raise!('quiet', 'page only', now: @now)
+    sent = mails(@now + 1.minute).sort_by { |mail| mail.to.first }
+    assert_equal [ [ 'ops@example.org' ], [ 'owner@example.org' ] ], sent.map(&:to)
+    assert_match(/\] 2 alerts on\z/, sent.first.subject)
+    assert_match(/\] 1 alert on\z/, sent.last.subject)
+    assert_nil alert('quiet').notified_at
+    VueScaffold::Alerts.clear!('quiet', now: @now + 2.minutes)
+    assert_empty mails(@now + 3.minutes)
+  end
+
+  test "the email links to the record's page" do
+    project = VueScaffold.trusted_write { Project.create!(name: 'Apollo') }
+    alerts.kind :stalled, delay: 0
+    VueScaffold::Alerts.raise!('stalled:apollo', 'Apollo has stalled', record: project, now: @now)
+    body = mails(@now + 1.minute).first.html_part.body.to_s
+    assert_includes body, %(href="https://www.example.com/en/projects/#{project.id}")
+  end
+
+  test "a node's alert is emailed by its node only" do
+    alerts.kind :service, scope: :node, delay: 0
+    VueScaffold::Alerts.write('service:dns', 'down', now: @now)
+    VueScaffold::Alert.unscoped.update_all(node: 'node2')
+    assert_empty mails(@now + 1.minute)
+  end
+
+  test 'AlertsJob: nothing while app alerts are off or replication runs the round' do
+    VueScaffold::Alerts.raise!('disk:/var', 'full', now: @now - 1.hour)
+    assert_no_emails { perform_enqueued_jobs { VueScaffold::AlertsJob.perform_now } }
+    alerts.kind :disk, delay: 0
+    assert_emails(1) { perform_enqueued_jobs { VueScaffold::AlertsJob.perform_now } }
   end
 end

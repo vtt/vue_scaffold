@@ -1,0 +1,14 @@
+<p><%= @node ? t('alerts.mailers.intro_node', node: @node) : t('alerts.mailers.intro') %></p>
+<ul>
+<% @items.each do |item| %>
+  <li>
+    <strong><%= t("alerts.mailers.what.#{item['what']}") %></strong>
+    (<%= t("alerts.levels.#{item['level']}") %><%= ", #{item['node']}" if item['node'] %>):
+    <%= item['message'] %><br>
+    <small><%= t('alerts.mailers.since', time: VueScaffold::AlertMailer.time(item['since'])) %><%= "; #{t('alerts.mailers.cleared_at', time: VueScaffold::AlertMailer.time(item['cleared']))}" if item['cleared'] %></small>
+    <% links = [ ([ item['url'], t('alerts.mailers.open') ] if item['url']), ([ item['record_url'], t('alerts.mailers.record') ] if item['record_url']) ].compact %>
+    <% if links.any? %><br><%= safe_join(links.map { |href, label| link_to(label, href) }, ' · ') %><% end %>
+  </li>
+<% end %>
+</ul>
+<p><%= t('alerts.mailers.page') %></p>

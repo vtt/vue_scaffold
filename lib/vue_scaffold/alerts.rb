@@ -161,11 +161,21 @@ module VueScaffold
           run_check(conn, check, now)
         end
         expire!(conn, now, cluster)
+        notify!(conn, now, cluster)
         prune!(conn, now) if cluster && (last[PRUNE].nil? || now - last[PRUNE] >= PRUNE_EVERY)
         true
       ensure
         conn.select_value("SELECT pg_advisory_unlock(#{lock})")
       end
+    end
+
+    # The replicator's call: a round whose failure is logged, never raised
+    # (replication's own work goes on)
+    def round_safely!(logger = nil)
+      round!
+    rescue StandardError => e
+      (logger || Rails.logger)&.error("[vs-alerts] round failed: #{e.class}: #{e.message}")
+      false
     end
 
     # Runs the cluster's checks here? Replication off, a single node, or the
@@ -248,6 +258,97 @@ module VueScaffold
         SQL
         rows.each { |id| clear_row(id, event: 'expired', now: now) }
       end
+    end
+
+    # -- emails
+
+    # Emails what's due here (the cluster's alerts where cluster_here?, a
+    # node's by its node): on for its kind's delay and not yet emailed;
+    # still on, emailed `repeat` ago and not acknowledged; cleared after
+    # being emailed. One email per recipient with every alert due for them.
+    # An alert with no recipients is shown on the page only.
+    def notify!(conn, now, cluster)
+      due = []
+      VueScaffold::Alert.unscoped.where.not(level: 'info').where('cleared_at IS NULL OR notified_at IS NOT NULL').find_each do |alert|
+        kind = settings.kind_for(alert.kind)
+        next unless alert.node.nil? ? (!kind.node? && cluster) : alert.node == node
+        what =
+          if alert.cleared_at then :cleared
+          elsif alert.notified_at.nil? then (:opened if now - alert.opened_at >= kind.delay)
+          elsif alert.acknowledged_at.nil? && kind.repeat.positive? && now - alert.notified_at >= kind.repeat then :repeated
+          end
+        due << [ alert, what, kind ] if what
+      end
+      return 0 if due.empty?
+      by_recipient = Hash.new { |h, k| h[k] = [] }
+      sent = []
+      due.each do |alert, what, kind|
+        emails = recipients(alert, kind)
+        emails.each { |email| by_recipient[email] << item(alert, what) }
+        sent << [ alert, what ] if emails.any? || what == :cleared
+      end
+      by_recipient.each { |email, items| VueScaffold::AlertMailer.alert_notice(email, items, node).deliver_later }
+      at = conn.quote(now.utc.iso8601(6))
+      sent.each do |alert, what|
+        if what == :cleared
+          conn.execute("UPDATE #{SCHEMA}.alerts SET notified_at = NULL WHERE id = #{conn.quote(alert.id)}") # (its end told, or no one to tell)
+          next if by_recipient.empty?
+          event(conn, alert.id, 'emailed', "cleared: #{alert.message}", now)
+        else
+          conn.execute("UPDATE #{SCHEMA}.alerts SET notified_at = #{at} WHERE id = #{conn.quote(alert.id)}")
+          event(conn, alert.id, what == :opened ? 'emailed' : 'repeated', alert.message, now)
+        end
+      end
+      by_recipient.size
+    end
+
+    # The alert's recipients: its kind's `to` (given the alert, or not), else
+    # config.alerts.to, else the site_email setting. Blanks and duplicates
+    # dropped; one that fails: logged, the defaults' instead.
+    def recipients(alert, kind = settings.kind_for(alert.kind))
+      callable = kind.to || settings.to
+      list =
+        if callable
+          begin
+            callable.arity.zero? ? callable.call : callable.call(alert)
+          rescue StandardError => e
+            log("recipients of #{alert.key}: #{e.class}: #{e.message}")
+            VueScaffold.site_admin_email
+          end
+        else
+          VueScaffold.site_admin_email
+        end
+      Array(list).flatten.map { |email| email.to_s.strip }.reject(&:empty?).uniq
+    end
+
+    # what the email says of one alert
+    def item(alert, what)
+      { 'what' => what.to_s, 'level' => alert.level, 'node' => alert.node, 'message' => alert.message,
+        'since' => alert.opened_at.utc.iso8601, 'cleared' => alert.cleared_at&.utc&.iso8601,
+        'url' => page_url(alert), 'record_url' => record_url(alert) }
+    end
+
+    # the alert's page (Maintenance > Alerts), once it has one
+    def page_url(alert)
+      return nil unless VueScaffold::Alert.respond_to?(:vs_member_path)
+      url(VueScaffold::Alert.vs_member_path(id: alert.id, locale: I18n.default_locale))
+    rescue StandardError
+      nil
+    end
+
+    # the record's page, when its model has one
+    def record_url(alert)
+      model = alert.record_type.to_s.safe_constantize
+      return nil unless model.respond_to?(:vs_member_path) && alert.record_id.present?
+      url(model.vs_member_path(id: alert.record_id, locale: I18n.default_locale))
+    rescue StandardError
+      nil
+    end
+
+    def url(path)
+      options = Rails.application.config.action_mailer.default_url_options || {}
+      host = options[:host].presence || VueScaffold::Configuration['site_host'].to_s.strip.presence or return nil
+      "#{options[:protocol] || 'https'}://#{host}#{":#{options[:port]}" if options[:port]}#{path}"
     end
 
     def prune!(conn, now)

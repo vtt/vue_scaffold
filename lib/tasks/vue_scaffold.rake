@@ -1,4 +1,14 @@
 namespace :vue_scaffold do
+  namespace :alerts do
+    desc "Run the app alerts' round now (checks due, expired events, emails): what the replicator, or VueScaffold::AlertsJob without replication, does every minute"
+    task check: :environment do
+      abort 'App alerts are off: config.alerts declares no check, kind or recipients.' unless VueScaffold.config.alerts.configured?
+      VueScaffold::Alerts.round! or abort 'Not run: the alert tables are missing, or a round is already running on this node.'
+      open = VueScaffold::Alert.unscoped.open.order(:opened_at).to_a
+      puts open.empty? ? 'No alerts on.' : open.map { |alert| "#{alert.level}#{" (#{alert.node})" if alert.node}: #{alert.message}" }
+    end
+  end
+
   namespace :delegation do
     desc 'List enabled permissions that exceed what their parent group holds'
     task check: :environment do
@@ -283,6 +293,7 @@ namespace :vue_scaffold do
                                                                 VueScaffold::Replication::Hooks.run!
                                                                 VueScaffold::Replication::Jobs.tick! # replicated jobs (§14)
                                                                 VueScaffold::Replication::Alerts.check! # (§15)
+                                                                VueScaffold::Alerts.round_safely!(logger) # the app's own alerts (app-alerts.md): apart, never stopping replication's work
                                                                 VueScaffold::Replication::Consistency.run_if_due!(VueScaffold::Replication.local_conninfo, logger: logger) # (§15, its own thread)
                                                               end
                                                             })
