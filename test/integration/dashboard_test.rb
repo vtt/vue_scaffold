@@ -62,6 +62,11 @@ class DashboardTest < ScaffoldTestCase
     assert_raises(ArgumentError) { board.table('Bad align', columns: %w[A], align: { 'A' => 'up' }) { [] } }
     assert_equal %w[Calls Total Mean Rows Query], widgets['top_queries'][:columns]
     assert widgets['top_queries'][:striped]                                                  # (every other row shaded)
+    assert_equal [ true, true ], [ widgets['database'][:striped], widgets['failed_jobs'][:striped] ].map { |s| s == true } if widgets['failed_jobs'] # (tables striped by default, the built-ins too)
+    assert_equal true, widgets['database'][:striped]
+    striped = VueScaffold::Dashboard.new.tap { |b| b.table('Plain', columns: %w[A]) { [] }; b.table('Unstriped', columns: %w[A], striped: false) { [] }; b.table('Said', columns: %w[A], striped: true) { [] } }.payload(data.admin)
+    assert_equal [ true, false, true ], striped.map { |w| w[:striped] }                       # (none said: striped; striped: false: not; striped: true: as before)
+    assert_nil VueScaffold::Dashboard.new.tap { |b| b.values('Values') { {} } }.payload(data.admin).sole[:striped] # (values widgets as they were)
     assert_equal '50%', widgets['top_queries'][:max_height]                                 # (its most: half the column, not a quarter)
     board.text('Fixed', max_height: '200px') { '' }
     assert_raises(ArgumentError) { board.text('Not a length', max_height: '1px; color: red') { '' } } # (a CSS length only)

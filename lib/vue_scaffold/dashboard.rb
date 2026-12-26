@@ -5,7 +5,7 @@
 #       d.values 'Version', area: :left, admin: true do |user|      # label => value
 #         { 'Branch' => '...', 'Commit' => '...' }
 #       end
-#       d.table 'Database', area: :right, columns: %w[Table Size] do |user| # (striped: true: every other row shaded; align: { 'Size' => :right })
+#       d.table 'Database', area: :right, columns: %w[Table Size] do |user| # (every other row shaded, as the lists: striped: false for none; align: { 'Size' => :right })
 #         [ [ 'users', '1 MB' ], ... ]                                 # rows (none: empty:, else "Nothing")
 #       end
 #       d.text('Mail queue', area: :main, refresh: 60) { |user| `mailq` } # preformatted
@@ -47,7 +47,8 @@ class VueScaffold::Dashboard
   end
 
   def values(title, **options, &block) = add(:values, title, options, block)
-  def table(title, columns:, **options, &block) = add(:table, title, options.merge(columns: columns), block)
+  # (striped unless it says striped: false: every other row shaded, as the lists)
+  def table(title, columns:, **options, &block) = add(:table, title, { striped: true }.merge(options).merge(columns: columns), block)
   def text(title, **options, &block) = add(:text, title, options, block)
   def html(title, **options, &block) = add(:html, title, options, block)
   def frame(title, url:, **options) = add(:frame, title, options.merge(url: url), nil)

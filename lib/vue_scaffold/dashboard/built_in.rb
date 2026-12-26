@@ -45,7 +45,7 @@ class VueScaffold::Dashboard
     # app's database; else the widget says what's missing
     def top_queries(title = nil, queries: 10, **options)
       columns = [ BuiltIn.t(:calls, 'Calls'), BuiltIn.t(:total_time, 'Total'), BuiltIn.t(:mean_time, 'Mean'), BuiltIn.t(:rows, 'Rows'), BuiltIn.t(:query, 'Query') ]
-      table(title || BuiltIn.t(:top_queries, 'Top queries'), columns: columns, **{ admin: true, refresh: 300, id: 'top_queries', striped: true }.merge(options)) { |_user| BuiltIn.top_queries_data(queries) }
+      table(title || BuiltIn.t(:top_queries, 'Top queries'), columns: columns, **{ admin: true, refresh: 300, id: 'top_queries' }.merge(options)) { |_user| BuiltIn.top_queries_data(queries) }
     end
 
     class << self

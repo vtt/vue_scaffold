@@ -511,7 +511,7 @@ end
 | Widget | Shows |
 | --- | --- |
 | `values` | label/value pairs from a hash |
-| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing"; `striped: true` shades every other row, as the lists do; `align: { 'Size' => :right }` aligns a column (`left`, `center`, `right`; right: digits the same width) |
+| `table` | rows (arrays, or hashes keyed by column) under `columns:`; none: `empty:` (a text of your own), else "Nothing"; every other row shaded, as the lists are (`striped: false`: none); `align: { 'Size' => :right }` aligns a column (`left`, `center`, `right`; right: digits the same width) |
 | `text` | preformatted text |
 | `html` | trusted HTML |
 | `frame` | a page in an iframe |
