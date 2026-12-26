@@ -1,6 +1,7 @@
 # App alerts: design
 
-Status: **proposed (2026-12-26)**, not built. Asked for by an app on the gem
+Status: **being built**: step 1 (tables, `VueScaffold::Alerts`, the round)
+done; emails, the page and the move from the old API to come (§10). Asked for by an app on the gem
 (its own alerts, apart from replication's); postgrid is the second user.
 
 **The rule (the user's, 2026-12-26): two separate components.**
@@ -119,15 +120,19 @@ end
   alerts). A key that names it anyway (`service_down:node1:dns`) works the
   same, just with the node shown twice.
 - `every:` at least 30 s with replication (the replicator's poll), at least
-  1 min without (§5). It's the time between the end of one run and the start
-  of the next, kept per node in memory: a restart runs every check at once.
+  1 min without (§5). Counted from each run's start, kept per node in the
+  database (`admin.alert_checks`, a local table: not replicated), so a restart
+  or a second process doesn't run a check early.
 - `scope:` on the check (default `:cluster`; a key it returns of a kind
   declared with the other scope is skipped, and reported as
   `alerts_check_failed:<name>`) says where it runs: `:node` checks on every
   node, `:cluster` checks on one node only (§5.2).
-- A check that raises or takes over 60 s is an alert of its own:
-  `alerts_check_failed:<name>` (scope node, warning). Its keys stay as they
-  were (a broken check doesn't clear everything it found before).
+- A check that raises is an alert of its own: `alerts_check_failed:<name>`
+  (scope node, warning). Its keys stay as they were (a broken check doesn't
+  clear everything it found before). One that took over 60 s is applied, and
+  reported the same way. The alert clears when the check next runs cleanly.
+- A key the check returns unchanged isn't written (no replication traffic
+  every round); only a changed message, level, details or record is.
 
 ### 4.2 Events
 
@@ -198,40 +203,43 @@ The tables are always there (the gem's schema is one schema); they stay empty.
 
 ### 6.1 Tables
 
-Two gem tables in the app's schema (beside `vs_users` and the rest,
-**replicated** like them), in the gem's create-schema migration (no new
-migration before 1.0):
+Gem tables in the `admin` schema beside `admin.users` and the rest
+(**replicated** like them), in the gem's create-schema migration (no new
+migration before 1.0). Existing databases (a dev node, production) get them
+by hand, then `vue_scaffold:replication:attach`.
 
-`vs_app_alerts`: one row per key (per node for node kinds).
+`admin.alerts`: one row per key (per node for node kinds).
 
 | Column | |
 |---|---|
 | `id uuid` | `uuid_v5("vs_alert:#{node}/#{key}")` (node blank for cluster kinds): every node writes the **same row** for the same alert |
 | `key text`, `kind text` | |
-| `check text` | the owning check's name; null for events |
+| `check_name text` | the owning check's name; null for events |
 | `level text`, `node text` | |
 | `message text`, `details jsonb` | |
-| `record_type text`, `record_id uuid` | the linked record |
+| `record_type text`, `record_id text` | the linked record (any primary key) |
 | `opened_at`, `cleared_at`, `notified_at`, `acknowledged_at timestamptz` | `cleared_at` null: on |
-| `acknowledged_by uuid` | a `vs_users` id |
+| `acknowledged_by_id uuid` | a user (`admin.users`; deleted: null) |
 | `raised_at timestamptz` | the last raise (for `expire`); a **quiet column** |
 | `lock_version`, `created_at`, `updated_at` | |
 
-`vs_app_alert_events`: append-only history, random ids (never collide).
+`admin.alert_events`: append-only history, random ids (never collide).
 
 | Column | |
 |---|---|
 | `alert_id uuid` | |
-| `event text` | `opened`, `emailed`, `repeated`, `acknowledged`, `cleared`, `cleared_by_hand`, `reopened` |
+| `event text` | `opened`, `reopened`, `expired`, `cleared`, `cleared_by_hand`, `emailed`, `repeated`, `acknowledged` |
 | `message text`, `node text`, `user_id uuid`, `created_at` | |
 
 A cleared alert that opens again **reopens the same row** (`opened_at` new,
 `acknowledged_at`, `notified_at` reset; event `reopened`). Rows cleared for
 90 days and their events are deleted by the round once a day.
 
-The name: `vs_app_alerts`, not `vs_alerts`, because `admin.vs_alerts` is
-replication's own, and two tables of one name in two schemas would confuse
-anyone reading SQL.
+`admin.alert_checks`: when each check last ran on this node, how long it
+took, its error (a local table: each node's own).
+
+The names: `admin.alerts` beside replication's `admin.vs_alerts` (the `vs_`
+tables are replication's internals; the platform's have plain names).
 
 ### 6.2 The same row from several nodes
 
@@ -245,7 +253,7 @@ A message that changed on both sides records one conflict, which is right:
 the two sides saw different things.
 
 **To verify when building**: a replication test where two nodes, cut off,
-both insert the same `vs_app_alerts` id, then reconnect: one row, no unique
+both insert the same `admin.alerts` id, then reconnect: one row, no unique
 violation, no conflict when only quiet columns differ.
 
 ### 6.3 Replication's alerts stay apart
@@ -293,8 +301,8 @@ Due in a round:
 - **Health**: `GET /_vs/alerts/health`, for an outside monitor, as
   replication's health is: 200 with no critical alert open, else 503; the body
   only counts by level (no messages, keys or nodes: it's open to anyone who
-  can reach it). The gem has no API keys, so there's no JSON of the alerts
-  themselves.
+  can reach it). Reading the alerts themselves is a site admin's, on the
+  page (or the app's own API with a site admin's API token).
 
 ## 9. Moving off the old API
 

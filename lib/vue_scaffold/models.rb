@@ -18,6 +18,8 @@ module VueScaffold
     autoload :Configuration, 'vue_scaffold/models/configuration'
     autoload :Language, 'vue_scaffold/models/language'
     autoload :Translation, 'vue_scaffold/models/translation'
+    autoload :Alert, 'vue_scaffold/models/alert'
+    autoload :AlertEvent, 'vue_scaffold/models/alert'
     # replication's status pages (registered only when replication is on)
     autoload :ReplicationStatus, 'vue_scaffold/models/replication_status'
     autoload :ReplicationNode, 'vue_scaffold/models/replication_status'

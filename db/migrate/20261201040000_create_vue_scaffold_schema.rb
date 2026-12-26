@@ -279,10 +279,57 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :help_translations, [ :help_id, :code ], unique: true
     add_foreign_key table(:help_translations), table(:helps), column: :help_id, on_delete: :cascade
     add_foreign_key table(:help_translations), table(:languages), column: :code, primary_key: :code, on_delete: :cascade
+
+    # the app's own alerts (VueScaffold::Alert, docs/design/app-alerts.md):
+    # one row per alert, its id a UUIDv5 of its node and key (the same row
+    # whichever node writes it), reopened when it comes back
+    create(:alerts) do |t|
+      t.string :key, null: false
+      t.string :kind, null: false
+      t.string :node                  # a node kind's node; null: the cluster's
+      t.string :check_name            # the check that raised it; null: an event
+      t.string :level, null: false, default: 'warning' # info, warning, critical
+      t.text :message, null: false
+      t.jsonb :details, null: false, default: {}
+      t.string :record_type           # the record it's about (its page linked)
+      t.string :record_id
+      t.datetime :opened_at, null: false
+      t.datetime :raised_at, null: false # the latest raise (an event's expire)
+      t.datetime :cleared_at          # null: on
+      t.datetime :notified_at
+      t.datetime :acknowledged_at
+      t.uuid :acknowledged_by_id
+      t.integer :lock_version, null: false, default: 0
+      t.timestamps null: false
+    end
+    indexes :alerts, :cleared_at, :kind, :opened_at, :acknowledged_by_id, :created_at, :updated_at
+    references :alerts, :acknowledged_by_id, :users, on_delete: :nullify
+
+    # each alert's history (opened, cleared, emailed...): appended, never changed
+    create(:alert_events) do |t|
+      t.uuid :alert_id, null: false
+      t.string :event, null: false
+      t.text :message
+      t.string :node
+      t.uuid :user_id
+      t.datetime :created_at, null: false
+    end
+    indexes :alert_events, :alert_id, :user_id, :created_at
+    references :alert_events, :alert_id, :alerts
+    references :alert_events, :user_id, :users, on_delete: :nullify
+
+    # when each alert check last ran on this node (each node's own: not replicated)
+    create(:alert_checks) do |t|
+      t.string :name, null: false
+      t.datetime :ran_at, null: false
+      t.float :took
+      t.text :error
+      t.timestamps null: false
+    end
   end
 
   def down
-    %i[help_translations helps menus translations languages configurations comments audits sessions permissions memberships groups passkeys trusted_devices identities users].each do |name|
+    %i[alert_checks alert_events alerts help_translations helps menus translations languages configurations comments audits sessions permissions memberships groups passkeys trusted_devices identities users].each do |name|
       drop_table table(name), if_exists: true
     end
     execute "DROP SCHEMA IF EXISTS #{connection.quote_table_name(schema)}"

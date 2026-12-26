@@ -100,7 +100,7 @@ module VueScaffold
       # config.alerts' (each callable's {key => message}); the gem's own keep
       # theirs (a key of the app's the same as one: the gem's message)
       def app_alerts(alerts, now)
-        VueScaffold.config.alerts.each_with_index do |callable, i|
+        VueScaffold.config.alerts.legacy.each_with_index do |callable, i|
           (callable.call(now) || {}).each { |key, message| alerts[key.to_s] ||= message.to_s }
         rescue StandardError => e
           where = callable.respond_to?(:source_location) && callable.source_location ? " (#{callable.source_location.join(':')})" : ''

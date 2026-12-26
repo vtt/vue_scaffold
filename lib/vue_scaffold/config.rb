@@ -119,18 +119,20 @@ module VueScaffold
     end
     # ->(controller, format) { text } for the dashboard's status report (?stat).
     attr_accessor :status_report
-    # The app's own replication alerts (Alerts page, emails: §15 of
-    # docs/design/replication.md): callables ->(now) { { key => message } },
-    # asked with the replicator's own, every poll (30 s; Rails loaded: they
-    # may read models). A key is "kind" or "kind:detail" (one alert each).
-    # critical_alerts: the kinds `level: critical` emails too; node_own_alerts:
-    # the kinds about the node itself (each node emails its own, never left to
-    # a node before it that has the same key).
+    # The app's own alerts (VueScaffold::Alerts, docs/design/app-alerts.md):
+    # optional, off until the app declares a check, a kind or recipients:
+    #   config.alerts.to = -> { %w[ops@example.org] }
+    #   config.alerts.kind :disk, level: :critical, scope: :node, delay: 5.minutes
+    #   config.alerts.check(:disk, every: 5.minutes, scope: :node) { |now| { 'disk:/var' => '95% full' } }
+    def alerts = (@alerts ||= VueScaffold::Alerts::Settings.new)
+
+    # (until the move, step 4 of app-alerts.md: an array of callables still
+    # joins replication's alerts, as before)
     attr_accessor :critical_alerts, :node_own_alerts
-    attr_reader :alerts
 
     def alerts=(value)
-      @alerts = Array(value)
+      return @alerts = value if value.is_a?(VueScaffold::Alerts::Settings)
+      alerts.legacy = Array(value)
     end
     # Origins besides the site's own allowed to make state-changing HTTP
     # requests (VueScaffold::OriginCheck), e.g. ['https://admin.example.com'].
@@ -262,7 +264,6 @@ module VueScaffold
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil
-      @alerts = []
       @critical_alerts = []
       @node_own_alerts = []
       @allowed_origins = []

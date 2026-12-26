@@ -133,7 +133,7 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
 
   test "the app's own alerts (config.alerts): stored, delayed and emailed as the gem's; its critical and node-own kinds; one failing is an alert of its own, the rest go on" do
     config = VueScaffold.config
-    saved = [ config.alerts, config.critical_alerts, config.node_own_alerts ]
+    saved = [ config.alerts.legacy, config.critical_alerts, config.node_own_alerts ]
     tunnels = {}
     config.alerts = ->(_now) { tunnels }
     config.critical_alerts = %w[nat_tunnel_down]
@@ -172,7 +172,7 @@ class ReplicationAlertsTest < ActiveSupport::TestCase
     config.alerts = ->(_now) { { 'unreachable:c' => 'the app says so' } }
     assert_match(/c hasn't answered/, Alerts.current(@a.sql)['unreachable:c'])
   ensure
-    config.alerts, config.critical_alerts, config.node_own_alerts = saved
+    config.alerts.legacy, config.critical_alerts, config.node_own_alerts = saved
   end
 
   test "replication.yml's alerts: to, delay, repeat, level; alerts_to as before; wrong ones refused" do

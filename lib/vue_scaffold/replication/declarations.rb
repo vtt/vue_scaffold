@@ -74,7 +74,12 @@ module VueScaffold
       # across the cluster would cost each a round trip and a duplicate just
       # merges (a session id, a device's token, a passkey's id are random).
       def gem_own!
-        @gem_own = [ "#{SCHEMA}.sessions", "#{SCHEMA}.trusted_devices", "#{SCHEMA}.passkeys", "#{SCHEMA}.translations" ]
+        @gem_own = [ "#{SCHEMA}.sessions", "#{SCHEMA}.trusted_devices", "#{SCHEMA}.passkeys", "#{SCHEMA}.translations",
+                     "#{SCHEMA}.alerts", "#{SCHEMA}.alert_checks" ]
+        # app alerts (docs/design/app-alerts.md): a re-raise touches raised_at
+        # alone; when each check last ran is each node's own
+        declare("#{SCHEMA}.alerts", quiet_columns: %w[raised_at])
+        declare("#{SCHEMA}.alert_checks", local: true)
         declare("#{SCHEMA}.sessions", unique_after_the_fact: %w[index_sessions_on_session_id])
         declare("#{SCHEMA}.trusted_devices", unique_after_the_fact: %w[index_trusted_devices_on_token_digest])
         declare("#{SCHEMA}.passkeys", unique_after_the_fact: %w[index_passkeys_on_external_id])
