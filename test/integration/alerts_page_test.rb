@@ -1,15 +1,13 @@
 require 'test_helper'
 
 # Maintenance > Alerts (the app's own alerts, docs/design/app-alerts.md):
-# there while app alerts are configured, so the test configures them and
-# registers the page, and undoes both after. Site admins only; acknowledge
+# open while app alerts are configured, so the test configures them, and
+# undoes that after. Site admins only; acknowledge
 # and clear (an event's) audited; the health URL; d.alerts.
 class AlertsPageTest < ScaffoldTestCase
   setup do
     VueScaffold.config.alerts.reset!
     VueScaffold.config.alerts.kind :disk, level: :critical
-    VueScaffold::Alert.send(:scaffold, :private)
-    VueScaffold::Paths.reset!
     VueScaffold::Alerts.write('disk:/var', '95% full', check: 'disk', now: 2.hours.ago)
     VueScaffold::Alerts.write('import_failed:1', 'Import of a.csv failed', now: 1.hour.ago)
     VueScaffold::Alerts.write('note', 'for the record', level: :info, now: 3.hours.ago)
@@ -17,11 +15,7 @@ class AlertsPageTest < ScaffoldTestCase
     VueScaffold::Alerts.clear!('old', now: 4.hours.ago)
   end
 
-  teardown do
-    VueScaffold::Alert.instance_variable_set(:@vs_scaffolded, false)
-    VueScaffold::Paths.reset!
-    VueScaffold.config.alerts.reset!
-  end
+  teardown { VueScaffold.config.alerts.reset! }
 
   def alert(key) = VueScaffold::Alert.unscoped.find(VueScaffold::Alerts.id_for(key))
   def row(items, message) = items.find { |item| item.dig('message', 'value') == message }
@@ -85,6 +79,16 @@ class AlertsPageTest < ScaffoldTestCase
     VueScaffold.config.alerts.reset!
     get '/_vs/alerts/health'
     assert_equal 404, response.status
+  end
+
+  test "alerts off: the page refused to everyone, its menu hidden; registered all the same (an app configures it in to_prepare, after the pages register)" do
+    assert VueScaffold::Paths.registry.key?('alerts')
+    VueScaffold.config.alerts.reset!
+    as(data.admin)
+    assert_includes [ 401, 403 ], scaffold(:get, '/en/alerts').status
+    assert_not VueScaffold::Alert.authorized_for?(data.admin, 'read')
+    VueScaffold.config.alerts.kind :disk
+    assert_equal 200, scaffold(:get, '/en/alerts').status
   end
 
   test 'd.alerts: the alerts on, the most serious first' do

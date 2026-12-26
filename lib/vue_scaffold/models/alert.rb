@@ -6,10 +6,14 @@
 # history. Written by VueScaffold::Alerts (raise!, clear!, the round) in SQL
 # of their own, not through these models' saves.
 #
-# The page (Maintenance > Alerts) exists while app alerts are configured
-# (config.alerts declares a check, a kind or recipients): site admins only
-# (not while simulating someone), reading, acknowledging (no more repeats
-# until it clears) and clearing an event's alert by hand; both audited.
+# The page (Maintenance > Alerts) opens while app alerts are configured
+# (config.alerts declares a check, a kind or recipients), asked at each
+# request: an app configures the gem in to_prepare, after the gem's models
+# load and its pages register, so the model is always a scaffold and its
+# rule says no (no menu shown, every request refused) while alerts are off.
+# Site admins only (not while simulating someone), reading, acknowledging
+# (no more repeats until it clears) and clearing an event's alert by hand;
+# both audited.
 module VueScaffold::Models::Alert
   extend ActiveSupport::Concern
   include VueScaffold::AdminTable
@@ -19,8 +23,12 @@ module VueScaffold::Models::Alert
   LEVEL_SQL = "CASE alerts.level WHEN 'critical' THEN 3 WHEN 'warning' THEN 2 ELSE 1 END".freeze
   STATE_SQL = 'CASE WHEN alerts.cleared_at IS NOT NULL THEN 0 WHEN alerts.acknowledged_at IS NOT NULL THEN 1 ELSE 2 END'.freeze
 
-  # Site admins (not while simulating someone): reading, acknowledging, clearing.
-  def self.allowed?(user, permission) = PERMISSIONS.include?(permission.to_s) && user.is_a?(VueScaffold::User) && user.enabled && user.admin? && user.simulated_user.nil?
+  # Site admins (not while simulating someone): reading, acknowledging,
+  # clearing; while app alerts are configured
+  def self.allowed?(user, permission)
+    VueScaffold.config.alerts.configured? && PERMISSIONS.include?(permission.to_s) &&
+      user.is_a?(VueScaffold::User) && user.enabled && user.admin? && user.simulated_user.nil?
+  end
 
   included do
     has_many :events, -> { order(:created_at) }, class_name: 'VueScaffold::AlertEvent', inverse_of: :alert, dependent: :delete_all # (no foreign key: see the migration)
@@ -56,7 +64,7 @@ module VueScaffold::Models::Alert
       }
     end
 
-    scaffold :private if VueScaffold.config.alerts.configured?
+    scaffold :private # (always: whether it opens is asked at each request, allowed?)
   end
 
   class_methods do

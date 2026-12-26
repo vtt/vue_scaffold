@@ -189,9 +189,11 @@ Without replication there's one node, and it's the primary.
 App alerts are on when the app declares at least one check, kind or
 `config.alerts.to`. Until then:
 
-- no Maintenance > Alerts page: the model isn't a scaffold, so its menu
-  isn't declared or created (one made while alerts were on stays in the
-  Menu table, leading nowhere, until removed by hand);
+- no Maintenance > Alerts page: its menu entry exists (the model is always
+  a scaffold), but its rule refuses everyone, so the menu is hidden and every
+  request refused. Asked at each request, not when the class loads: an app
+  configures the gem in `to_prepare`, after the gem's models load and its
+  pages register (found by the vpn app: the page never registered);
 - the round does nothing, so `AlertsJob` returns at once, and the replicator
   skips it;
 - `d.alerts` shows nothing;

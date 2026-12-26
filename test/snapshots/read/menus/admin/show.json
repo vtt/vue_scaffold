@@ -28,7 +28,7 @@
         {
           "column": "name",
           "label": "Name",
-          "value": "maintenance.audits",
+          "value": "maintenance.alerts",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -38,7 +38,7 @@
         {
           "column": "order",
           "label": "Order",
-          "value": 100,
+          "value": 110,
           "ui": "integer",
           "options": {
             "minimum": -2147483648,
@@ -67,7 +67,7 @@
         {
           "column": "i18n",
           "label": "I18n",
-          "value": "activerecord.models.audit,2",
+          "value": "activerecord.models.alert,2",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -77,7 +77,7 @@
         {
           "column": "label",
           "label": "Label",
-          "value": "Audits",
+          "value": "Alerts",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -87,7 +87,7 @@
         {
           "column": "link",
           "label": "Link",
-          "value": "VueScaffold::Audit",
+          "value": "VueScaffold::Alert",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -117,7 +117,7 @@
         {
           "column": "icon",
           "label": "Icon",
-          "value": "fa-feather",
+          "value": "fa-bell",
           "ui": "string",
           "options": {
             "placeholder": "",

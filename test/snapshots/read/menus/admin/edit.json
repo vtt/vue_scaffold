@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Ready form to edit menu 'Audits'",
+  "status_text": "Ready form to edit menu 'Alerts'",
   "body": {
     "_panel_": {
       "id": "<uuid:1>",
@@ -36,38 +36,42 @@
             "select": [
               [
                 "<uuid:1>",
-                "Audits"
+                "Alerts"
               ],
               [
                 "<uuid:3>",
-                "Clear Cache"
+                "Audits"
               ],
               [
                 "<uuid:4>",
-                "Comments"
+                "Clear Cache"
               ],
               [
                 "<uuid:5>",
-                "Configurations"
+                "Comments"
               ],
               [
                 "<uuid:6>",
-                "Download YAML file"
+                "Configurations"
               ],
               [
                 "<uuid:7>",
-                "Groups"
+                "Download YAML file"
               ],
               [
                 "<uuid:8>",
-                "Helps"
+                "Groups"
               ],
               [
                 "<uuid:9>",
-                "Internationalization"
+                "Helps"
               ],
               [
                 "<uuid:10>",
+                "Internationalization"
+              ],
+              [
+                "<uuid:11>",
                 "Languages"
               ],
               [
@@ -75,59 +79,59 @@
                 "Maintenance"
               ],
               [
-                "<uuid:11>",
+                "<uuid:12>",
                 "Memberships"
               ],
               [
-                "<uuid:12>",
+                "<uuid:13>",
                 "Menus"
               ],
               [
-                "<uuid:13>",
+                "<uuid:14>",
                 "Passkeys"
               ],
               [
-                "<uuid:14>",
+                "<uuid:15>",
                 "Permissions"
               ],
               [
-                "<uuid:15>",
+                "<uuid:16>",
                 "Projects"
               ],
               [
-                "<uuid:16>",
+                "<uuid:17>",
                 "Remembered devices"
               ],
               [
-                "<uuid:17>",
+                "<uuid:18>",
                 "Security"
               ],
               [
-                "<uuid:18>",
+                "<uuid:19>",
                 "Sessions"
               ],
               [
-                "<uuid:19>",
+                "<uuid:20>",
                 "Sign-in methods"
               ],
               [
-                "<uuid:20>",
+                "<uuid:21>",
                 "System"
               ],
               [
-                "<uuid:21>",
+                "<uuid:22>",
                 "Tasks"
               ],
               [
-                "<uuid:22>",
+                "<uuid:23>",
                 "Translations"
               ],
               [
-                "<uuid:23>",
+                "<uuid:24>",
                 "Users"
               ],
               [
-                "<uuid:24>",
+                "<uuid:25>",
                 "Work"
               ]
             ],
@@ -139,7 +143,7 @@
           "batched": null,
           "column": "name",
           "label": "Name",
-          "value": "maintenance.audits",
+          "value": "maintenance.alerts",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -154,7 +158,7 @@
           "batched": null,
           "column": "order",
           "label": "Order",
-          "value": 100,
+          "value": 110,
           "ui": "integer",
           "options": {
             "minimum": -2147483648,
@@ -170,7 +174,7 @@
           "batched": null,
           "column": "i18n",
           "label": "I18n",
-          "value": "activerecord.models.audit,2",
+          "value": "activerecord.models.alert,2",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -185,7 +189,7 @@
           "batched": null,
           "column": "label",
           "label": "Label",
-          "value": "Audits",
+          "value": "Alerts",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -200,7 +204,7 @@
           "batched": null,
           "column": "link",
           "label": "Link",
-          "value": "VueScaffold::Audit",
+          "value": "VueScaffold::Alert",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -245,7 +249,7 @@
           "batched": null,
           "column": "icon",
           "label": "Icon",
-          "value": "fa-feather",
+          "value": "fa-bell",
           "ui": "string",
           "options": {
             "placeholder": "",

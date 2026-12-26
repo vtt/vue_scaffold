@@ -35,98 +35,102 @@
             "select": [
               [
                 "<uuid:1>",
-                "Audits"
+                "Alerts"
               ],
               [
                 "<uuid:2>",
-                "Clear Cache"
+                "Audits"
               ],
               [
                 "<uuid:3>",
-                "Comments"
+                "Clear Cache"
               ],
               [
                 "<uuid:4>",
-                "Configurations"
+                "Comments"
               ],
               [
                 "<uuid:5>",
-                "Download YAML file"
+                "Configurations"
               ],
               [
                 "<uuid:6>",
-                "Groups"
+                "Download YAML file"
               ],
               [
                 "<uuid:7>",
-                "Helps"
+                "Groups"
               ],
               [
                 "<uuid:8>",
-                "Internationalization"
+                "Helps"
               ],
               [
                 "<uuid:9>",
-                "Languages"
+                "Internationalization"
               ],
               [
                 "<uuid:10>",
-                "Maintenance"
+                "Languages"
               ],
               [
                 "<uuid:11>",
-                "Memberships"
+                "Maintenance"
               ],
               [
                 "<uuid:12>",
-                "Menus"
+                "Memberships"
               ],
               [
                 "<uuid:13>",
-                "Passkeys"
+                "Menus"
               ],
               [
                 "<uuid:14>",
-                "Permissions"
+                "Passkeys"
               ],
               [
                 "<uuid:15>",
-                "Projects"
+                "Permissions"
               ],
               [
                 "<uuid:16>",
-                "Remembered devices"
+                "Projects"
               ],
               [
                 "<uuid:17>",
-                "Security"
+                "Remembered devices"
               ],
               [
                 "<uuid:18>",
-                "Sessions"
+                "Security"
               ],
               [
                 "<uuid:19>",
-                "Sign-in methods"
+                "Sessions"
               ],
               [
                 "<uuid:20>",
-                "System"
+                "Sign-in methods"
               ],
               [
                 "<uuid:21>",
-                "Tasks"
+                "System"
               ],
               [
                 "<uuid:22>",
-                "Translations"
+                "Tasks"
               ],
               [
                 "<uuid:23>",
-                "Users"
+                "Translations"
               ],
               [
                 "<uuid:24>",
+                "Users"
+              ],
+              [
+                "<uuid:25>",
                 "Work"
               ]
             ],

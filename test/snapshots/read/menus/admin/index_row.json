@@ -6,11 +6,11 @@
       "id": "<uuid:1>",
       "name": {
         "style": null,
-        "value": "maintenance.audits"
+        "value": "maintenance.alerts"
       },
       "order": {
         "style": null,
-        "value": 100
+        "value": 110
       },
       "enabled": {
         "style": null,
@@ -23,11 +23,11 @@
       },
       "label": {
         "style": null,
-        "value": "Audits"
+        "value": "Alerts"
       },
       "icon": {
         "style": null,
-        "value": "fa-feather"
+        "value": "fa-bell"
       },
       "display": {
         "style": null,
@@ -74,7 +74,7 @@
         "show": true,
         "serialize": true
       },
-      "_label_": "Audits",
+      "_label_": "Alerts",
       "_lock_version_": 0,
       "_highlight_": false,
       "_mark_": false,
