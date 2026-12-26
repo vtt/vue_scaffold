@@ -919,7 +919,7 @@ module VueScaffold
           if upload.is_a?(Hash) && config['actions']['upload_csv'] != false && !VueScaffold::NON_PERMISSIBLES.include?(model.name)
             upload = upload.stringify_keys
             config['list']['csv_upload'] = { 'columns' => Array(upload['columns']).map(&:to_s), 'key' => Array(upload['key']).map(&:to_s) }
-            config['actions']['upload_csv'] = { 'type' => 'collection', 'upload' => true, 'csv_upload' => true, 'icon' => 'fa-file-arrow-up',
+            config['actions']['upload_csv'] = { 'type' => 'collection', 'upload' => true, 'csv_upload' => true, 'icon' => 'fa-file-csv',
                                                 'label' => I18n.t('scaffold.actions.upload_csv'), 'order' => 891 }
                                               .merge(config['actions']['upload_csv'] || {}).except('permission')
           else
