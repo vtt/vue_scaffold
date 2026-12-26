@@ -1545,9 +1545,13 @@ and is left as it is. For a job that should run once per slot for the whole clus
 - every node's replicator, at each slot, inserts the job's row with an id derived
   from the class and the slot (UUIDv5) and the slot's time as its version (origin
   0: the same on every node; an insert takes a given version under `SET LOCAL
-  vs.version`). The nodes' rows are the same row of the same life, so they merge
-  into one; later changes (`running`, `done`) have later versions and win over any
-  late copy;
+  vs.version`), and the same data (its `enqueued_at` the slot's: ActiveJob's
+  `serialize` stamps the moment it runs, `Jobs.cron_data`). The nodes' rows are
+  the same row of the same life, so they merge into one; later changes
+  (`running`, `done`) have later versions and win over any late copy. Equal
+  versions are never told apart, so anything in the data that differed would
+  stay each node's own: postgrid's nodes each kept their own `enqueued_at` on
+  every slot, and the daily check reported the rows as inconsistent;
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;
 - a node only inserts the current slot (a node that was down doesn't make up missed

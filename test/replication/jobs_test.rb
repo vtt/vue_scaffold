@@ -123,6 +123,20 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     assert_equal 1, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_jobs").to_i, '10:31 is no slot'
   end
 
+  # Found in postgrid: each node wrote a slot's row with its own moment in
+  # data's enqueued_at (ActiveJob's serialize); equal versions are never
+  # told apart, so every slot differed on each node
+  test 'a cron slot\'s data is the same whenever and wherever it is written: its enqueued_at the slot\'s' do
+    slot = Time.utc(2026, 12, 11, 10, 30)
+    id = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_cron:#{CronJob.name}:#{slot.iso8601}")
+    first = Jobs.cron_data(CronJob, id, slot)
+    sleep 0.01
+    assert_equal first, Jobs.cron_data(CronJob, id, slot) # (another node, a moment later)
+    assert_equal '2026-12-11T10:30:00.000000000Z', first['enqueued_at']
+    Jobs.cron!(ActiveRecord::Base.connection, slot + 10)
+    assert_equal first, JSON.parse(ActiveRecord::Base.connection.select_value("SELECT data::text FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE id = '#{id}'"))
+  end
+
   # Found in postgrid: an owner cron job (vs_replicated, the owner from
   # replication.yml) had every slot's owner empty: none ever dispatched; then
   # its 568 waiting slots would all have run, one by one.

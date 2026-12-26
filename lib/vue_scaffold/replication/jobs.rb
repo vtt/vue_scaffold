@@ -215,7 +215,12 @@ module VueScaffold
       def owner_of(owner) = (owner.presence || Replication.settings&.jobs_owner).presence&.to_s
 
       # Each node inserts the current slot of every vs_cron job, with an id and
-      # a version made from the class and the slot: the copies are one row.
+      # a version made from the class and the slot, and the same data (its
+      # enqueued_at the slot's: cron_data): the copies are one row. Equal
+      # versions are never told apart, so data that differed (ActiveJob's
+      # serialize stamps the moment it runs) stayed each node's own: found in
+      # postgrid, every slot's row different on each node by its enqueued_at,
+      # an inconsistency the daily check reported.
       def cron!(conn, now = Time.now.utc)
         slot = Time.utc(now.year, now.month, now.day, now.hour, now.min)
         cron_classes.each do |klass|
@@ -223,8 +228,6 @@ module VueScaffold
           id = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_cron:#{klass.name}:#{slot.iso8601}")
           next if conn.select_value("SELECT 1 FROM #{SCHEMA}.vs_jobs WHERE id = #{conn.quote(id)}")
           version = ((slot.to_i * 1000) - Schema::EPOCH_MS) << 20 # origin 0: the same on every node
-          job = klass.new
-          job.job_id = id
           kind, owner = klass.vs_replicated_as
           if kind == :owner
             # the class's owner, else jobs.owner (found in postgrid: neither was
@@ -238,12 +241,21 @@ module VueScaffold
           end
           ActiveRecord::Base.transaction do
             conn.execute("SET LOCAL vs.version = '#{version}'")
-            conn.exec_query(<<~SQL, 'vs_jobs', [ id, klass.name, JSON.generate(job.serialize), kind.to_s, owner ])
+            conn.exec_query(<<~SQL, 'vs_jobs', [ id, klass.name, JSON.generate(cron_data(klass, id, slot)), kind.to_s, owner ])
               INSERT INTO #{SCHEMA}.vs_jobs (id, job_class, data, kind, owner, created_at) VALUES ($1, $2, $3::jsonb, $4, $5, #{conn.quote(slot)})
               ON CONFLICT (id) DO NOTHING
             SQL
           end
         end
+      end
+
+      # a slot's job as every node writes it: nothing of the moment or the
+      # node in it (ActiveJob's serialize puts the time it runs in
+      # enqueued_at: the slot's instead)
+      def cron_data(klass, id, slot)
+        job = klass.new
+        job.job_id = id
+        job.serialize.merge('enqueued_at' => slot.utc.iso8601(9))
       end
 
       def cron_classes
