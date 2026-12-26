@@ -179,7 +179,7 @@
 }
 /* thin scrollbars on everything in it (the stylesheet's are divs' only: a
    text widget's pre, a table, the columns had the browser's wide ones),
-   seen on hover, as theirs: 8px (Firefox's thin) where the browser takes a
+   seen on hover, as theirs: 4px where the browser takes a
    size (::-webkit-scrollbar: Chrome, Edge, Safari); scrollbar-width only
    where it doesn't (Firefox), Chrome ignoring the sizes of anything with
    scrollbar-width or scrollbar-color (its own thin then, wider) */
@@ -191,8 +191,8 @@
   .vs-dashboard:hover, .vs-dashboard *:hover { scrollbar-color: auto }
 }
 .vs-dashboard::-webkit-scrollbar, .vs-dashboard *::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+  height: 4px;
+  width: 4px;
   background-color: transparent;
 }
 .vs-dashboard:hover::-webkit-scrollbar-thumb, .vs-dashboard *:hover::-webkit-scrollbar-thumb { background-color: #ccc }
