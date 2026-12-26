@@ -63,7 +63,9 @@ module VueScaffold
     def enabled? = !settings.nil?
 
     # A block on the primary, while this node is exclusive (primary.rb).
-    def on_primary(timeout: nil, &) = Primary.run(timeout: timeout, &)
+    def on_primary(timeout: nil, or_here: false, &) = Primary.run(timeout: timeout, or_here: or_here, &)
+    # A row lock meant for this node's database alone (primary.rb): not reported.
+    def locally(&) = Primary.locally(&)
     def exclusive? = Primary.exclusive?
     def exclusive! = (exclusive? || raise(NotExclusive))
 

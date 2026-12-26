@@ -26,6 +26,17 @@
 #   loaded before the block were read here: reload them inside (lock! does).
 # - Replication off, or a node without peers: the block runs in a
 #   transaction on this database, as on one server. Nested: the outer one's.
+# - or_here: true: no primary within the timeout, the block runs here
+#   instead (in a transaction on this database), for work better done
+#   with this node's guarantees alone than not at all (a count kept
+#   cluster-wide when it can be). Never after the block started on the
+#   primary (PrimaryLost as ever).
+#
+#   VueScaffold::Replication.locally { record.with_lock { ... } }
+#
+# A row lock meant for this node's database alone (what it guards is this
+# node's: a job in its own queue, a burst too long for lock_max): not
+# reported as a lock outside on_primary (§6.3).
 module VueScaffold
   module Replication
     # On_primary couldn't run its block: this node not exclusive, or the
@@ -53,6 +64,7 @@ module VueScaffold
 
       RETRY_EVERY = 0.2
       KEY = :vs_on_primary
+      LOCAL_KEY = :vs_locally
 
       # Errors meaning the primary's database couldn't be reached (before the block).
       UNREACHABLE = [ ActiveRecord::ConnectionNotEstablished, PG::ConnectionBad, PG::UnableToSend ].freeze
@@ -66,7 +78,7 @@ module VueScaffold
 
       def inside? = ActiveSupport::IsolatedExecutionState[KEY] ? true : false
 
-      def run(timeout: nil, &block)
+      def run(timeout: nil, or_here: false, &block)
         raise ArgumentError, 'on_primary needs a block' unless block
         return yield if inside?
         config = settings
@@ -95,9 +107,22 @@ module VueScaffold
               forget(target[:shard])
             end
           end
-          raise NotExclusive if monotonic >= deadline
+          if monotonic >= deadline
+            raise NotExclusive unless or_here
+            (defined?(Rails) ? Rails.logger : nil)&.info('[vs-replication] on_primary: no primary within the timeout, run on this node (or_here)')
+            return marked { ActiveRecord::Base.transaction(&block) }
+          end
           sleep((deadline - monotonic).clamp(0, RETRY_EVERY))
         end
+      end
+
+      # a lock meant for this node's database alone (not reported, §6.3)
+      def locally
+        was = ActiveSupport::IsolatedExecutionState[LOCAL_KEY]
+        ActiveSupport::IsolatedExecutionState[LOCAL_KEY] = true
+        yield
+      ensure
+        ActiveSupport::IsolatedExecutionState[LOCAL_KEY] = was
       end
 
       def marked
@@ -218,7 +243,7 @@ module VueScaffold
       def lock_outside!(payload)
         sql = payload[:sql].to_s
         return unless sql.include?('FOR ') && sql.match?(LOCKING)
-        return if inside? || payload[:name] == 'SCHEMA' || sql.match?(/SKIP\s+LOCKED/i) || sql.include?("#{SCHEMA}.vs_")
+        return if inside? || ActiveSupport::IsolatedExecutionState[LOCAL_KEY] || payload[:name] == 'SCHEMA' || sql.match?(/SKIP\s+LOCKED/i) || sql.include?("#{SCHEMA}.vs_")
         rule = settings.locks_outside_rule
         return if rule == 'ignore' || !cluster?(payload[:connection])
         message = 'A row lock outside VueScaffold::Replication.on_primary, in a cluster: it holds on this node\'s database only, ' \

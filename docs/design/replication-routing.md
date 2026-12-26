@@ -285,12 +285,20 @@ nodes when a block starts.
 ```ruby
 VueScaffold::Replication.on_primary { … }                 # waits up to the setting's timeout (3 s)
 VueScaffold::Replication.on_primary(timeout: 10_000) { … }  # up to 10 s (ms)
+VueScaffold::Replication.on_primary(timeout: 0, or_here: true) { … }  # no primary now: here instead
+VueScaffold::Replication.locally { … }   # a lock meant for this node's database alone
 VueScaffold::Replication.exclusive?   # => true / false (no peers or replication off: true)
 VueScaffold::Replication.exclusive!   # raises NotExclusive unless exclusive
 ```
 
 - Records loaded before the block were read on this node: reload them inside
   (`lock!` does), or the block works on a local copy.
+- `or_here: true`: when no primary answers within the timeout, the block
+  runs on this node's database instead (in a transaction, logged), for
+  work better done with this node's guarantees than not at all: a count
+  kept cluster-wide whenever it can be (postgrid's hourly sending limits),
+  a one-time code's single use (the gem's sign-in). Never after the block
+  started on the primary: `PrimaryLost` as ever.
 - Writes in the block reach this node like any write of the primary's,
   about one round trip later: the rest of the request reading them back
   locally may not see them yet.
@@ -316,7 +324,10 @@ gem watches the app's statements (`sql.active_record`) for `FOR UPDATE` /
 node with peers, and per `locks_outside` logs it (production's default, once
 an hour per statement), raises `LockOutsidePrimary` (development and test),
 or ignores it. Not flagged: the job queue's polling (`SKIP LOCKED`: local by
-nature) and replication's own tables. Advisory locks aren't seen: take them
+nature), replication's own tables, and locks in `Replication.locally { }`:
+one meant for this node's database alone (what it guards is this node's, a
+job in its own queue; or the work is too long for `lock_max`, many rows
+over a cross-site round trip each). Advisory locks aren't seen: take them
 in a block.
 
 ## 7. What it shows, and the rest of the design

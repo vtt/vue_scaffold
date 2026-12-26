@@ -107,6 +107,40 @@ class PrimaryTest < ActiveSupport::TestCase
     assert_equal :ran, on(@b) { R.on_primary(timeout: 15_000) { :ran } } # (waits out b's start: its peers heard, a voted for)
   end
 
+  test 'or_here: no primary within the timeout, the block runs on this node instead (its locks not reported)' do
+    @b.exec('UPDATE admin.vs_state SET exclusive_until = NULL')
+    @votings[1].stop
+    @threads[1].join(10)
+    R::Primary.watch_locks!
+    id = @b.value("INSERT INTO app.parents (name) VALUES ('here') RETURNING id")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    origin = on(@b) do
+      R.on_primary(timeout: 0, or_here: true) do
+        ActiveRecord::Base.connection.select_value("SELECT id FROM app.parents WHERE id = '#{id}' FOR UPDATE")
+        ActiveRecord::Base.connection.select_value('SELECT origin FROM admin.vs_state').to_i
+      end
+    end
+    assert_equal @b.origin, origin # (b's own database)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5 # (timeout 0: no wait)
+    assert_raises(R::NotExclusive) { on(@b) { R.on_primary(timeout: 0) { flunk 'ran' } } } # (without it: refused as ever)
+  ensure
+    R::Primary.unwatch_locks!
+  end
+
+  test 'or_here with a primary: the primary as ever' do
+    assert_equal @a.origin, on(@b) { R.on_primary(or_here: true) { ActiveRecord::Base.connection.select_value('SELECT origin FROM admin.vs_state').to_i } }
+  end
+
+  test 'locally: a row lock meant for this node alone, not reported; after it, reported again' do
+    R::Primary.watch_locks!
+    id = @b.value("INSERT INTO app.parents (name) VALUES ('mine') RETURNING id")
+    lock = -> { ActiveRecord::Base.transaction { ActiveRecord::Base.connection.select_value("SELECT id FROM app.parents WHERE id = '#{id}' FOR UPDATE") } }
+    assert_equal id, on(@b) { R.locally { lock.call } }
+    assert_raises(R::LockOutsidePrimary) { on(@b) { lock.call } }
+  ensure
+    R::Primary.unwatch_locks!
+  end
+
   test 'a block over lock_max is rolled back' do
     error = assert_raises(StandardError) do
       on(@b) do

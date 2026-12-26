@@ -801,10 +801,13 @@ class VueScaffold::Authenticator
   end
 
   # A current code (30 s either side) not used before: each code works once.
-  # Under a row lock: two requests sent together with one code can't both pass.
+  # Under a row lock on the primary: two requests sent together with one
+  # code, to one node or two, can't both pass (no primary within the
+  # timeout: under this node's lock, as on one server).
   def otp_valid?(user, secret, code)
     return false if secret.blank? || code.blank?
-    user.with_lock do
+    VueScaffold::Replication.on_primary(or_here: true) do
+      user.lock!
       at = ROTP::TOTP.new(secret.to_s, issuer: @request.host).verify(code.to_s, drift_behind: 30, drift_ahead: 30, after: user.timestamps['otp_used'].presence&.to_i)
       next false unless at
       user.timestamps['otp_used'] = at
