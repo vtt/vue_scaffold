@@ -49,6 +49,32 @@ describe('VsWindow', () => {
   beforeEach(() => { ResizeObserver.instances.length = 0 })
   afterEach(() => { document.body.innerHTML = '' })
 
+  it('takes the keyboard when popped out, gives it back when docked', async () => {
+    const { wrapper, vm } = setup()
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    await popOut(wrapper)
+    expect(document.activeElement).toBe(vm.$refs.body) // Page Up/Down scroll the window, not the list behind
+    expect(vm.$refs.body.getAttribute('tabindex')).toBe('-1')
+    await wrapper.setProps({ popped: false })
+    await nextTick()
+    expect(document.activeElement).toBe(opener)
+    expect(vm.$refs.body.hasAttribute('tabindex')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('leaves the focus on a field the content focused itself', async () => {
+    const { wrapper, vm } = setup()
+    await wrapper.setProps({ popped: true })
+    const field = document.createElement('input')
+    vm.$refs.body.appendChild(field)
+    field.focus()
+    await flushPromises(); await nextTick(); await nextTick()
+    expect(document.activeElement).toBe(field)
+    wrapper.unmount()
+  })
+
   it('pops out on any screen', async () => {
     for (const screen of [ 1920, 390 ]) {
       const { wrapper, vm } = setup({ screen })

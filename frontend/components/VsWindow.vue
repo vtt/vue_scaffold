@@ -12,7 +12,7 @@
         <button class="vs-window-button" :title="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :aria-label="$i18n.translate('scaffold', 'buttons.restore', 'Restore')" :disabled="!restorable" @pointerdown.stop="" @click="restore"><i class="fas fa-window-restore" aria-hidden="true"></i></button>
         <button class="vs-window-button vs-window-close" :title="$i18n.translate('scaffold', 'buttons.close', 'Close')" :aria-label="$i18n.translate('scaffold', 'buttons.close', 'Close')" @pointerdown.stop="" @click="$emit('close')"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
-      <div :class="{ 'vs-window-body': win.popped }" ref="body"><slot></slot></div>
+      <div :class="{ 'vs-window-body': win.popped }" :tabindex="win.popped ? -1 : null" ref="body"><slot></slot></div>
       <div v-if="win.popped && win.desktop" class="vs-window-resize" @pointerdown.stop="resize_start"></div>
     </div>
   </Teleport>
@@ -98,6 +98,7 @@
       }
     },
     beforeUnmount: function() {
+      if (this.popped) this.give_focus_back();
       this.drag_end();
       if (this.area_observer) this.area_observer.disconnect();
       if (this.content_observer) this.content_observer.disconnect();
@@ -134,6 +135,7 @@
         this.y = 0;
         this.win.minimized = false;
         this.raise();
+        this.take_focus();
         const step = ((open_windows - 1) % 6) * 24;
         this.$nextTick(() => {
           if (!this.$refs.box) return;
@@ -194,6 +196,7 @@
       },
       // back in its row
       docked: function() {
+        this.give_focus_back();
         this.drag_end();
         this.win.minimized = false;
         open_windows--;
@@ -205,12 +208,14 @@
         if (this.popped && this.restorable) this.$emit('restore');
       },
       minimize: function() {
+        this.give_focus_back();
         this.drag_end();
         this.win.minimized = true;
       },
       unminimize: function() {
         this.win.minimized = false;
         this.raise();
+        this.take_focus();
         this.$nextTick(() => this.win.desktop ? this.fit() : this.fill());
       },
       // narrower screens: the whole area between the navbar and the status bar
@@ -227,6 +232,26 @@
       },
       raise: function() {
         if (this.z != top_z) this.z = ++top_z;
+      },
+      // the keyboard to the window in front (Page Up/Down, arrows scrolling
+      // it, not the list behind): its body unless something in it has the
+      // focus already (a form's field); where the focus was, kept to give it
+      // back when the window closes or docks
+      take_focus: function() {
+        this.$nextTick(() => {
+          const body = this.$refs.body;
+          if (!body || !this.win.popped || body.contains(document.activeElement)) return;
+          const was = document.activeElement;
+          if (was && was !== document.body && !(this.$refs.box && this.$refs.box.contains(was))) this.focus_return = was;
+          body.focus({ preventScroll: true });
+        });
+      },
+      give_focus_back: function() {
+        const box = this.$refs.box;
+        const back = this.focus_return;
+        this.focus_return = null;
+        if (!box || !box.contains(document.activeElement) && document.activeElement !== document.body) return;
+        if (back && back.isConnected) back.focus({ preventScroll: true });
       },
       // keeps the window within the limits and inside the area
       fit: function() {
@@ -364,6 +389,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+}
+.vs-window-body:focus {
+  outline: none; /* focused for the keyboard (Page Up/Down scroll it), no ring around the whole window */
 }
 .vs-window-body .vs-panel-view .vs-buttons {
   background-color: #fff;

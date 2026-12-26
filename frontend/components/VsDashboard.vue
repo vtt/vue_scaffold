@@ -278,7 +278,15 @@
 .vs-dashboard-table {
   font-size: 0.95em;
 }
+/* the stripe a tint of the theme's colour: the widgets are see-through, and
+   the lists' stripe (--vs-theme-row, against their white rows) was the
+   page's own colour in most themes (blue #E6F2FF on #E1EFFF: none seen);
+   the dark and Clean themes, on their own surfaces, keep theirs */
 .vs-dashboard-striped > tbody > tr:nth-child(odd) {
+  background-color: color-mix(in srgb, var(--vs-theme) 9%, transparent);
+}
+[data-vs-theme="dark"] .vs-dashboard-striped > tbody > tr:nth-child(odd),
+[data-vs-theme="clean"] .vs-dashboard-striped > tbody > tr:nth-child(odd) {
   background-color: var(--vs-theme-row);
 }
 .vs-dashboard-text {

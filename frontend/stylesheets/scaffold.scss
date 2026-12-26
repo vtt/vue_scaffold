@@ -174,7 +174,7 @@ a { color: var(--vs-theme-link); }
   --vs-theme-page: #14171C;
   --vs-theme-page-end: #14171C;
   --vs-theme-link: #7FB3E6;
-  --vs-theme-row: #262D36;          /* a shade above the panels (#1C2027) and the page: #20262D barely showed */
+  --vs-theme-row: #232931;          /* a shade above the panels (#1C2027): #20262D barely showed */
   --vs-theme-row-marked: #34404F;
   --vs-theme-nested-odd: #1D2721;  /* dark green */
   --vs-theme-nested-odd-marked: #2D3F33;
@@ -251,6 +251,9 @@ a { color: var(--vs-theme-link); }
    specific as VsScaffold's stripes and after them, had every row alike) */
 [data-vs-theme="dark"] .vs-table-container > table > tbody > tr:nth-child(odd) { background-color: var(--vs-theme-row); }
 [data-vs-theme="dark"] .vs-table-container > table > tbody > tr.vs-marked:nth-child(odd) { background-color: var(--vs-theme-row-marked); }
+/* the column headers in the theme's own (the scaffold's grey #444, light
+   dividers, clashed with the blue-grey rows) */
+[data-vs-theme="dark"] tr.vs-table-header > th { background-color: #2E3640; border-left-color: var(--vs-dark-border); color: var(--vs-dark-text); }
 [data-vs-theme="dark"] .tabs a { color: var(--vs-dark-muted); border-bottom-color: var(--vs-dark-border); }
 [data-vs-theme="dark"] .tabs ul { border-bottom-color: var(--vs-dark-border); }
 [data-vs-theme="dark"] .message-body, [data-vs-theme="dark"] .notification { background-color: var(--vs-dark-raised); color: var(--vs-dark-text); }
