@@ -141,8 +141,32 @@
           headers: { 'Content-Type': 'multipart/form-data', 'vs-id': this.vsid },
           data: form_data
         });
-        send(files).then((result) => {
+        const answer = (result) => {
           this.$emit('close');
+          // Upload CSV: its preview (nothing written yet); confirmed, the same
+          // file applied (its hash, each row as the preview found it), else
+          // the server drops it. A row failing: the preview says why, no button.
+          const csv = result && result.data && result.data._csv_upload_;
+          if (csv && csv.upload) {
+            const drop = () => send(form({ _upload_: csv.upload, _cancel_: '1' })).catch(() => {});
+            if (!csv.button) {
+              this.$dialog.alert(csv.label, csv.text, csv.counts.error > 0 ? 'is-warning' : 'is-info');
+              return drop();
+            }
+            const versions = {};
+            for (const row of csv.rows) versions[row.line] = row.id ? [row.id, row.lock_version] : null;
+            this.$dialog.confirm(csv.label, csv.text, csv.button, this.$i18n.translate('scaffold', 'buttons.cancel', 'Cancel'), 'is-info').then(([ee, f]) => {
+              this.$http.indicator = ee;
+              send(form({ _upload_: csv.upload, _hash_: csv.hash, _versions_: versions, _apply_: '1' })).then((applied) => {
+                f(applied);
+                if (applied && applied.data && applied.data._reupload_) send(files).then(answer).catch((error) => this.upload_failed(error)); // (the server no longer had it: previewed again)
+              }).catch((error) => { f(); this.upload_failed(error); });
+            }).catch((reason) => {
+              drop();
+              if (Array.isArray(reason) && reason[1]) reason[1]();
+            });
+            return;
+          }
           // the server asks first (an import whose file differs from the
           // schema) and keeps the file: the answer names it (upload), so the
           // file isn't sent twice; one the server no longer has (_reupload_)
@@ -160,7 +184,8 @@
             if (ask.upload) send(form({ _upload_: ask.upload, _cancel_: '1' })).catch(() => {}); // the server drops the file
             if (Array.isArray(reason) && reason[1]) reason[1]();
           });
-        }).catch((error) => this.upload_failed(error)).finally(() => { e.target.value = ''; });
+        };
+        send(files).then(answer).catch((error) => this.upload_failed(error)).finally(() => { e.target.value = ''; });
       },
       // An action with preview: true is first asked what it would do (the
       // same request with _preview_, which changes nothing); the confirm

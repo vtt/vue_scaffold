@@ -1,6 +1,9 @@
 # Upload CSV: design
 
-Status: **decided (2026-12-26), not built.** Counterpart of Download CSV
+Status: **built (2026-12-26)**: `Handler::CsvUpload`, `VueScaffold::CsvReader`,
+`VueScaffold::CsvUploadJob`, the preview in `VsContextMenu`; how to use it
+in [screens.md](../screens.md#uploading-a-spreadsheet-into-a-list-list--csv_upload-).
+Uploads need someone signed in (never a visitor). Counterpart of Download CSV
 (`list: { csv: ... }`, `Handler::CsvDownload`): a spreadsheet uploaded into
 a list, adding rows and changing existing ones, with a preview before
 anything is written. Authorization is the point of this document: an upload
@@ -124,6 +127,9 @@ CSV writes them) or by column name. Each column is then one of:
 Never set, whatever the config: the id, timestamps, `lock_version`, the
 audit column, generated columns, secrets (`secrets:`), file columns, JSON
 columns, has-many associations, and the nesting parent's column (§4.5).
+In the first version also left as they are: ranges, durations, polymorphic
+links and an app's own inputs (a text a cell can't be read back from with
+certainty).
 
 ### 4.4 Values
 
@@ -148,7 +154,8 @@ columns, has-many associations, and the nesting parent's column (§4.5).
 ### 4.5 Nested lists
 
 Uploaded from a nested list (a list's rows under a parent row): every row
-goes under that parent. The parent's column isn't taken from the file. The
+goes under that parent. The parent's column isn't taken from the file
+(and where it's part of the key, the key takes the parent row). The
 parent must be readable (as the nested list itself checks), and each new row
 passes the placement rule under it (§4.2).
 

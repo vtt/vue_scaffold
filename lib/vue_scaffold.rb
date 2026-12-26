@@ -41,6 +41,7 @@ module VueScaffold
   autoload :Commentable, 'vue_scaffold/commentable'
   autoload :Serializable, 'vue_scaffold/serializable'
   autoload :Serialization, 'vue_scaffold/serialization'
+  autoload :CsvReader, 'vue_scaffold/csv_reader'
   autoload :Models, 'vue_scaffold/models'
   autoload :AdminTable, 'vue_scaffold/admin_table'
   autoload :Dashboard, 'vue_scaffold/dashboard'

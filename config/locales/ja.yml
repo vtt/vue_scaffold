@@ -193,6 +193,8 @@ ja:
       reset_password_success: パスワードのリセットに成功
       csv_downloaded: "CSVでダウンロードしました: %{rows} 行 (%{file})"
       csv_downloaded_searched: "CSVでダウンロードしました: %{rows} 行 (%{file})、検索: %{search}"
+      csv_upload_refused: "CSV のアップロードを拒否しました（%{file}）: %{reason}"
+      csv_uploaded: "%{file} をアップロード: 作成 %{created} 件、変更 %{changed} 件"
       retention_removed: "%{month} の監査証跡を削除しました: %{entries} 件（保持期間: %{months} か月）"
     texts:
       device_label: "%{system} の %{browser}（%{kind}）"
@@ -275,8 +277,44 @@ ja:
     maintenance: メンテナンス
     system: システム
   scaffold:
+    csv_upload:
+      refused: "ファイルをアップロードできません"
+      too_large: "ファイルが %{size} を超えています。"
+      too_many_rows: "ファイルの行数が %{count} を超えています。"
+      no_header: "ファイルに見出し行がありません。"
+      unclosed_quote: "ファイルに閉じられていない引用符があります。"
+      unnamed_column: "%{number} 列目（名前なし）"
+      refused_columns: "次の列は、このリストでアップロードできる列ではありません: %{columns}。"
+      missing_key: "既存の行を見つけるには、ファイルに次の列が必要です: %{columns}。"
+      duplicate_key: "同じ行がファイルに複数回あります（%{lines} 行目）。"
+      not_settable: "この行では設定できません: %{columns}。"
+      no_such_record: "選択できる「%{label}」はありません。"
+      ambiguous_record: "「%{label}」が複数あります。区別できるよう、どれかの名前を変えてください。"
+      not_a_boolean: "はい・いいえではありません。"
+      not_a_time: "日時ではありません。"
+      not_a_date: "日付（YYYY-MM-DD）ではありません。"
+      windows_1252: "ファイルが UTF-8 ではなかったため、Windows-1252 として読み込みました。"
+      file_changed: "プレビューしたファイルではありません。もう一度アップロードしてください。"
+      applied: "作成 %{created} 件、変更 %{changed} 件。"
+      done: "アップロードしました"
+      not_applied: "アップロードされませんでした"
+      nothing_saved: "何も保存されていません。すべての行が有効である必要があります。これらの行を直して、もう一度アップロードしてください。"
+      line: "%{line} 行目"
+      preview_title: "CSV をアップロード: %{file}"
+      summary: "新規 %{new}、変更 %{changed}、変更なし %{unchanged}、エラー %{errors}。"
+      columns_set: "設定する列: %{columns}"
+      columns_kept: "そのままの列: %{columns}"
+      kind_new: "新規"
+      kind_changed: "変更"
+      kind_unchanged: "変更なし"
+      kind_error: "エラー"
+      more: "… ほか %{rows} 行"
+      fix_errors: "すべての行が有効になるまで何も保存されません。エラーの行を直して、もう一度アップロードしてください。"
+      nothing_to_do: "変更はありません。すべての行がすでにその内容です。"
+      button: "%{rows} 行をアップロード"
     actions:
       download_csv: "CSVをダウンロード"
+      upload_csv: "CSV をアップロード"
       create: 新規作成
       delete: 削除
       list: 再読み込み

@@ -216,4 +216,44 @@ describe('VsContextMenu', () => {
     const form = $http.mock.calls[1][0].data
     expect([ form.get('_upload_'), form.get('_cancel_'), form.has('files[]') ]).toEqual([ 'c'.repeat(32), '1', false ])
   })
+
+  describe('Upload CSV', () => {
+    const preview = (extra = {}) => Object.assign({ upload: 'd'.repeat(32), hash: 'e'.repeat(64), label: 'Upload CSV: tasks.csv', text: '<p>1 new, 1 changed</p>', button: 'Upload 2 rows',
+      counts: { new: 1, changed: 1, unchanged: 0, error: 0 }, rows: [ { line: 2, kind: 'changed', id: 't1', lock_version: 3 }, { line: 3, kind: 'new' } ] }, extra)
+    const choose = async (wrapper) => {
+      const input = wrapper.find('input[type=file]')
+      Object.defineProperty(input.element, 'files', { value: [ new File([ 'Name\nx' ], 'tasks.csv') ] })
+      await input.trigger('change')
+      await flushPromises()
+    }
+    const menu = [ { label: 'Upload CSV', name: 'upload_csv', upload: true, action: { method: 'POST', url: '/en/tasks/upload_csv', params: { _nesting_: { parent: 'x' } } } } ]
+
+    it('shows the preview; confirming applies the file the server kept, with each row as the preview found it', async () => {
+      const { wrapper, $http, $dialog } = setup(menu, [ { data: { _csv_upload_: preview() } } ])
+      await choose(wrapper)
+      expect([ $dialog.data.label, $dialog.data.text, $dialog.data.resolve.label ]).toEqual([ 'Upload CSV: tasks.csv', '<p>1 new, 1 changed</p>', 'Upload 2 rows' ])
+      confirmYes($dialog)
+      await flushPromises()
+      const form = $http.mock.calls[1][0].data
+      expect([ form.get('_upload_'), form.get('_hash_'), form.get('_apply_'), form.has('files[]'), form.get('_nesting_') ]).toEqual([ 'd'.repeat(32), 'e'.repeat(64), '1', false, '{"parent":"x"}' ])
+      expect(JSON.parse(form.get('_versions_'))).toEqual({ 2: [ 't1', 3 ], 3: null })
+    })
+
+    it('cancelled: nothing applied, and the server drops the file', async () => {
+      const { wrapper, $http, $dialog } = setup(menu, [ { data: { _csv_upload_: preview() } } ])
+      await choose(wrapper)
+      confirmNo($dialog)
+      await flushPromises()
+      const form = $http.mock.calls[1][0].data
+      expect([ form.get('_upload_'), form.get('_cancel_'), form.has('_apply_') ]).toEqual([ 'd'.repeat(32), '1', false ])
+    })
+
+    it('a row failing: the preview says why, with no button to upload; the file dropped', async () => {
+      const { wrapper, $http, $dialog } = setup(menu, [ { data: { _csv_upload_: preview({ button: null, counts: { new: 0, changed: 0, unchanged: 0, error: 1 } }) } } ])
+      await choose(wrapper)
+      expect([ $dialog.data.css_class, $dialog.data.resolve ]).toEqual([ 'is-warning', null ])
+      expect($http.mock.calls[1][0].data.get('_cancel_')).toBe('1')
+    })
+  })
 })
+

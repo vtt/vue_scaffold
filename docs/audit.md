@@ -506,7 +506,9 @@ the signed-in user).
 in its context menu: a backup of records with everything below them, to
 restore later or move to another database. (A list as a spreadsheet, for
 people to read, is **Download CSV** instead: `list: { csv: true }`, see
-[Downloading a list as CSV](screens.md#downloading-a-list-as-csv-list--csv-true-).)
+[Downloading a list as CSV](screens.md#downloading-a-list-as-csv-list--csv-true-);
+rows added or changed from a spreadsheet, each as a form save, is **Upload
+CSV**: [Uploading a spreadsheet](screens.md#uploading-a-spreadsheet-into-a-list-list--csv_upload-).)
 
 | Menu entry | Does |
 | --- | --- |

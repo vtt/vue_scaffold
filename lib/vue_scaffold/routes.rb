@@ -92,7 +92,7 @@ module VueScaffold::Routes
 
   def self.serialization_request?(request)
     target = VueScaffold::Paths.resolve(request.path, request.request_method)
-    target.present? && (VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action) || target.action == 'download_csv')
+    target.present? && (VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action) || %w[download_csv upload_csv].include?(target.action))
   end
 
   # The page shell (HTML) for every scaffold URL, so links and reloads work.

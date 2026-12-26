@@ -193,6 +193,8 @@ de:
       reset_password_success: Passwort erfolgreich zurückgesetzt
       csv_downloaded: "Als CSV heruntergeladen: %{rows} Zeilen (%{file})"
       csv_downloaded_searched: "Als CSV heruntergeladen: %{rows} Zeilen (%{file}), gesucht: %{search}"
+      csv_upload_refused: "CSV-Upload abgelehnt (%{file}): %{reason}"
+      csv_uploaded: "%{file} hochgeladen: %{created} erstellt, %{changed} geändert"
       retention_removed: "Audit-Protokoll von %{month} entfernt: %{entries} Einträge (Aufbewahrung: %{months} Monate)"
     texts:
       device_label: "%{browser} auf %{system} (%{kind})"
@@ -275,8 +277,44 @@ de:
     maintenance: Wartung
     system: System
   scaffold:
+    csv_upload:
+      refused: "Die Datei kann nicht hochgeladen werden"
+      too_large: "Die Datei ist größer als %{size}."
+      too_many_rows: "Die Datei hat mehr als %{count} Zeilen."
+      no_header: "Die Datei hat keine Kopfzeile."
+      unclosed_quote: "Die Datei enthält ein nicht geschlossenes Anführungszeichen."
+      unnamed_column: "Spalte %{number} (ohne Namen)"
+      refused_columns: "Diese Spalten sind keine Spalten dieser Liste, die Sie hochladen können: %{columns}."
+      missing_key: "Die Datei braucht diese Spalten, um vorhandene Zeilen zu finden: %{columns}."
+      duplicate_key: "Dieselbe Zeile kommt mehrmals in der Datei vor (Zeilen %{lines})."
+      not_settable: "Kann in dieser Zeile nicht gesetzt werden: %{columns}."
+      no_such_record: "Kein „%{label}“, das Sie wählen können."
+      ambiguous_record: "Mehr als ein „%{label}“; benennen Sie einen um, um sie zu unterscheiden."
+      not_a_boolean: "Weder ja noch nein."
+      not_a_time: "Kein Datum mit Uhrzeit."
+      not_a_date: "Kein Datum (JJJJ-MM-TT)."
+      windows_1252: "Die Datei war nicht UTF-8: Sie wurde als Windows-1252 gelesen."
+      file_changed: "Die Datei ist nicht die in der Vorschau; laden Sie sie erneut hoch."
+      applied: "%{created} erstellt, %{changed} geändert."
+      done: "Hochgeladen"
+      not_applied: "Nicht hochgeladen"
+      nothing_saved: "Nichts wurde gespeichert: Jede Zeile muss gültig sein. Korrigieren Sie diese Zeilen und laden Sie die Datei erneut hoch."
+      line: "Zeile %{line}"
+      preview_title: "CSV hochladen: %{file}"
+      summary: "%{new} neu, %{changed} geändert, %{unchanged} unverändert, %{errors} mit Fehlern."
+      columns_set: "Gesetzte Spalten: %{columns}"
+      columns_kept: "Unverändert gelassen: %{columns}"
+      kind_new: "Neu"
+      kind_changed: "Geändert"
+      kind_unchanged: "Unverändert"
+      kind_error: "Fehler"
+      more: "… und %{rows} weitere"
+      fix_errors: "Nichts wird gespeichert, bevor jede Zeile gültig ist: Korrigieren Sie die fehlerhaften Zeilen und laden Sie die Datei erneut hoch."
+      nothing_to_do: "Nichts zu ändern: Jede Zeile ist bereits so."
+      button: "%{rows} Zeilen hochladen"
     actions:
       download_csv: "CSV herunterladen"
+      upload_csv: "CSV hochladen"
       create: Neu
       delete: Löschen
       list: Neu laden

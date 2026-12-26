@@ -193,6 +193,8 @@ hi:
       reset_password_success: पासवर्ड सफलतापूर्वक रीसेट किया गया
       csv_downloaded: "CSV के रूप में डाउनलोड किया गया: %{rows} पंक्तियाँ (%{file})"
       csv_downloaded_searched: "CSV के रूप में डाउनलोड किया गया: %{rows} पंक्तियाँ (%{file}), खोज: %{search}"
+      csv_upload_refused: "CSV अपलोड अस्वीकृत (%{file}): %{reason}"
+      csv_uploaded: "%{file} अपलोड हुई: %{created} बनाए गए, %{changed} बदले गए"
       retention_removed: "%{month} का ऑडिट ट्रेल हटाया गया: %{entries} प्रविष्टियाँ (प्रतिधारण: %{months} महीने)"
     texts:
       device_label: "%{system} पर %{browser} (%{kind})"
@@ -275,8 +277,44 @@ hi:
     maintenance: रखरखाव
     system: सिस्टम
   scaffold:
+    csv_upload:
+      refused: "फ़ाइल अपलोड नहीं की जा सकती"
+      too_large: "फ़ाइल %{size} से बड़ी है।"
+      too_many_rows: "फ़ाइल में %{count} से अधिक पंक्तियाँ हैं।"
+      no_header: "फ़ाइल में शीर्षक पंक्ति नहीं है।"
+      unclosed_quote: "फ़ाइल में एक उद्धरण चिह्न है जो कभी बंद नहीं होता।"
+      unnamed_column: "कॉलम %{number} (बिना नाम)"
+      refused_columns: "ये इस सूची के ऐसे कॉलम नहीं हैं जिन्हें आप अपलोड कर सकते हैं: %{columns}।"
+      missing_key: "मौजूदा पंक्तियाँ खोजने के लिए फ़ाइल में ये कॉलम चाहिए: %{columns}।"
+      duplicate_key: "एक ही पंक्ति फ़ाइल में एक से अधिक बार है (पंक्तियाँ %{lines})।"
+      not_settable: "इस पंक्ति पर सेट नहीं किया जा सकता: %{columns}।"
+      no_such_record: "ऐसा कोई “%{label}” नहीं जिसे आप चुन सकें।"
+      ambiguous_record: "एक से अधिक “%{label}”; उन्हें अलग करने के लिए एक का नाम बदलें।"
+      not_a_boolean: "हाँ या नहीं नहीं है।"
+      not_a_time: "तारीख और समय नहीं है।"
+      not_a_date: "तारीख नहीं है (YYYY-MM-DD)।"
+      windows_1252: "फ़ाइल UTF-8 में नहीं थी: इसे Windows-1252 के रूप में पढ़ा गया।"
+      file_changed: "यह वह फ़ाइल नहीं है जिसका पूर्वावलोकन किया गया था; इसे फिर से अपलोड करें।"
+      applied: "%{created} बनाए गए, %{changed} बदले गए।"
+      done: "अपलोड हुआ"
+      not_applied: "अपलोड नहीं हुआ"
+      nothing_saved: "कुछ भी सहेजा नहीं गया: हर पंक्ति सही होनी चाहिए। इन पंक्तियों को ठीक करें और फ़ाइल फिर से अपलोड करें।"
+      line: "पंक्ति %{line}"
+      preview_title: "CSV अपलोड करें: %{file}"
+      summary: "%{new} नई, %{changed} बदली गईं, %{unchanged} अपरिवर्तित, %{errors} में त्रुटियाँ।"
+      columns_set: "सेट किए जाने वाले कॉलम: %{columns}"
+      columns_kept: "जैसे हैं वैसे छोड़े गए: %{columns}"
+      kind_new: "नई"
+      kind_changed: "बदली गई"
+      kind_unchanged: "अपरिवर्तित"
+      kind_error: "त्रुटि"
+      more: "… और %{rows} अधिक"
+      fix_errors: "जब तक हर पंक्ति सही न हो, कुछ भी सहेजा नहीं जाता: त्रुटि वाली पंक्तियाँ ठीक करें और फ़ाइल फिर से अपलोड करें।"
+      nothing_to_do: "बदलने को कुछ नहीं: हर पंक्ति पहले से ऐसी ही है।"
+      button: "%{rows} पंक्तियाँ अपलोड करें"
     actions:
       download_csv: "CSV डाउनलोड करें"
+      upload_csv: "CSV अपलोड करें"
       create: नया
       delete: हटाएँ
       list: रीफ़्रेश करें

@@ -193,6 +193,8 @@ fr:
       reset_password_success: Mot de passe réinitialisé
       csv_downloaded: "Téléchargé en CSV : %{rows} lignes (%{file})"
       csv_downloaded_searched: "Téléchargé en CSV : %{rows} lignes (%{file}), recherche : %{search}"
+      csv_upload_refused: "Téléversement CSV refusé (%{file}) : %{reason}"
+      csv_uploaded: "%{file} téléversé : %{created} créés, %{changed} modifiés"
       retention_removed: "Journal d'audit de %{month} supprimé : %{entries} entrées (conservation : %{months} mois)"
     texts:
       device_label: "%{browser} sur %{system} (%{kind})"
@@ -275,8 +277,44 @@ fr:
     maintenance: Maintenance
     system: Système
   scaffold:
+    csv_upload:
+      refused: "Le fichier ne peut pas être téléversé"
+      too_large: "Le fichier dépasse %{size}."
+      too_many_rows: "Le fichier a plus de %{count} lignes."
+      no_header: "Le fichier n’a pas de ligne d’en-tête."
+      unclosed_quote: "Le fichier contient un guillemet jamais fermé."
+      unnamed_column: "colonne %{number} (sans nom)"
+      refused_columns: "Ce ne sont pas des colonnes de cette liste que vous pouvez téléverser : %{columns}."
+      missing_key: "Le fichier a besoin de ces colonnes pour trouver les lignes existantes : %{columns}."
+      duplicate_key: "La même ligne apparaît plusieurs fois dans le fichier (lignes %{lines})."
+      not_settable: "Ne peut pas être défini sur cette ligne : %{columns}."
+      no_such_record: "Aucun « %{label} » que vous pouvez choisir."
+      ambiguous_record: "Plus d’un « %{label} » ; renommez-en un pour les distinguer."
+      not_a_boolean: "Ni oui ni non."
+      not_a_time: "Pas une date et une heure."
+      not_a_date: "Pas une date (AAAA-MM-JJ)."
+      windows_1252: "Le fichier n’était pas en UTF-8 : il a été lu en Windows-1252."
+      file_changed: "Le fichier n’est pas celui prévisualisé ; téléversez-le à nouveau."
+      applied: "%{created} créés, %{changed} modifiés."
+      done: "Téléversé"
+      not_applied: "Non téléversé"
+      nothing_saved: "Rien n’a été enregistré : chaque ligne doit être valide. Corrigez ces lignes et téléversez le fichier à nouveau."
+      line: "Ligne %{line}"
+      preview_title: "Téléverser un CSV : %{file}"
+      summary: "%{new} nouvelles, %{changed} modifiées, %{unchanged} inchangées, %{errors} en erreur."
+      columns_set: "Colonnes définies : %{columns}"
+      columns_kept: "Laissées telles quelles : %{columns}"
+      kind_new: "Nouvelle"
+      kind_changed: "Modifiée"
+      kind_unchanged: "Inchangée"
+      kind_error: "Erreur"
+      more: "… et %{rows} de plus"
+      fix_errors: "Rien n’est enregistré tant que chaque ligne n’est pas valide : corrigez les lignes en erreur et téléversez le fichier à nouveau."
+      nothing_to_do: "Rien à changer : chaque ligne est déjà ainsi."
+      button: "Téléverser %{rows} lignes"
     actions:
       download_csv: "Télécharger en CSV"
+      upload_csv: "Téléverser un CSV"
       create: Nouveau
       delete: Supprimer
       list: Actualiser

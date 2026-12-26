@@ -193,6 +193,8 @@ ko:
       reset_password_success: 비밀번호 재설정 성공
       csv_downloaded: "CSV로 다운로드함: %{rows}행 (%{file})"
       csv_downloaded_searched: "CSV로 다운로드함: %{rows}행 (%{file}), 검색: %{search}"
+      csv_upload_refused: "CSV 업로드 거부(%{file}): %{reason}"
+      csv_uploaded: "%{file} 업로드: %{created}개 생성, %{changed}개 변경"
       retention_removed: "%{month}의 감사 기록을 삭제했습니다: %{entries}건(보관 기간: %{months}개월)"
     texts:
       device_label: "%{system}의 %{browser} (%{kind})"
@@ -275,8 +277,44 @@ ko:
     maintenance: 유지 관리
     system: 시스템
   scaffold:
+    csv_upload:
+      refused: "파일을 업로드할 수 없습니다"
+      too_large: "파일이 %{size}보다 큽니다."
+      too_many_rows: "파일의 행이 %{count}개를 넘습니다."
+      no_header: "파일에 머리글 행이 없습니다."
+      unclosed_quote: "파일에 닫히지 않은 따옴표가 있습니다."
+      unnamed_column: "%{number}번째 열(이름 없음)"
+      refused_columns: "다음 열은 이 목록에서 업로드할 수 있는 열이 아닙니다: %{columns}."
+      missing_key: "기존 행을 찾으려면 파일에 다음 열이 필요합니다: %{columns}."
+      duplicate_key: "같은 행이 파일에 두 번 이상 있습니다(%{lines}행)."
+      not_settable: "이 행에서는 설정할 수 없습니다: %{columns}."
+      no_such_record: "선택할 수 있는 “%{label}”이(가) 없습니다."
+      ambiguous_record: "“%{label}”이(가) 둘 이상입니다. 구분할 수 있게 하나의 이름을 바꾸세요."
+      not_a_boolean: "예 또는 아니요가 아닙니다."
+      not_a_time: "날짜와 시간이 아닙니다."
+      not_a_date: "날짜(YYYY-MM-DD)가 아닙니다."
+      windows_1252: "파일이 UTF-8이 아니어서 Windows-1252로 읽었습니다."
+      file_changed: "미리 본 파일이 아닙니다. 다시 업로드하세요."
+      applied: "%{created}개 생성, %{changed}개 변경."
+      done: "업로드됨"
+      not_applied: "업로드되지 않음"
+      nothing_saved: "아무것도 저장되지 않았습니다. 모든 행이 유효해야 합니다. 이 행들을 고친 뒤 파일을 다시 업로드하세요."
+      line: "%{line}행"
+      preview_title: "CSV 업로드: %{file}"
+      summary: "새 행 %{new}, 변경 %{changed}, 변경 없음 %{unchanged}, 오류 %{errors}."
+      columns_set: "설정할 열: %{columns}"
+      columns_kept: "그대로 두는 열: %{columns}"
+      kind_new: "새 행"
+      kind_changed: "변경"
+      kind_unchanged: "변경 없음"
+      kind_error: "오류"
+      more: "… 외 %{rows}행"
+      fix_errors: "모든 행이 유효할 때까지 아무것도 저장되지 않습니다. 오류가 있는 행을 고친 뒤 파일을 다시 업로드하세요."
+      nothing_to_do: "바꿀 것이 없습니다. 모든 행이 이미 그대로입니다."
+      button: "%{rows}행 업로드"
     actions:
       download_csv: "CSV 다운로드"
+      upload_csv: "CSV 업로드"
       create: 새로 만들기
       delete: 삭제
       list: 새로 고침

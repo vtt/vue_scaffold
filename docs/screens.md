@@ -139,6 +139,68 @@ The download is a link the browser opens (over HTTP, like Export:
 carrying the list's `_searching_`, `_sorting_` and `_nesting_`; the socket
 answers it 405.
 
+### Uploading a spreadsheet into a list (`list: { csv_upload: }`)
+
+A model that asks for it gets **Upload CSV** beside Download CSV: a
+spreadsheet that adds rows and changes existing ones, previewed before
+anything is saved. Every row is a form save by the same person, so an upload
+never does more than they could do one row at a time in the form
+([design](design/csv-upload.md)).
+
+```ruby
+def self.vs_config
+  { list: { csv: true, csv_upload: { columns: [ :list, :address, :name, :enabled ], key: [ :list, :address ] } } }
+end
+```
+
+- `columns:` the columns a file may set (an allow-list). A column is set only
+  if it's also a field of the person's form (create for new rows, update for
+  existing ones) and allowed to them.
+- `key:` the column(s) finding an existing row (a unique one): a match among
+  the rows *their* list has is an update, none a create. Without a key, an
+  upload only creates. In a nested list the parent's column comes from the
+  parent row, never the file.
+
+**The file** is Download CSV's: a header row of the list's labels (or the
+columns' names), then a row each. A downloaded file, edited and uploaded,
+works. UTF-8 (a byte order mark or not; a file that isn't is read as
+Windows-1252), comma, semicolon or tab delimited, RFC 4180 quoting. At most
+`config.csv_upload_limit` rows (10,000) and `config.csv_upload_size` bytes
+(10 MB). Each header is one of:
+
+- **set:** in `columns:` and a field of the person's form;
+- **left as it is:** a column of the list they can't set (a count, a column
+  outside `columns:`): shown in the preview, never written;
+- **refused:** no column of the list, or one they can't read. The whole file
+  is refused before any row, with a security entry in the audit trail.
+
+**Values** as the form takes them: choices by their label or value,
+booleans as true/false, yes/no, 1/0 or the person's language's words, times
+in their time zone, links (`belongs_to`) by their label, found only among
+the records the form's select would offer them (a label matching two is an
+error, never the first of them). Download CSV's `'` before a formula is
+taken off. An empty cell empties the column; to leave a column alone, leave
+it out of the file. Files, JSON, ranges, durations, polymorphic links and an
+app's own inputs are left as they are.
+
+**The preview** saves every row as its form would, in a transaction rolled
+back: new, changed (old → new), unchanged, or the errors, errors first.
+**Upload N rows** then applies the same file (its hash checked), every row
+checked again from scratch and as the preview found it (a row changed by
+someone since is an error), **all or nothing**: one row failing saves none,
+and the message lists the lines. Over 500 rows it applies in the background
+(`VueScaffold::CsvUploadJob`), its progress and result shown as an
+import's. An audit entry for the upload ("Uploaded tasks.csv: 3 created, 12
+changed") holds each row's own entry.
+
+**Who may upload:** someone signed in (never a visitor) who reads the list
+and could create in it or update its rows. It has no permission of its own,
+and a config can't give it one: its writes are judged as the form's create
+and update. Never offered for the platform's models (users, groups,
+permissions...). Change its entry with `actions: { upload_csv: { label: ... } }`,
+or turn it off with `actions: { upload_csv: false }`. Over HTTP
+(`POST /<model path>/upload_csv`), like Download CSV.
+
 ### Form groups
 
 Split a long form into sections:

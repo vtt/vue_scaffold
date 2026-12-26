@@ -193,6 +193,8 @@ zh-CN:
       reset_password_success: 密码重置成功
       csv_downloaded: "已下载为 CSV：%{rows} 行（%{file}）"
       csv_downloaded_searched: "已下载为 CSV：%{rows} 行（%{file}），搜索：%{search}"
+      csv_upload_refused: "CSV 上传被拒绝（%{file}）：%{reason}"
+      csv_uploaded: "已上传 %{file}：创建 %{created} 条，更改 %{changed} 条"
       retention_removed: "已删除 %{month} 的审计记录：%{entries} 条（保留期限：%{months} 个月）"
     texts:
       device_label: "%{system} 上的 %{browser}（%{kind}）"
@@ -275,8 +277,44 @@ zh-CN:
     maintenance: 维护
     system: 系统
   scaffold:
+    csv_upload:
+      refused: "无法上传该文件"
+      too_large: "文件大于 %{size}。"
+      too_many_rows: "文件超过 %{count} 行。"
+      no_header: "文件没有标题行。"
+      unclosed_quote: "文件中有未闭合的引号。"
+      unnamed_column: "第 %{number} 列（无名称）"
+      refused_columns: "以下列不是此列表中您可以上传的列：%{columns}。"
+      missing_key: "文件需要以下列才能找到已有的行：%{columns}。"
+      duplicate_key: "同一行在文件中出现多次（第 %{lines} 行）。"
+      not_settable: "此行无法设置：%{columns}。"
+      no_such_record: "没有您可以选择的“%{label}”。"
+      ambiguous_record: "有多个“%{label}”；请重命名其中一个以便区分。"
+      not_a_boolean: "不是“是”或“否”。"
+      not_a_time: "不是日期和时间。"
+      not_a_date: "不是日期（YYYY-MM-DD）。"
+      windows_1252: "文件不是 UTF-8：已按 Windows-1252 读取。"
+      file_changed: "该文件不是预览过的文件；请重新上传。"
+      applied: "已创建 %{created} 条，已更改 %{changed} 条。"
+      done: "已上传"
+      not_applied: "未上传"
+      nothing_saved: "未保存任何内容：每一行都必须有效。请修正这些行后重新上传文件。"
+      line: "第 %{line} 行"
+      preview_title: "上传 CSV：%{file}"
+      summary: "新增 %{new}，更改 %{changed}，未变 %{unchanged}，有错误 %{errors}。"
+      columns_set: "将设置的列：%{columns}"
+      columns_kept: "保持不变的列：%{columns}"
+      kind_new: "新增"
+      kind_changed: "更改"
+      kind_unchanged: "未变"
+      kind_error: "错误"
+      more: "… 另有 %{rows} 行"
+      fix_errors: "在每一行都有效之前不会保存任何内容：请修正有错误的行后重新上传文件。"
+      nothing_to_do: "没有要更改的内容：每一行都已是这样。"
+      button: "上传 %{rows} 行"
     actions:
       download_csv: "下载 CSV"
+      upload_csv: "上传 CSV"
       create: 新建
       delete: 删除
       list: 刷新

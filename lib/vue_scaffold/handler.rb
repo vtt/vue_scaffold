@@ -2,6 +2,7 @@ require 'vue_scaffold/handler/recycling'
 require 'vue_scaffold/handler/serialization'
 require 'vue_scaffold/handler/preferences'
 require 'vue_scaffold/handler/csv_download'
+require 'vue_scaffold/handler/csv_upload'
 
 module VueScaffold
   # Transport-independent scaffold request handling: list/search/sort/paging,
@@ -21,6 +22,7 @@ module VueScaffold
     include Serialization
     include Preferences
     include CsvDownload
+    include CsvUpload
 
     Result = Struct.new(:status, :json, keyword_init: true)
 
@@ -684,6 +686,7 @@ module VueScaffold
       @list_config = @config.deep_dup
       ['batch', 'create', 'update', 'show', 'sorting'].each { |k| @list_config.delete(k) }
       @list_config['list'].delete('csv') # (Download CSV's columns: the server's)
+      @list_config['list'].delete('csv_upload') # (Upload CSV's columns and key: the server's too)
       # the parent's column, left out of a nested list (also when it has no rows yet)
       inverse = @nesting_parent_inverse_association_column
       @list_config['columns'][inverse]['association']['model'] ||= @nesting_parent_model.name if inverse && @list_config.dig('columns', inverse, 'association')

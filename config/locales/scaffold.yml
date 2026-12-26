@@ -1,8 +1,44 @@
 ---
 en:
   scaffold:
+    csv_upload:
+      refused: "The file can't be uploaded"
+      too_large: "The file is larger than %{size}."
+      too_many_rows: "The file has more than %{count} rows."
+      no_header: "The file has no header row."
+      unclosed_quote: "The file has a quote that is never closed."
+      unnamed_column: "column %{number} (no name)"
+      refused_columns: "These aren't columns of this list you can upload: %{columns}."
+      missing_key: "The file needs these columns to find existing rows: %{columns}."
+      duplicate_key: "The same row appears more than once in the file (lines %{lines})."
+      not_settable: "Can't be set on this row: %{columns}."
+      no_such_record: "No “%{label}” you can choose."
+      ambiguous_record: "More than one “%{label}”; rename one to tell them apart."
+      not_a_boolean: "Not yes or no."
+      not_a_time: "Not a date and time."
+      not_a_date: "Not a date (YYYY-MM-DD)."
+      windows_1252: "The file wasn't UTF-8: it was read as Windows-1252."
+      file_changed: "The file isn't the one previewed; upload it again."
+      applied: "%{created} created, %{changed} changed."
+      done: "Uploaded"
+      not_applied: "Not uploaded"
+      nothing_saved: "Nothing was saved: every row must pass. Fix these rows and upload the file again."
+      line: "Line %{line}"
+      preview_title: "Upload CSV: %{file}"
+      summary: "%{new} new, %{changed} changed, %{unchanged} unchanged, %{errors} with errors."
+      columns_set: "Columns set: %{columns}"
+      columns_kept: "Left as they are: %{columns}"
+      kind_new: "New"
+      kind_changed: "Changed"
+      kind_unchanged: "Unchanged"
+      kind_error: "Error"
+      more: "… and %{rows} more"
+      fix_errors: "Nothing is saved until every row passes: fix the rows with errors and upload the file again."
+      nothing_to_do: "Nothing to change: every row is as it is already."
+      button: "Upload %{rows} rows"
     actions:
       download_csv: "Download CSV"
+      upload_csv: "Upload CSV"
       create: New
       delete: Delete
       list: Refresh
@@ -237,8 +273,44 @@ en:
       pagination: Page %{page} (%{start}-%{stop}/%{total})
 vi:
   scaffold:
+    csv_upload:
+      refused: "Không thể tải tệp lên"
+      too_large: "Tệp lớn hơn %{size}."
+      too_many_rows: "Tệp có hơn %{count} dòng."
+      no_header: "Tệp không có dòng tiêu đề."
+      unclosed_quote: "Tệp có dấu ngoặc kép không được đóng."
+      unnamed_column: "cột %{number} (không có tên)"
+      refused_columns: "Đây không phải là các cột của danh sách mà bạn có thể tải lên: %{columns}."
+      missing_key: "Tệp cần các cột này để tìm các dòng đã có: %{columns}."
+      duplicate_key: "Cùng một dòng xuất hiện nhiều lần trong tệp (dòng %{lines})."
+      not_settable: "Không thể đặt cho dòng này: %{columns}."
+      no_such_record: "Không có “%{label}” mà bạn có thể chọn."
+      ambiguous_record: "Có nhiều hơn một “%{label}”; hãy đổi tên một mục để phân biệt."
+      not_a_boolean: "Không phải có hoặc không."
+      not_a_time: "Không phải ngày giờ."
+      not_a_date: "Không phải ngày (YYYY-MM-DD)."
+      windows_1252: "Tệp không phải UTF-8: đã được đọc theo Windows-1252."
+      file_changed: "Tệp không phải là tệp đã xem trước; hãy tải lên lại."
+      applied: "Đã tạo %{created}, đã thay đổi %{changed}."
+      done: "Đã tải lên"
+      not_applied: "Chưa tải lên"
+      nothing_saved: "Không có gì được lưu: mọi dòng đều phải hợp lệ. Hãy sửa các dòng này và tải tệp lên lại."
+      line: "Dòng %{line}"
+      preview_title: "Tải lên CSV: %{file}"
+      summary: "%{new} mới, %{changed} thay đổi, %{unchanged} không đổi, %{errors} có lỗi."
+      columns_set: "Các cột được đặt: %{columns}"
+      columns_kept: "Giữ nguyên: %{columns}"
+      kind_new: "Mới"
+      kind_changed: "Thay đổi"
+      kind_unchanged: "Không đổi"
+      kind_error: "Lỗi"
+      more: "… và %{rows} dòng khác"
+      fix_errors: "Không có gì được lưu cho đến khi mọi dòng hợp lệ: hãy sửa các dòng có lỗi và tải tệp lên lại."
+      nothing_to_do: "Không có gì để thay đổi: mọi dòng đều đã như vậy."
+      button: "Tải lên %{rows} dòng"
     actions:
       download_csv: "Tải xuống CSV"
+      upload_csv: "Tải lên CSV"
       create: Thêm mới
       delete: Xóa
       list: Làm mới

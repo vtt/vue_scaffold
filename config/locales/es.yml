@@ -193,6 +193,8 @@ es:
       reset_password_success: Contraseña restablecida
       csv_downloaded: "Descargado como CSV: %{rows} filas (%{file})"
       csv_downloaded_searched: "Descargado como CSV: %{rows} filas (%{file}), búsqueda: %{search}"
+      csv_upload_refused: "Subida de CSV rechazada (%{file}): %{reason}"
+      csv_uploaded: "%{file} subido: %{created} creados, %{changed} modificados"
       retention_removed: "Registro de auditoría de %{month} eliminado: %{entries} entradas (retención: %{months} meses)"
     texts:
       device_label: "%{browser} en %{system} (%{kind})"
@@ -275,8 +277,44 @@ es:
     maintenance: Mantenimiento
     system: Sistema
   scaffold:
+    csv_upload:
+      refused: "No se puede subir el archivo"
+      too_large: "El archivo supera %{size}."
+      too_many_rows: "El archivo tiene más de %{count} filas."
+      no_header: "El archivo no tiene fila de encabezado."
+      unclosed_quote: "El archivo tiene unas comillas que no se cierran."
+      unnamed_column: "columna %{number} (sin nombre)"
+      refused_columns: "Estas no son columnas de esta lista que pueda subir: %{columns}."
+      missing_key: "El archivo necesita estas columnas para encontrar las filas existentes: %{columns}."
+      duplicate_key: "La misma fila aparece más de una vez en el archivo (líneas %{lines})."
+      not_settable: "No se puede establecer en esta fila: %{columns}."
+      no_such_record: "No hay ningún «%{label}» que pueda elegir."
+      ambiguous_record: "Hay más de un «%{label}»; cambie el nombre de uno para distinguirlos."
+      not_a_boolean: "No es sí ni no."
+      not_a_time: "No es una fecha y hora."
+      not_a_date: "No es una fecha (AAAA-MM-DD)."
+      windows_1252: "El archivo no estaba en UTF-8: se leyó como Windows-1252."
+      file_changed: "El archivo no es el de la vista previa; vuelva a subirlo."
+      applied: "%{created} creados, %{changed} modificados."
+      done: "Subido"
+      not_applied: "No subido"
+      nothing_saved: "No se guardó nada: todas las filas deben ser válidas. Corrija estas filas y vuelva a subir el archivo."
+      line: "Línea %{line}"
+      preview_title: "Subir CSV: %{file}"
+      summary: "%{new} nuevas, %{changed} modificadas, %{unchanged} sin cambios, %{errors} con errores."
+      columns_set: "Columnas que se establecen: %{columns}"
+      columns_kept: "Se dejan como están: %{columns}"
+      kind_new: "Nueva"
+      kind_changed: "Modificada"
+      kind_unchanged: "Sin cambios"
+      kind_error: "Error"
+      more: "… y %{rows} más"
+      fix_errors: "No se guarda nada hasta que todas las filas sean válidas: corrija las filas con errores y vuelva a subir el archivo."
+      nothing_to_do: "Nada que cambiar: todas las filas ya están así."
+      button: "Subir %{rows} filas"
     actions:
       download_csv: "Descargar CSV"
+      upload_csv: "Subir CSV"
       create: Nuevo
       delete: Eliminar
       list: Recargar

@@ -351,10 +351,12 @@ module VueScaffold
       def vs_http_only?(action, id = nil) = vs_builtin_http_actions.include?(action.to_s) || vs_http_actions.include?(action.to_s) || vs_download_actions.include?(action.to_s)
 
       # Built-in actions served over HTTP: export and import (files).
-      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : []) + (vs_csv_download? ? %w[download_csv] : [])
+      def vs_builtin_http_actions = (vs_serializable? ? VueScaffold::Model::SERIALIZATION_ACTIONS : []) + (VueScaffold::Attachments.any?(self) ? %w[attachment] : []) + (vs_csv_download? ? %w[download_csv] : []) + (vs_csv_upload? ? %w[upload_csv] : [])
       def vs_serializable? = include?(VueScaffold::Serializable)
       # the list as a spreadsheet (list: { csv: true }): Handler::CsvDownload
       def vs_csv_download? = !Thread.current[:vs_action_permission] && vs_normalized_config.dig('actions', 'download_csv').is_a?(Hash)
+      # a spreadsheet uploaded into the list (list: { csv_upload: }): Handler::CsvUpload
+      def vs_csv_upload? = !Thread.current[:vs_action_permission] && vs_normalized_config.dig('actions', 'upload_csv').is_a?(Hash)
 
       # URLs of the model's actions, for configs and responses.
       def vs_collection_path(action = nil, locale: I18n.locale) = VueScaffold::Paths.collection(self, action, locale: locale)
@@ -444,6 +446,23 @@ module VueScaffold
         return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
         return true unless target.respond_to?(:authorized_for?)
         target.authorized_for?(user, permission, options || {})
+      end
+
+      # Upload CSV (list: { csv_upload: }, Handler::CsvUpload): offered to
+      # whoever reads the list and could use its form, creating (model-wide,
+      # or under the nesting's parent) or updating rows of it. Proves nothing
+      # about any row: each is authorized as its form save. No permission of
+      # its own, on purpose: a declared one would be what its writes are
+      # judged by (WriteGuard), and they must be judged as create and update.
+      def upload_csv_authorized_for?(user, record = nil, options = {})
+        return false unless vs_csv_upload?
+        return VueScaffold.admin_user?(user) if vs_unruled? # no rules: fail closed
+        options ||= {}
+        parent = options[:nesting_parent]
+        return false if parent.respond_to?(:authorized_for?) && !parent.authorized_for?(user, 'read')
+        return true unless respond_to?(:authorized_for?)
+        return false unless authorized_for?(user, 'read')
+        create_authorized_for?(user, parent, options.except(:constraints)) || authorized_for?(user, 'update')
       end
 
       def create_authorized_for?(user, nesting_parent_record = nil, options = {})
@@ -889,6 +908,23 @@ module VueScaffold
                                                 .merge(config['actions']['download_csv'] || {}).merge('permission' => 'read')
           else
             config['actions'].delete('download_csv')
+          end
+
+          # a spreadsheet uploaded into the list (list: { csv_upload: { columns:,
+          # key: } }; Handler::CsvUpload): the columns a file may set, and the
+          # column(s) finding an existing row. Never for the platform's models
+          # (NON_PERMISSIBLES: rules of their own a spreadsheet would bypass).
+          # No permission of its own: upload_csv_authorized_for?
+          upload = config['list']['csv_upload']
+          if upload.is_a?(Hash) && config['actions']['upload_csv'] != false && !VueScaffold::NON_PERMISSIBLES.include?(model.name)
+            upload = upload.stringify_keys
+            config['list']['csv_upload'] = { 'columns' => Array(upload['columns']).map(&:to_s), 'key' => Array(upload['key']).map(&:to_s) }
+            config['actions']['upload_csv'] = { 'type' => 'collection', 'upload' => true, 'csv_upload' => true, 'icon' => 'fa-file-arrow-up',
+                                                'label' => I18n.t('scaffold.actions.upload_csv'), 'order' => 891 }
+                                              .merge(config['actions']['upload_csv'] || {}).except('permission')
+          else
+            config['list'].delete('csv_upload')
+            config['actions'].delete('upload_csv')
           end
 
           # setup batch columns if enabled

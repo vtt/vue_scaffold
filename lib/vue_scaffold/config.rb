@@ -31,6 +31,10 @@ module VueScaffold
     # (the file's name says when it stopped there: ...-first-100000.csv).
     # Nil or 0: all of them. Default 100,000.
     attr_accessor :csv_download_limit
+    # Upload CSV (list: { csv_upload: }): at most this many rows a file
+    # (default 10,000: one transaction, replicated as one), and this many
+    # bytes (default 10 MB). A file over either is refused before any row.
+    attr_accessor :csv_upload_limit, :csv_upload_size
     # The sign-in pages (VueScaffold::LoginsController, for the app's own pages
     # that include VueScaffold::Authentication): their layout ('vue_scaffold/login',
     # a page of its own, by default; the app's views override its pages at
@@ -240,6 +244,8 @@ module VueScaffold
       @select_limit = 100
       @list_count_limit = 10_000
       @csv_download_limit = 100_000
+      @csv_upload_limit = 10_000
+      @csv_upload_size = 10 * 1024 * 1024
       @login_layout = 'vue_scaffold/login'
       @favicon = nil
       @logo = nil

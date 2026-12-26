@@ -10,6 +10,8 @@
 #   POST /projects/deserialize_overwrite  import, overwriting them
 #   GET  /projects/download_csv         the list as a spreadsheet (list: { csv: true }),
 #                                     as searched and sorted (_searching_, _sorting_, _nesting_)
+#   POST /projects/upload_csv           a spreadsheet into the list (list: { csv_upload: }):
+#                                     its preview (files[]), or applied (_upload_, _apply_)
 #
 # The command runs through VueScaffold::Handler like a socket command: the
 # session's user, nesting, and the action's permission are checked there.
@@ -22,7 +24,8 @@ class VueScaffold::SerializationController < VueScaffold.config.parent_controlle
   def perform
     target = VueScaffold::Paths.resolve(request.path, request.request_method)
     model = target&.model
-    csv = target&.action == 'download_csv' && model.respond_to?(:vs_csv_download?) && model.vs_csv_download?
+    csv = (target&.action == 'download_csv' && model.respond_to?(:vs_csv_download?) && model.vs_csv_download?) ||
+          (target&.action == 'upload_csv' && model.respond_to?(:vs_csv_upload?) && model.vs_csv_upload?)
     return head(:not_found) unless csv || (model.respond_to?(:vs_serializable?) && model.vs_serializable? && VueScaffold::Model::SERIALIZATION_ACTIONS.include?(target.action))
     user = current_user.try(:simulated_user) || current_user # (a visitor: nil, the Anonymous group's grants decide)
     params[:id] = target.id if target.id
