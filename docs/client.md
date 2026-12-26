@@ -95,7 +95,9 @@ The screens work with a keyboard and a screen reader:
   Enter or Space choose one, Escape closes the menu.
 - Dialogs are modal: the focus moves into them and back when they close,
   Tab stays inside, Escape closes them. Popped-out windows are named by
-  their title.
+  their title and take the keyboard when they open or come back from the
+  status bar (Page Up/Down, the arrows scroll the window, not the page
+  behind), giving it back when minimized, docked or closed.
 - Icon-only buttons have names (Close, Remove, Minimize, ...).
 
 A column hook's custom input (`ui` of your own) takes the same care: give
@@ -124,6 +126,9 @@ page, lists, panels, forms, dialogs, menus, the help, the editor and the
 dashboard dark (`--vs-dark-*` colors and overrides in the gem's stylesheet).
 An app's own components with light colors written in need their own
 `[data-vs-theme="dark"]` rules.
+Lists and dashboard tables are striped in every theme but clean's lists
+(the dashboard's stripe a tint of the theme color); scrollbars are thin
+(6px, the dashboard's 4px; Firefox's own `thin`) and show on hover.
 The theme colors the navbar, pop-out windows, menu headers, the status bar's
 minimized windows, links and focus outlines, the link and info buttons, the
 striping of lists (nested lists alternate two more colors by depth) and the

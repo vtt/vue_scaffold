@@ -170,7 +170,8 @@ until its timeout (§4.2), and the next round's votes settle it.
 - **Before the block runs**: this node not exclusive (with `lock_max` to
   spare, §5.3), or the primary's database out of reach: tried again every
   200 ms until `timeout` (the call's `timeout:` in ms, or the setting, 3 s),
-  then **`NotExclusive`**. A block may wait a few seconds; that's the price
+  then **`NotExclusive`** (with `or_here: true`, the block runs on this node's
+  database instead, §6.1). A block may wait a few seconds; that's the price
   of one database's guarantees, and it rides out a switch.
 - **Once the block has started it's never run again.** The primary's
   connection lost partway: **`PrimaryLost`** (it may have committed if the
