@@ -3,6 +3,7 @@
 # of the app's own as the first argument; any widget option):
 #
 #   d.replication                 # this node, the setup (one node, or the peers and how far behind), open alerts
+#   d.alerts                      # the app's own alerts on (config.alerts), the most serious first
 #   d.failed_jobs                 # replicated jobs that failed (kept with the log), with their errors
 #   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ], ... ] }  # the app's own queue's too (unresolved: dead, failing)
 #   d.sign_ins                    # signed in today, sessions, locked out, wrong passwords pending, disabled
@@ -14,6 +15,15 @@ class VueScaffold::Dashboard
   module BuiltIn
     def replication(title = nil, **options)
       values(title || BuiltIn.t(:replication, 'Replication'), **{ admin: true, refresh: 60, id: 'replication' }.merge(options)) { |_user| BuiltIn.replication_data }
+    end
+
+    # The app's own alerts on (Maintenance > Alerts; not replication's, which
+    # d.replication counts): level, node, message, since. limit: how many.
+    def alerts(title = nil, limit: 10, **options)
+      columns = [ BuiltIn.t(:level, 'Level'), BuiltIn.t(:alert, 'Alert'), BuiltIn.t(:since, 'Since') ]
+      table(title || BuiltIn.t(:alerts, 'Alerts'), columns: columns, **{ admin: true, refresh: 60, id: 'alerts', empty: BuiltIn.t(:no_alerts, 'No alerts on') }.merge(options)) do |_user|
+        BuiltIn.alerts_data(limit)
+      end
     end
 
     # extra: rows of the app's own failed jobs, [ time, job, state, error ]
@@ -125,6 +135,15 @@ class VueScaffold::Dashboard
         open = conn.select_rows("SELECT message FROM #{schema}.vs_alerts WHERE cleared_at IS NULL ORDER BY since").flatten
         values[t(:open_alerts, 'Open alerts')] = open.empty? ? t(:none, 'none') : "#{open.size}: #{open.first.truncate(120)}"
         values
+      end
+
+      def alerts_data(limit)
+        return [] unless VueScaffold.config.alerts.configured?
+        VueScaffold::Alert.unscoped.open.reorder(Arel.sql("#{VueScaffold::Models::Alert::LEVEL_SQL} DESC"), :opened_at).limit(limit.to_i).map do |alert|
+          level = I18n.t("alerts.levels.#{alert.level}", default: alert.level)
+          level = "#{level} (#{I18n.t('alerts.states.acknowledged')})" if alert.acknowledged_at
+          [ level, [ alert.node, alert.message.to_s.truncate(160) ].compact.join(': '), ago(alert.opened_at) ]
+        end
       end
 
       def failed_jobs_data(user, extra:, limit:)

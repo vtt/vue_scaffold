@@ -106,6 +106,28 @@ module VueScaffold
       end
     end
 
+    # GET /_vs/alerts/health: for an outside monitor, as replication's health
+    # is. 200 with no critical alert on, else 503; the body counts the alerts
+    # on by level, nothing more (no messages, keys or nodes: anyone who can
+    # reach it may ask). App alerts off: not here (the app answers, a 404).
+    class Health
+      PATH = '/_vs/alerts/health'.freeze
+
+      def initialize(app)
+        @app = app
+      end
+
+      def call(env)
+        return @app.call(env) unless env['PATH_INFO'] == PATH && env['REQUEST_METHOD'] == 'GET' && VueScaffold.config.alerts.configured?
+        counts = ActiveRecord::Base.connection_pool.with_connection { VueScaffold::Alert.unscoped.open.group(:level).count }
+        open = LEVELS.to_h { |level| [ level, counts[level].to_i ] }
+        status = open['critical'].positive? ? 'critical' : 'ok'
+        [ status == 'ok' ? 200 : 503, { 'content-type' => 'application/json', 'cache-control' => 'no-store' }, [ JSON.generate(status: status, open: open) ] ]
+      rescue StandardError => e
+        [ 503, { 'content-type' => 'application/json' }, [ JSON.generate(status: 'error', error: e.class.name) ] ]
+      end
+    end
+
     module_function
 
     def settings = VueScaffold.config.alerts
@@ -420,6 +442,20 @@ module VueScaffold
         WHERE id = $1
       SQL
       :updated
+    end
+
+    # Acknowledged by `user`: no more repeats until it clears. False when
+    # it's no longer on, or already acknowledged.
+    def acknowledge!(alert, user, now: Time.now)
+      conn = ActiveRecord::Base.connection
+      at = conn.quote(now.utc.iso8601(6))
+      done = conn.exec_update(<<~SQL, 'alerts', [ alert.id, user&.id ])
+        UPDATE #{SCHEMA}.alerts SET acknowledged_at = #{at}, acknowledged_by_id = $2, lock_version = lock_version + 1, updated_at = #{at}
+        WHERE id = $1 AND cleared_at IS NULL AND acknowledged_at IS NULL
+      SQL
+      return false unless done.positive?
+      event(conn, alert.id, 'acknowledged', alert.message, now, user: user)
+      true
     end
 
     def clear_row(id, event: 'cleared', user: nil, now: Time.now)

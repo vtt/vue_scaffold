@@ -51,6 +51,7 @@ The rest of the documentation, in [docs/](docs/):
 - [Authorization](docs/authorization.md): Groups, memberships and permissions; visitors (the Anonymous group); private and mixed models; delegation.
 - [Audit trail, comments, export and import](docs/audit.md): The audit trail and recycle bin, IP locations, comments on records, and export/import.
 - [Actions, menus and the dashboard](docs/actions.md): Custom actions (with a worked example), actions that stay on HTTP, menus and the dashboard.
+- [Alerts](docs/alerts.md): Your app's own alerts (optional): checks and events, kinds, emails, the Alerts page and the health URL.
 - [The client](docs/client.md): Translations, live updates, accessibility, color themes and the Vue client.
 - [Reference](docs/reference.md): Configuration, platform models, rake tasks, testing your app and troubleshooting.
 

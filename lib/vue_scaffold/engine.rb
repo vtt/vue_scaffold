@@ -59,6 +59,7 @@ module VueScaffold
     # one is stopped from writing before it serves anyone, §12.3).
     initializer 'vue_scaffold.replication' do |app|
       app.middleware.use VueScaffold::Replication::Health
+      app.middleware.use VueScaffold::Alerts::Health # (the app's own alerts: app-alerts.md)
       # saves claim their unique values across the cluster first (§10)
       ActiveSupport.on_load(:active_record) { include VueScaffold::Replication::Claiming if VueScaffold::Replication.enabled? }
       # writes refused for a unique value not claimed: kept, for the alerts (§15)

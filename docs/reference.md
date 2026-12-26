@@ -41,9 +41,9 @@ VueScaffold.configure do |config|
   config.status_report = ->(controller, format) { 'OK' }   # GET /admin?stat: a status text for monitoring
   config.audits_minimum_retention_months = 6    # the fewest months of audit trail kept: the audits_retention_months setting can't go lower
   config.replication_role = 'vs_peer'           # the role replication peers log in as: the same on every node; apps sharing a PostgreSQL server each their own
-  config.alerts = ->(now) { { 'kind:detail' => 'message' } } # the app's own replication alerts, or a list of such (see docs/design/replication.md, §15)
-  config.critical_alerts = %w[kind]             # the app's alert kinds that level: critical emails too
-  config.node_own_alerts = %w[kind]             # the app's alert kinds about the node itself: each node emails its own
+  config.alerts.to = -> { %w[ops@example.org] } # the app's own alerts (optional; see alerts.md): recipients, kinds, checks
+  config.alerts.kind :disk, level: :critical, scope: :node
+  config.alerts.check(:disk, every: 5.minutes, scope: :node) { |now| { 'disk:/var' => '95% full' } }
   config.dashboard { |d| ... }                  # see Dashboard
 end
 ```
@@ -229,6 +229,7 @@ site-wide `help` permission to show at all.
 | `bin/rails vue_scaffold:helps` | loads the help pages from their files (`FORCE=1`: replaces those edited in the app too) |
 | `bin/rails vue_scaffold:delegation:check` | lists child group permissions that exceed their parent group |
 | `bin/rails vue_scaffold:sessions:cleanup` | deletes expired sessions (what `VueScaffold::SessionsCleanupJob` does daily) |
+| `bin/rails vue_scaffold:alerts:check` | runs the app alerts' round now and lists what's on (what the replicator, or `VueScaffold::AlertsJob` without replication, does every minute) |
 | `bin/rails generate vue_scaffold:login_views` | copies the sign-in pages' views into the app to customize them (`--only style frame` for some) |
 | `bin/rails vue_scaffold:files:prune` | removes files from the download cache written more than `attachment_cache_days` ago (`DAYS=` for another age; what `VueScaffold::AttachmentCacheCleanupJob` does daily) |
 | `bin/rails vue_scaffold:audits:partitions` | creates the audit trail's partitions for this month and the next ones, removes the months past `audits_retention_months`, and lists them |

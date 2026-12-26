@@ -5,19 +5,67 @@ en:
       warning: warning
       critical: critical
     mailers:
-      alerts_on: { one: "1 alert on", other: "%{count} alerts on" }
-      alerts_cleared: { one: "1 cleared", other: "%{count} cleared" }
-      intro: "The site's alerts:"
-      intro_node: "The site's alerts, from %{node}:"
+      alerts_on:
+        one: 1 alert on
+        other: '%{count} alerts on'
+      alerts_cleared:
+        one: 1 cleared
+        other: '%{count} cleared'
+      intro: 'The site''s alerts:'
+      intro_node: 'The site''s alerts, from %{node}:'
       what:
         opened: Alert
         repeated: Still on
         cleared: Cleared
-      since: "since %{time}"
-      cleared_at: "cleared %{time}"
+      since: since %{time}
+      cleared_at: cleared %{time}
       open: Open the alert
       record: What it's about
-      page: "Maintenance > Alerts lists them; acknowledging an alert there stops the repeats."
+      page: Maintenance > Alerts lists them; acknowledging an alert there stops the repeats.
+    actions:
+      acknowledge: Acknowledge
+      clear: Clear
+    states:
+      'on': 'On'
+      acknowledged: Acknowledged
+      cleared: Cleared
+    events:
+      opened: opened
+      reopened: reopened
+      expired: expired
+      cleared: cleared
+      cleared_by_hand: cleared by hand
+      emailed: emailed
+      repeated: emailed again
+      acknowledged: acknowledged
+    texts:
+      acknowledged: 'Alert acknowledged: no more repeats until it clears.'
+      cleared: Alert cleared.
+  activerecord:
+    models:
+      alert:
+        one: Alert
+        other: Alerts
+    attributes:
+      alert:
+        state: State
+        level: Level
+        message: Message
+        key: Key
+        node: Node
+        check_name: Check
+        about: About
+        details: Details
+        opened_at: Since
+        notified_at: Emailed
+        acknowledged_at: Acknowledged
+        acknowledged_by: Acknowledged by
+        cleared_at: Cleared
+        history: History
+  audit:
+    messages:
+      alert_acknowledged: Alert acknowledged (%{key})
+      alert_cleared: Alert cleared by hand (%{key})
 vi:
   alerts:
     levels:
@@ -25,16 +73,540 @@ vi:
       warning: cảnh báo
       critical: nghiêm trọng
     mailers:
-      alerts_on: { one: "1 cảnh báo đang bật", other: "%{count} cảnh báo đang bật" }
-      alerts_cleared: { one: "1 đã hết", other: "%{count} đã hết" }
-      intro: "Cảnh báo của trang:"
-      intro_node: "Cảnh báo của trang, từ %{node}:"
+      alerts_on:
+        one: 1 cảnh báo đang bật
+        other: '%{count} cảnh báo đang bật'
+      alerts_cleared:
+        one: 1 đã hết
+        other: '%{count} đã hết'
+      intro: 'Cảnh báo của trang:'
+      intro_node: 'Cảnh báo của trang, từ %{node}:'
       what:
         opened: Cảnh báo
         repeated: Vẫn còn
         cleared: Đã hết
-      since: "từ %{time}"
-      cleared_at: "hết lúc %{time}"
+      since: từ %{time}
+      cleared_at: hết lúc %{time}
       open: Mở cảnh báo
       record: Liên quan đến
-      page: "Bảo trì > Cảnh báo liệt kê chúng; xác nhận một cảnh báo ở đó sẽ ngừng gửi lại."
+      page: Bảo trì > Cảnh báo liệt kê chúng; xác nhận một cảnh báo ở đó sẽ ngừng gửi lại.
+    actions:
+      acknowledge: Xác nhận
+      clear: Xóa cảnh báo
+    states:
+      'on': Đang bật
+      acknowledged: Đã xác nhận
+      cleared: Đã hết
+    events:
+      opened: bật
+      reopened: bật lại
+      expired: hết hạn
+      cleared: hết
+      cleared_by_hand: xóa thủ công
+      emailed: đã gửi thư
+      repeated: gửi thư lại
+      acknowledged: đã xác nhận
+    texts:
+      acknowledged: 'Đã xác nhận cảnh báo: không gửi lại cho đến khi hết.'
+      cleared: Đã xóa cảnh báo.
+  activerecord:
+    models:
+      alert:
+        one: Cảnh báo
+        other: Cảnh báo
+    attributes:
+      alert:
+        state: Trạng thái
+        level: Mức
+        message: Nội dung
+        key: Khóa
+        node: Nút
+        check_name: Kiểm tra
+        about: Liên quan
+        details: Chi tiết
+        opened_at: Từ lúc
+        notified_at: Đã gửi thư
+        acknowledged_at: Đã xác nhận
+        acknowledged_by: Người xác nhận
+        cleared_at: Đã hết
+        history: Lịch sử
+  audit:
+    messages:
+      alert_acknowledged: Đã xác nhận cảnh báo (%{key})
+      alert_cleared: Đã xóa cảnh báo thủ công (%{key})
+de:
+  alerts:
+    levels:
+      info: Info
+      warning: Warnung
+      critical: kritisch
+    actions:
+      acknowledge: Bestätigen
+      clear: Aufheben
+    states:
+      'on': Aktiv
+      acknowledged: Bestätigt
+      cleared: Erledigt
+    events:
+      opened: geöffnet
+      reopened: erneut geöffnet
+      expired: abgelaufen
+      cleared: erledigt
+      cleared_by_hand: von Hand aufgehoben
+      emailed: gemailt
+      repeated: erneut gemailt
+      acknowledged: bestätigt
+    texts:
+      acknowledged: 'Warnung bestätigt: keine Wiederholungen, bis sie erledigt ist.'
+      cleared: Warnung aufgehoben.
+    mailers:
+      alerts_on:
+        one: 1 Warnung aktiv
+        other: '%{count} Warnungen aktiv'
+      alerts_cleared:
+        one: 1 erledigt
+        other: '%{count} erledigt'
+      intro: 'Die Warnungen der Website:'
+      intro_node: 'Die Warnungen der Website, von %{node}:'
+      what:
+        opened: Warnung
+        repeated: Noch aktiv
+        cleared: Erledigt
+      since: seit %{time}
+      cleared_at: erledigt %{time}
+      open: Warnung öffnen
+      record: Betrifft
+      page: Wartung > Warnungen listet sie auf; eine dort bestätigte Warnung wird nicht wiederholt.
+  activerecord:
+    models:
+      alert:
+        one: Warnung
+        other: Warnungen
+    attributes:
+      alert:
+        state: Status
+        level: Stufe
+        message: Meldung
+        key: Schlüssel
+        node: Knoten
+        check_name: Prüfung
+        about: Betrifft
+        details: Details
+        opened_at: Seit
+        notified_at: Gemailt
+        acknowledged_at: Bestätigt
+        acknowledged_by: Bestätigt von
+        cleared_at: Erledigt
+        history: Verlauf
+  audit:
+    messages:
+      alert_acknowledged: Warnung bestätigt (%{key})
+      alert_cleared: Warnung von Hand aufgehoben (%{key})
+es:
+  alerts:
+    levels:
+      info: información
+      warning: aviso
+      critical: crítica
+    actions:
+      acknowledge: Reconocer
+      clear: Quitar
+    states:
+      'on': Activa
+      acknowledged: Reconocida
+      cleared: Resuelta
+    events:
+      opened: abierta
+      reopened: reabierta
+      expired: caducada
+      cleared: resuelta
+      cleared_by_hand: quitada a mano
+      emailed: enviada por correo
+      repeated: reenviada
+      acknowledged: reconocida
+    texts:
+      acknowledged: 'Alerta reconocida: no se repetirá hasta que se resuelva.'
+      cleared: Alerta quitada.
+    mailers:
+      alerts_on:
+        one: 1 alerta activa
+        other: '%{count} alertas activas'
+      alerts_cleared:
+        one: 1 resuelta
+        other: '%{count} resueltas'
+      intro: 'Las alertas del sitio:'
+      intro_node: 'Las alertas del sitio, desde %{node}:'
+      what:
+        opened: Alerta
+        repeated: Sigue activa
+        cleared: Resuelta
+      since: desde %{time}
+      cleared_at: resuelta %{time}
+      open: Abrir la alerta
+      record: Sobre
+      page: Mantenimiento > Alertas las lista; reconocer una alerta allí detiene las repeticiones.
+  activerecord:
+    models:
+      alert:
+        one: Alerta
+        other: Alertas
+    attributes:
+      alert:
+        state: Estado
+        level: Nivel
+        message: Mensaje
+        key: Clave
+        node: Nodo
+        check_name: Comprobación
+        about: Sobre
+        details: Detalles
+        opened_at: Desde
+        notified_at: Enviada por correo
+        acknowledged_at: Reconocida
+        acknowledged_by: Reconocida por
+        cleared_at: Resuelta
+        history: Historial
+  audit:
+    messages:
+      alert_acknowledged: Alerta reconocida (%{key})
+      alert_cleared: Alerta quitada a mano (%{key})
+fr:
+  alerts:
+    levels:
+      info: info
+      warning: avertissement
+      critical: critique
+    actions:
+      acknowledge: Prendre en compte
+      clear: Lever
+    states:
+      'on': Active
+      acknowledged: Prise en compte
+      cleared: Levée
+    events:
+      opened: ouverte
+      reopened: rouverte
+      expired: expirée
+      cleared: levée
+      cleared_by_hand: levée à la main
+      emailed: envoyée par e-mail
+      repeated: renvoyée
+      acknowledged: prise en compte
+    texts:
+      acknowledged: 'Alerte prise en compte : plus de rappels jusqu’à ce qu’elle soit levée.'
+      cleared: Alerte levée.
+    mailers:
+      alerts_on:
+        one: 1 alerte active
+        other: '%{count} alertes actives'
+      alerts_cleared:
+        one: 1 levée
+        other: '%{count} levées'
+      intro: 'Les alertes du site :'
+      intro_node: 'Les alertes du site, depuis %{node} :'
+      what:
+        opened: Alerte
+        repeated: Toujours active
+        cleared: Levée
+      since: depuis %{time}
+      cleared_at: levée %{time}
+      open: Ouvrir l’alerte
+      record: Concerne
+      page: Maintenance > Alertes les liste ; prendre une alerte en compte arrête les rappels.
+  activerecord:
+    models:
+      alert:
+        one: Alerte
+        other: Alertes
+    attributes:
+      alert:
+        state: État
+        level: Niveau
+        message: Message
+        key: Clé
+        node: Nœud
+        check_name: Vérification
+        about: Concerne
+        details: Détails
+        opened_at: Depuis
+        notified_at: Envoyée par e-mail
+        acknowledged_at: Prise en compte
+        acknowledged_by: Prise en compte par
+        cleared_at: Levée
+        history: Historique
+  audit:
+    messages:
+      alert_acknowledged: Alerte prise en compte (%{key})
+      alert_cleared: Alerte levée à la main (%{key})
+hi:
+  alerts:
+    levels:
+      info: जानकारी
+      warning: चेतावनी
+      critical: गंभीर
+    actions:
+      acknowledge: स्वीकार करें
+      clear: हटाएँ
+    states:
+      'on': सक्रिय
+      acknowledged: स्वीकार किया
+      cleared: समाप्त
+    events:
+      opened: खुला
+      reopened: फिर खुला
+      expired: समय समाप्त
+      cleared: समाप्त
+      cleared_by_hand: हाथ से हटाया
+      emailed: ईमेल भेजा
+      repeated: फिर ईमेल भेजा
+      acknowledged: स्वीकार किया
+    texts:
+      acknowledged: 'अलर्ट स्वीकार किया: समाप्त होने तक दोबारा नहीं भेजा जाएगा।'
+      cleared: अलर्ट हटाया गया।
+    mailers:
+      alerts_on:
+        one: 1 अलर्ट सक्रिय
+        other: '%{count} अलर्ट सक्रिय'
+      alerts_cleared:
+        one: 1 समाप्त
+        other: '%{count} समाप्त'
+      intro: 'साइट के अलर्ट:'
+      intro_node: 'साइट के अलर्ट, %{node} से:'
+      what:
+        opened: अलर्ट
+        repeated: अब भी सक्रिय
+        cleared: समाप्त
+      since: '%{time} से'
+      cleared_at: '%{time} को समाप्त'
+      open: अलर्ट खोलें
+      record: संबंधित
+      page: रखरखाव > अलर्ट उन्हें दिखाता है; वहाँ अलर्ट स्वीकार करने से दोहराव बंद हो जाता है।
+  activerecord:
+    models:
+      alert:
+        one: अलर्ट
+        other: अलर्ट
+    attributes:
+      alert:
+        state: स्थिति
+        level: स्तर
+        message: संदेश
+        key: कुंजी
+        node: नोड
+        check_name: जाँच
+        about: संबंधित
+        details: विवरण
+        opened_at: कब से
+        notified_at: ईमेल भेजा
+        acknowledged_at: स्वीकार किया
+        acknowledged_by: स्वीकार करने वाले
+        cleared_at: समाप्त
+        history: इतिहास
+  audit:
+    messages:
+      alert_acknowledged: अलर्ट स्वीकार किया (%{key})
+      alert_cleared: अलर्ट हाथ से हटाया (%{key})
+ja:
+  alerts:
+    levels:
+      info: 情報
+      warning: 警告
+      critical: 重大
+    actions:
+      acknowledge: 確認
+      clear: 解消にする
+    states:
+      'on': 発生中
+      acknowledged: 確認済み
+      cleared: 解消
+    events:
+      opened: 発生
+      reopened: 再発生
+      expired: 期限切れ
+      cleared: 解消
+      cleared_by_hand: 手動で解消
+      emailed: メール送信
+      repeated: メール再送
+      acknowledged: 確認
+    texts:
+      acknowledged: アラートを確認しました。解消するまで再送しません。
+      cleared: アラートを解消にしました。
+    mailers:
+      alerts_on:
+        one: アラート 1 件発生中
+        other: アラート %{count} 件発生中
+      alerts_cleared:
+        one: 1 件解消
+        other: '%{count} 件解消'
+      intro: 'サイトのアラート:'
+      intro_node: 'サイトのアラート（%{node} から）:'
+      what:
+        opened: アラート
+        repeated: 継続中
+        cleared: 解消
+      since: '%{time} から'
+      cleared_at: '%{time} に解消'
+      open: アラートを開く
+      record: 対象
+      page: メンテナンス > アラートで一覧できます。そこで確認すると再送が止まります。
+  activerecord:
+    models:
+      alert:
+        one: アラート
+        other: アラート
+    attributes:
+      alert:
+        state: 状態
+        level: レベル
+        message: メッセージ
+        key: キー
+        node: ノード
+        check_name: チェック
+        about: 対象
+        details: 詳細
+        opened_at: 発生
+        notified_at: メール送信
+        acknowledged_at: 確認済み
+        acknowledged_by: 確認者
+        cleared_at: 解消
+        history: 履歴
+  audit:
+    messages:
+      alert_acknowledged: アラートを確認（%{key}）
+      alert_cleared: アラートを手動で解消（%{key}）
+ko:
+  alerts:
+    levels:
+      info: 정보
+      warning: 경고
+      critical: 심각
+    actions:
+      acknowledge: 확인
+      clear: 해제
+    states:
+      'on': 발생 중
+      acknowledged: 확인됨
+      cleared: 해제됨
+    events:
+      opened: 발생
+      reopened: 재발생
+      expired: 만료
+      cleared: 해제
+      cleared_by_hand: 직접 해제
+      emailed: 메일 발송
+      repeated: 메일 재발송
+      acknowledged: 확인
+    texts:
+      acknowledged: 알림을 확인했습니다. 해제될 때까지 다시 보내지 않습니다.
+      cleared: 알림을 해제했습니다.
+    mailers:
+      alerts_on:
+        one: 알림 1건 발생 중
+        other: 알림 %{count}건 발생 중
+      alerts_cleared:
+        one: 1건 해제
+        other: '%{count}건 해제'
+      intro: '사이트 알림:'
+      intro_node: '사이트 알림 (%{node}에서):'
+      what:
+        opened: 알림
+        repeated: 계속 발생 중
+        cleared: 해제
+      since: '%{time}부터'
+      cleared_at: '%{time}에 해제'
+      open: 알림 열기
+      record: 대상
+      page: 유지 관리 > 알림에서 볼 수 있습니다. 거기서 확인하면 다시 보내지 않습니다.
+  activerecord:
+    models:
+      alert:
+        one: 알림
+        other: 알림
+    attributes:
+      alert:
+        state: 상태
+        level: 수준
+        message: 메시지
+        key: 키
+        node: 노드
+        check_name: 점검
+        about: 대상
+        details: 세부 정보
+        opened_at: 시작
+        notified_at: 메일 발송
+        acknowledged_at: 확인됨
+        acknowledged_by: 확인한 사람
+        cleared_at: 해제
+        history: 기록
+  audit:
+    messages:
+      alert_acknowledged: 알림 확인 (%{key})
+      alert_cleared: 알림 직접 해제 (%{key})
+zh-CN:
+  alerts:
+    levels:
+      info: 信息
+      warning: 警告
+      critical: 严重
+    actions:
+      acknowledge: 确认
+      clear: 解除
+    states:
+      'on': 进行中
+      acknowledged: 已确认
+      cleared: 已解除
+    events:
+      opened: 产生
+      reopened: 再次产生
+      expired: 已过期
+      cleared: 已解除
+      cleared_by_hand: 手动解除
+      emailed: 已发邮件
+      repeated: 再次发邮件
+      acknowledged: 已确认
+    texts:
+      acknowledged: 已确认告警：解除前不再重复发送。
+      cleared: 告警已解除。
+    mailers:
+      alerts_on:
+        one: 1 条告警进行中
+        other: '%{count} 条告警进行中'
+      alerts_cleared:
+        one: 1 条已解除
+        other: '%{count} 条已解除'
+      intro: 网站的告警：
+      intro_node: 网站的告警，来自 %{node}：
+      what:
+        opened: 告警
+        repeated: 仍在进行
+        cleared: 已解除
+      since: 自 %{time}
+      cleared_at: '%{time} 解除'
+      open: 打开告警
+      record: 相关
+      page: 维护 > 告警列出它们；在那里确认告警后将不再重复发送。
+  activerecord:
+    models:
+      alert:
+        one: 告警
+        other: 告警
+    attributes:
+      alert:
+        state: 状态
+        level: 级别
+        message: 消息
+        key: 键
+        node: 节点
+        check_name: 检查
+        about: 相关
+        details: 详情
+        opened_at: 开始于
+        notified_at: 已发邮件
+        acknowledged_at: 已确认
+        acknowledged_by: 确认人
+        cleared_at: 已解除
+        history: 历史
+  audit:
+    messages:
+      alert_acknowledged: 已确认告警（%{key}）
+      alert_cleared: 手动解除告警（%{key}）

@@ -1,8 +1,9 @@
 # App alerts: design
 
-Status: **being built**: steps 1 (tables, `VueScaffold::Alerts`, the round)
-and 2 (emails, `AlertsJob`, the rake task, the replicator's call) done; the
-page and the move from the old API to come (§10). Asked for by an app on the gem
+Status: **being built**: steps 1 (tables, `VueScaffold::Alerts`, the round),
+2 (emails, `AlertsJob`, the rake task, the replicator's call) and 3 (the page,
+`d.alerts`, the health URL; [alerts.md](../alerts.md)) done; the move from
+the old API to come (§10). Asked for by an app on the gem
 (its own alerts, apart from replication's); postgrid is the second user.
 
 **The rule (the user's, 2026-12-26): two separate components.**
@@ -189,8 +190,9 @@ Without replication there's one node, and it's the primary.
 App alerts are on when the app declares at least one check, kind or
 `config.alerts.to`. Until then:
 
-- no Maintenance > Alerts entry (the menu isn't created; an existing one is
-  removed, as other optional menus are);
+- no Maintenance > Alerts page: the model isn't a scaffold, so its menu
+  isn't declared or created (one made while alerts were on stays in the
+  Menu table, leading nowhere, until removed by hand);
 - the round does nothing, so `AlertsJob` returns at once, and the replicator
   skips it;
 - `d.alerts` shows nothing;

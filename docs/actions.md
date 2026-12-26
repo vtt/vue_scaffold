@@ -544,6 +544,7 @@ any option above:
 
 ```ruby
 config.dashboard do |d|
+  d.alerts                         # the app's own alerts on (config.alerts: see alerts.md), the most serious first
   d.replication                    # this node and its state, the setup (a single node, or the peers and how far behind each is), open alerts
   d.failed_jobs                    # replicated jobs that failed (kept with the log, at least 3 days), with their errors
   d.failed_jobs extra: ->(user) { [ [ time, 'MyJob', 'dead', 'error' ] ] } # ...and your job queue's, merged by time
@@ -555,6 +556,7 @@ end
 
 | Widget | Id | Refresh |
 | --- | --- | --- |
+| `alerts` (`limit:`, 10) | `alerts` | 60 s |
 | `replication` | `replication` | 60 s |
 | `failed_jobs` (`limit:`, 10) | `failed_jobs` | 120 s |
 | `sign_ins` | `sign_ins` | 300 s |
