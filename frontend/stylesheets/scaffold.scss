@@ -288,7 +288,7 @@ a { color: var(--vs-theme-link); }
 /* the status bar's messages: green and red that read on dark */
 [data-vs-theme="dark"] .vs-status-message span[style*="green"] { color: #6FCF7F !important; }
 [data-vs-theme="dark"] .vs-status-message span[style*="red"] { color: #F08A8A !important; }
-[data-vs-theme="dark"] div:hover::-webkit-scrollbar-thumb { background-color: #4A525C; }
+[data-vs-theme="dark"]:hover::-webkit-scrollbar-thumb, [data-vs-theme="dark"] :hover::-webkit-scrollbar-thumb { background-color: #4A525C; }
 .button.is-link, .button.is-link:hover, .button.is-link:focus, .button.is-link.is-hovered,
 .button.is-info, .button.is-info:hover, .button.is-info:focus, .button.is-info.is-hovered {
   background-color: var(--vs-theme-button, var(--vs-theme-accent)); /* primary buttons: the accent, unless a theme sets its own */
@@ -357,12 +357,14 @@ user-select:none;
   div:hover { scrollbar-color: auto }
 }
 
+/* 6px everywhere (not divs alone: the page, a textarea, a pre, a table had
+   the browser's wide ones); the dashboard's 4px (VsDashboard) */
 @media screen and (-webkit-min-device-pixel-ratio:0) {
-  div::-webkit-scrollbar {
+  ::-webkit-scrollbar {
     height: 6px;
     width: 6px;
     background-color: transparent;
   }
-  div:hover::-webkit-scrollbar-thumb { background-color: #ccc }
+  :hover::-webkit-scrollbar-thumb { background-color: #ccc }
 }
 @import 'clean';

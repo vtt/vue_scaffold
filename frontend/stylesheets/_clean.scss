@@ -511,7 +511,7 @@ html[data-vs-theme="clean"] .vs-help .active > a { background-color: var(--vc-ac
 }
 
 /* scrollbars: thin, on hover */
-html[data-vs-theme="clean"] div:hover::-webkit-scrollbar-thumb { background-color: var(--vc-line-strong); }
+html[data-vs-theme="clean"]:hover::-webkit-scrollbar-thumb, html[data-vs-theme="clean"] :hover::-webkit-scrollbar-thumb { background-color: var(--vc-line-strong); }
 
 /* dark: the status bar's green and red, and the no-picture placeholder, toned for it */
 @media (prefers-color-scheme: dark) {
