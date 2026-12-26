@@ -126,6 +126,7 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS unique_guard boolean NOT NULL DEFAULT false;  -- has unique indexes at all
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS groups jsonb NOT NULL DEFAULT '[]';            -- column groups (§9.2)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS merge_columns text[] NOT NULL DEFAULT '{}';    -- jsonb merged by key (§9.3)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS quiet_columns text[] NOT NULL DEFAULT '{}';    -- differing alone: no conflict (§9.7)
         -- claims granted here (§10): a unique value promised to a record, until
         -- the record's row arrives (or the claim is withdrawn)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_claims (
@@ -749,7 +750,7 @@ module VueScaffold
           -- is a conflict, recorded here, where that write was made (§9.7)
           prev bigint := (p_vals->>'~')::bigint; me bigint := nullif(current_setting('vs.me', true), '')::bigint; latest bigint;
           lost jsonb := '{}'; lost_v bigint := 0; guard boolean; cname text; csch text; tries int := 0;
-          tgroups jsonb; tmerge text[]; g jsonb; members text[]; done text[] := '{}'; m text;
+          tgroups jsonb; tmerge text[]; tquiet text[]; g jsonb; members text[]; done text[] := '{}'; m text;
           rj jsonb; cur jsonb; vm jsonb; dflt bigint; hit boolean; mk text; mv jsonb; kv bigint;
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
@@ -871,7 +872,7 @@ module VueScaffold
           END IF;
 
           -- the same life: each column by last write wins
-          SELECT t.groups, t.merge_columns INTO tgroups, tmerge FROM #{SCHEMA}.vs_tables t WHERE t.num = p_num;
+          SELECT t.groups, t.merge_columns, t.quiet_columns INTO tgroups, tmerge, tquiet FROM #{SCHEMA}.vs_tables t WHERE t.num = p_num;
           -- a column group, won or lost together (§9.2)
           FOR g IN SELECT * FROM jsonb_array_elements(coalesce(tgroups, '[]')) LOOP
             members := ARRAY(SELECT jsonb_array_elements_text(g));
@@ -956,6 +957,19 @@ module VueScaffold
               s := s || jsonb_build_object(k, p_v);
             END IF;
           END LOOP;
+          IF lost <> '{}' THEN
+            -- nothing lost where this node's value is the winner's (several
+            -- nodes writing the same at once: at boot, loading the same
+            -- pages, seeds, settings), nor in updated_at, lock_version and the
+            -- table's quiet columns, which differ on every write (§9.7): a
+            -- conflict only when real data was lost. The apply is the same.
+            IF rj IS NULL THEN rj := #{SCHEMA}.vs_row_json(p_num, p_id); END IF;
+            SELECT coalesce(jsonb_object_agg(x.key, x.value), '{}') INTO lost FROM jsonb_each(lost) x
+              WHERE x.key <> ALL (ARRAY['updated_at', 'lock_version'] || coalesce(tquiet, '{}'))
+                AND (CASE WHEN rj ? x.key THEN rj->x.key
+                          WHEN split_part(x.key, '.', 1) = ANY(tmerge) THEN rj->split_part(x.key, '.', 1)->substr(x.key, length(split_part(x.key, '.', 1)) + 2)
+                     END) IS DISTINCT FROM x.value;
+          END IF;
           IF lost <> '{}' THEN
             INSERT INTO #{SCHEMA}.vs_conflicts (kind, tbl, record_id, detail)
               VALUES ('overwritten', p_tbl, p_id, jsonb_build_object('values', lost, 'version', p_v, 'lost_version', lost_v));

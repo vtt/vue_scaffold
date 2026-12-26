@@ -14,6 +14,7 @@
 #   class Event < ApplicationRecord
 #     vs_column_group :starts_on, :ends_on  # won or lost together (§9.2)
 #     vs_jsonb_whole :layout                # one value, not merged by key (§9.3)
+#     vs_quiet_columns :touched_at          # differing alone: no conflict (§9.7; updated_at, lock_version always)
 #   end
 #   class NodeCache < ApplicationRecord
 #     vs_local_table                        # not replicated
@@ -28,7 +29,7 @@
 module VueScaffold
   module Replication
     module Declarations
-      LISTS = %i[local_columns unique_after_the_fact column_groups jsonb_whole].freeze
+      LISTS = %i[local_columns unique_after_the_fact column_groups jsonb_whole quiet_columns].freeze
 
       # The macros (ActiveRecord::Base)
       module Macros
@@ -37,10 +38,11 @@ module VueScaffold
         def vs_unique_after_the_fact(*indexes) = (vs_replication_declaration[:unique_after_the_fact] |= indexes.flatten.map(&:to_s))
         def vs_column_group(*columns) = (vs_replication_declaration[:column_groups] << columns.flatten.map(&:to_s))
         def vs_jsonb_whole(*columns) = (vs_replication_declaration[:jsonb_whole] |= columns.flatten.map(&:to_s))
+        def vs_quiet_columns(*columns) = (vs_replication_declaration[:quiet_columns] |= columns.flatten.map(&:to_s))
 
         # this class's own (its table resolved when they're read: table_name may be set after)
         def vs_replication_declaration
-          @vs_replication_declaration ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [] }
+          @vs_replication_declaration ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [], quiet_columns: [] }
         end
 
         def vs_replication_declared? = instance_variable_defined?(:@vs_replication_declaration)
@@ -49,13 +51,14 @@ module VueScaffold
       module_function
 
       # declared without a model (the gem's own, an app's initializer)
-      def declare(table, local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [])
-        entry = (registry[table.to_s] ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [] })
+      def declare(table, local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [], quiet_columns: [])
+        entry = (registry[table.to_s] ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [], quiet_columns: [] })
         entry[:local] ||= local
         entry[:local_columns] |= Array(local_columns).map(&:to_s)
         entry[:unique_after_the_fact] |= Array(unique_after_the_fact).map(&:to_s)
         entry[:column_groups] += Array(column_groups).map { |g| Array(g).map(&:to_s) }
         entry[:jsonb_whole] |= Array(jsonb_whole).map(&:to_s)
+        entry[:quiet_columns] |= Array(quiet_columns).map(&:to_s)
         entry
       end
 
@@ -87,12 +90,13 @@ module VueScaffold
           next if model.abstract_class? || !model.vs_replication_declared?
           table = qualified(model.table_name)
           entry = model.vs_replication_declaration
-          target = (merged[table] ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [] })
+          target = (merged[table] ||= { local: false, local_columns: [], unique_after_the_fact: [], column_groups: [], jsonb_whole: [], quiet_columns: [] })
           target[:local] ||= entry[:local]
           target[:local_columns] |= entry[:local_columns]
           target[:unique_after_the_fact] |= entry[:unique_after_the_fact]
           target[:column_groups] += entry[:column_groups] - target[:column_groups]
           target[:jsonb_whole] |= entry[:jsonb_whole]
+          target[:quiet_columns] |= entry[:quiet_columns]
         end
         merged.each { |table, entry| entry[:unique_after_the_fact] = entry[:unique_after_the_fact].map { |ix| index_name(table, ix) }.uniq }
         merged
@@ -105,7 +109,8 @@ module VueScaffold
           local_columns: d.transform_values { |e| e[:local_columns] }.reject { |_, v| v.empty? },
           unique_opt_out: d.transform_values { |e| e[:unique_after_the_fact] }.reject { |_, v| v.empty? },
           column_groups: d.transform_values { |e| e[:column_groups] }.reject { |_, v| v.empty? },
-          jsonb_whole: d.transform_values { |e| e[:jsonb_whole] }.reject { |_, v| v.empty? } }
+          jsonb_whole: d.transform_values { |e| e[:jsonb_whole] }.reject { |_, v| v.empty? },
+          quiet_columns: d.transform_values { |e| e[:quiet_columns] }.reject { |_, v| v.empty? } }
       end
 
       # What's declared that the database doesn't have: ["o365.users: no unique index o365.index_users_on_x", ...]
@@ -122,6 +127,7 @@ module VueScaffold
           entry[:unique_after_the_fact].each { |ix| errors << "#{table}: vs_unique_after_the_fact names #{ix}, not a unique index of it (#{uniques.join(', ').presence || 'it has none'})" unless uniques.include?(ix) }
           entry[:column_groups].flatten.each { |c| errors << "#{table}: vs_column_group names #{c}, not a column of it" unless columns.key?(c) }
           entry[:jsonb_whole].each { |c| errors << "#{table}: vs_jsonb_whole names #{c}, not a jsonb column of it" unless columns[c] == 'jsonb' }
+          entry[:quiet_columns].each { |c| errors << "#{table}: vs_quiet_columns names #{c}, not a column of it" unless columns.key?(c) }
           errors
         end
       end

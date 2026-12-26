@@ -28,11 +28,13 @@ class ReplicationDeclarationsTest < ActiveSupport::TestCase
     Listed.vs_local_columns :budget
     Listed.vs_unique_after_the_fact :index_projects_on_name
     Listed.vs_jsonb_whole :__vs_data__
+    Listed.vs_quiet_columns :budget
     R::Declarations.declare('public.tasks', column_groups: [ %w[name project_id] ])
     lists = R::Declarations.lists
     assert_equal [ 'budget' ], lists[:local_columns]['public.projects']
     assert_equal [ 'public.index_projects_on_name' ], lists[:unique_opt_out]['public.projects']
     assert_equal [ '__vs_data__' ], lists[:jsonb_whole]['public.projects']
+    assert_equal [ 'budget' ], lists[:quiet_columns]['public.projects']
     assert_equal [ %w[name project_id] ], lists[:column_groups]['public.tasks']
     assert_equal [ "#{VueScaffold::SCHEMA}.index_sessions_on_session_id" ], lists[:unique_opt_out]["#{VueScaffold::SCHEMA}.sessions"], 'the gem declares its own'
     assert_empty R::Declarations.verify(ActiveRecord::Base.connection)
@@ -41,9 +43,11 @@ class ReplicationDeclarationsTest < ActiveSupport::TestCase
   test 'a declaration naming nothing in the database: refused by attaching (prepare!) and by the tests\' check' do
     Listed.vs_unique_after_the_fact :index_projects_on_title
     Listed.vs_local_columns :colour
+    Listed.vs_quiet_columns :touched_at
     R::Declarations.declare('app.nothing', local_columns: %w[x])
     errors = R::Declarations.verify(ActiveRecord::Base.connection)
-    assert_equal 3, errors.size
+    assert_equal 4, errors.size
+    assert_match(/public.projects: vs_quiet_columns names touched_at, not a column of it/, errors.join("\n"))
     assert_match(/public.projects: vs_unique_after_the_fact names public.index_projects_on_title, not a unique index of it \(public.index_projects_on_name\)/, errors.join("\n"))
     assert_match(/public.projects: vs_local_columns names colour/, errors.join("\n"))
     assert_match(/app.nothing: no such table/, errors.join("\n"))

@@ -85,7 +85,7 @@ module VueScaffold
       install!(conn)
       d = Declarations.lists
       attach_all!(conn, local: d[:local], local_columns: d[:local_columns], unique_opt_out: d[:unique_opt_out],
-                        column_groups: d[:column_groups], jsonb_whole: d[:jsonb_whole])
+                        column_groups: d[:column_groups], jsonb_whole: d[:jsonb_whole], quiet_columns: d[:quiet_columns])
     end
 
     # Marks the work in the block as splittable (§7.4): one transaction only
@@ -140,7 +140,7 @@ module VueScaffold
 
     # Attaches every replicated table (§4): uuid-keyed tables except `local`.
     # local_columns: { "schema.table" => [columns] }.
-    def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {})
+    def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {}, quiet_columns: {})
       tables = [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: local)
       jsonb_whole = jsonb_whole.merge(Schema::JOBS => [ 'data' ]) # a serialized job is one value
       if (refs = Attach.local_references(conn, tables)).any?
@@ -152,7 +152,8 @@ module VueScaffold
         # membership's unique origin numbers aren't claimed (a node registers through one seed)
         opt_out = table == Schema::MEMBERSHIP ? :all : unique_opt_out.fetch(table, [])
         Attach.attach!(conn, table, local_columns: local_columns.fetch(table, []), dispatch: false, unique_opt_out: opt_out,
-                                    column_groups: column_groups.fetch(table, []), jsonb_whole: jsonb_whole.fetch(table, []))
+                                    column_groups: column_groups.fetch(table, []), jsonb_whole: jsonb_whole.fetch(table, []),
+                                    quiet_columns: quiet_columns.fetch(table, []))
       end
       Attach.dispatch!(conn)
       if (keys = Attach.unindexed_foreign_keys(conn)).any?

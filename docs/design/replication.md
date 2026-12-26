@@ -248,6 +248,7 @@ end
 class Event < ApplicationRecord
   vs_column_group :starts_on, :ends_on                    # §9.2 (multi-column CHECKs are groups anyway)
   vs_jsonb_whole :layout                                  # §9.3 (other jsonb columns merge by key)
+  vs_quiet_columns :touched_at                            # §9.7 (differing alone: no conflict; updated_at, lock_version always)
 end
 class Membership < ApplicationRecord
   vs_unique_after_the_fact :index_memberships_on_group_id_and_user_id  # §10
@@ -860,10 +861,22 @@ node whose write lost, which is also where the person who made it is:
 
 | Kind | What happened here |
 |---|---|
-| `overwritten` | this node's edit of some columns was replaced by a concurrent later one (one entry per losing change, with the values that replaced it) |
+| `overwritten` | this node's edit of some columns was replaced by a concurrent later one with different values (one entry per losing change, with the values that replaced it) |
 | `edit_lost_to_delete` | this node's edit, then a concurrent delete from another node: the delete wins |
 | `deleted_with_parent` | a row added here went with its parent, deleted concurrently elsewhere (the cascade, §9.5) |
 | `unique_loser` | a record made here lost a unique value after a split (§11.2) |
+
+**Nothing lost, no conflict.** An `overwritten` is recorded only when real
+data was lost: a column whose value here differs from the one that replaced
+it. Several nodes writing the same values at once (at boot each loads the
+same help pages, seeds, settings) lose nothing, so none is recorded. Nor do
+`updated_at` and `lock_version` count, which differ on every write, nor a
+table's **quiet columns**, declared on its model (`vs_quiet_columns
+:touched_at`, a counter...): differing alone, they aren't a conflict; with a
+real difference, the conflict's values are the differing columns only. The
+apply is the same either way (last write wins, its `updated_at` kept). Quiet
+columns aren't compared by the consistency check: they change what is
+recorded, never the data.
 
 That node's replicator then writes an **audit entry** on the record (event
 `conflict`, operator `replication`, when the model is audited): an ordinary write,

@@ -26,6 +26,42 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
     assert_equal 'from c', detail.dig('values', 'name'), 'the values that replaced a\'s (updated_at too: the app\'s trigger)'
   end
 
+  test 'the same values written on two nodes at once (as at boot, each loading the same pages): no conflict, the later write kept' do
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'loaded', prefs = '{\"lang\": \"en\"}' WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET name = 'loaded', prefs = '{\"lang\": \"en\"}' WHERE id = '#{id}'") # (updated_at differs: the app's trigger)
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts)
+    stamps = @nodes.map { |node| node.value("SELECT updated_at::text FROM app.parents WHERE id = '#{id}'") }
+    assert_equal [ @c.value("SELECT updated_at::text FROM app.parents WHERE id = '#{id}'") ] * 3, stamps # (the later write's, everywhere)
+  end
+
+  test 'one real difference among equal values: a conflict, its values the differing ones' do
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'loaded', body = 'old text' WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET name = 'loaded', body = 'new text' WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [ [ 'overwritten', id ] ], 'b' => [], 'c' => [] }, conflicts)
+    assert_equal({ 'body' => 'new text' }, JSON.parse(@a.value('SELECT detail FROM admin.vs_conflicts'))['values']) # (name, updated_at: nothing lost)
+  end
+
+  test "a table's quiet columns (vs_quiet_columns) differing alone: no conflict" do
+    @nodes.each { |node| VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] }, quiet_columns: { 'app.parents' => %w[n] }) }
+    assert_equal '{n}', @a.value("SELECT quiet_columns::text FROM admin.vs_tables WHERE name = 'app.parents'")
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET name = 'loaded', n = 1 WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET name = 'loaded', n = 2 WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts)
+    assert_equal %w[2 2 2], @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'") }
+  end
+
   test 'an edit made after seeing another is no conflict' do
     id = insert_parent(@a, 'Apollo')
     H.sync(@nodes)
