@@ -10,11 +10,11 @@
       },
       "key": {
         "style": null,
-        "value": "activerecord.attributes.audit.api"
+        "value": "activerecord.attributes.alert.about"
       },
       "value": {
         "style": null,
-        "value": "API"
+        "value": "About"
       },
       "permissions": {
         "style": null,
@@ -45,7 +45,7 @@
         "show": true,
         "serialize": true
       },
-      "_label_": "en : activerecord.attributes.audit.api",
+      "_label_": "en : activerecord.attributes.alert.about",
       "_lock_version_": 1,
       "_highlight_": false,
       "_mark_": false,

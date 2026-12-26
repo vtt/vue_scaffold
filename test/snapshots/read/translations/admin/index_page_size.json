@@ -1,6 +1,6 @@
 {
   "status": 200,
-  "status_text": "Displaying translations 1-2 of 859",
+  "status_text": "Displaying translations 1-2 of 892",
   "body": {
     "_scaffold_": {
       "config": {
@@ -251,11 +251,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.api"
+            "value": "activerecord.attributes.alert.about"
           },
           "value": {
             "style": null,
-            "value": "API"
+            "value": "About"
           },
           "permissions": {
             "style": null,
@@ -286,7 +286,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.api",
+          "_label_": "en : activerecord.attributes.alert.about",
           "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
@@ -303,11 +303,11 @@
           },
           "key": {
             "style": null,
-            "value": "activerecord.attributes.audit.children"
+            "value": "activerecord.attributes.alert.acknowledged_at"
           },
           "value": {
             "style": null,
-            "value": "Details"
+            "value": "Acknowledged"
           },
           "permissions": {
             "style": null,
@@ -338,7 +338,7 @@
             "show": true,
             "serialize": true
           },
-          "_label_": "en : activerecord.attributes.audit.children",
+          "_label_": "en : activerecord.attributes.alert.acknowledged_at",
           "_lock_version_": 1,
           "_highlight_": false,
           "_mark_": false,
@@ -352,7 +352,7 @@
       "pagination": {
         "page": 1,
         "size": 2,
-        "total": 859,
+        "total": 892,
         "text": "Page %{page} (%{start}-%{stop}/%{total})"
       },
       "preferences": {},

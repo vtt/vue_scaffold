@@ -28,7 +28,7 @@
         {
           "column": "key",
           "label": "Key",
-          "value": "activerecord.attributes.audit.api",
+          "value": "activerecord.attributes.alert.about",
           "ui": "string",
           "options": {
             "placeholder": "",
@@ -38,7 +38,7 @@
         {
           "column": "value",
           "label": "Value",
-          "value": "API",
+          "value": "About",
           "ui": "text",
           "options": {
             "placeholder": "",
