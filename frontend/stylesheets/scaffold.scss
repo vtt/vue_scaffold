@@ -342,7 +342,10 @@ user-select:none;
   width: 1%;
 }
 
-@supports (scrollbar-width: thin) {
+/* scrollbar-width only where ::-webkit-scrollbar isn't (Firefox): Chrome
+   ignores the sizes below on anything with scrollbar-width or
+   scrollbar-color (its own thin then, wider than 6px) */
+@supports not selector(::-webkit-scrollbar) {
   div {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
