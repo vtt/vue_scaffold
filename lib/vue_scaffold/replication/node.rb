@@ -405,14 +405,17 @@ module VueScaffold
       end
 
       # Deletes what every active node has and is older than keep (§7.6), and
-      # finished replicated jobs older than keep (each node its own, by the same
-      # rule: capture off). Returns the transactions deleted.
+      # finished replicated jobs older than keep (done, failed, and skipped
+      # cron slots: each node its own, by the same rule, capture off; kept
+      # that long so a stale copy still on its way, a split node's, meets the
+      # newer row and loses, instead of coming back as a job to run). Returns
+      # the transactions deleted.
       def prune!(conn, keep_seconds:)
         return 0 unless state(conn)
         conn.execute(<<~SQL)
           BEGIN;
           SET LOCAL vs.capture = 'off';
-          DELETE FROM #{SCHEMA}.vs_jobs WHERE state IN ('done', 'failed') AND finished_at < now() - interval '#{keep_seconds.to_i} seconds';
+          DELETE FROM #{SCHEMA}.vs_jobs WHERE state IN ('done', 'failed', 'skipped') AND finished_at < now() - interval '#{keep_seconds.to_i} seconds';
           COMMIT;
         SQL
         peers = peers(conn).map(&:first)

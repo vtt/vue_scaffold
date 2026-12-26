@@ -274,6 +274,22 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     assert_equal 0, N.prune!(@a.sql, keep_seconds: 3600)
   end
 
+  # Skipped cron slots (a later slot of their class ran) used to stay for
+  # good: finished jobs go after keep, whatever ended them; a pending or
+  # running one, and any newer than keep, stays
+  test 'finished replicated jobs go after keep: done, failed and skipped; never pending or running, nor a newer one' do
+    rows = { 'done' => 7200, 'failed' => 7200, 'skipped' => 7200, 'pending' => 7200, 'running' => 7200, 'recent' => 60 }.to_h do |name, age|
+      id = SecureRandom.uuid
+      state = name == 'recent' ? 'skipped' : name
+      finished = %w[pending running].include?(state) ? 'NULL' : "now() - interval '#{age} seconds'"
+      @a.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind, state, finished_at, created_at) VALUES ('#{id}', 'X', '{}', 'any', '#{state}', #{finished}, now() - interval '#{age} seconds')")
+      [ name, id ]
+    end
+    N.prune!(@a.sql, keep_seconds: 3600)
+    left = @a.rows('SELECT id FROM admin.vs_jobs').flatten
+    assert_equal %w[pending recent running], rows.select { |_, id| left.include?(id) }.keys.sort
+  end
+
   # Found while writing the soak test's lifecycle scenarios: a node's database
   # dropped and re-created from a dump on the same server keeps its system and
   # timeline, so only the peers could notice, at their next contact. Writes
