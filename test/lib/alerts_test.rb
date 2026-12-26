@@ -141,14 +141,28 @@ class AlertsTest < ActiveSupport::TestCase
     assert_equal %w[opened emailed expired emailed], events('copied_config:7') # (a warning, on for the default delay: emailed, and its end)
   end
 
-  test 'the old config.alerts = [callables] still feeds replication (until the move)' do
-    callable = ->(_now) { { 'x' => 'y' } }
-    VueScaffold.config.alerts = [ callable ]
-    assert_equal [ callable ], alerts.legacy
-    assert_not alerts.configured?
-    found = {}
-    VueScaffold::Replication::Alerts.app_alerts(found, @now)
-    assert_equal({ 'x' => 'y' }, found)
+  test "the cluster's checks: here on the primary, not on another node; everywhere after two minutes without one" do
+    r = VueScaffold::Replication
+    r.instance_variable_set(:@settings, r::Settings.new('node' => 'a', 'address' => 'x'))
+    state = { me: 1, vote: 1, exclusive: true, alone: false }
+    routing = { not_exclusive_since: nil, routed_at: Time.now }
+    local_state, routing_state = r::Primary.method(:local_state), r::Routing.method(:state)
+    r::Primary.define_singleton_method(:local_state) { |_conn, _config| state }
+    r::Routing.define_singleton_method(:state) { |_conn| routing }
+    assert VueScaffold::Alerts.cluster_here?
+    state = state.merge(vote: 2)
+    assert_not VueScaffold::Alerts.cluster_here?
+    state = state.merge(exclusive: false)
+    routing = routing.merge(not_exclusive_since: Time.now - 60)
+    assert_not VueScaffold::Alerts.cluster_here?
+    routing = routing.merge(not_exclusive_since: Time.now - 180)
+    assert VueScaffold::Alerts.cluster_here?
+    state = state.merge(alone: true)
+    assert VueScaffold::Alerts.cluster_here?
+  ensure
+    r::Primary.define_singleton_method(:local_state, local_state) if local_state
+    r::Routing.define_singleton_method(:state, routing_state) if routing_state
+    r.remove_instance_variable(:@settings) if r.instance_variable_defined?(:@settings)
   end
 
   # -- emails (step 2)

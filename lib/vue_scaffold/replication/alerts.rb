@@ -4,7 +4,8 @@
 # been on for `delay` (30 min: a blip that clears sooner sends nothing),
 # again every `repeat` (24 h) while it lasts, and when it clears (only one
 # that was emailed); `level: critical`: only CRITICAL's kinds. To alerts' to
-# (alerts_to), or else the site admins ([]: none, as in development).
+# (alerts_to); without it (or []), recorded only, never emailed: boot warns
+# (warn_unemailed). Always recorded: no setting turns them off.
 #
 # Once per cluster, not once per node: an alert another node can see too (a
 # peer down, settings that differ, failed replicated jobs...) is emailed by
@@ -13,12 +14,8 @@
 # only it has lost) still tells. An alert about this node itself (NODE_OWN:
 # stopped, its clock, its held changes...) is its own to email.
 #
-# The app's own alerts (config.alerts: callables ->(now) { {key => message} })
-# join these, stored, delayed, repeated and emailed once per cluster the same;
-# config.critical_alerts and config.node_own_alerts name their kinds that
-# `level: critical` emails and that each node emails itself. One that raises
-# is an alert of its own (app_alerts_failed:<n>, the node's), never stopping
-# the rest.
+# The app's own alerts are another thing (VueScaffold::Alerts: their table,
+# page and recipients, docs/design/app-alerts.md): nothing of theirs here.
 module VueScaffold
   module Replication
     module Alerts
@@ -93,19 +90,7 @@ module VueScaffold
         settings_alerts(conn, alerts)
         routing_alerts(conn, alerts, now)
         jobs_alert(conn, alerts)
-        app_alerts(alerts, now)
         alerts
-      end
-
-      # config.alerts' (each callable's {key => message}); the gem's own keep
-      # theirs (a key of the app's the same as one: the gem's message)
-      def app_alerts(alerts, now)
-        VueScaffold.config.alerts.legacy.each_with_index do |callable, i|
-          (callable.call(now) || {}).each { |key, message| alerts[key.to_s] ||= message.to_s }
-        rescue StandardError => e
-          where = callable.respond_to?(:source_location) && callable.source_location ? " (#{callable.source_location.join(':')})" : ''
-          alerts["app_alerts_failed:#{i + 1}"] = "The app's alerts#{where} failed: #{e.class}: #{e.message.to_s.truncate(300)}"
-        end
       end
 
       # Replicated jobs (§14) that failed in the last day: checked with the
@@ -273,9 +258,8 @@ module VueScaffold
 
       def emailed?(key, level) = level != 'critical' || critical_kinds.include?(kind(key))
 
-      # with the app's (config.critical_alerts, config.node_own_alerts)
-      def critical_kinds = CRITICAL + VueScaffold.config.critical_alerts.map(&:to_s)
-      def node_own_kinds = NODE_OWN + %w[app_alerts_failed] + VueScaffold.config.node_own_alerts.map(&:to_s)
+      def critical_kinds = CRITICAL
+      def node_own_kinds = NODE_OWN
 
       def kind(key) = key.split(':', 2).first
 
@@ -334,11 +318,16 @@ module VueScaffold
         conn.execute("UPDATE #{SCHEMA}.vs_alerts SET notified_at = now() WHERE cleared_at IS NULL AND key IN (#{on.map { |k| conn.quote(k) }.join(', ')})") if on.any?
       end
 
-      # replication.yml's alerts_to (an empty list: none), or the site admins
-      def recipients
-        listed = Replication.settings&.alerts_to
-        return listed unless listed.nil?
-        VueScaffold::User.unscoped.where(admin: true, enabled: true).where.not(email: [ nil, '' ]).pluck(:email)
+      # replication.yml's alerts_to; none given: none (recorded only)
+      def recipients = Array(Replication.settings&.alerts_to)
+
+      # The boot warning (the app's and the replicator's): replication's
+      # alerts recorded but emailed to no one, alerts.to left out of
+      # replication.yml (written out empty, to: [], none on purpose: quiet).
+      def unemailed_warning(settings = Replication.settings)
+        return nil unless settings && settings.alerts_to.nil?
+        "config/replication.yml (#{Rails.env}): no alerts.to: replication alerts are recorded (Replication > Alerts) but not emailed; " \
+          "add `alerts: { to: [ops@example.org] }` under #{Rails.env}: (to: [] for none, on purpose)"
       end
 
       def duration(seconds)

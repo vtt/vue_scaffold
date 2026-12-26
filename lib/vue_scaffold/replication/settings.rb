@@ -7,7 +7,7 @@
 #     seeds: [ 10.77.0.2 ]
 #     keep: 7d                      # at least 3d (MIN_KEEP)
 #     alerts:                         # alert emails (§15.1)
-#       to: [ ops@example.org ]       # absent: the site admins; []: none (alerts_to: [...], the same)
+#       to: [ ops@example.org ]       # absent: recorded, not emailed (a boot warning); []: none, on purpose (alerts_to: [...], the same)
 #       delay: 30m                    # on this long before it's emailed (a blip that clears sooner: none)
 #       repeat: 24h                   # emailed again while it lasts (0: never)
 #       level: all                    # all, or critical (stopped, unreachable, diverged...: Alerts::CRITICAL)
@@ -54,7 +54,7 @@ module VueScaffold
                                "#{moved.map { |k| MOVED[k] }.join(', ')} on its models (VueScaffold::Replication::Declarations); take them out of this file"
         end
         @jobs_owner = (h['jobs'] || {})['owner']&.to_s # vs_replicated owner jobs without their own (§14)
-        # alert emails (§15.1): who (absent, the site admins; [] none), after
+        # alert emails (§15.1): who (absent: no one, a boot warning; [] none), after
         # how long on, how often again, which
         alerts = h['alerts'] || {}
         raise ArgumentError, "replication.yml alerts: to, delay, repeat, level (a mapping), not #{alerts.inspect}" unless alerts.is_a?(Hash)

@@ -286,6 +286,7 @@ namespace :vue_scaffold do
     task run: :environment do
       s = settings.call
       logger = Logger.new($stdout)
+      (warning = VueScaffold::Replication::Alerts.unemailed_warning(s)) && logger.warn(warning)
       replicator = VueScaffold::Replication::Replicator.new(VueScaffold::Replication.local_conninfo, logger: logger,
                                                             peer_credentials: s.peer_credentials, keep_seconds: s.keep_seconds, routing: s.primary,
                                                             on_applied: lambda {
@@ -306,6 +307,7 @@ namespace :vue_scaffold do
       conn = ActiveRecord::Base.connection
       state = VueScaffold::Replication::Node.state(conn) or abort 'Not a node (run vue_scaffold:replication:init or join).'
       puts "#{state[:node]} (origin #{state[:origin]}): #{state[:state]}#{" (#{state[:reason]})" if state[:reason]}"
+      (warning = VueScaffold::Replication::Alerts.unemailed_warning) && puts("Warning: #{warning}")
       head = conn.select_value("SELECT max(seq) FROM #{VueScaffold::SCHEMA}.vs_transactions WHERE origin = #{state[:origin]}").to_i
       conn.select_rows("SELECT origin, node, conninfo, state FROM #{VueScaffold::SCHEMA}.vs_nodes WHERE origin <> #{state[:origin]} ORDER BY origin").each do |origin, node, info, st|
         acked = conn.select_value("SELECT seq FROM #{VueScaffold::SCHEMA}.vs_peer_positions WHERE peer = #{origin} AND origin = #{state[:origin]}").to_i

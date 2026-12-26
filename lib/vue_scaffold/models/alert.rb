@@ -23,7 +23,7 @@ module VueScaffold::Models::Alert
   def self.allowed?(user, permission) = PERMISSIONS.include?(permission.to_s) && user.is_a?(VueScaffold::User) && user.enabled && user.admin? && user.simulated_user.nil?
 
   included do
-    has_many :events, -> { order(:created_at) }, class_name: 'VueScaffold::AlertEvent', inverse_of: :alert, dependent: :delete_all
+    has_many :events, -> { order(:created_at) }, class_name: 'VueScaffold::AlertEvent', inverse_of: :alert, dependent: :delete_all # (no foreign key: see the migration)
     belongs_to :acknowledged_by, class_name: 'VueScaffold::User', optional: true
 
     scope :open, -> { where(cleared_at: nil) }
@@ -158,7 +158,7 @@ module VueScaffold::Models::AlertEvent
   EVENTS = %w[opened reopened expired cleared cleared_by_hand emailed repeated acknowledged].freeze
 
   included do
-    belongs_to :alert, class_name: 'VueScaffold::Alert', inverse_of: :events
+    belongs_to :alert, class_name: 'VueScaffold::Alert', inverse_of: :events, optional: true
     belongs_to :user, class_name: 'VueScaffold::User', optional: true
   end
 

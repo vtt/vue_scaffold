@@ -62,6 +62,27 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
     assert_equal %w[2 2 2], @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'") }
   end
 
+  # what app alerts rely on (docs/design/app-alerts.md §6.2): every node
+  # writes an alert's row under the same id (a UUIDv5 of its key), so two
+  # nodes cut off from each other may both insert it
+  test 'the same row (one id) inserted on two nodes at once: one row everywhere, the later insert\'s (two lives: §9.4), no conflict recorded' do
+    @nodes.each { |node| VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] }, quiet_columns: { 'app.parents' => %w[n] }) }
+    id = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, 'vs_alert:/disk:/var')
+    @a.exec("INSERT INTO app.parents (id, name, n) VALUES ('#{id}', 'disk full', 1)")
+    sleep 0.002
+    @c.exec("INSERT INTO app.parents (id, name, n) VALUES ('#{id}', 'disk full', 2)")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts)
+    assert_equal [ [ '1', '2' ] ] * 3, @nodes.map { |node| [ node.value("SELECT count(*) FROM app.parents WHERE id = '#{id}'"), node.value("SELECT n FROM app.parents WHERE id = '#{id}'") ] }
+    other = Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, 'vs_alert:/disk:/home')
+    @a.exec("INSERT INTO app.parents (id, name) VALUES ('#{other}', 'a saw this')")
+    sleep 0.002
+    @c.exec("INSERT INTO app.parents (id, name) VALUES ('#{other}', 'c saw that')")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts) # (two lives, not two writes of one: the earlier ends, unrecorded)
+    assert_equal [ 'c saw that' ] * 3, @nodes.map { |node| node.value("SELECT name FROM app.parents WHERE id = '#{other}'") }
+  end
+
   test 'an edit made after seeing another is no conflict' do
     id = insert_parent(@a, 'Apollo')
     H.sync(@nodes)

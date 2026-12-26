@@ -44,15 +44,12 @@ module VueScaffold
       attr_reader :kinds, :checks
       # recipients: a callable (no argument) returning addresses; nil: the
       # site_email setting; returning none: the page only
-      attr_accessor :to
-      # (until the move: config.alerts = [callables], replication's as before)
-      attr_accessor :legacy
+      attr_reader :to
 
       def initialize
         @kinds = {}
         @checks = {}
         @to = nil
-        @legacy = []
       end
 
       def to=(value)
@@ -204,8 +201,8 @@ module VueScaffold
     # primary (exclusive, its own vote): yes. Not exclusive for NO_PRIMARY (a
     # split, a tie): every node does (two emails in a split beat none).
     def cluster_here?(conn = ActiveRecord::Base.connection)
-      config = VueScaffold::Replication.settings or return true
-      state = VueScaffold::Replication::Primary.local_state(conn, config) or return true
+      return true unless VueScaffold::Replication.enabled?
+      state = VueScaffold::Replication::Primary.local_state(conn, VueScaffold::Replication::Primary.settings) or return true
       return true if state[:alone]
       return state[:vote] == state[:me] if state[:exclusive]
       routing = VueScaffold::Replication::Routing.state(conn) or return true
@@ -373,9 +370,14 @@ module VueScaffold
       "#{options[:protocol] || 'https'}://#{host}#{":#{options[:port]}" if options[:port]}#{path}"
     end
 
+    # Alerts cleared KEEP ago, their history with them; history whose alert
+    # is gone (another way) once as old
     def prune!(conn, now)
+      before = conn.quote((now - KEEP).utc.iso8601(6))
       VueScaffold::Replication.splittable do
-        conn.execute("DELETE FROM #{SCHEMA}.alerts WHERE cleared_at < #{conn.quote((now - KEEP).utc.iso8601(6))}")
+        conn.execute("DELETE FROM #{SCHEMA}.alert_events WHERE alert_id IN (SELECT id FROM #{SCHEMA}.alerts WHERE cleared_at < #{before})")
+        conn.execute("DELETE FROM #{SCHEMA}.alerts WHERE cleared_at < #{before}")
+        conn.execute("DELETE FROM #{SCHEMA}.alert_events e WHERE created_at < #{before} AND NOT EXISTS (SELECT 1 FROM #{SCHEMA}.alerts a WHERE a.id = e.alert_id)")
       end
       ran(conn, PRUNE, now)
     end

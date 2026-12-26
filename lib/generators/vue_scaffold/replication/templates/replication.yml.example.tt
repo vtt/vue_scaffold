@@ -10,8 +10,8 @@ production:
   keep: 7d                        # changes kept at least this long (for new nodes; 3d at least)
   # Optional:
   # jobs: { owner: node1 }        # the node running vs_replicated owner jobs without their own
-  # alerts:                         # the alert emails, the same on every node (the Alerts page shows them all)
-  #   to: [ ops@example.org ]       # who (absent: every site admin; []: none, the status page only)
+  # alerts:                         # replication's alert emails, the same on every node (always recorded: Replication > Alerts)
+  #   to: [ ops@example.org ]       # who (absent: no one, and a warning at boot; []: no one, on purpose)
   #   delay: 30m                    # on this long before it's emailed (one that clears sooner: no email)
   #   repeat: 24h                   # emailed again while it lasts (0: never)
   #   level: all                    # or critical: only a node or the data in trouble (stopped, unreachable, diverged...)

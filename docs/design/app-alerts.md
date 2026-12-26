@@ -1,10 +1,9 @@
 # App alerts: design
 
-Status: **being built**: steps 1 (tables, `VueScaffold::Alerts`, the round),
-2 (emails, `AlertsJob`, the rake task, the replicator's call) and 3 (the page,
-`d.alerts`, the health URL; [alerts.md](../alerts.md)) done; the move from
-the old API to come (§10). Asked for by an app on the gem
-(its own alerts, apart from replication's); postgrid is the second user.
+Status: **built (2026-12-26)**: `VueScaffold::Alerts` (settings, the round,
+emails), `VueScaffold::Alert` (Maintenance > Alerts), `AlertsJob`,
+`d.alerts`, `/_vs/alerts/health`; how to use it in [alerts.md](../alerts.md).
+Replication's side moved (§9.1); postgrid moved over (§9.2).
 
 **The rule (the user's, 2026-12-26): two separate components.**
 
@@ -247,17 +246,23 @@ tables are replication's internals; the platform's have plain names).
 ### 6.2 The same row from several nodes
 
 Normally one node writes a cluster alert (the primary). In a split, both
-sides may open, update or clear it. Since the id is the same, replication
-sees one row and settles it as any row, last write wins, as `vs_cron`'s
-slot rows already do (§14.4 of replication.md). Since gem 20dc2b6 two
-writes that differ only in quiet columns (`raised_at`, `updated_at`,
-`lock_version`) record no conflict, so routine re-raises make no noise.
-A message that changed on both sides records one conflict, which is right:
-the two sides saw different things.
+sides may write it, and since the id is the same, replication sees one row:
 
-**To verify when building**: a replication test where two nodes, cut off,
-both insert the same `admin.alerts` id, then reconnect: one row, no unique
-violation, no conflict when only quiet columns differ.
+- **Both opened it** (two inserts of one id): two lives of the row
+  (replication.md §9.4). The later insert wins everywhere, the earlier life
+  ends as a delete would, and no conflict is recorded. Found by the test
+  below; the first design expected a conflict. Its history is kept: the
+  events have **no foreign key** to the alert (a cascade from the ended life
+  would delete the other side's events), and the round's daily pruning
+  deletes them with their alert.
+- **One side updated it** (its message, a clear) while the other also did:
+  last write wins as for any row, and a conflict is recorded unless only
+  quiet columns differ (`raised_at`, `updated_at`, `lock_version`; gem
+  20dc2b6), so routine re-raises make no noise.
+
+The test: `ReplicationConflictsTest`, "the same row (one id) inserted on two
+nodes at once" (on the harness's own table): one row everywhere, the later
+insert's, no unique violation, no conflict.
 
 ### 6.3 Replication's alerts stay apart
 
@@ -330,7 +335,7 @@ in replication.yml, are emailed to the site admins. Both go:
 - **`alerts.to` is optional**: left out, the alerts are recorded but not
   emailed. No fallback to the site admins (replication's recipients come from
   replication.yml alone). The app and the replicator each log a **warning at
-  boot**, and `vue_scaffold:setup:check` and `replication:status` show it,
+  boot**, and `vue_scaffold:replication:status` shows it,
   naming the fix: "config/replication.yml (production): no alerts.to:
   replication alerts are recorded (Replication > Alerts) but not emailed; add
   `alerts: { to: [ops@example.org] }` under production:". `to: []` written

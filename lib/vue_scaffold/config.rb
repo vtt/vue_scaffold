@@ -126,13 +126,23 @@ module VueScaffold
     #   config.alerts.check(:disk, every: 5.minutes, scope: :node) { |now| { 'disk:/var' => '95% full' } }
     def alerts = (@alerts ||= VueScaffold::Alerts::Settings.new)
 
-    # (until the move, step 4 of app-alerts.md: an array of callables still
-    # joins replication's alerts, as before)
-    attr_accessor :critical_alerts, :node_own_alerts
+    # (the old API, gone: the app's callables used to join replication's
+    # alerts, emailed to replication.yml's recipients; replication's alerts
+    # are replication's alone now)
+    MOVED_ALERTS = 'config.alerts = [callables] is gone: the app declares its own with config.alerts.check / kind / to ' \
+                   "(docs/alerts.md); replication's alerts take nothing from the app".freeze
 
     def alerts=(value)
       return @alerts = value if value.is_a?(VueScaffold::Alerts::Settings)
-      alerts.legacy = Array(value)
+      raise ArgumentError, MOVED_ALERTS
+    end
+
+    def critical_alerts=(_value)
+      raise ArgumentError, 'config.critical_alerts is gone: config.alerts.kind :name, level: :critical (docs/alerts.md)'
+    end
+
+    def node_own_alerts=(_value)
+      raise ArgumentError, 'config.node_own_alerts is gone: config.alerts.kind :name, scope: :node (docs/alerts.md)'
     end
     # Origins besides the site's own allowed to make state-changing HTTP
     # requests (VueScaffold::OriginCheck), e.g. ['https://admin.example.com'].
@@ -264,8 +274,6 @@ module VueScaffold
       @sso_email_claim = 'email'
       @dashboard = nil
       @status_report = nil
-      @critical_alerts = []
-      @node_own_alerts = []
       @allowed_origins = []
       @sync_menus = true
       @sync_helps = true

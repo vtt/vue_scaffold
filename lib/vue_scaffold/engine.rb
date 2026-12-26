@@ -87,6 +87,9 @@ module VueScaffold
     end
 
     config.after_initialize do
+      if (warning = VueScaffold::Replication::Alerts.unemailed_warning)
+        Rails.logger.warn("vue_scaffold replication: #{warning}")
+      end
       if VueScaffold::Replication.enabled?
         begin
           ActiveRecord::Base.connection_pool.with_connection do |conn|

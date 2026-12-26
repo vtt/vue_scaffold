@@ -305,7 +305,11 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
     indexes :alerts, :cleared_at, :kind, :opened_at, :acknowledged_by_id, :created_at, :updated_at
     references :alerts, :acknowledged_by_id, :users, on_delete: :nullify
 
-    # each alert's history (opened, cleared, emailed...): appended, never changed
+    # each alert's history (opened, cleared, emailed...): appended, never
+    # changed. No foreign key to alerts: two nodes inserting one alert's row
+    # in a split make two lives of it, and the later one's arrival ends the
+    # earlier as a delete would, cascading (replication.md §9.4): the history
+    # of both kept; pruned with its alert (VueScaffold::Alerts.prune!)
     create(:alert_events) do |t|
       t.uuid :alert_id, null: false
       t.string :event, null: false
@@ -315,7 +319,6 @@ class CreateVueScaffoldSchema < ActiveRecord::Migration[8.1]
       t.datetime :created_at, null: false
     end
     indexes :alert_events, :alert_id, :user_id, :created_at
-    references :alert_events, :alert_id, :alerts
     references :alert_events, :user_id, :users, on_delete: :nullify
 
     # when each alert check last ran on this node (each node's own: not replicated)
