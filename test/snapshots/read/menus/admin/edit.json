@@ -208,7 +208,7 @@
           "ui": "string",
           "options": {
             "placeholder": "",
-            "description": "A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL",
+            "description": "A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL; a model with a search after ? (Project?active=true) opens its list searched",
             "required": false,
             "error": null,
             "input": false

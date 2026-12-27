@@ -268,7 +268,7 @@ ja:
       access: "表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員。モデルの項目では無視され、モデルの許可どおりに表示されます。項目への許可は追加され、ロールで絞り込まれます"
       help_access: "ページが表示される相手：許可されたグループのみ（許可がなければサイト管理者）、サインイン済みユーザー、または訪問者を含む全員（ヘルプの許可が必要）。ページへの許可は追加され、ロールで絞り込まれます"
       help_target: "画面（モデル、VueScaffold::User。別のアクションは Model#action）：その画面を開ける人にだけ、メニューと同じく表示されます。空欄：アクセスに従います"
-      link: モデル（Project）、モデルのアクション（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（ダッシュボード）、または URL
+      link: "モデル（Project）、モデルのアクション（VueScaffold::Configuration#clear_cache）、vue_scaffold_root_path（ダッシュボード）、または URL。? の後に検索を付けたモデル（Project?active=true）は、検索済みの一覧を開きます"
     display:
       external: 外部
       internal: 内部

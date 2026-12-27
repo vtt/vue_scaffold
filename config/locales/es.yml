@@ -268,7 +268,7 @@ es:
       access: "Quién lo ve: solo los grupos autorizados (sin permisos: los administradores del sitio), los usuarios con sesión iniciada o todos, también los visitantes. La entrada de un modelo lo ignora: se muestra según lo permita el modelo. Los permisos sobre la entrada se suman; el rol lo restringe"
       help_access: "Quién ve la página: solo los grupos autorizados (sin permisos: los administradores del sitio), los usuarios con sesión iniciada o todos, también los visitantes (con el permiso de ayuda). Los permisos sobre la página se suman; el rol lo restringe"
       help_target: "Una pantalla (un modelo, VueScaffold::User; Modelo#acción para otra): la página solo se muestra a quien puede abrirla, como su menú; vacío: según el acceso"
-      link: Un modelo (Project), una acción de modelo (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (el panel principal) o una URL
+      link: "Un modelo (Project), una acción de modelo (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (el panel principal) o una URL; un modelo con una búsqueda tras ? (Project?active=true) abre su lista ya filtrada"
     display:
       external: Externo
       internal: Interno

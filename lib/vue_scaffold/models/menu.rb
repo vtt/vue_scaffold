@@ -94,6 +94,10 @@ module VueScaffold::Models::Menu
   # What the link opens, as [model, collection action or nil], or nil for a
   # literal URL. A link names
   #   'Email::Domain'               the model's scaffold (its list)
+  #   'WireguardConfig?mine=yes'    its list, opened searched (search_columns):
+  #                                 column=value (equal), or the advanced
+  #                                 search's operators,
+  #                                 budget[operator]=gt&budget[value1]=5
   #   'Configuration#clear_cache'   a collection action of the model
   #   'vue_scaffold_root_path'     the gem's dashboard, under the mount path
   #                                 (config.mount_path: '/admin', '/de/admin')
@@ -112,9 +116,22 @@ module VueScaffold::Models::Menu
       end
       return
     end
-    model_name, action = link.split('#', 2)
+    model_name, action = link.split('?', 2).first.split('#', 2)
     model = model_name.safe_constantize
     [ model, action.presence ] if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
+  end
+
+  # The search a model's link carries (after ?), as the advanced search's
+  # columns ({ column => { 'operator', 'value1', ... } }, VueScaffold::ListSearch),
+  # or nil: none, or not a model's list. ArgumentError (strict: true) for one
+  # that isn't a search.
+  def search_columns(strict: false)
+    model_name, query = link.to_s.strip.split('?', 2)
+    return nil if query.blank? || model_name.include?('/') || model_name.include?('#')
+    VueScaffold::ListSearch.columns(Rack::Utils.parse_nested_query(query))
+  rescue ArgumentError, Rack::Utils::ParameterTypeError, Rack::Utils::InvalidParameterError
+    raise if strict
+    nil
   end
 
   # Whether the entry shows (VueScaffold::Visibility; a convenience, never a
@@ -141,15 +158,33 @@ module VueScaffold::Models::Menu
   # (a javascript: link would run as whoever clicks it).
   def link_safe?
     link = self.link.to_s.strip
-    link.empty? || link == ROOT_LINK || link.match?(WEB_LINK) || !target.nil?
+    return true if link.empty? || link == ROOT_LINK || link.match?(WEB_LINK)
+    return false if target.nil?
+    model_link_search_ok?
   end
 
+  # a model's link with a search (?): a list, not an action, and a search
+  def model_link_search_ok?
+    model_name, query = link.to_s.strip.split('?', 2)
+    return true if query.nil?
+    return false if model_name.include?('#') || query.strip.empty?
+    search_columns(strict: true).present?
+  rescue ArgumentError, Rack::Utils::ParameterTypeError, Rack::Utils::InvalidParameterError
+    false
+  end
+
+  # A model's list searched (its link's ?...) opens at its own URL, the
+  # search in it as the client sends it (_searching_): the list opens
+  # searched, the person can reset it, and an entry for the same list
+  # unsearched is another page (its own window, history, reload).
   def url
     locale = (I18n.locale == I18n.default_locale ? nil : I18n.locale)
     return VueScaffold::Paths.root(locale: locale) if self.link.to_s.strip == ROOT_LINK
     model, action = target
     return (link_safe? ? self.link.to_s.strip : nil) unless model # (stored before the rule: not sent)
-    model.vs_collection_path(action, locale: locale)
+    path = model.vs_collection_path(action, locale: locale)
+    columns = (search_columns unless action)
+    columns ? "#{path}?_searching_=#{ERB::Util.url_encode({ 'columns' => columns }.to_json)}" : path
   end
 
   def to_label

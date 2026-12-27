@@ -112,8 +112,7 @@ class VueScaffold::Dashboard
     when :scaffold
       search = widget.options[:search]
       search = search.call(user) if search.respond_to?(:call) # (->(user) { ... }: searched for the one viewing)
-      search = search.presence
-      search &&= { columns: search.to_h { |column, value| [ column.to_s, value.is_a?(Hash) ? value.transform_keys(&:to_s) : { 'operator' => 'eq', 'value1' => value.to_s } ] } }
+      search = VueScaffold::ListSearch.searching(search) # (a menu entry's search: the same shape)
       { url: widget.options[:model].constantize.vs_collection_path, search: search }
     when :frame
       {}

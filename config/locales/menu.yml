@@ -30,7 +30,7 @@ en:
       access: "Who sees it: granted groups only (site admins when none), signed-in users, or everyone, visitors too. A model's entry ignores it: it shows as the model allows. Grants on the entry add to it; Role narrows it"
       help_access: "Who sees the page: granted groups only (site admins when none), signed-in users, or everyone, visitors too (with the help permission). Grants on the page add to it; Role narrows it"
       help_target: "A screen (a model, VueScaffold::User; Model#action for another): the page shows only to who may open it, as its menu; empty: by Access"
-      link: A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL
+      link: "A model (Project), a model action (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (the dashboard) or a URL; a model with a search after ? (Project?active=true) opens its list searched"
     display:
       external: External
       internal: Internal
@@ -68,7 +68,7 @@ vi:
       access: "Ai thấy mục này: chỉ nhóm được cấp quyền (quản trị viên trang khi không có), người dùng đã đăng nhập, hoặc mọi người, kể cả khách. Mục mở một mô hình bỏ qua giá trị này: hiển thị theo quyền của mô hình. Quyền cấp trên mục được cộng thêm; Vai trò thu hẹp lại"
       help_access: "Ai thấy trang: chỉ nhóm được cấp quyền (quản trị viên trang khi không có), người dùng đã đăng nhập, hoặc mọi người, kể cả khách (có quyền trợ giúp). Quyền cấp trên trang được cộng thêm; Vai trò thu hẹp lại"
       help_target: "Một màn hình (một model, VueScaffold::User; Model#action cho hành động khác): trang chỉ hiện với ai được mở màn hình đó, như menu của nó; để trống: theo Truy cập"
-      link: Một mô hình (Project), một hành động của mô hình (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (trang tổng quan) hoặc một URL
+      link: "Một mô hình (Project), một hành động của mô hình (VueScaffold::Configuration#clear_cache), vue_scaffold_root_path (trang tổng quan) hoặc một URL; một mô hình kèm tìm kiếm sau dấu ? (Project?active=true) mở danh sách của nó đã được tìm kiếm"
     display:
       external: Bên ngoài
       internal: Bên trong

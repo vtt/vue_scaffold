@@ -455,12 +455,27 @@ Models declare their menus in `vs_config`:
 menu: [
   { name: 'work', label: 'Work', icon: 'fa-briefcase', order: 100 },                 # a heading
   { name: 'work.projects', parent: 'work', label: 'Projects', icon: 'fa-folder', order: 10 },
-  { name: 'work.report', parent: 'work', action: 'report', label: 'Report' }          # a collection action
+  { name: 'work.report', parent: 'work', action: 'report', label: 'Report' },         # a collection action
+  { name: 'work.mine', parent: 'work', label: 'My projects', order: 5, search: { mine: 'yes' } } # the list, searched
 ]
 ```
 
+**A searched entry** (`search:`) opens the model's list already searched,
+in the same shape as a dashboard widget's (`d.scaffold`): `{ column =>
+value }` (equal) or `{ column => { operator:, value1:, value2: } }` (the
+advanced search's operators), each a search column of the list (one the
+model searches itself, `vs_search_mine`, too). It's kept in the entry's
+link, after `?`: `Project?mine=yes`, or
+`Project?budget[operator]=gt&budget[value1]=5`; admins type it there on the
+Menus screen too (a model's list only: not an action or a URL). The person
+sees the search in the search panel and can reset it. The entry's URL
+carries the search (`?_searching_=...`), so it's a page of its own: two
+entries for one model, one searched (Projects and My projects), never share
+a window, and reload and history keep it.
+
 When the app boots, every declared menu that is missing is created. Existing
-declared menus get their parent and their link restored; labels, order,
+declared menus get their parent and their link (its search with it)
+restored; labels, order,
 icons and everything else stay as admins edited them. Menus created by hand
 are never touched. A menu whose parent doesn't exist yet goes to the top
 level and moves under its parent at a later boot.
