@@ -47,7 +47,9 @@
 # file the app's own seeding looks for: written on the first node and the
 # copies), :vs_replication_keep ('7d'), :vs_replication_password (the ERB),
 # :vs_replication_settings (a Hash, or a lambda given the first node's name),
-# :vs_nodes_around_deploy (true).
+# :vs_nodes_around_deploy (true), :vs_replication_role (the role the peers log
+# in as: the app's config.replication_role, read from its initializers, else
+# vs_peer; capistrano/replication_role.rb).
 require 'shellwords'
 require 'securerandom'
 require 'stringio'
@@ -55,6 +57,7 @@ require 'json'
 require 'yaml'
 require_relative '../replication/copy_tables'
 require_relative 'replication_yml'
+require_relative 'replication_role'
 
 namespace :load do
   task :defaults do
@@ -70,6 +73,8 @@ namespace :load do
     set :vs_replication_settings, {}
     set :vs_join_marker, -> { "#{shared_path}/vs_join_pending" }
     set :vs_nodes_around_deploy, true
+    # (apps sharing a PostgreSQL server each have their own: never a fixed vs_peer)
+    set :vs_replication_role, -> { VueScaffold::CapistranoReplicationRole.from_app(Dir.pwd) }
   end
 end
 
@@ -78,6 +83,13 @@ module VueScaffold
   # DSL (fetch, shared_path) from the backend they're given.
   module CapistranoNodes
     module_function
+
+    # the role the replication peers log in as (:vs_replication_role), checked
+    def peer_role
+      VueScaffold::CapistranoReplicationRole.check!(::Capistrano::Configuration.env.fetch(:vs_replication_role))
+    rescue VueScaffold::CapistranoReplicationRole::Unknown => e
+      abort "replication: #{e.message}"
+    end
 
     # every node of the stage, whatever HOSTS or ROLES say
     def all = ::Capistrano::Configuration.env.servers.to_a.select { |h| h.properties.fetch(:vs_node) && h.properties.fetch(:mesh) }.tap { |nodes| check_settings!(nodes) }
@@ -369,8 +381,9 @@ namespace :replication do
             nodes_lib.on([ source ]) { nodes_lib.with_database(self, src[:db]) { settings = nodes_lib.database_settings(self) } }
             nodes_lib.create_database(self, db, settings)
           end
-          # the peers' role, for the grants the dump holds (its password: setup, below)
-          nodes_lib.psql(self, "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vs_peer') THEN CREATE ROLE vs_peer; END IF; END $$")
+          # the peers' role (the app's), for the grants the dump holds (its password: setup, below)
+          role = nodes_lib.peer_role
+          nodes_lib.psql(self, "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{role}') THEN CREATE ROLE #{role}; END IF; END $$")
           known = "#{dir}/known_hosts"
           upload! StringIO.new("#{src[:port] == 22 ? nodes_lib.mesh(source) : "[#{nodes_lib.mesh(source)}]:#{src[:port]}"} #{src[:key]}\n"), known
           # on the source: its own database's settings, its password in a file of its own

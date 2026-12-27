@@ -38,7 +38,12 @@
 #   cap <stage> replication:mesh         WireGuard on each node, every other a peer; pings between them
 #   cap <stage> replication:mesh:check   the pings alone
 #   cap <stage> replication:chrony       chrony, the provider's time source first (on db: servers too)
-#   cap <stage> replication:pgsql        PostgreSQL reachable on the mesh, the vs_peer line (RESTART=yes to restart it)
+#   cap <stage> replication:pgsql        PostgreSQL reachable on the mesh, the peers' line (RESTART=yes to restart it)
+#
+# The peers' line names the app's replication role (:vs_replication_role,
+# nodes.cap: config.replication_role, else vs_peer): apps sharing a
+# PostgreSQL server each have their own. A line for another role (an
+# earlier vs_peer, another app's) is left as it is.
 #
 # Settings (set in deploy.rb to change): :mesh_network ('10.77.0.0/24'),
 # :mesh_port (51820).
@@ -260,9 +265,10 @@ namespace :replication do
     end
   end
 
-  desc 'PostgreSQL reachable across the mesh (on the node, or the db: server behind it), the vs_peer pg_hba.conf line, SCRAM passwords (RESTART=yes: restart it when listen_addresses changes)'
+  desc 'PostgreSQL reachable across the mesh (on the node, or the db: server behind it), the replication role\'s pg_hba.conf line, SCRAM passwords (RESTART=yes: restart it when listen_addresses changes)'
   task :pgsql do
     nodes = mesh_nodes.call
+    role = VueScaffold::CapistranoNodes.peer_role # (the app's, not a fixed vs_peer)
     found = {}
     lock = Mutex.new
     # from each node: its database's name, and (db: servers) the node's own address towards it
@@ -314,8 +320,8 @@ namespace :replication do
         end
         psql.call("ALTER SYSTEM SET password_encryption = 'scram-sha-256'")
         hba = psql.call('SHOW hba_file')
-        line = "host  #{database}  vs_peer  #{from}  scram-sha-256"
-        unless test(:sudo, *root.call("grep -qE '^host[[:space:]]+#{database}[[:space:]]+vs_peer[[:space:]]+#{Regexp.escape(from)}[[:space:]]' #{hba}"))
+        line = "host  #{database}  #{role}  #{from}  scram-sha-256"
+        unless test(:sudo, *root.call("grep -qE '^host[[:space:]]+#{database}[[:space:]]+#{role}[[:space:]]+#{Regexp.escape(from)}[[:space:]]' #{hba}"))
           info "#{name}: #{line} (#{hba})"
           comment = db ? "replication peers, through #{name} (cap #{fetch :stage} replication:pgsql)" : "replication peers, over the WireGuard mesh only (cap #{fetch :stage} replication:pgsql)"
           execute :sudo, *root.call("printf '%s\\n' #{Shellwords.escape("# #{comment}")} #{Shellwords.escape(line)} >> #{hba}")

@@ -118,7 +118,8 @@ production:
    (51820) open in the provider's firewall: the only public port this needs.
 2. **PostgreSQL** listening on the mesh address too
    (`listen_addresses = 'localhost,10.77.0.1'`) and one `pg_hba.conf` line:
-   `host <database> vs_peer 10.77.0.0/24 scram-sha-256`. No TLS: WireGuard
+   `host <database> <the replication role> 10.77.0.0/24 scram-sha-256`
+   (`vs_peer` unless the app sets its own, 3 below). No TLS: WireGuard
    encrypts and authenticates the link.
 3. **The `vs_peer` role**: `bin/rails vue_scaffold:replication:setup` creates it when the
    app's database user may create roles; otherwise it prints the SQL to run.
@@ -128,7 +129,13 @@ production:
    say), so each has its own password (another app's setup would otherwise
    change it under the first), the functions of §7.1 granted in its own
    database to its own role alone, and its own `pg_hba.conf` line
-   (`host shop_production vs_peer_shop 10.77.0.0/24 scram-sha-256`).
+   (`host shop_production vs_peer_shop 10.77.0.0/24 scram-sha-256`). The
+   Capistrano tasks (`replication:pgsql`'s line, the role a copy's grants
+   need) take it from `:vs_replication_role`, by default read from the app's
+   initializers (Capistrano doesn't boot Rails), else `vs_peer`; one set in a
+   way that can't be read without running Ruby (from ENV, say) stops them,
+   asking for the setting in `deploy.rb`. A line or role of another name (an
+   earlier `vs_peer`) is left as it is.
    Everything else replication keeps is the database's own (its `admin`
    schema, the node's identity, which includes the database's OID, advisory
    locks, notifications, the clock offset), so the apps' nodes never mix.
@@ -149,7 +156,7 @@ nodes and the operator only through the node): the node forwards PostgreSQL
 arriving on its mesh address (port 5432 only) to it, rewriting the source to
 its own address there, so the database server needs no WireGuard and no route
 back; its `pg_hba.conf` line names the node's address
-(`host <database> vs_peer <node's address>/32 scram-sha-256`). The node's own
+(`host <database> <the replication role> <node's address>/32 scram-sha-256`). The node's own
 replicator reaches it the same way. `address` in replication.yml stays the
 mesh address. Its clock matters most: the database stamps each change (§5).
 
@@ -1364,7 +1371,7 @@ What `remove` leaves to the operator, for a node gone for good:
 - **The mesh**: `cap <stage> replication:mesh` then rewrites each survivor's
   `wg0.conf` from the stage file and applies it live (`wg syncconf`): the gone
   node is no longer a peer. No task of its own: the mesh is whatever the stage
-  lists. PostgreSQL's `vs_peer` line and the ufw rule cover the whole mesh
+  lists. PostgreSQL's peers' line and the ufw rule cover the whole mesh
   network and stay.
 - **replication.yml** on each survivor (the deploy writes it only when it has no
   section for the stage): its address out of `seeds` (`join` and `rejoin` ask
