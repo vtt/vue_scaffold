@@ -1887,6 +1887,9 @@ The soak fails on any write refused that the load doesn't expect (a
 foreign-key race, a deadlock, a node mid-rejoin): the wide-table refusals were
 only counted at first.
 
+The 5-day runs, how the soak shows convergence, and what the clean run
+measured: [replication-soak.md](replication-soak.md).
+
 ## 18. Phases
 
 1. Clock, capture, log, commit stamping; the replicator, `vs_hello`, `vs_apply`,
