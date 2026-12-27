@@ -320,6 +320,11 @@ namespace :vue_scaffold do
       end
       puts "  positions here: #{conn.select_value("SELECT #{VueScaffold::SCHEMA}.vs_positions_json()")}"
       puts "  held changes: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_held")}, conflicts: #{conn.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_conflicts")}"
+      # (replication-routing.md §4.1: the app's own role at the primary's mesh address)
+      if (routing = VueScaffold::Replication::Routing.state(conn)) && routing[:primary] && routing[:primary] != state[:node]
+        node, error = VueScaffold::Replication::Primary.unreachable_primary
+        puts(node ? "  on_primary: #{node}'s database refused: #{error}" : "  on_primary: #{routing[:primary]}'s database reached")
+      end
     end
   end
 end

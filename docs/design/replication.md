@@ -1750,7 +1750,7 @@ rows as usual.
   again every `repeat` while it lasts. `level: critical` emails only the node
   or the data in trouble now (`Alerts::CRITICAL`: stopped, unreachable,
   paused, lacking, inconsistent, check_failed, clock_fault, catching_up,
-  no_majority); the rest (settings, even_members, unindexed_fk, jobs_failed,
+  no_majority, primary_refused); the rest (settings, even_members, unindexed_fk, jobs_failed,
   refused...) stay on the Alerts page. Once per cluster, not once per node:
   each node checks on its own, so three nodes seeing a peer down once sent
   three emails, and three more when it came back. Now an alert another node

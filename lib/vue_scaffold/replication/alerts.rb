@@ -27,11 +27,11 @@ module VueScaffold
       REPEAT = 24 * 60 * 60   # an alert still on: emailed again after this (alerts: repeat)
       DELAY = 30 * 60         # on this long before it's emailed (alerts: delay)
       # about this node itself: each node emails its own
-      NODE_OWN = %w[stopped held catching_up clock clock_fault refused].freeze
+      NODE_OWN = %w[stopped held catching_up clock clock_fault refused primary_refused].freeze
       # about a pair of nodes, each of the two naming the other: the same alert
       PAIRWISE = %w[inconsistent check_failed settings primary_settings clock_split].freeze
       # level: critical: the node or the data in trouble now
-      CRITICAL = %w[stopped unreachable paused lacking inconsistent check_failed clock_fault catching_up no_majority].freeze
+      CRITICAL = %w[stopped unreachable paused lacking inconsistent check_failed clock_fault catching_up no_majority primary_refused].freeze
       PEER_ALERTS_FOR = 60    # the peers' alerts read at most this often (seconds)
 
       # conninfo -> Sql, a peer's database (tests: their own connection)
@@ -89,6 +89,7 @@ module VueScaffold
         refusal_alerts(conn, alerts, now)
         settings_alerts(conn, alerts)
         routing_alerts(conn, alerts, now)
+        primary_alert(alerts)
         jobs_alert(conn, alerts)
         alerts
       end
@@ -185,6 +186,21 @@ module VueScaffold
         votes = Routing.votes(conn).values.reject { |v| v[:witness] }.map { |v| v[:node] || 'none' }
         alerts['primary_disagree'] = "The nodes this one reaches have backed different primaries for #{duration(now - state[:disagree_since])} " \
                                      "(this node: #{state[:primary] || 'none'}; the others: #{votes.join(', ')})"
+      end
+
+      # This process can't open the primary's database the way on_primary
+      # does (replication-routing.md §4.1): its blocks with or_here run here,
+      # under this node's locks alone; the others are refused. The app's
+      # database role, not the replicator's, from this node's mesh address.
+      def primary_alert(alerts)
+        node, error = Primary.unreachable_primary
+        return unless node
+        alerts["primary_refused:#{node}"] = "This node can't open #{node}'s database (the primary) for on_primary blocks: #{error}. " \
+                                            "Meanwhile its blocks with or_here run on this node, under this node's locks alone, and the others are refused. " \
+                                            "The app's own database role (database.yml's) must be able to sign in at #{node}'s mesh address, " \
+                                            "not only the replicator's: a pg_hba.conf line and a password for it (replication-routing.md §4.1)"
+      rescue StandardError => e
+        (defined?(Rails) ? Rails.logger : nil)&.warn("[vs-replication] the primary's database not tried: #{e.class}: #{e.message}")
       end
 
       # This node's clock against the others' (§5.3: the median, so the node

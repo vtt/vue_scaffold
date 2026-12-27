@@ -153,6 +153,18 @@ until its timeout (§4.2), and the next round's votes settle it.
   node) at the primary's mesh address (`vs_nodes`), made the first time it's
   used; a process has a connection to the primary only once a block needs
   one.
+- **So the app's role must be able to sign in from the mesh**, not only the
+  replicator's: a `pg_hba.conf` line for it from the other nodes, and a
+  password. An app that signs in over the socket with no password (peer
+  authentication) and lets only the peer role in from the mesh can't reach
+  the primary from any other node: there, blocks with `or_here` run on that
+  node and the rest are refused (found in production: the first host app's
+  sending limits, counted on the primary, fell back on every other node).
+  Each node's replicator tries the connection every minute and raises
+  `primary_refused:<node>` (critical, the node's own) with PostgreSQL's
+  reason, and `vue_scaffold:replication:status` shows it. (Rails raises
+  `NoDatabaseError`, "Database not found", for a `pg_hba.conf` refusal too:
+  the gem counts it as out of reach, and logs PostgreSQL's words.)
 - On the primary itself, the block runs on its own database.
 - **One transaction** on the primary, limited to `lock_max` by
   `SET LOCAL transaction_timeout` (PostgreSQL ends the session when it's
@@ -338,7 +350,8 @@ in a block.
 - **Alerts**: `no_majority` (this node not exclusive for 2 minutes, or its
   replicator not voting: blocks refused here); `primary_disagree` (peers this
   node reaches back different primaries for 2 minutes); `primary_settings`
-  (§3.1); `witness_unreachable` and `even_members` (§10).
+  (§3.1); `witness_unreachable` and `even_members` (§10); `primary_refused`
+  (this node's app role can't open the primary's database, §4.1).
 - **Nodes page**: the primary, whether this node is exclusive, each peer's vote.
 - **Unique claims** (design §10), **any-node jobs** (§14.3), the job backend
   and Action Cable: unchanged.

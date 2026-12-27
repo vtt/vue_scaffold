@@ -66,8 +66,13 @@ module VueScaffold
       KEY = :vs_on_primary
       LOCAL_KEY = :vs_locally
 
-      # Errors meaning the primary's database couldn't be reached (before the block).
-      UNREACHABLE = [ ActiveRecord::ConnectionNotEstablished, PG::ConnectionBad, PG::UnableToSend ].freeze
+      # Errors meaning the primary's database couldn't be reached (before the
+      # block). NoDatabaseError too: Rails raises it for any connection refused
+      # with the database's name in the message, a pg_hba.conf refusal ("no
+      # pg_hba.conf entry for host ..., database ...") as well as a database
+      # that isn't there (found in production: or_here never ran here).
+      UNREACHABLE = [ ActiveRecord::ConnectionNotEstablished, ActiveRecord::NoDatabaseError, PG::ConnectionBad, PG::UnableToSend ].freeze
+      PROBE_EVERY = 60 # unreachable_primary asks again after this (seconds)
 
       def settings = @settings || Replication.settings&.primary || (@defaults ||= Routing::Settings.new)
 
@@ -89,6 +94,7 @@ module VueScaffold
           raise ArgumentError, 'on_primary inside a transaction already open on this database: call it outside (before the save, not in its callbacks)'
         end
         deadline = monotonic + (timeout ? timeout.to_f / 1000 : config.timeout)
+        refused = nil # (the last reason the primary's database couldn't be reached: for the log)
         loop do
           target = begin
             choose(config)
@@ -105,16 +111,58 @@ module VueScaffold
             rescue *UNREACHABLE, Moved => e
               raise PrimaryLost if started && !e.is_a?(Moved) # (the block ran, perhaps committed: never twice)
               forget(target[:shard])
+              refused = reason(e)
             end
           end
           if monotonic >= deadline
-            raise NotExclusive unless or_here
-            (defined?(Rails) ? Rails.logger : nil)&.info('[vs-replication] on_primary: no primary within the timeout, run on this node (or_here)')
+            why = refused ? "the primary's database out of reach (#{refused})" : 'no primary'
+            unless or_here
+              log(:warn, "on_primary: #{why} within the timeout: NotExclusive")
+              raise NotExclusive
+            end
+            log(refused ? :warn : :info, "on_primary: #{why} within the timeout, run on this node (or_here)")
             return marked { ActiveRecord::Base.transaction(&block) }
           end
           sleep((deadline - monotonic).clamp(0, RETRY_EVERY))
         end
       end
+
+      # Can this process open the primary's database the way on_primary does?
+      # nil: yes, or there's none to open (replication off, no peers, this
+      # node the primary or voting for none); else [node, the error]: the
+      # replication alert primary_refused and the status task. Asked at most
+      # every PROBE_EVERY seconds (a connection to a peer, perhaps slow).
+      def unreachable_primary(config = settings, now: monotonic)
+        return @probed[:result] if @probed && now - @probed[:at] < PROBE_EVERY
+        result = begin
+          state = local_state(ActiveRecord::Base.connection, config)
+          if state && !state[:alone] && state[:vote] && state[:vote] != state[:me] && state[:node]
+            shard = shard_for(state[:node], state[:conninfo])
+            begin
+              ActiveRecord::Base.connected_to(role: :writing, shard: shard) { ActiveRecord::Base.connection.select_value('SELECT 1') }
+              nil
+            rescue *UNREACHABLE => e
+              forget(shard)
+              [ state[:node], reason(e) ]
+            end
+          end
+        end
+        @probed = { at: now, result: result }
+        result
+      end
+
+      # (tests: asked afresh)
+      def forget_probe! = @probed = nil
+
+      # PostgreSQL's own words (Rails' NoDatabaseError says "Database not
+      # found" for a pg_hba.conf refusal too): the first line, without the
+      # address it was tried at again (with SSL, then without)
+      def reason(error)
+        cause = error.cause.is_a?(PG::Error) ? error.cause : error
+        cause.message.to_s.lines.map(&:strip).find(&:present?).to_s.sub(/, (?:SSL|no|GSS) encryption\z/, '').truncate(300)
+      end
+
+      def log(level, message) = (defined?(Rails) ? Rails.logger : nil)&.public_send(level, "[vs-replication] #{message}")
 
       # a lock meant for this node's database alone (not reported, §6.3)
       def locally

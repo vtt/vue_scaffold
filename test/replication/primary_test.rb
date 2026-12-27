@@ -180,6 +180,49 @@ class PrimaryTest < ActiveSupport::TestCase
     R::Primary.unwatch_locks!
   end
 
+  # the primary's database refusing this node's app role, as a pg_hba.conf
+  # without a line for it does (production: Rails' NoDatabaseError, "Database
+  # not found"): its shard pointed at a database that isn't there, which Rails
+  # names the same way
+  def refusing
+    original = R::Primary.method(:shard_for)
+    R::Primary.instance_variable_set(:@shards, nil)
+    R::Primary.define_singleton_method(:shard_for) { |node, conninfo| original.call(node, conninfo.sub(/dbname=\S+/, 'dbname=vs_no_such_database')) }
+    R::Primary.forget_probe!
+    yield
+  ensure
+    R::Primary.define_singleton_method(:shard_for, original) if original
+    R::Primary.instance_variable_set(:@shards, nil)
+    R::Primary.forget_probe!
+  end
+
+  test "the primary's database refusing this node: or_here runs here at once; without it, NotExclusive after the timeout" do
+    refusing do
+      here = on(@b) { R.on_primary(timeout: 0, or_here: true) { ActiveRecord::Base.connection.select_value('SELECT origin FROM admin.vs_state').to_i } }
+      assert_equal @b.origin, here
+      assert_raises(R::NotExclusive) { on(@b) { R.on_primary(timeout: 300) { flunk 'never run' } } }
+    end
+    assert_equal @a.origin, on(@b) { R.on_primary { ActiveRecord::Base.connection.select_value('SELECT origin FROM admin.vs_state').to_i } }, 'reached again'
+  end
+
+  test "unreachable_primary and the alert primary_refused: PostgreSQL's words, on a node not the primary only" do
+    R::Primary.forget_probe!
+    assert_nil on(@b) { R::Primary.unreachable_primary }, 'reached'
+    refusing do
+      node, error = on(@b) { R::Primary.unreachable_primary }
+      assert_equal @a.name, node
+      assert_match(/vs_no_such_database/, error)
+      assert_no_match(/Database not found/, error)
+      alerts = {}
+      on(@b) { R::Alerts.primary_alert(alerts) }
+      assert_match(/can't open #{@a.name}'s database.*pg_hba\.conf/, alerts["primary_refused:#{@a.name}"])
+      assert_includes R::Alerts::CRITICAL, 'primary_refused'
+      assert_includes R::Alerts::NODE_OWN, 'primary_refused'
+      R::Primary.forget_probe!
+      assert_nil on(@a) { R::Primary.unreachable_primary }, 'the primary itself: nothing to open'
+    end
+  end
+
   test 'cut off from the primary partway: PrimaryLost, never run again' do
     runs = 0
     assert_raises(R::PrimaryLost) do
