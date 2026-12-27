@@ -256,6 +256,7 @@ class Event < ApplicationRecord
   vs_column_group :starts_on, :ends_on                    # §9.2 (multi-column CHECKs are groups anyway)
   vs_jsonb_whole :layout                                  # §9.3 (other jsonb columns merge by key)
   vs_quiet_columns :touched_at                            # §9.7 (differing alone: no conflict; updated_at, lock_version always)
+  vs_quiet_when_set :closed_at                            # §9.7 (the same while both sides have a value; one NULL: a conflict)
 end
 class Membership < ApplicationRecord
   vs_unique_after_the_fact :index_memberships_on_group_id_and_user_id  # §10
@@ -880,10 +881,15 @@ same help pages, seeds, settings) lose nothing, so none is recorded. Nor do
 `updated_at` and `lock_version` count, which differ on every write, nor a
 table's **quiet columns**, declared on its model (`vs_quiet_columns
 :touched_at`, a counter...): differing alone, they aren't a conflict; with a
-real difference, the conflict's values are the differing columns only. The
-apply is the same either way (last write wins, its `updated_at` kept). Quiet
-columns aren't compared by the consistency check: they change what is
-recorded, never the data.
+real difference, the conflict's values are the differing columns only. A
+column that stamps when something happened (`closed_at`) is quiet only while
+**both sides have a value** (`vs_quiet_when_set :closed_at`): two nodes
+stamping the same event a moment apart lose nothing, but NULL on one side
+and a value on the other is a real difference (closed on one, reopened or
+never closed on the other), so it's a conflict. The apply is the same either
+way (last write wins, its `updated_at` kept). Quiet columns of either kind
+aren't compared by the consistency check: they change what is recorded,
+never the data.
 
 That node's replicator then writes an **audit entry** on the record (event
 `conflict`, operator `replication`, when the model is audited): an ordinary write,

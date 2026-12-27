@@ -65,6 +65,24 @@ class AlertsTest < ActiveSupport::TestCase
     assert_equal 1, VueScaffold::Alert.unscoped.where(key: 'import_failed:42').count
   end
 
+  # two nodes clearing a cluster alert at once (no primary for a while):
+  # the event ending that life has one id, so the other node's arriving
+  # (here: written first, as replication would) leaves one 'cleared'
+  test "the event ending a life: one id per life, so another node's clear of it isn't a second 'cleared'" do
+    VueScaffold::Alerts.raise!('import_failed:1', 'failed', now: @now)
+    a = alert('import_failed:1')
+    ending = VueScaffold::Alerts.end_event_id(a.id, a.opened_at)
+    assert_equal ending, VueScaffold::Alerts.end_event_id(a.id, a.opened_at.utc.iso8601(6)), 'the same from a timestamp read as text'
+    VueScaffold::AlertEvent.unscoped.create!(id: ending, alert_id: a.id, event: 'cleared', message: 'failed', node: 'other', created_at: @now + 1.second)
+    assert VueScaffold::Alerts.clear!('import_failed:1', now: @now + 1.second)
+    assert_equal %w[opened cleared], events('import_failed:1')
+    assert_equal 'other', VueScaffold::AlertEvent.unscoped.find(ending).node, "the other node's row, kept"
+    VueScaffold::Alerts.raise!('import_failed:1', 'failed again', now: @now + 1.hour)
+    VueScaffold::Alerts.clear!('import_failed:1', now: @now + 2.hours)
+    assert_equal %w[opened cleared reopened cleared], events('import_failed:1')
+    assert_not_equal ending, VueScaffold::Alerts.end_event_id(a.id, alert('import_failed:1').opened_at), 'the next life: its own'
+  end
+
   test 'raise! never raises' do
     assert_nil VueScaffold::Alert.raise!('', 'no key')
     assert_nil VueScaffold::Alert.raise!('x', 'bad level', level: :urgent)

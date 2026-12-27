@@ -62,6 +62,34 @@ class ReplicationConflictsTest < ActiveSupport::TestCase
     assert_equal %w[2 2 2], @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'") }
   end
 
+  # an alert cleared on two nodes at once (found in the vpn app's
+  # production: an 'overwritten' conflict for two stamps of one clear)
+  test "a table's quiet_when_set columns: both set, only their values differing, no conflict; one NULL, the other set, a conflict" do
+    @nodes.each { |node| VueScaffold::Replication.attach_all!(node.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] }, quiet_when_set: { 'app.parents' => %w[n] }) }
+    assert_equal '{n}', @a.value("SELECT quiet_when_set::text FROM admin.vs_tables WHERE name = 'app.parents'")
+    id = insert_parent(@a, 'Apollo')
+    H.sync(@nodes)
+    @a.exec("UPDATE app.parents SET n = 1 WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal({ 'a' => [], 'b' => [], 'c' => [] }, conflicts, 'both set: two stamps of the same event')
+    assert_equal %w[2 2 2], @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'") }
+
+    @a.exec("UPDATE app.parents SET n = NULL WHERE id = '#{id}'") # (reopened here)
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'")    # (stamped there: later, wins)
+    H.sync(@nodes)
+    assert_equal({ 'a' => [ [ 'overwritten', id ] ], 'b' => [], 'c' => [] }, conflicts, 'NULL against a value: a real difference')
+
+    @a.exec("UPDATE app.parents SET n = 4 WHERE id = '#{id}'")
+    sleep 0.002
+    @c.exec("UPDATE app.parents SET n = NULL WHERE id = '#{id}'") # (the later NULL wins: a's value lost)
+    H.sync(@nodes)
+    assert_equal 2, conflicts['a'].size, 'a value against a NULL: a conflict too'
+    assert_equal [ nil ] * 3, @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'") }
+  end
+
   # what app alerts rely on (docs/design/app-alerts.md §6.2): every node
   # writes an alert's row under the same id (a UUIDv5 of its key), so two
   # nodes cut off from each other may both insert it

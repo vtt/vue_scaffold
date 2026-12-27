@@ -38,11 +38,13 @@ module VueScaffold
       # column_groups: [[columns]] won or lost together (§9.2; every multi-column
       # CHECK constraint is one too); jsonb_whole: jsonb columns kept as one
       # value (every other jsonb column is merged by key, §9.3). quiet_columns:
-      # differing alone, no conflict logged (§9.7; updated_at, lock_version always).
-      def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [], column_groups: [], jsonb_whole: [], quiet_columns: [])
+      # differing alone, no conflict logged (§9.7; updated_at, lock_version always);
+      # quiet_when_set: the same while both sides have a value (one NULL: a conflict).
+      def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [], column_groups: [], jsonb_whole: [], quiet_columns: [], quiet_when_set: [])
         num = register(conn, table, local_columns)
         configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
-        conn.execute("UPDATE #{SCHEMA}.vs_tables SET quiet_columns = ARRAY[#{quiet_columns.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[] WHERE num = #{num}") # (differing alone: no conflict, §9.7)
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET quiet_columns = ARRAY[#{quiet_columns.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[], " \
+                     "quiet_when_set = ARRAY[#{quiet_when_set.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[] WHERE num = #{num}") # (differing alone: no conflict, §9.7)
         opt_out = unique_opt_out == :all ? Uniques.indexes(conn, table).map(&:name) : Array(unique_opt_out).map(&:to_s)
         ixs = Uniques.indexes(conn, table, opt_out: opt_out)
         conn.execute(<<~SQL)

@@ -463,19 +463,30 @@ module VueScaffold
     def clear_row(id, event: 'cleared', user: nil, now: Time.now)
       conn = ActiveRecord::Base.connection
       at = conn.quote(now.utc.iso8601(6))
-      message = conn.select_value(<<~SQL)
+      row = conn.select_one(<<~SQL)
         UPDATE #{SCHEMA}.alerts SET cleared_at = #{at}, lock_version = lock_version + 1, updated_at = #{at}
-        WHERE id = #{conn.quote(id)} AND cleared_at IS NULL RETURNING message
+        WHERE id = #{conn.quote(id)} AND cleared_at IS NULL RETURNING message, opened_at
       SQL
-      return false if message.nil?
-      event(conn, id, event, message, now, user: user)
+      return false if row.nil?
+      event(conn, id, event, row['message'], now, user: user, event_id: end_event_id(id, row['opened_at']))
       true
     end
 
-    def event(conn, id, event, message, now, user: nil)
-      conn.exec_query(<<~SQL, 'alert_events', [ id, event, message, node, user&.id ])
-        INSERT INTO #{SCHEMA}.alert_events (alert_id, event, message, node, user_id, created_at)
-        VALUES ($1, $2, $3, $4, $5, #{conn.quote(now.utc.iso8601(6))})
+    # The event ending a life of the alert (cleared, by hand, expired): one
+    # id per life (the alert and when it opened), so two nodes ending it at
+    # once (two clearing a cluster alert while neither was the primary)
+    # write the same row, which replication keeps once (two lives of one
+    # id: no conflict), not two 'cleared' in its history.
+    def end_event_id(id, opened_at)
+      opened = opened_at.is_a?(String) ? Time.zone.parse(opened_at) : opened_at
+      Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_alert_end:#{id}/#{opened&.utc&.iso8601(6)}")
+    end
+
+    def event(conn, id, event, message, now, user: nil, event_id: nil)
+      conn.exec_query(<<~SQL, 'alert_events', [ event_id || SecureRandom.uuid, id, event, message, node, user&.id ])
+        INSERT INTO #{SCHEMA}.alert_events (id, alert_id, event, message, node, user_id, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, #{conn.quote(now.utc.iso8601(6))})
+        ON CONFLICT (id) DO NOTHING
       SQL
     end
 

@@ -261,6 +261,15 @@ sides may write it, and since the id is the same, replication sees one row:
   last write wins as for any row, and a conflict is recorded unless only
   quiet columns differ (`raised_at`, `updated_at`, `lock_version`; gem
   20dc2b6), so routine re-raises make no noise.
+- **Both cleared it, or both emailed it** (two nodes running the cluster's
+  checks while neither was the primary, a deploy's rolling restart): each
+  stamps `cleared_at` / `notified_at` a moment apart. Those are quiet while
+  both sides have a value (`quiet_when_set`, replication.md §9.7): the same
+  clear, no conflict. One NULL against a value (cleared on one, reopened on
+  the other; emailed on one only) is still a conflict. The event ending a
+  life (cleared, by hand, expired) has one id per life (a UUIDv5 of the
+  alert and its `opened_at`), so the two clears are one row in its history,
+  not two 'cleared' (found in the vpn app's production).
 
 The test: `ReplicationConflictsTest`, "the same row (one id) inserted on two
 nodes at once" (on the harness's own table): one row everywhere, the later
