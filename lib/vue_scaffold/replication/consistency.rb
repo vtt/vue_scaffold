@@ -9,7 +9,8 @@
 #      4,096 buckets), compared;
 #   2. the rows of differing buckets, hashed one by one, compared;
 #   3. replication given time to deliver what was on its way (both nodes at
-#      least where either was when the check began), then
+#      least where either was once the scan ended: every row it read was
+#      committed by then, one made during the scan too), then
 #   4. the rows that differed compared again: still different and unchanged
 #      on both nodes, a mismatch; changed meanwhile, busy (checked next time).
 #
@@ -61,7 +62,7 @@ module VueScaffold
 
       def compare(local, remote, me, peer_origin, tables:, cache:, settle:)
         epoch = me[:epoch]
-        started = positions(local, remote, me, peer_origin)
+        positions(local, remote, me, peer_origin) # (the peer active, else raised: unreachable)
         differing_settings = settings_differences(local, remote)
         names = tables || local.select_values("SELECT name FROM #{SCHEMA}.vs_tables ORDER BY name")
         suspects = {}
@@ -83,7 +84,11 @@ module VueScaffold
         end
         result = { tables: names.size, rows: rows, mismatches: [], busy: 0, state: 'ok', settings: differing_settings }
         return result if suspects.empty?
-        settled = settle ? settle.call : wait(local, remote, me, peer_origin, started)
+        # (where the nodes are now, not when the check began: a row committed
+        # during the scan was read on one node, perhaps not delivered to the
+        # other yet; found in production, admin.vs_jobs' short-lived rows)
+        scanned = positions(local, remote, me, peer_origin)
+        settled = settle ? settle.call : wait(local, remote, me, peer_origin, scanned)
         suspects.each do |table, s|
           s[:rows].keys.each_slice(IDS_PER_CALL) do |ids|
             a = id_rows(local, epoch, table, s[:cols], ids)
@@ -186,10 +191,10 @@ module VueScaffold
         [ mine, theirs ]
       end
 
-      # Until both nodes have what either had when the check began; false if
-      # they didn't within SETTLE seconds.
-      def wait(local, remote, me, peer_origin, started)
-        target = started.inject { |a, b| a.merge(b) { |_, x, y| [ x, y ].max } }
+      # Until both nodes have what either had at `since` (positions: the
+      # scan's end); false if they didn't within SETTLE seconds.
+      def wait(local, remote, me, peer_origin, since)
+        target = since.inject { |a, b| a.merge(b) { |_, x, y| [ x, y ].max } }
         deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + SETTLE
         loop do
           now = positions(local, remote, me, peer_origin)

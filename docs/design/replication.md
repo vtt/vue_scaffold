@@ -1725,7 +1725,11 @@ rows as usual.
   rows into 4,096 buckets by the id's last hex digits (65,536 over 20 million
   rows), an xor of md5s with a count; the rows of differing buckets are hashed
   one by one; then replication gets time to deliver what was on its way (both
-  nodes at least where either was when the check began, up to 5 minutes), and
+  nodes at least where either was once the scan ended, up to 5 minutes: a
+  row committed during the scan, read on one node and not yet on the other,
+  is waited for too; waiting only for where they were when the check began
+  reported such rows as mismatches, found in production on `admin.vs_jobs`'
+  short-lived rows), and
   the rows that differed are compared again: still different and unchanged, a
   mismatch (table, id, missing here / missing there / which columns differ);
   changed meanwhile, busy (next time). Each side through peer functions

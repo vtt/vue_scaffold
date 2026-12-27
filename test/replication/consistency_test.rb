@@ -85,12 +85,41 @@ class ReplicationConsistencyTest < ActiveSupport::TestCase
     assert_equal 'unsettled', result[:state]
   end
 
-  test 'the default wait: positions (each node where either was at the start)' do
+  test 'the default wait: positions (each node where either was after the scan)' do
     @a.exec("UPDATE app.parents SET name = 'on its way' WHERE id = '#{@p2}'")
     delivered = Thread.new { sleep 1; H.deliver(@a, @b) }
     id = R::Consistency.check!(@a.sql, peers: [ [ @b.origin, 'b', @b.conninfo ] ], connect: ->(info) { R::Sql.connect(info) }).first
     delivered.join
     assert_equal 'ok', @a.value("SELECT state FROM admin.vs_checks WHERE id = '#{id}'")
+  end
+
+  # Found in production, twice (admin.vs_jobs: rows made and done within
+  # minutes): a row committed on the peer while the check scanned, read there
+  # but not yet delivered here, then compared again at once (the wait only
+  # covered where the nodes were when the check began): a mismatch for a
+  # row on its way. The wait covers where they were after the scan.
+  test 'a row committed while the check scans, on its way: waited for, not a mismatch' do
+    original = R::Consistency.method(:buckets)
+    delivery = nil
+    R::Consistency.define_singleton_method(:buckets) do |conn, epoch, table, cols, width|
+      if table == 'app.parents' && delivery.nil? && conn.select_value('SELECT current_database()') == ReplicationConsistencyTest.peer_db
+        conn.execute("INSERT INTO app.parents (name) VALUES ('made during the scan')") # (committed just before its table is read there)
+        delivery = Thread.new { sleep 1; H.deliver(ReplicationConsistencyTest.peer, ReplicationConsistencyTest.here) }
+      end
+      original.call(conn, epoch, table, cols, width)
+    end
+    ReplicationConsistencyTest.peer, ReplicationConsistencyTest.here = @b, @a
+    ReplicationConsistencyTest.peer_db = @b.value('SELECT current_database()')
+    id = R::Consistency.check!(@a.sql, peers: [ [ @b.origin, 'b', @b.conninfo ] ], connect: ->(info) { R::Sql.connect(info) }).first
+    delivery&.join
+    assert delivery, 'the write was made during the scan'
+    assert_equal [ 'ok', '0' ], @a.sql.select_rows("SELECT state, mismatches::text FROM admin.vs_checks WHERE id = '#{id}'").first
+  ensure
+    R::Consistency.define_singleton_method(:buckets, original) if original
+  end
+
+  class << self
+    attr_accessor :peer, :here, :peer_db
   end
 
   test 'a peer down: unreachable, no alert of its own (its "not answering" alert says so)' do
