@@ -1178,7 +1178,7 @@
         }
         const context = {
           action: action.name, type: type, row: (type == 'batch' ? null : row), records: (type == 'batch' ? marks : (row ? [ row ] : [])),
-          model: this.scaffold.config.model, url: this.data.url, scaffold: this, http: this.$http,
+          model: this.scaffold.config.model, url: this.data.url.split('?')[0], scaffold: this, // the list's path: a searched menu entry's URL carries its search http: this.$http,
           refresh: () => this.refresh()
         };
         const run = () => Promise.resolve().then(() => handler(context)).catch((error) => {

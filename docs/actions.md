@@ -107,7 +107,8 @@ mountVueScaffold({
 
 The function receives `{ action, type, row, records, model, url, scaffold,
 http, refresh }`; `url` is the list's path (mount path and locale included,
-e.g. `/en/admin/projects`). `confirm: true` asks first. A thrown error or rejected
+e.g. `/en/admin/projects`; never a query, even on a list a menu entry opened
+searched). `confirm: true` asks first. A thrown error or rejected
 promise is shown in a dialog. Anything that changes data must go through
 `http` (the socket) so the server authorizes it.
 

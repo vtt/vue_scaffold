@@ -283,6 +283,12 @@ a { color: var(--vs-theme-link); }
 [data-vs-theme="dark"] .vs-editor-sep { background: var(--vs-dark-border); }
 [data-vs-theme="dark"] .vs-editor-content .tiptap pre { background: var(--vs-dark-raised); }
 [data-vs-theme="dark"] .vs-editor-source { background: var(--vs-dark-input); color: var(--vs-dark-text); }
+/* code and preformatted text (Bulma's whitesmoke, and red code: glaring,
+   or light on light, on dark), a help page's among them; the dashboard's
+   text widgets keep theirs (none) */
+[data-vs-theme="dark"] pre:not(.vs-dashboard-text) { background-color: var(--vs-dark-raised); }
+[data-vs-theme="dark"] code { background-color: var(--vs-dark-raised); color: var(--vs-dark-text); }
+[data-vs-theme="dark"] pre code { background-color: transparent; color: inherit; }
 /* the dashboard */
 [data-vs-theme="dark"] pre, [data-vs-theme="dark"] .vs-dashboard-text { color: var(--vs-dark-text); }
 [data-vs-theme="dark"] .vs-dashboard-values td:first-child { color: var(--vs-dark-muted); }

@@ -117,9 +117,15 @@ html[data-vs-theme="clean"] pre code {
   background-color: transparent;
   color: inherit;
 }
-/* a page's own tables (a help page's): the theme's header text and lines
-   (Bulma's near-black header and light lines: unreadable when dark), every
-   other row a shade apart as the lists */
+/* a page's own tables (a help page's): the theme's surface, header text and
+   lines (Bulma's white table, near-black header and light lines: glaring or
+   unreadable when dark), every other row a shade apart as the lists */
+html[data-vs-theme="clean"] .content table,
+html[data-vs-theme="clean"] .content table thead,
+html[data-vs-theme="clean"] .content table tbody tr {
+  background-color: var(--vc-surface);
+  color: var(--vc-text);
+}
 html[data-vs-theme="clean"] .content table th,
 html[data-vs-theme="clean"] .content table thead th {
   color: var(--vc-muted);
