@@ -30,7 +30,12 @@ describe('VsScaffold client actions', () => {
       await settle()
       expect(handler).toHaveBeenCalledTimes(1)
       expect(handler.mock.calls[0][0].url).toBe('/en/projects')
-      expect(handler.mock.calls[0][0].records).toEqual([ { id: 7 } ])
+      const context = handler.mock.calls[0][0]
+      expect(context.records).toEqual([ { id: 7 } ])
+      expect([ context.action, context.type, context.row, context.model, context.scaffold ]).toEqual([ 'archive_now', 'member', { id: 7 }, 'Project', vm ])
+      expect(context.http).toBe(vm.$http)
+      context.refresh()
+      expect(vm.refresh).toHaveBeenCalledTimes(1)
     }
   })
 })

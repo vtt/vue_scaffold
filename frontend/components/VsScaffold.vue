@@ -1176,9 +1176,10 @@
           this.$dialog.alert(this.$i18n.translate('scaffold', 'texts.error', 'Error'), `Action ${action.client} is not registered`, 'is-danger');
           return;
         }
+        // url: the list's path (a searched menu entry's URL carries its search)
         const context = {
           action: action.name, type: type, row: (type == 'batch' ? null : row), records: (type == 'batch' ? marks : (row ? [ row ] : [])),
-          model: this.scaffold.config.model, url: this.data.url.split('?')[0], scaffold: this, // the list's path: a searched menu entry's URL carries its search http: this.$http,
+          model: this.scaffold.config.model, url: this.data.url.split('?')[0], scaffold: this, http: this.$http,
           refresh: () => this.refresh()
         };
         const run = () => Promise.resolve().then(() => handler(context)).catch((error) => {
