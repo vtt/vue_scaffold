@@ -65,6 +65,18 @@ class ReplicationConsistencyTest < ActiveSupport::TestCase
     assert_equal [ [ @p2, %w[__vs_sync__] ] ], result[:detail].map { |m| [ m['id'], m['columns'] ] }
   end
 
+  test 'a replicated table dropped (its vs_tables row kept): not compared, on every node or one only' do
+    @nodes.each { |node| node.exec('DROP TABLE app.accounts') }
+    result = check(@a, @b)
+    assert_equal 'ok', result[:state], result[:error]
+    assert_equal 4, result[:tables]
+    assert_equal 1, @a.value("SELECT count(*) FROM admin.vs_tables WHERE name = 'app.accounts'").to_i, 'its row stays (its number is in the log)'
+
+    @c.exec('DROP TABLE app.children') # (dropped on one node only: a deploy under way)
+    assert_equal [ 'ok', 3 ], check(@c, @a).values_at(:state, :tables)
+    assert_equal 'ok', check(@a, @c)[:state] # (there only: skipped as not replicated there yet)
+  end
+
   test 'local columns are not compared' do
     silently(@b, "UPDATE app.parents SET child_count = 99 WHERE id = '#{@p1}'")
     assert_equal 'ok', check(@a, @b)[:state]

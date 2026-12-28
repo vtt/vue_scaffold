@@ -64,7 +64,11 @@ module VueScaffold
         epoch = me[:epoch]
         positions(local, remote, me, peer_origin) # (the peer active, else raised: unreachable)
         differing_settings = settings_differences(local, remote)
-        names = tables || local.select_values("SELECT name FROM #{SCHEMA}.vs_tables ORDER BY name")
+        # a table dropped here, its row still in vs_tables (kept: the log and
+        # tombstones still name its number), isn't compared: it failed every
+        # check (found on the vpn app, three tables dropped by hand); dropped
+        # there only, skipped below as not replicated there
+        names = tables || local.select_values("SELECT name FROM #{SCHEMA}.vs_tables WHERE to_regclass(name) IS NOT NULL ORDER BY name")
         suspects = {}
         rows = 0
         names.each do |table|
