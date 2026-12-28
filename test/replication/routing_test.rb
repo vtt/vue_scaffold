@@ -31,7 +31,7 @@ class RoutingTest < ActiveSupport::TestCase
     assert_equal 0.25, settings(timeout: '250ms').timeout
     error = assert_raises(ArgumentError) { settings(switch_after: '14s') }
     assert_match(/switch_after \(14.0s\) must be at least lease \+ lock_max \(15.0s\)/, error.message)
-    [ { mode: 'primary' }, { locks_outside: 'warn' }, { lease: '1s', switch_after: '20s' }, { priority: %w[a a] }, { lease: 'soon' }, { primery: 'x' } ].each do |bad|
+    [ { mode: 'primary' }, { locks_outside: 'warn' }, { lease: '3s', switch_after: '20s' }, { priority: %w[a a] }, { lease: 'soon' }, { primery: 'x' } ].each do |bad|
       assert_raises(ArgumentError, bad.inspect) { settings(**bad) }
     end
   end

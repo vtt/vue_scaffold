@@ -32,7 +32,11 @@ module VueScaffold
           # raised in development and test, logged elsewhere
           @locks_outside = h['locks_outside']&.to_s
           raise ArgumentError, "replication.yml primary locks_outside: #{LOCKS_OUTSIDE.join(', ')}" if @locks_outside && !LOCKS_OUTSIDE.include?(@locks_outside)
-          raise ArgumentError, 'replication.yml primary lease: at least 2s' if @lease < 2
+          # votes are read every max(lease/4, 1 s) and exclusivity worked out
+          # every second, written half a second short: up to 2.5 s of a lease
+          # gone before it's renewed. Under 4 s, the primary lapsed for part of
+          # every second (found in CI: a 2 s lease, exclusive half the time)
+          raise ArgumentError, 'replication.yml primary lease: at least 4s' if @lease < 4
           # §5.3: the old primary stops being exclusive (lease) and its
           # blocks end (lock_max) before the others switch
           if @switch_after < @lease + @lock_max

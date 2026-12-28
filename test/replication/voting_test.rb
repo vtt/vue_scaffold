@@ -11,7 +11,7 @@ class VotingTest < ActiveSupport::TestCase
   H = ReplicationHarness
   R = VueScaffold::Replication
 
-  SETTINGS = { lease: '2s', switch_after: '3s', lock_max: '1s', failback_after: '4s' }.freeze
+  SETTINGS = { lease: '4s', switch_after: '5s', lock_max: '1s', failback_after: '6s' }.freeze
 
   setup do
     @nodes = H.build(3)

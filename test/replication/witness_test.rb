@@ -10,7 +10,7 @@ class WitnessTest < ActiveSupport::TestCase
 
   H = ReplicationHarness
   R = VueScaffold::Replication
-  SETTINGS = R::Routing::Settings.new(lease: '2s', switch_after: '3s', lock_max: '1s', failback_after: '4s')
+  SETTINGS = R::Routing::Settings.new(lease: '4s', switch_after: '5s', lock_max: '1s', failback_after: '6s')
   WITNESS = "#{H::PREFIX}_w".freeze
 
   setup do
@@ -101,9 +101,12 @@ class WitnessTest < ActiveSupport::TestCase
 
     split!
     wait_for('b on b, not exclusive') { state(@b) == [ @b.origin, false ] }
-    sleep 3 # (and stays so: the witness keeps backing a, renewed by a)
-    assert_equal [ @a.origin, true ], state(@a)
-    assert_equal [ @b.origin, false ], state(@b)
+    # and stays so, read every 100 ms for 3 s: the witness keeps backing a,
+    # renewed by a (one read at one moment passed while a lapsed for part of
+    # every second, under a 2 s lease: found in CI)
+    samples = Array.new(30) { sleep 0.1; [ state(@a), state(@b) ] }
+    assert samples.all? { |a, _| a == [ @a.origin, true ] }, "a exclusive throughout (#{samples.count { |a, _| a[1] }} of 30 reads)"
+    assert samples.all? { |_, b| b == [ @b.origin, false ] }, 'b never exclusive'
     assert_empty @violations, 'two nodes exclusive on different primaries'
   end
 

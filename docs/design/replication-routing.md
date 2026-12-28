@@ -248,7 +248,10 @@ reaches b, b reaches c, a doesn't reach c) is covered by the same argument.
 
 ### 5.2 Votes are leases
 
-A vote is valid for `lease` (10 s), counted so that no two clocks are
+A vote is valid for `lease` (10 s; at least 4 s: votes are read every
+quarter lease or second, exclusivity worked out every second and written
+half a second short, so up to 2.5 s of a lease goes before it's renewed;
+under 4 s the primary lapsed for part of every second), counted so that no two clocks are
 compared:
 
 - Node A's replicator asks B for its vote (`vs_vote`, every quarter of a
