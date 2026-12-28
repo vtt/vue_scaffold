@@ -51,6 +51,26 @@ require 'etc'
 # whose clocks were apart); a node out of reach past the alert threshold must
 # be alerted about by the others. metrics.jsonl: each node's log, held changes, database size and
 # replicator memory, a line a minute.
+#
+# The primary (replication-routing.md): every replicator votes (priority a,
+# b, c, d; SOAK_ROUTING=0: none, as before). A monitor reads every node's
+# vote and exclusivity every second: two nodes exclusive at once for
+# different primaries fails the soak at once (§5: what routing must never
+# allow). After each heal, converged, a primary backed by a majority must be
+# back within PRIMARY_BACK; at some heals (SOAK_DEPLOY, a quarter) every
+# replicator is first restarted at once, as a deploy does (found in
+# production: each voted for itself, no primary for 5.5 minutes).
+#
+# Each node also has an app process (forked as the replicators are,
+# ActiveRecord on its database): it runs on_primary blocks that take the
+# next number from a counter row under FOR UPDATE and insert a row with it,
+# through the node's links. After each round every acknowledged row is on
+# every node (but those a lost database alone had), and no number was taken
+# twice under one primary (across a switch it may be: replication is
+# asynchronous, the new primary may lack the old one's last writes; counted).
+# And the replicators tick replicated jobs as the run task does: a cron job
+# every minute, once for the cluster, each run in cron-runs.log; no slot may
+# run twice, and one must run after each heal. SOAK_APP=0: neither.
 # Logs, events and, on a failure, the databases (kept) under tmp/soak/.
 class ReplicationSoakTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
@@ -164,13 +184,15 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @dir = Rails.root.join('tmp/soak', Time.now.strftime('%Y%m%d-%H%M%S')).to_s
     FileUtils.mkdir_p(@dir)
     @events = File.open(File.join(@dir, 'events.log'), 'a').tap { |f| f.sync = true }
+    define_cron_job if app?
     @forks = ForkServer.new # (the replicators' parent: made while this process is still small)
     if ENV['SOAK_CLUSTERS'].present?
       skip 'SOAK_CLUSTERS: no PostgreSQL server binaries (initdb) under /usr/lib/postgresql' unless SoakClusters.available?
       @servers = %w[a b c].to_h { |name| [ name, SoakClusters.create(File.join(@dir, 'clusters'), name) ] }
       @server_lock = Mutex.new
     end
-    @nodes = H.build(3, servers: @servers&.transform_values { |srv| on(srv) })
+    @nodes = H.build(3, servers: @servers&.transform_values { |srv| on(srv) }, sql: app? ? APP_SQL : nil)
+    @nodes.first.sql.execute("INSERT INTO app.soak_counters (id) VALUES ('#{COUNTER}')") if app?
     @socket_dir = H.admin.select_value('SHOW unix_socket_directories').split(',').first.strip unless @servers # (once: the links' threads share nothing)
     # links between every two of a, b, c and d (a fourth node that joins and
     # leaves, the extended profile: its links lead nowhere while it's out),
@@ -191,6 +213,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @nodes.each { |node| skew!(node) }
     H.sync(@nodes)
     @replicators = {}
+    @apps = {}
     @nodes.each { |node| start_replicator(node) }
     @counts = Hash.new(0)
     @counts_lock = Mutex.new
@@ -220,18 +243,27 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       Signal.trap(signal) do
         @events.puts("#{Time.now.strftime('%H:%M:%S.%L')} signal #{signal}") rescue nil
         @replicators&.each_value { |pid| Process.kill('KILL', pid) rescue nil }
+        @apps&.each_value { |pid| Process.kill('KILL', pid) rescue nil }
         exit!(1)
       end
     end
     event("seed #{@seed}; profile #{profile}; databases #{@nodes.map(&:db).join(', ')}; logs #{@dir}; MALLOC_ARENA_MAX #{ENV['MALLOC_ARENA_MAX'] || 'unset'}")
     @metrics = Thread.new { metrics_loop }
+    @primary_failures = Queue.new
+    @deploys = Random.new(@seed + 1) # (the deploys at heal: the faults' and the load's choices as without them)
+    @terms = [] # the primary's terms as the monitor saw them: [primary, first seen, last seen] (wall clock)
+    @terms_lock = Mutex.new
+    @increments = { replaced: [], lost: 0, checked: 0 } # replaced: [node name, when its database was replaced]
+    @primary = routing? ? Thread.new { primary_loop } : nil
   end
 
   teardown do
     @metrics&.kill
+    @primary&.kill
     next unless @nodes
     @replicators&.each_value { |pid| Process.kill('KILL', pid) rescue nil }
     @replicators&.each_value { |pid| ForkServer.stop(pid) }
+    @apps&.each_value { |pid| ForkServer.stop(pid) }
     @forks&.close
     @links&.each_value(&:close)
     if passed? && @servers
@@ -322,11 +354,84 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   def start_replicator(node)
     ForkServer.stop(@replicators[node.name]) # (never two: a restart scheduled twice)
     ports = @links.to_h { |(from, to), link| [ [ from, to ], link.port ] }
-    @replicators[node.name] = @forks.start(:replicator, node.name, node.conninfo, ports, ix(node), @dir)
+    @replicators[node.name] = @forks.start(:replicator, node.name, node.conninfo, ports, ix(node), @dir, routing? ? ROUTING : nil, app?)
+    start_app(node) if app? && !ForkServer.alive?(@apps[node.name])
+  end
+
+  def start_app(node)
+    ForkServer.stop(@apps[node.name])
+    ports = @links.to_h { |(from, to), link| [ [ from, to ], link.port ] }
+    @apps[node.name] = @forks.start(:app, node.name, node.conninfo, ports, ix(node), @dir, ROUTING)
+  end
+
+  def app? = routing? && ENV['SOAK_APP'] != '0'
+
+  COUNTER = '00000000-0000-4000-8000-00000000000c' # (a replicated table's id is a uuid: a text one wasn't attached, the counter on a alone)
+
+  # the soak's own tables, replicated as the app's: a counter taken under
+  # FOR UPDATE in on_primary blocks, and a row for each number taken
+  APP_SQL = <<~SQL
+    CREATE TABLE app.soak_counters (id uuid PRIMARY KEY, n bigint NOT NULL DEFAULT 0);
+    CREATE TABLE app.soak_increments (id uuid PRIMARY KEY, seq bigint NOT NULL, primary_node text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+  SQL
+
+  # A cron job every minute, once for the cluster (§14.4): defined here, not
+  # with the file (the suite loads this file and would count it in its own
+  # cron tests), before the fork server forks (its children know it).
+  def define_cron_job
+    return if Object.const_defined?(:SoakCronJob)
+    Object.const_set(:SoakCronJob, Class.new(ActiveJob::Base) do
+      vs_cron '* * * * *'
+      def perform
+        File.open(File.join(ENV.fetch('SOAK_DIR'), 'cron-runs.log'), 'a') do |f|
+          f.flock(File::LOCK_EX)
+          f.puts("#{enqueued_at.utc.iso8601} #{ENV.fetch('SOAK_NODE')} #{Time.now.utc.iso8601(3)}")
+        end
+      end
+    end)
+  end
+
+  # A child of the fork server as a host app's process on node `me`:
+  # ActiveRecord on its database, on_primary's connections to the primary
+  # through this node's links (each a placeholder port, 9<index>, in
+  # vs_nodes), the routing settings its replication.yml would give.
+  def self.as_app!(name, conninfo, ports, me, dir, routing)
+    ENV['SOAK_DIR'] = dir
+    ENV['SOAK_NODE'] = name
+    parts = conninfo.split.to_h { |kv| kv.split('=', 2) }
+    ActiveRecord::Base.establish_connection(adapter: 'postgresql', host: parts['host'], port: parts['port']&.to_i, database: parts['dbname'],
+                                            username: parts['user'], password: parts['password'], pool: 5)
+    R::Primary.singleton_class.prepend(Module.new do
+      define_method(:shard_for) { |node, info| super(node, info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
+    end)
+    R::Primary.settings = R::Routing::Settings.new(routing)
+    ActiveJob::Base.queue_adapter = Inline.new # (a RunJob runs at once, in the replicator's turn: killed partway, never run twice)
+    # every job claim's round, each node's answer, in claims-<node>.log (a
+    # slot run twice is explained from them)
+    claims_log = File.open(File.join(dir, "claims-#{name}.log"), 'a').tap { |f| f.sync = true }
+    R::Claims.prepend(Module.new do
+      define_method(:round) do |table, id, wanted, clock|
+        super(table, id, wanted, clock).tap do |answers|
+          claims_log.puts("#{Time.now.utc.strftime('%T.%L')} #{id} clock #{clock}: #{answers.map { |o, a| "#{o}=#{a[:status]}" }.join(' ')}") if wanted.key?(R::Schema::JOB_CLAIMS)
+        end
+      end
+    end)
+    # the locale files alone: the soak's databases have replication's tables
+    # and the app's, not the gem's (admin.translations: every job failed on it)
+    VueScaffold::Translations.singleton_class.prepend(Module.new do
+      def prepare! = nil
+      def record_missing(*) = nil
+    end)
+  end
+
+  # Rails' inline adapter, a job for later dropped (TranslationsJob, a
+  # missing translation's: refused by the inline adapter, it ended the process)
+  class Inline < ActiveJob::QueueAdapters::InlineAdapter
+    def enqueue_at(*) = nil
   end
 
   # a replicator, in a child of the fork server (see fork_server.rb)
-  ForkServer.job(:replicator) do |name, conninfo, ports, me, dir|
+  ForkServer.job(:replicator) do |name, conninfo, ports, me, dir, routing, app|
     log = File.join(dir, "replicator-#{name}.log")
     begin
       # the proxies' sockets, inherited: a copy left open here keeps a
@@ -340,7 +445,22 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       R::Sql.singleton_class.prepend(Module.new do
         define_method(:connect) { |info| super(info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
       end)
-      replicator = R::Replicator.new(conninfo, logger: Logger.new(log), poll: 2, keep_seconds: KEEP)
+      logger = Logger.new(log)
+      on_applied = nil
+      if app
+        # as the run task's: replicated jobs and cron, the alerts recorded
+        as_app!(name, conninfo, ports, me, dir, routing)
+        on_applied = lambda do
+          ActiveRecord::Base.connection_pool.with_connection do
+            R::Jobs.tick!
+            R::Alerts.check!
+          end
+        rescue ActiveRecord::ActiveRecordError, PG::Error => e # (its database restarting: the next turn tries again)
+          logger.info("[soak] on_applied: #{e.class}: #{e.message.lines.first&.strip}")
+        end
+      end
+      replicator = R::Replicator.new(conninfo, logger: logger, poll: 2, keep_seconds: KEEP,
+                                     routing: routing && R::Routing::Settings.new(routing), on_applied: on_applied)
       Signal.trap('TERM') { replicator.stop }
       replicator.run
     rescue Exception => e # rubocop:disable Lint/RescueException
@@ -351,9 +471,62 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
   end
 
+  # A node's app process: on_primary blocks, each taking the counter's next
+  # number under FOR UPDATE and inserting a row with it (its id chosen here,
+  # so the soak can look for it), a block every second or so. Each outcome
+  # a line of primary-<node>.log: ok (committed: id, number, the primary,
+  # when), unsure (the primary lost partway: perhaps committed), refused (no
+  # primary within the timeout). Never ends on its own (app-exits.log if it does).
+  ForkServer.job(:app) do |name, conninfo, ports, me, dir, routing|
+    ObjectSpace.each_object(BasicSocket) { |s| s.close rescue nil }
+    out = File.open(File.join(dir, "primary-#{name}.log"), 'a').tap { |f| f.sync = true }
+    begin
+      as_app!(name, conninfo, ports, me, dir, routing)
+      random = Random.new
+      pause = File.join(dir, 'app-paused')
+      own = File.join(dir, "app-paused-#{name}") # (its database being replaced: an operator stops the app first)
+      loop do
+        if File.exist?(pause) || File.exist?(own) # (healed: the nodes converge, still; the load's writers stop too)
+          sleep 0.5
+          next
+        end
+        id = SecureRandom.uuid
+        begin
+          seq, primary = R.on_primary(timeout: 3000) do
+            c = ActiveRecord::Base.connection
+            n = c.select_value("SELECT n FROM app.soak_counters WHERE id = '#{COUNTER}' FOR UPDATE") or raise 'no counter on the primary'
+            n = n.to_i + 1
+            c.execute("UPDATE app.soak_counters SET n = #{n} WHERE id = '#{COUNTER}'")
+            node = c.select_value('SELECT n.node FROM admin.vs_nodes n JOIN admin.vs_state s ON n.origin = s.origin')
+            c.execute("INSERT INTO app.soak_increments (id, seq, primary_node) VALUES ('#{id}', #{n}, #{c.quote(node)})")
+            [ n, node ]
+          end
+          out.puts("ok #{id} #{seq} #{primary} #{Time.now.utc.iso8601(3)}")
+        rescue R::PrimaryLost => e
+          out.puts("unsure #{id} #{Time.now.utc.iso8601(3)} #{e.class}")
+        rescue R::NotExclusive
+          out.puts("refused #{Time.now.utc.iso8601(3)}")
+        rescue ActiveRecord::ActiveRecordError, PG::Error, SystemCallError => e # (its own database down, restarting, replaced: again)
+          out.puts("error #{Time.now.utc.iso8601(3)} #{e.class}: #{e.message.lines.first&.strip}")
+          ActiveRecord::Base.connection_handler.clear_all_connections! rescue nil
+          sleep 1
+        end
+        sleep(random.rand(0.5..1.5))
+      end
+    rescue Exception => e # rubocop:disable Lint/RescueException
+      File.write(File.join(dir, 'app-exits.log'), "#{Time.now.strftime('%T.%L')} #{name}: #{e.class}: #{e.message.lines.first&.strip} #{e.backtrace&.first}\n", mode: 'a')
+    end
+  end
+
   # the logs kept this long: the least the gem allows (3 days, as production
   # would): nothing is pruned within a soak (pruning: lifecycle_test)
   KEEP = VueScaffold::Replication::MIN_KEEP
+
+  # the primary's settings, every node's the same (replication.yml's
+  # primary): the defaults, the priority by name (d's too, when it's in)
+  ROUTING = { 'priority' => NAMES, 'lease' => '10s', 'switch_after' => '15s', 'failback_after' => '5m', 'lock_max' => '5s' }.freeze
+
+  def routing? = ENV['SOAK_ROUTING'] != '0'
 
   # whether the node's replicator should be running (stopped: its server
   # down, its database being replaced, d not joined yet or removed; d
@@ -366,6 +539,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
 
   def run_round(seconds)
     @stop = false
+    FileUtils.rm_f(File.join(@dir, 'app-paused')) # (the app processes' blocks again)
     threads = @nodes.map { |node| Thread.new { write_loop(node) } }
     faults = Thread.new { fault_loop }
     long = profile == 'extended' ? Thread.new { long_loop } : nil
@@ -411,6 +585,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     flunk "a replicator ended on its own (a bug: it should wait out any fault):\n#{File.read(exits)}see #{@dir}/replicator-*.log" if File.exist?(exits)
     failures = @links.values.flat_map { |link| Array.new(link.failures.size) { link.failures.pop } }
     flunk "a link failed (the soak's proxy): #{failures.join('; ')}" if failures.any?
+    app_exits = File.join(@dir, 'app-exits.log')
+    flunk "an app process ended on its own:\n#{File.read(app_exits)}" if File.exist?(app_exits)
+    two = Array.new(@primary_failures.size) { @primary_failures.pop }
+    flunk "two primaries at once: #{two.join('; ')} (#{@dir})" if two.any?
     (threads + (@pending || []).dup + (@extra_writers || []).dup).compact.each do |t|
       next unless t.status.nil? # (nil: ended by an exception; false: ended as it should)
       begin
@@ -794,9 +972,13 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     event("LONG: #{node.name}'s database lost; a copy of #{seed.name}'s taken under load, and #{node.name} rejoins")
     count('rejoins')
     @offline[node.name] = :replacing
+    FileUtils.touch(File.join(@dir, "app-paused-#{node.name}")) # (its app stopped while its database is replaced: mid-restore, on_primary there took it for a cluster of one)
+    sleep 5 if app? # (a block under way finishes)
     ForkServer.stop(@replicators[node.name])
     @write_locks[node.name].synchronize { ledger_loss(node) } # (its replicator gone: nothing more leaves it)
     copy_and_join(node, seed)
+    @increments[:replaced] << [ node.name, Time.now.utc ] if app? # (blocks on it until then, as primary, went with its database)
+    FileUtils.rm_f(File.join(@dir, "app-paused-#{node.name}"))
     event("LONG: #{node.name} rejoined as origin #{node.origin}")
   rescue StandardError => e
     event("LONG: rejoining #{node.name} failed: #{e.class}: #{e.message.lines.first&.strip}")
@@ -933,6 +1115,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # its replicator stopped, the removal everywhere, then the node out of the soak
     @offline['d'] = :gone
     ForkServer.stop(@replicators['d'])
+    ForkServer.stop(@apps['d']) if @apps
     @replicators.delete('d')
     @deploy_lock.synchronize { @nodes -= [ d ] }
     d.sql&.close rescue nil
@@ -1051,10 +1234,20 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       samples = unexpected.map { |kind| File.readlines(File.join(@dir, "refused-#{kind}.log")).first.to_s.strip rescue kind }
       flunk "round #{number}: the app's writes refused: #{unexpected.map { |k| "#{k} (#{@counts["refused #{k}"]})" }.join(', ')}: #{samples.join(' / ')}"
     end
+    FileUtils.touch(File.join(@dir, 'app-paused')) # (converging: their blocks paused, as the load's writers stop)
+    sleep 5 if app? # (a block under way finishes: its timeout is 3 s)
     @offline.clear
     @nodes.each { |node| start_server(node) }
     @links.each_value(&:reset!)
     @nodes.each { |node| start_replicator(node) unless replicator_alive?(node) }
+    if routing? && @deploys.rand < DEPLOY_AT_HEAL
+      # a deploy: every replicator restarted at once, the databases up (each
+      # catching up until it reaches a peer, up to a minute, §15)
+      @nodes.each { |node| ForkServer.stop(@replicators[node.name]) }
+      @nodes.each { |node| start_replicator(node) }
+      event("round #{number}: every replicator restarted at once (a deploy)")
+      count('deploys at heal')
+    end
     @nodes.each do |node|
       node.sql.close rescue nil
       node.sql = R::Sql.connect(node.conninfo)
@@ -1077,6 +1270,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       sleep 2
     end
     event("round #{number}: converged in #{(monotonic - started).round}s (of #{limit}); #{state_counts}")
+    converged_at = monotonic
     @nodes.combination(2).each do |a, b|
       id = R::Consistency.check!(a.sql, peers: [ [ b.origin, b.name, b.conninfo ] ], connect: ->(info) { R::Sql.connect(info) }, settle: -> { true }).first
       state, rows, mismatches, detail, error = a.sql.select_rows("SELECT state, rows, mismatches, detail, error FROM admin.vs_checks WHERE id = '#{id}'").first
@@ -1091,6 +1285,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       flunk "round #{number}: the snapshots differ (#{@dir})"
     end
     ledger_check(number)
+    primary_check(number, converged_at)
+    if app?
+      cron_check(number, converged_at)
+      increments_check(number)
+    end
     expect_no_alerts(number)
     flunk "round #{number}: #{@alert_misses.join('; ')} (#{@dir})" if @alert_misses.any?
     count('rounds verified')
@@ -1134,7 +1333,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # from the others' median, §5.3; splits whose clocks were apart, a day, §5.4),
   # and any of those missing. Without skew no clock alert is expected at all.
   def unexpected_alerts(node)
-    alerts = R::Alerts.current(node.sql)
+    alerts = routing_expected(R::Alerts.current(node.sql))
     skew = ENV['SOAK_SKEW'].to_i
     return alerts if skew.zero?
     alerts = alerts.reject { |key, _| key.start_with?('clock_split:') }
@@ -1142,6 +1341,220 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     return alerts if key.nil? || %w[b d].include?(node.name)
     return alerts.merge('missing' => "no #{key} alert for #{node.name}'s clock, #{skew} ms off") unless alerts.key?(key)
     alerts.except(key)
+  end
+
+  # ---- the primary (replication-routing.md) ----
+
+  DEPLOY_AT_HEAL = (ENV['SOAK_DEPLOY'].presence || 0.25).to_f
+  PRIMARY_BACK = 120 # converged: a primary backed by a majority within this (seconds)
+
+  # node name => [vote (an origin), exclusive?], each node's own judgement in
+  # its own database's clock; a node out of reach left out
+  def votes(conns)
+    @nodes.dup.each_with_object({}) do |node, votes|
+      next if @offline[node.name]
+      begin
+        conn = conns[node.name] ||= R::Sql.connect("#{node.conninfo} connect_timeout=2").tap { |c| c.execute("SET statement_timeout = '2s'") }
+        vote, held = conn.select_rows('SELECT vote, exclusive_until > now() FROM admin.vs_state').first
+        votes[node.name] = [ vote&.to_i, [ true, 't' ].include?(held) ]
+      rescue PG::Error, SystemCallError
+        conns.delete(node.name)&.close rescue nil
+      end
+    end
+  end
+
+  # the primary a majority of the nodes is exclusive for (an origin), or nil
+  def majority_primary(votes)
+    exclusive = votes.values.select(&:last).map(&:first)
+    primary = exclusive.tally.max_by(&:last)
+    primary && primary.last * 2 > @nodes.size ? primary.first : nil
+  end
+
+  def node_of(origin) = @nodes.find { |node| node.origin == origin }&.name || "origin #{origin}"
+
+  # Every second, every node's vote and whether it's exclusive: two nodes
+  # exclusive at once for different primaries is what routing must never
+  # allow (§5), and fails the soak at once. A sample isn't atomic, but a
+  # switch leaves the old primary's lease run out well before the new one's
+  # first exclusive moment (switch_after is lease + lock_max at least), far
+  # longer than a sample takes. Also counted: the samples with a primary.
+  def primary_loop
+    conns = {}
+    loop do
+      votes = votes(conns)
+      exclusive = votes.select { |_, (_, held)| held }
+      if exclusive.values.map(&:first).uniq.size > 1
+        text = exclusive.map { |name, (vote, _)| "#{name} exclusive for #{node_of(vote)}" }.join(', ')
+        @primary_failures << text
+        event("FAILED: two primaries at once: #{text}")
+      end
+      term!(exclusive.values.map(&:first).uniq.first)
+      count('primary samples')
+      count('primary samples with a primary') if majority_primary(votes)
+      sleep 1
+    rescue StandardError => e # (never ends: a sample missed is no failure)
+      event("primary monitor: #{e.class}: #{e.message.lines.first&.strip}")
+      sleep 1
+    end
+  end
+
+  # Healed and converged: a primary backed by a majority within PRIMARY_BACK
+  # (every node caught up: none catching up, §3.2). A node still on another
+  # vote (cut off in a split, it chose itself) joins at failback.
+  def primary_check(number, converged_at)
+    return unless routing?
+    conns = {}
+    loop do
+      votes = votes(conns)
+      if (primary = majority_primary(votes))
+        event("round #{number}: primary #{node_of(primary)} #{(monotonic - converged_at).round}s after converging; votes #{votes.map { |name, (vote, held)| "#{name}: #{vote ? node_of(vote) : 'none'}#{' (exclusive)' if held}" }.join(', ')}")
+        count('primaries after heal')
+        return
+      end
+      if monotonic - converged_at > PRIMARY_BACK
+        flunk "round #{number}: no primary #{PRIMARY_BACK}s after converging: #{votes.map { |name, (vote, held)| "#{name} votes #{vote ? node_of(vote) : 'none'}#{', exclusive' if held}" }.join('; ')} (#{@dir})"
+      end
+      sleep 1
+    end
+  ensure
+    conns&.each_value { |c| c.close rescue nil }
+  end
+
+  # A node's alerts but the routing ones that are right: even_members while
+  # d is in (four nodes); no_majority and primary_disagree on a node still on
+  # its own vote after a split, while a majority has a primary (it joins at
+  # failback, §3.2).
+  def routing_expected(alerts)
+    return alerts unless routing?
+    alerts = alerts.except('even_members') if @nodes.size.even?
+    return alerts unless alerts.key?('no_majority') || alerts.key?('primary_disagree')
+    conns = {}
+    primary = majority_primary(votes(conns))
+    conns.each_value { |c| c.close rescue nil }
+    return alerts unless primary
+    count('routing alerts until failback')
+    alerts.except('no_majority', 'primary_disagree')
+  end
+
+  # The monitor's sample: the primary some node is exclusive for (an origin),
+  # or nil. A term is a run of samples on the same primary with none between;
+  # the last one open.
+  def term!(primary)
+    now = Time.now.utc
+    @terms_lock.synchronize do
+      current = @terms.last
+      if primary && current && current[0] == primary && current[3]
+        current[2] = now
+      else
+        current[3] = false if current # (closed)
+        @terms << [ primary, now, now, true ] if primary
+      end
+      @terms.shift while @terms.size > 10_000
+    end
+  end
+
+  # the term (its index) that holds `at` with a margin each side, or nil
+  def term_of(at)
+    @terms_lock.synchronize { @terms.index { |p, from, to, _| at >= from - 1 && at <= to + 1 } }
+  end
+
+  CRON_BACK = 180 # converged: a cron slot after that run within this (seconds)
+
+  # Replicated cron (§14.4): no slot ran twice anywhere (each run in
+  # cron-runs.log, kept whatever becomes of a database), and one after the
+  # convergence ran within CRON_BACK.
+  def cron_check(number, converged_at)
+    log = File.join(@dir, 'cron-runs.log')
+    since = Time.now.utc - (monotonic - converged_at)
+    loop do
+      runs = File.exist?(log) ? File.readlines(log).map(&:split) : []
+      twice = runs.group_by(&:first).select { |_, r| r.size > 1 }
+      flunk "round #{number}: cron slots run more than once: #{twice.first(5).map { |slot, r| "#{slot} on #{r.map { |x| x[1] }.join(', ')}" }.join('; ')} (#{@dir})" if twice.any?
+      latest = runs.map { |slot, *| Time.parse(slot) }.max
+      if latest && latest >= since - 60 # (the slot of the minute it converged in, or later)
+        event("round #{number}: cron: #{runs.size} slot(s) run so far, each once; the latest #{latest.strftime('%T')} on #{runs.max_by(&:first)[1]}")
+        count('cron slots run', runs.size - (@cron_runs || 0))
+        @cron_runs = runs.size
+        return
+      end
+      flunk "round #{number}: no cron slot run #{CRON_BACK}s after converging (the latest: #{latest || 'none'}) (#{@dir})" if monotonic - converged_at > CRON_BACK
+      sleep 5
+    end
+  end
+
+  # node name's app log: [ok: {id => [seq, primary, at]}, unsure ids, refused count]
+  def increment_log
+    ok = {}
+    unsure = Set.new
+    refused = 0
+    Dir[File.join(@dir, 'primary-*.log')].each do |file|
+      File.foreach(file) do |line|
+        kind, *rest = line.split
+        case kind
+        when 'ok' then ok[rest[0]] = [ rest[1].to_i, rest[2], Time.parse(rest[3]) ]
+        when 'unsure' then unsure << rest[0]
+        when 'refused' then refused += 1
+        end
+      end
+    end
+    [ ok, unsure, refused ]
+  end
+
+  # on_primary (replication-routing.md §5): every acknowledged block's row on
+  # every node, but those a lost database alone had; no number taken twice
+  # within one term of one primary (across a switch it may be, counted).
+  def increments_check(number)
+    ok, unsure, refused = increment_log
+    rows = @nodes.map { |node| node.sql.select_rows('SELECT id, seq, primary_node FROM app.soak_increments') }
+    held = rows.map { |r| r.to_set(&:first) }
+    missing = ok.keys.reject { |id| held.all? { |h| h.include?(id) } }
+    # a block on a primary whose database was lost later: gone with it, if it hadn't left yet
+    lost, missing = missing.partition { |id| @increments[:replaced].any? { |name, at| name == ok[id][1] && at > ok[id][2] } }
+    flunk "round #{number}: on_primary: #{missing.size} acknowledged block(s)' rows missing on some node: #{missing.first(5).map { |id| "#{id} (on #{ok[id][1]} at #{ok[id][2].strftime('%T.%L')})" }.join(', ')} (#{@dir})" if missing.any?
+    reused = rows.first.group_by { |_, seq, _| seq }.select { |_, r| r.size > 1 }
+    skewed = []
+    same_term = reused.filter_map do |seq, r|
+      taken = r.filter_map { |id, _, p| [ ok[id].last, p ] if ok[id] }
+      next if taken.size < 2
+      twice = taken.group_by { |at, _| term_of(at) }.find { |term, in_it| term && in_it.size > 1 } # (two in one term: one is enough)
+      next unless twice
+      (first, primary), (second, _) = twice[1].sort_by(&:first).first(2)
+      # the counter put back on the primary by a late write of the old
+      # primary's, stamped by a clock that went wrong during a split: last
+      # write wins took the old value (the conflict recorded, its clock note
+      # saying so), the primary went on from it. The old primary's last
+      # writes, missed at the switch (counted across a switch), arriving
+      # later (routing §1; design §5.4). A clock wrong before the split is
+      # followed (the floor, design §5.1): no rollback (5 minutes' skew put
+      # one back before it)
+      if rolled_back_by_skew?(primary, first, second)
+        skewed << seq
+        next
+      end
+      "#{seq} (#{r.map { |_, _, p| p }.uniq.join(', ')}, #{r.size} times; in one term at #{first.strftime('%T.%L')} and #{second.strftime('%T.%L')})"
+    end
+    flunk "round #{number}: on_primary: a number taken twice under one primary, in one term: #{same_term.first(5).join('; ')} (#{@dir})" if same_term.any?
+    count('on_primary numbers taken again after a late write under skewed clocks', skewed.size - (@increments[:skewed] || 0)) if skewed.size > (@increments[:skewed] || 0)
+    @increments[:skewed] = skewed.size
+    count('on_primary blocks', ok.size - @increments[:checked])
+    @increments[:checked] = ok.size
+    count('on_primary numbers taken again across a switch', reused.size - (@increments[:reused] || 0)) if reused.size > (@increments[:reused] || 0)
+    @increments[:reused] = reused.size
+    event("round #{number}: on_primary: #{ok.size} block(s) acknowledged, every row on every node; #{unsure.size} unsure, #{refused} refused (no primary in time), " \
+          "#{lost.size} lost with a database; #{reused.size} number(s) taken again across a switch" \
+          "#{", #{skewed.size} of them within a term, the counter put back by the old primary's late write under a clock minutes ahead" if skewed.any?}")
+  end
+
+  # whether the primary's database recorded the counter overwritten by
+  # another node's write between the two moments, with the clock note (the
+  # nodes' clocks found apart): the only way a primary's own number goes back
+  def rolled_back_by_skew?(primary, from, to)
+    node = @nodes.find { |n| n.name == primary } or return false
+    node.sql.select_value(<<~SQL).to_i.positive?
+      SELECT count(*) FROM admin.vs_conflicts
+      WHERE tbl = 'app.soak_counters' AND record_id = '#{COUNTER}' AND kind = 'overwritten' AND clock_note IS NOT NULL
+        AND created_at > '#{from.utc.iso8601(6)}' AND created_at <= '#{to.utc.iso8601(6)}'
+    SQL
   end
 
   # ---- metrics: a line a minute in metrics.jsonl, per node (a slow leak or

@@ -83,7 +83,8 @@ module ReplicationHarness
   # the others copied from it and joined through it; every node knows every other.
   # servers: {name => {host:, port:, user:}}, each node on a server of its own
   # (the soak's SOAK_CLUSTERS): copies made with pg_dump and pg_restore.
-  def build(count = 3, servers: nil)
+  # sql: more of the app's schema (the soak's own tables), replicated as APP_SQL's
+  def build(count = 3, servers: nil, sql: nil)
     names = %w[a b c d e].first(count)
     on = ->(name) { servers ? servers.fetch(name) : server }
     names.each { |name| drop("#{PREFIX}_#{name}", on: servers && on.(name)) }
@@ -97,6 +98,7 @@ module ReplicationHarness
     first = VueScaffold::Replication::Sql.connect(conninfo("#{PREFIX}_a", on: on.('a')))
     first.execute('CREATE EXTENSION IF NOT EXISTS pgcrypto') rescue nil
     first.execute(APP_SQL)
+    first.execute(sql) if sql
     VueScaffold::Replication.install!(first)
     VueScaffold::Replication.attach_all!(first, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
     VueScaffold::Replication::Node.init!(first, node: 'a', conninfo: conninfo("#{PREFIX}_a", on: on.('a')))

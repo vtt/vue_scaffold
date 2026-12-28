@@ -57,19 +57,23 @@ class ReplicationTest < ActiveSupport::TestCase
     assert @nodes.any? { |node| node.value("SELECT count(*) FROM admin.vs_conflicts WHERE kind = 'overwritten'").to_i.positive? }
   end
 
-  test 'a clock moved back (vs.clock_offset_ms, for drift tests): seen writes still lose, concurrent ones go by the clock, all converge' do
+  test 'a clock moved back (vs.clock_offset_ms, for drift tests): seen writes still lose; a peer measured ahead, its later concurrent write wins (the floor); all converge' do
     @b.exec("SET vs.clock_offset_ms = '-60000'") # b a minute behind
     id = insert_parent(@a, name: 'Apollo', n: 1)
     H.sync(@nodes)
     @b.exec("UPDATE app.parents SET name = 'Apollo 11' WHERE id = '#{id}'") # after a's insert, which b has seen
     behind = @b.value("SELECT extract(epoch FROM now() - max(at)) FROM admin.vs_transactions WHERE origin = #{@b.origin}").to_f
     assert_in_delta 60, behind, 5, "b's commits stamped a minute behind"
-    # concurrent: b's write is the later one, but its clock says a minute earlier
+    # concurrent: b's write is the later one, its clock a minute earlier; but
+    # b measured a in the sync (a's clock a minute ahead of its own): it
+    # stamps no earlier than a's clock, and its later write wins (design §5.1;
+    # before the floor, a's earlier one did)
+    assert_in_delta 60_000, VueScaffold::Replication::Clock.lead(@b.sql), 100
     @a.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")
     sleep 0.002
     @b.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'")
     H.sync(@nodes)
-    @nodes.each { |node| assert_equal [ 'Apollo 11', '2' ], parent(node, id).first(2), node.name }
+    @nodes.each { |node| assert_equal [ 'Apollo 11', '3' ], parent(node, id).first(2), node.name }
     assert_equal H.snapshot(@a), H.snapshot(@b)
     assert_equal H.snapshot(@a), H.snapshot(@c)
   end

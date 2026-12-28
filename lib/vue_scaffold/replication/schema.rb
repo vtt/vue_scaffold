@@ -27,6 +27,7 @@ module VueScaffold
       PEER_FUNCTIONS = [ 'vs_hello(uuid, smallint, bigint)', 'vs_apply(uuid, jsonb, bytea[])', 'vs_register(text, text)',
                          'vs_membership()', 'vs_unregister(uuid)',
                          'vs_claim_grant(text, text, jsonb, uuid, smallint, bigint)', 'vs_claim_withdraw(text, jsonb, uuid)',
+                         'vs_claim_release(text, jsonb, uuid, smallint)',
                          'vs_record_exists(text, uuid)', 'vs_check_columns(uuid, text)', 'vs_check_buckets(uuid, text, text[], integer)',
                          'vs_check_rows(uuid, text, text[], integer, text[], uuid[])', 'vs_table_settings()', 'vs_vote(uuid)', 'vs_alert_keys()' ].freeze
       MEMBERSHIP = "#{SCHEMA}.vs_nodes".freeze
@@ -43,7 +44,7 @@ module VueScaffold
       end
 
       def privileges_sql
-        own = %w[vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
+        own = %w[vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
                  vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
         role = Schema.peer_role
@@ -90,6 +91,10 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind bigint;
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind_at timestamptz;
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS catching_up_since timestamptz;
+        -- the clock's floor (§5.2): how far the furthest-ahead peer's clock
+        -- was last measured ahead of this node's (ms; 0 under 100 ms or none
+        -- ahead): versions are stamped no earlier than that peer's clock
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS clock_lead_ms integer NOT NULL DEFAULT 0;
         -- routing (replication-routing.md): this node's routing settings as
         -- "mode:digest" (§3.1), its vote (the primary's origin, §3.2) and since
         -- when, when a peer last read it (§5.2), withdrawn: answering no vote
@@ -353,9 +358,18 @@ module VueScaffold
           SELECT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = p_rel
         $$;
 
-        -- The clock (§5): (ms since 2025, counter, origin) packed in a bigint.
-        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_now() RETURNS bigint LANGUAGE sql VOLATILE AS $$
+        -- This node's own clock, packed as a version: what a peer measures
+        -- (vs_hello), never moved by the floor (measured with it, each node
+        -- would follow the others' following, creeping ahead by the error).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_clock() RETURNS bigint LANGUAGE sql VOLATILE AS $$
           SELECT ((floor(extract(epoch FROM #{CLOCK}) * 1000)::bigint - #{EPOCH_MS}) << 20)
+        $$;
+        -- The clock (§5): (ms since 2025, counter, origin) packed in a bigint:
+        -- this node's clock, or the furthest-ahead peer's as last measured
+        -- (vs_state.clock_lead_ms, §5.2), so a write here never stamps
+        -- earlier than a write that peer made before it was measured.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_now() RETURNS bigint LANGUAGE sql VOLATILE AS $$
+          SELECT ((floor(extract(epoch FROM #{CLOCK}) * 1000)::bigint + coalesce((SELECT clock_lead_ms FROM #{SCHEMA}.vs_state), 0) - #{EPOCH_MS}) << 20)
         $$;
         -- The version of a write after `prev` (a row's newest version, or a
         -- tombstone's): later than both the clock and prev.
@@ -471,7 +485,7 @@ module VueScaffold
             'epoch', st.epoch, 'node', st.node, 'origin', st.origin,
             'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
-            'now', vs_now());
+            'now', vs_clock());
         END $$;
 
         -- This node's vote, for a peer's replicator (routing §5.2): read
@@ -537,9 +551,17 @@ module VueScaffold
         -- claims are released).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_grant(p_tbl text, p_idx text, p_key jsonb, p_record uuid, p_node smallint, p_clock bigint)
         RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
-        DECLARE owner uuid; c vs_claims;
+        DECLARE owner uuid; c vs_claims; st text;
         BEGIN
-          IF p_idx = '#{JOB_CLAIMS}' AND EXISTS (SELECT 1 FROM vs_jobs WHERE id = p_record AND state <> 'pending') THEN RETURN 'taken'; END IF;
+          IF p_idx = '#{JOB_CLAIMS}' THEN
+            -- FOR SHARE: waits for a transaction changing the job (its claimant
+            -- starting or ending it here), then reads what it committed. Read
+            -- without, a claim asked while this node ran the job (its running,
+            -- done and the withdrawal of its own claim not committed yet) saw
+            -- it pending and was granted: run twice (found by the soak, 2026-12-28)
+            SELECT j.state INTO st FROM vs_jobs j WHERE j.id = p_record FOR SHARE;
+            IF st IS NOT NULL AND st <> 'pending' THEN RETURN 'taken'; END IF;
+          END IF;
           owner := vs_key_owner(p_idx, p_key);
           IF owner IS NOT NULL AND owner <> p_record THEN RETURN 'taken'; END IF;
           INSERT INTO vs_claims (idx, key, record_id, tbl, node, clock) VALUES (p_idx, p_key::text, p_record, p_tbl, p_node, p_clock)
@@ -551,6 +573,16 @@ module VueScaffold
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_withdraw(p_idx text, p_key jsonb, p_record uuid) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
           DELETE FROM vs_claims WHERE idx = p_idx AND key = p_key::text AND record_id = p_record;
+        $$;
+
+        -- A claim withdrawn by its own node only: a job's claims all name the
+        -- job (record and key alike), so withdrawing by record, a node whose
+        -- claim had lost took away the winner's, and a third node's then
+        -- went through (found by the soak's claims test, 2026-12-28).
+        -- (vs_claim_withdraw stays for nodes not yet updated.)
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_release(p_idx text, p_key jsonb, p_record uuid, p_node smallint) RETURNS void
+        LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
+          DELETE FROM vs_claims WHERE idx = p_idx AND key = p_key::text AND record_id = p_record AND node = p_node;
         $$;
 
         -- A crashed claimant's check (§10): does its record exist there?
@@ -869,6 +901,11 @@ module VueScaffold
               END;
             END LOOP;
             DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx <> 'vs_jobs';   -- the row holds its values here now (a job's claim: until it's done)
+            -- a job's end, arrived: its claim here is done with (not on pending: a
+            -- cron slot's insert from another node arrives so, while a claim on it holds)
+            IF p_tbl = '#{JOBS}' AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_jobs WHERE id = p_id AND state IN ('done', 'failed', 'skipped')) THEN
+              DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx = 'vs_jobs';
+            END IF;
             RETURN 'applied';
           END IF;
 
@@ -997,6 +1034,11 @@ module VueScaffold
             END;
           END LOOP;
           DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx <> 'vs_jobs';   -- the row holds its values here now (a job's claim: until it's done)
+            -- a job's end, arrived: its claim here is done with (not on pending: a
+            -- cron slot's insert from another node arrives so, while a claim on it holds)
+            IF p_tbl = '#{JOBS}' AND EXISTS (SELECT 1 FROM #{SCHEMA}.vs_jobs WHERE id = p_id AND state IN ('done', 'failed', 'skipped')) THEN
+              DELETE FROM #{SCHEMA}.vs_claims WHERE record_id = p_id AND idx = 'vs_jobs';
+            END IF;
           RETURN 'applied';
         END $$;
 
@@ -1206,7 +1248,7 @@ module VueScaffold
           RETURN jsonb_build_object('status', 'ok', 'applied', applied, 'held', held,
             'positions', vs_positions_json(), 'staging', vs_staging_json(),
             'head', (SELECT max(seq) FROM vs_transactions WHERE origin = st.origin),
-            'now', vs_now());
+            'now', vs_clock());
         END $$;
       SQL
     end

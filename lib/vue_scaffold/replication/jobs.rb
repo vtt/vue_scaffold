@@ -107,12 +107,19 @@ module VueScaffold
       def finish(id, state)
         conn = ActiveRecord::Base.connection
         conn.execute("UPDATE #{SCHEMA}.vs_jobs SET state = #{conn.quote(state)}, finished_at = now() WHERE id = #{conn.quote(id)} AND state = 'running'")
-        release(id)
+        release(conn, id)
       end
 
-      # Its claims, withdrawn everywhere (the crashed-claimant check frees what this misses).
-      def release(id)
-        Claiming.withdraw!(id, { Schema::JOB_CLAIMS => [ id ] })
+      # This node's own claim on the job, withdrawn. The others' stay until
+      # the job's end arrives there by replication (vs_apply drops them, and
+      # from then on vs_claim_grant refuses it), or the stale-claim check
+      # finds the claimant never started it (Claims.cleanup!). Withdrawn
+      # everywhere at once, a node whose row was still pending (the job's
+      # running and done not there yet) granted another node's claim, and the
+      # job ran twice: a cron slot on two nodes 70 ms apart (found by the
+      # soak, 2026-12-28).
+      def release(conn, id)
+        conn.execute("DELETE FROM #{SCHEMA}.vs_claims WHERE idx = #{conn.quote(Schema::JOB_CLAIMS)} AND record_id = #{conn.quote(id)}")
       end
 
       # The replicator's turn (every poll, and when changes arrive): cron

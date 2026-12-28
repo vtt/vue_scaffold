@@ -54,6 +54,14 @@ class RoutingTest < ActiveSupport::TestCase
     assert_equal 2, step(alone, now: 61, peers: {}, vote: nil).wanted # (nobody answered for a minute: itself, serving its side)
   end
 
+  test 'a replicator restarted with a vote: keeps it while it waits for its peers, exclusive again as soon as they back it' do
+    e = R::Election.new(settings, me: 2, started_at: 0)
+    result = step(e, now: 1, peers: seen({ 1 => 1 }, at: 1), vote: 1) # (3 down: not every peer heard from)
+    assert_equal 1, result.wanted, 'kept, not withdrawn'
+    assert_equal 11, result.exclusive_until, 'itself and 1: two of three'
+    assert_nil step(R::Election.new(settings, me: 2, started_at: 0), now: 1, peers: seen({ 1 => 1 }, at: 1), vote: nil).wanted, 'without one: none until ready, as ever'
+  end
+
   test 'one node: always exclusive' do
     e = R::Election.new(settings, me: 1, started_at: 0)
     result = step(e, now: 0, peers: {}, vote: 1, members: [ 1 ], order: [ 1 ])
@@ -120,6 +128,37 @@ class RoutingTest < ActiveSupport::TestCase
     # 3, cut off in the same way, catching up too: the same
     three = R::Election.new(settings, me: 3, started_at: 0)
     assert_equal 1, step(three, now: 30, peers: catching({ 1 => 1, 2 => 1 }, at: 30), vote: 1, own_eligible: false).wanted
+  end
+
+  test 'starting with every node catching up (a cluster starting, a deploy): the first in priority reached, the same for all, not each itself' do
+    [ 1, 2, 3 ].each do |me|
+      e = R::Election.new(settings, me: me, started_at: 0)
+      others = [ 1, 2, 3 ] - [ me ]
+      assert_equal 1, step(e, now: 1, peers: catching(others.to_h { |o| [ o, nil ] }, at: 1), vote: nil, own_eligible: false).wanted, "node #{me}"
+    end
+    # 1 out of reach, 2 and 3 catching up: 2, for both
+    assert_equal 2, step(R::Election.new(settings, me: 3, started_at: 0), now: 61, peers: catching({ 2 => nil }, at: 61), vote: nil, own_eligible: false).wanted
+    # one fit: it, before any catching up
+    e = R::Election.new(settings, me: 3, started_at: 0)
+    assert_equal 2, step(e, now: 1, peers: catching({ 1 => nil }, at: 1).merge(seen({ 2 => nil }, at: 1)), vote: nil, own_eligible: false).wanted
+  end
+
+  test 'votes split (each on its own), no majority behind any: the candidate after switch_after, not at failback' do
+    [ 2, 3 ].each do |me|
+      e = R::Election.new(settings, me: me, started_at: 0)
+      votes = ->(at) { seen(([ 1, 2, 3 ] - [ me ]).to_h { |o| [ o, o ] }, at: at) } # (each peer votes for itself)
+      assert_equal me, step(e, now: 0, peers: votes.call(0), vote: me).wanted
+      assert_equal me, step(e, now: 14, peers: votes.call(14), vote: me).wanted
+      assert_equal 1, step(e, now: 15, peers: votes.call(15), vote: me).wanted, "node #{me}: unbacked for switch_after"
+    end
+    # back from a split's minority side, on its own vote while 1 and 2 back 1: joins them
+    e = R::Election.new(settings, me: 3, started_at: 0)
+    step(e, now: 0, peers: seen({ 1 => 1, 2 => 1 }, at: 0), vote: 3)
+    assert_equal 1, step(e, now: 15, peers: seen({ 1 => 1, 2 => 1 }, at: 15), vote: 3).wanted
+    # backed by a majority: kept (until failback), however long
+    kept = R::Election.new(settings, me: 3, started_at: 0)
+    step(kept, now: 0, peers: seen({ 1 => 1, 2 => 2 }, at: 0), vote: 2)
+    assert_equal 2, step(kept, now: 100, peers: seen({ 1 => 1, 2 => 2 }, at: 100), vote: 2).wanted
   end
 
   test 'the primary reached but catching up: kept for CATCHING_GRACE (not switch_after), then a fit candidate' do

@@ -96,9 +96,20 @@ module VueScaffold
         SQL
         stale.count do |idx, key, record, table, node|
           if idx == Schema::JOB_CLAIMS
-            # a job's claim lasts while it runs (§14.3)
-            running = local.select_value("SELECT state = 'running' FROM #{SCHEMA}.vs_jobs WHERE id = #{local.quote(record)}")
-            next false if [ true, 't', 'true' ].include?(running)
+            # a job's claim (§14.3): kept until the job has ended here, or the
+            # claimant says it never started it (crashed between its claim and
+            # its start); kept while the claimant can't be asked. Dropped
+            # because the row here wasn't running, a node still behind (the
+            # job's running not arrived) let a second node claim it.
+            state = local.select_value("SELECT state FROM #{SCHEMA}.vs_jobs WHERE id = #{local.quote(record)}")
+            next false if state == 'running'
+            unless %w[done failed skipped].include?(state) || Node.peers(local).none? { |origin, _, _| origin == node.to_i } && node.to_i != me[:origin] # (its claimant removed)
+              theirs = if node.to_i == me[:origin] then state || 'none'
+                       elsif (conn = peers[node.to_i])
+                         conn.exec_params("SELECT coalesce((SELECT state FROM #{SCHEMA}.vs_jobs WHERE id = $1::uuid), 'none')", [ record ]).getvalue(0, 0)
+                       end
+              next false unless %w[none pending].include?(theirs) # (nil: the claimant out of reach)
+            end
             local.exec_params("DELETE FROM #{SCHEMA}.vs_claims WHERE idx = $1 AND key = $2 AND record_id = $3::uuid", [ idx, key, record ])
             next true
           end
@@ -169,7 +180,7 @@ module VueScaffold
       def withdraw(id, wanted, answers)
         ask = lambda do |conn|
           wanted.each do |idx, key|
-            conn.exec_params("SELECT #{SCHEMA}.vs_claim_withdraw($1, $2::jsonb, $3::uuid)", [ idx, JSON.generate(key), id ])
+            conn.exec_params("SELECT #{SCHEMA}.vs_claim_release($1, $2::jsonb, $3::uuid, $4::smallint)", [ idx, JSON.generate(key), id, me[:origin] ])
           end
         end
         begin

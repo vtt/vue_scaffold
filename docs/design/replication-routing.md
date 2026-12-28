@@ -121,6 +121,13 @@ from everyone chooses itself (it won't be exclusive alone, §5).
 - The current primary reached but catching up: kept for a minute
   (`CATCHING_GRACE`, the longest a replicator just started counts as
   catching up, design §15), then the candidate.
+- **No node fit** (every replicator just started, all catching up): the
+  candidate is the first node in `priority` that is reached and active, the
+  same for every node, not each node itself (found by the soak: three nodes,
+  three votes, no primary until failback).
+- **A vote no majority backs** for `switch_after`: the candidate. Hysteresis
+  keeps a primary that works; a vote without a majority keeps nothing (votes
+  split by faults, a node back from a split's minority side on its own vote).
 - While the current primary is reached, it's left only for a candidate that
   is fit itself. With no node fit, the candidate would be this node, unfit
   too: found in the VPN app (2026-12-28), when a deploy restarted every
@@ -135,6 +142,10 @@ from everyone chooses itself (it won't be exclusive alone, §5).
 - **Cluster start**: each replicator starts voting for no one, then for its
   candidate once it has heard from every peer, or after a minute (as catching
   up does, design §15). Nobody is exclusive until a majority agrees.
+  A replicator **restarted** with a vote (kept in `vs_state`) keeps it while it
+  waits: it chooses nothing new, so that's safe, and it's exclusive again as
+  soon as its peers' votes back it. Withdrawn, every restart cost up to a
+  minute without a primary while a node was down (found by the soak).
 
 The vote is node-local state (`admin.vs_state`: `vote`, `vote_since`,
 `vote_read_at`, `vote_withdrawn_at`), not replicated. Starting waits once,
@@ -386,8 +397,16 @@ is normally nothing (§5.4); during a switch, up to `timeout`.
   timeout, run once exclusive again; over `lock_max` rolled back; on the
   primary itself; inside an open transaction refused; nested; a lock outside
   a block raised; the primary lost partway, never run twice.
-- Later: a soak profile with blocks incrementing counters under locks on
-  every node through splits and switches: no increment made in a block lost.
+- The soak (design §17): every replicator voting, a monitor for two primaries
+  at once, a primary back within two minutes of every heal (a deploy
+  restarting every replicator at some), and an app process per node running
+  blocks that take a counter's next number under `FOR UPDATE`: every
+  acknowledged block's row on every node, no number twice within one term (a
+  new primary may lack the old one's last writes: counted, §1's non-goal;
+  within a term only after those writes arrive late from a clock that went
+  wrong during a split and win by last write wins, the conflict and its clock
+  note recorded on the primary; a clock wrong before is the floor's,
+  replication.md §5.1).
 
 ## 10. The witness
 

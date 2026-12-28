@@ -1,7 +1,7 @@
 require 'open3'
 
-# Clocks (§5.3, §5.4). Every vs_hello reply carries the peer's clock (its
-# vs_now(), the clock that stamps its versions; a sender says hello at least
+# Clocks (§5.2-§5.4). Every vs_hello reply carries the peer's clock (its
+# vs_clock(), its own, the floor left out; a sender says hello at least
 # once a minute, busy or not); with the round trip the sender estimates the
 # peer's offset from this node's, kept in
 # admin.vs_peer_status. A node's own offset is measured against the median
@@ -28,6 +28,7 @@ module VueScaffold
       EVENT_ALERT = 24 * 60 * 60 # a split's clocks found apart: an alert this long
       MERGE = 60 * 60        # conflicts recorded this long after reconnecting come from the split
       KEEP_LOG = 30          # days
+      LEAD_MAX_MS = 60 * 60 * 1000 # a peer further ahead is followed this far only (a broken clock: the fault alert)
 
       # A version (or vs_now()) to ms since 1970.
       def ms(version) = (version.to_i >> 20) + Schema::EPOCH_MS
@@ -46,14 +47,40 @@ module VueScaffold
       end
 
       # This node's database clock (what stamps its versions) minus this host's.
-      def local_offset(conn) = measure { conn.select_value("SELECT #{SCHEMA}.vs_now()") }&.first
+      # (its own clock, vs_clock(): the floor left out, as peers measure it)
+      def local_offset(conn) = measure { conn.select_value("SELECT #{SCHEMA}.vs_clock()") }&.first
 
       def record!(conn, peer, offset_ms, rtt_ms)
         conn.execute(<<~SQL)
           INSERT INTO #{SCHEMA}.vs_peer_status (peer, clock_offset_ms, clock_rtt_ms, clock_at) VALUES (#{peer.to_i}, #{offset_ms.round}, #{rtt_ms.round}, now())
           ON CONFLICT (peer) DO UPDATE SET clock_offset_ms = EXCLUDED.clock_offset_ms, clock_rtt_ms = EXCLUDED.clock_rtt_ms, clock_at = now()
         SQL
+        follow!(conn)
       end
+
+      # The clock's floor (§5.2): vs_state.clock_lead_ms, how far the
+      # furthest-ahead active peer was last measured ahead (however long ago:
+      # one cut off since keeps its writes from then, still to arrive), 0
+      # under WARN_MS, at most LEAD_MAX_MS. vs_now() stamps versions no
+      # earlier than this node's clock plus it: a write here after measuring
+      # a peer compares later than the peer's writes up to then, wherever its
+      # clock is (found by the soak: a primary 5 minutes ahead, cut off, its
+      # last writes arriving after the new primary's and winning, the
+      # primary's counter put back). Measured again (a clock put right), it
+      # drops back.
+      def follow!(conn)
+        conn.execute(<<~SQL)
+          WITH lead AS (
+            SELECT CASE WHEN coalesce(max(p.clock_offset_ms), 0) < #{WARN_MS} THEN 0 ELSE least(max(p.clock_offset_ms), #{LEAD_MAX_MS}) END AS ms
+            FROM #{SCHEMA}.vs_peer_status p JOIN #{SCHEMA}.vs_nodes n ON n.origin = p.peer AND n.state = 'active'
+            WHERE p.clock_offset_ms IS NOT NULL AND p.peer <> (SELECT origin FROM #{SCHEMA}.vs_state)
+          )
+          UPDATE #{SCHEMA}.vs_state SET clock_lead_ms = lead.ms FROM lead WHERE clock_lead_ms <> lead.ms
+        SQL
+      end
+
+      # The floor in force: ms ahead of this node's own clock.
+      def lead(conn) = conn.select_value("SELECT clock_lead_ms FROM #{SCHEMA}.vs_state").to_i
 
       # {origin => offset_ms}: each active peer's clock measured lately (the peer's minus this node's).
       def offsets(conn)

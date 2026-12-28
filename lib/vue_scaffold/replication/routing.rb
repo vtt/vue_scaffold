@@ -160,16 +160,37 @@ module VueScaffold
 
           differ = reached.reject { |o| o == @me || peers[o].same_settings }
           ready = (@ready ||= reached.size == members.size || now - @started_at >= START_WAIT) # (once: starting only)
-          candidate = order.find { |o| fit.include?(o) } || @me # (a node always reaches itself: cut off from everyone, it serves its side)
+          # the first fit; with none fit, the first reached and active (every
+          # node catching up: a cluster starting, a deploy restarting every
+          # replicator), so that all choose the same one: each fell back on
+          # itself, three votes apart, no primary until failback (found by the
+          # soak, 2026-12-28; the VPN app's 5.5 minutes); else itself (a node
+          # always reaches itself: cut off from everyone, it serves its side)
+          available = members.select do |o|
+            if o == @me then own_active
+            else reached.include?(o) && peers[o].same_settings && (peers[o].eligible || peers[o].catching)
+            end
+          end
+          candidate = order.find { |o| fit.include?(o) } || order.find { |o| available.include?(o) } || @me
+          until_ = exclusive_until(now, members, witnesses, peers, vote, reached)
+          # this node's vote without a majority behind it, since (nil: backed, or none)
+          @unbacked_since = vote && until_.nil? ? (@unbacked_since || now) : nil
           wanted =
-            if differ.any? || !ready || !own_active then nil # (settings apart: votes for no one, §3.1)
+            if differ.any? || !own_active then nil # (settings apart: votes for no one, §3.1)
+            # starting: the vote it had (kept in vs_state), not none: a restart
+            # chooses nothing new, so keeping it is safe, and withdrawing it
+            # cost a minute without a primary on every restart while a node was
+            # down (every peer never answering: START_WAIT; found by the soak,
+            # replicators killed every few seconds, no primary for 26 minutes)
+            elsif !ready then vote
             elsif vote.nil? || !members.include?(vote) then candidate
             elsif leave?(vote, candidate, fit, reached, peers, own_active, own_eligible, now) then candidate
+            elsif unbacked?(vote, candidate, now) then candidate
             elsif (back = failback(order, vote, now)) then back
             else vote
             end
           votes = reached.reject { |o| o == @me }.map { |o| peers[o].vote }.compact.uniq
-          Result.new(wanted: wanted, exclusive_until: exclusive_until(now, members, witnesses, peers, vote, reached), reached: reached,
+          Result.new(wanted: wanted, exclusive_until: until_, reached: reached,
                      disagree: (votes + [ vote ].compact).uniq.size > 1, settings_differ: differ)
         end
 
@@ -190,6 +211,17 @@ module VueScaffold
           catching = vote == @me ? own_active && !own_eligible : reached.include?(vote) && peers[vote]&.catching
           return false if unfit_for(vote, now) < (catching ? [ CATCHING_GRACE, @settings.switch_after ].max : @settings.switch_after)
           fit.include?(candidate) || !reached.include?(vote)
+        end
+
+        # A vote no majority has backed for switch_after: there's no primary
+        # to keep, so the candidate, which every node works out the same from
+        # the same facts. Kept, the nodes stayed apart until failback: votes
+        # split by faults (each node on its own after a three-way split, a
+        # deploy restarting every replicator), five minutes without a primary
+        # (found by the soak, 2026-12-28); a node back from a split's minority
+        # side, on its own vote, joins the majority's primary as soon.
+        def unbacked?(vote, candidate, now)
+          candidate != vote && @unbacked_since && now - @unbacked_since >= @settings.switch_after
         end
 
         # A node earlier in priority than the primary, fit for failback_after.

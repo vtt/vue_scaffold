@@ -82,8 +82,44 @@ class ReplicationClockTest < ActiveSupport::TestCase
     @nodes = [ @a, @b, @c ]
   end
 
+  test 'the floor: a write after measuring a peer ahead stamps no earlier than its clock, the peer\'s earlier writes lose' do
+    skew(@a, 300_000) # (a 5 minutes ahead, as in the soak)
+    id = @a.value("INSERT INTO app.parents (name, n) VALUES ('Apollo', 1) RETURNING id")
+    H.sync(@nodes) # (each delivery's hello measures the peer's clock)
+    assert_in_delta 300_000, Clock.lead(@b.sql), 50, 'b follows a'
+    assert_in_delta 300_000, (Clock.ms(@b.value('SELECT admin.vs_now()')) - Clock.ms(@b.value('SELECT admin.vs_clock()'))), 50
+    assert_in_delta 300_000, Clock.lead(@c.sql), 50, 'c too (its hello in the sync)'
+
+    # a writes, cut off (undelivered); b writes the same column later: b's
+    # later write wins, though a's clock is 5 minutes ahead (without the
+    # floor a's earlier write won, the counter on b put back)
+    @a.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")
+    sleep 0.2
+    @b.exec("UPDATE app.parents SET n = 3 WHERE id = '#{id}'")
+    H.sync(@nodes)
+    assert_equal [ 3, 3, 3 ], @nodes.map { |node| node.value("SELECT n FROM app.parents WHERE id = '#{id}'").to_i }
+
+    # measured on its own clock, not the floor: no node creeps ahead by
+    # following another's following
+    hello(@a)
+    hello(@b)
+    assert_in_delta(-300_000, Clock.offsets(@a.sql)[@b.origin], 50, "a measures b's own clock")
+    assert_in_delta 300_000, Clock.offsets(@b.sql)[@a.origin], 50
+    assert_equal 0, Clock.lead(@a.sql), 'the furthest ahead follows nobody'
+    assert_in_delta 300_000, Clock.own(@a.sql)[:offset], 50, 'a still flagged'
+
+    skew(@a, 50)
+    hello(@b)
+    assert_equal 0, Clock.lead(@b.sql), 'a put right: the floor drops (under 100 ms: none)'
+    skew(@a, 2 * 3_600_000)
+    hello(@b)
+    assert_equal Clock::LEAD_MAX_MS, Clock.lead(@b.sql), 'followed an hour at most'
+    @b.exec("UPDATE admin.vs_nodes SET state = 'gone' WHERE origin = #{@a.origin}")
+    Clock.follow!(@b.sql)
+    assert_equal 0, Clock.lead(@b.sql), 'only active members followed'
+  end
+
   test 'reconnecting after a split with clocks apart: recorded, an alert for a day, the split\'s close conflicts marked' do
-    skew(@b, 10_000)
     # a's view: b silent for 20 minutes, a's time service logged meanwhile
     R::Status.contact!(@a.sql, @b.origin)
     @a.exec("UPDATE admin.vs_peer_status SET contacted_at = now() - interval '20 minutes' WHERE peer = #{@b.origin}")
@@ -97,6 +133,7 @@ class ReplicationClockTest < ActiveSupport::TestCase
     # loses to b's clock, 10 s ahead (decided the wrong way); then the merge
     id = @a.value("INSERT INTO app.parents (name, n) VALUES ('Apollo', 1) RETURNING id")
     H.sync(@nodes)
+    skew(@b, 10_000) # (gone wrong in the split: measured right before it, so the floor doesn't help)
     @b.exec("UPDATE app.parents SET name = 'Apollo 11', n = 3 WHERE id = '#{id}'")
     sleep 0.2
     @a.exec("UPDATE app.parents SET n = 2 WHERE id = '#{id}'")

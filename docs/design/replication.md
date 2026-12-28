@@ -301,6 +301,22 @@ the cluster's life; numbers from `vs_nodes`, never reused).
 - So ordinary drift (milliseconds) doesn't matter: two edits within the same few
   milliseconds have no meaningful order anyway. What matters is a **broken clock**
   (a stopped time service, a VM paused and resumed, a bad step): seconds or more.
+- **The floor: a node never stamps earlier than a peer it measured ahead.**
+  Each node follows the furthest-ahead active peer's clock as last measured
+  (§5.3): `vs_now()` (and the triggers' copy of it) is this node's clock plus
+  `vs_state.clock_lead_ms`, how far that peer was ahead (0 when none is 100 ms
+  or more ahead; an hour at most: beyond, the fault alert stands and the rest
+  is the broken clock's). So a write here after the measurement compares later
+  than the peer's writes up to then, wherever its clock is, even ones still to
+  arrive (it was cut off since: its last measurement is kept). Only a clock
+  that went wrong after the last measurement (during a split) still flips
+  conflicts, and §5.4 marks those. Peers measure each other's own clock
+  (`vs_clock()`, the floor left out): measuring the floor, each node would
+  follow the others' following and creep ahead by the measuring error. A clock
+  put right is measured again and the floor drops back; a row's versions still
+  only go up (`vs_next`, the row's newest + 1). Found by the soak: a primary
+  5 minutes ahead, cut off, its last `on_primary` writes arriving after the
+  new primary's and winning, the new primary's counter put back.
 
 ### 5.2 Keeping clocks right
 
@@ -329,8 +345,8 @@ The offset is measured against the others' median, so the node that's wrong is
 the one flagged.
 
 As built (`Replication::Clock`): measured on hellos only. `vs_hello` returns
-the peer's `vs_now()` (the clock that stamps its versions,
-`vs.clock_offset_ms` included), read halfway through a quick call: offset =
+the peer's `vs_clock()` (its own clock, `vs.clock_offset_ms` included, the
+floor of §5.1 left out), read halfway through a quick call: offset =
 its clock minus the call's midpoint, within half the round trip. (`vs_apply`
 returns it too, but reads it after its work: a link slowed since the last
 hello would pass for a clock off, so applies aren't used.) A sender says hello
@@ -1547,6 +1563,23 @@ A claim on the job's id (`vs_jobs:<id>`, §10's claims) that needs grants from a
   twice; now the nodes that know it ran refuse, and it can't get a majority.
   (The dispatch's gap, found later, whatever the backend: the backend only runs
   what it's handed);
+- **when a claim is released**: the node that ran the job withdraws only its own
+  claim. Every other voter keeps its grant until the job's end (`done`, `failed`,
+  `skipped`) arrives there by replication (`vs_apply` drops it; from then on the
+  voter refuses as above). Not on `pending`: another node's insert of the same
+  cron slot arrives as `pending` while a claim on it holds. Released everywhere
+  at once, as first built, a voter whose row was still `pending` (the job's
+  `running` and `done` not there yet) granted a second node's claim: the soak
+  saw a cron slot run on two nodes 70 ms apart (2026-12-28);
+- **a claim withdrawn is the withdrawer's own**: a job's claims all name the job,
+  so a withdraw by record (a node whose claim lost, taking it back) removed the
+  winner's grant too, and a third node's claim then went through
+  (`vs_claim_release` deletes only the calling node's);
+- **a stale claim** (older than a minute, the job not ended here) is dropped only
+  when its claimant says it never started the job (its row `pending`, or none:
+  it crashed between claiming and starting), and kept while the claimant can't
+  be asked; a removed claimant's are dropped. Dropped because the row here
+  wasn't `running`, a voter still behind let a second node claim it;
 - a lone node runs no any-node jobs until it rejoins a majority; with **two** nodes,
   the majority is both, so one down and these jobs wait (as owner jobs do);
 - removing a crashed node (`vue_scaffold:replication:remove`) releases its grants and its
@@ -1872,8 +1905,37 @@ delete acknowledged to the load holds on every node, but for what a lost
 database alone had), that the others alert about a node out of reach past the
 threshold, and that no alert is left once converged; `metrics.jsonl` records
 each node's log, database size and replicator memory every minute, for slow
-growth over long runs. What it found, each fixed with
-a test that fails without the fix:
+growth over long runs.
+
+Since 2026-12-28 it also exercises routing and replicated jobs as a host app
+would (each `SOAK_ROUTING=0` / `SOAK_APP=0` to leave out):
+
+- every replicator votes (replication-routing.md), and a monitor reads every
+  node's vote and exclusivity every second: two nodes exclusive at once for
+  different primaries fails the run at once. After each heal, a primary backed
+  by a majority must be back within 2 minutes of converging; at a quarter of
+  heals every replicator is first restarted at once, as a deploy does;
+- each node has an app process (ActiveRecord on its database) running
+  `on_primary` blocks through its links: each takes a counter's next number
+  under `FOR UPDATE` and inserts a row with it. Every acknowledged block's row
+  must be on every node (but those a primary's lost database alone had), and
+  no number may be taken twice within one primary's term (across a switch it
+  may: the new primary can lack the old one's last writes, §1 of the routing
+  design; counted). Within a term only where the primary's own database
+  recorded the counter overwritten by another node's write between the two,
+  with the clock note (§5.4): the old primary's missed writes, arriving late
+  from a clock that went wrong during a split, won by last write wins and put
+  the counter back (counted apart; a clock wrong before it is the floor's, §5.1);
+- the replicators tick replicated jobs as the run task does: a cron job every
+  minute must run once per slot for the cluster (each run in a log that
+  outlives databases), and a slot after each heal must run.
+
+What it found, each fixed with a test that fails without the fix:
+
+- a primary 5 minutes ahead, cut off after its last `on_primary` blocks: the
+  new primary (behind) took the counter on from before them; they arrived 20
+  seconds later, won by last write wins and put its counter back, the same
+  numbers taken twice in one term. The clock's floor (§5.1);
 
 - a unique value settled by each node alone diverged where the winner was
   deleted before reaching a node: the settling node now logs the loser's delete
@@ -1895,6 +1957,15 @@ a test that fails without the fix:
 - a table past 50 columns refused every insert (its row logged in one
   `jsonb_build_object`, and a function takes at most 100 arguments): built in
   calls of 50 pairs;
+- (routing) a starting replicator with every node catching up (a cluster
+  starting, a deploy restarting every replicator) voted for itself, each node
+  apart, and kept its vote until failback: no primary for five minutes. With
+  none fit, the first reached in priority; a vote no majority backs for
+  `switch_after` moves to the candidate (routing §3.2);
+- (jobs) a cron slot ran on two nodes: claims released everywhere at once
+  while a voter's row was still `pending`; a lost claim's withdraw taking the
+  winner's grant; a grant asked while the job's claimant was starting or ending
+  it seeing it pending (§14.3);
 - two joins a minute apart through two seeds were given one origin, and a
   registration was lost with a seed replaced soon after: joins are one at a
   time by agreement (§12.2);

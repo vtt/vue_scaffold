@@ -169,6 +169,67 @@ class ReplicationClaimsTest < ActiveSupport::TestCase
     assert claims(@a, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3), 'pending again: granted'
   end
 
+  # a cron slot's row, inserted on every node alike (one life: the slot's version)
+  def cron_slot(id)
+    version = @a.value('SELECT admin.vs_now()').to_i & ~0xFFFFF # (origin 0)
+    @nodes.each do |node|
+      node.sql.transaction do
+        node.exec("SET LOCAL vs.version = '#{version}'")
+        node.exec("INSERT INTO admin.vs_jobs (id, job_class, data, kind) VALUES ('#{id}', 'X', '{}', 'any')")
+      end
+    end
+  end
+
+  # Found by the soak test: b ran a cron slot and withdrew its claims
+  # everywhere at once; c's row was still pending (b's running and done not
+  # there yet), so c granted a's claim and the slot ran on a too, 70 ms later.
+  test 'a job run: its claims elsewhere stay until its end arrives there, so a node behind can\'t claim it again' do
+    job = SecureRandom.uuid
+    cron_slot(job)
+    assert claims(@b, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3)
+    H.deliver(@a, @c) # (another node's insert of the slot: pending, a claim on it kept)
+    assert_equal '1', @c.value("SELECT count(*) FROM admin.vs_claims WHERE record_id = '#{job}'")
+    @b.exec("UPDATE admin.vs_jobs SET state = 'running', node = 'b' WHERE id = '#{job}'")
+    @b.exec("UPDATE admin.vs_jobs SET state = 'done' WHERE id = '#{job}'")
+    VueScaffold::Replication::Jobs.release(@b.sql, job) # (b finished: its own claim)
+    assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'c still holds b\'s claim, b knows it ran: a gets 1 of 3'
+    assert_equal [ [ @b.origin.to_s ] ], @c.rows("SELECT node FROM admin.vs_claims WHERE record_id = '#{job}'"), 'a\'s claim lost: its withdraw takes its own, never b\'s'
+    assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'still not, asked again'
+    H.deliver(@b, @c)
+    assert_equal '0', @c.value("SELECT count(*) FROM admin.vs_claims WHERE record_id = '#{job}'"), 'its end arrived: c\'s claim dropped'
+    assert_not claims(@a).claim_job('admin.vs_jobs', job, 3), 'and c refuses it: done there'
+  end
+
+  test 'a job claim asked while the job is being started or ended there waits for it, and sees what it committed' do
+    job = SecureRandom.uuid
+    cron_slot(job)
+    running = VueScaffold::Replication::Sql.connect(@c.conninfo)
+    running.execute('BEGIN')
+    running.execute("UPDATE admin.vs_jobs SET state = 'done', node = 'c' WHERE id = '#{job}'") # (c running it: not committed yet)
+    asking = Thread.new { claims(@b, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3) }
+    sleep 0.5
+    assert asking.alive?, 'c\'s grant waits for its transaction'
+    running.execute('COMMIT')
+    assert_not asking.value, 'then refused: done there'
+  ensure
+    running&.close
+  end
+
+  test 'a job\'s stale claim: dropped when the claimant never started it; kept while it runs there, or the claimant is out of reach' do
+    job = SecureRandom.uuid
+    cron_slot(job)
+    age = -> { @c.exec("UPDATE admin.vs_claims SET created_at = now() - interval '2 minutes'") }
+    assert claims(@b, peers: [ @c ]).claim_job('admin.vs_jobs', job, 3)
+    @b.exec("UPDATE admin.vs_jobs SET state = 'running', node = 'b' WHERE id = '#{job}'") # (not delivered: c's row pending)
+    age.call
+    assert_equal 0, Claims.cleanup!(@c.sql, {}), 'b out of reach: kept'
+    assert_equal 0, Claims.cleanup!(@c.sql, { @b.origin => @conns['b'] }), 'running on b: kept'
+    @b.exec("UPDATE admin.vs_jobs SET state = 'done' WHERE id = '#{job}'")
+    assert_equal 0, Claims.cleanup!(@c.sql, { @b.origin => @conns['b'] }), 'done on b, not here yet: kept (a would claim it)'
+    @b.exec("UPDATE admin.vs_jobs SET state = 'pending', node = NULL WHERE id = '#{job}'") # (b crashed before it started: as if never)
+    assert_equal 1, Claims.cleanup!(@c.sql, { @b.origin => @conns['b'] }), 'never started on b: freed'
+  end
+
   test 'a row every node inserts alike (a cron slot) is one row, not lives of it' do
     id = SecureRandom.uuid
     version = @a.value('SELECT admin.vs_now()').to_i # origin 0
