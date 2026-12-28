@@ -200,6 +200,27 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { Jobs::Cron.new('61 * * * *') }
   end
 
+  # loaded as the class is: CRON for the backend (which reads it as it starts)
+  def cluster_cron_job(name)
+    Class.new(ActiveJob::Base) do
+      define_singleton_method(:name) { name }
+      vs_cluster_cron '0 0 31 2 *' # (February 31st: never a slot, its own tests' or the others')
+      def perform = nil
+    end
+  end
+
+  test 'vs_cluster_cron: with replication a cron slot for the cluster, no backend cron; without, the backend\'s cron and an ordinary job' do
+    on = cluster_cron_job('ClusterOnJob')
+    assert_not on.const_defined?(:CRON, false), 'with replication: not the backend\'s cron too (every node would run it)'
+    assert_equal Jobs::Cron, on.vs_cron_schedule.class
+    assert_equal [ :any, nil ], on.vs_replicated_as
+    R.instance_variable_set(:@settings, nil)
+    off = cluster_cron_job('ClusterOffJob')
+    assert_equal '0 0 31 2 *', off::CRON
+    assert_nil off.vs_cron_schedule
+    assert_enqueued_jobs(1) { off.perform_later } # (the test adapter, not admin.vs_jobs)
+  end
+
   test 'replication off: an ordinary job' do
     R.instance_variable_set(:@settings, nil)
     assert_enqueued_with(job: AnyJob) { AnyJob.perform_later(1) }

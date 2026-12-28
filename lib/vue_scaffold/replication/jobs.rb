@@ -10,6 +10,9 @@
 #     vs_replicated :any              # once, on whichever node claims it (a majority)
 #     vs_cron '*/15 * * * *'          # once per slot for the whole cluster
 #   end
+#   class PurgeJob < ApplicationJob
+#     vs_cluster_cron '11 0 * * *'    # the same, and without replication the backend's cron (CRON)
+#   end
 #
 # Replication off: they're ordinary jobs.
 module VueScaffold
@@ -62,7 +65,20 @@ module VueScaffold
             @vs_cron = Cron.new(expression)
           end
 
-          def vs_cron_schedule = @vs_cron
+          # A schedule for the whole site (§14.4): with replication, once per
+          # slot for the cluster (vs_cron); without, the backend's own cron
+          # (skiplock's CRON). For work on replicated rows: on every node at
+          # once, each node's deletes reached the others while theirs ran,
+          # and the two deadlocked (VueScaffold::SessionsCleanupJob).
+          # Replication is looked at when the class loads (CRON, read by the
+          # backend when it starts) and again at each tick (the slot).
+          def vs_cluster_cron(expression)
+            vs_replicated(:any) unless @vs_replicated # (replication off: the adapter hands it to the app's backend)
+            @vs_cluster_cron = Cron.new(expression)
+            const_set(:CRON, expression) unless Replication.enabled? || const_defined?(:CRON, false)
+          end
+
+          def vs_cron_schedule = @vs_cron || (@vs_cluster_cron if Replication.enabled?)
         end
       end
 

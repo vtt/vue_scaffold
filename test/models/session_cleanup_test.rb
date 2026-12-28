@@ -24,10 +24,17 @@ class SessionCleanupTest < ActiveSupport::TestCase
     assert_equal [ old_kiosk.id, recent.id ].sort, VueScaffold::Session.unscoped.where(id: [ old_visitor, old_member, old_kiosk, recent ].map(&:id)).pluck(:id).sort
   end
 
-  test 'the job does it, scheduled daily by its CRON' do
+  test 'the job does it, daily: once for the cluster with replication (on every node at once, their deletes deadlocked), else by the backend\'s cron' do
     old = session(written: Time.now - VueScaffold::Security.expiry - 1.minute)
     perform_enqueued_jobs { VueScaffold::SessionsCleanupJob.perform_later }
     assert_not VueScaffold::Session.unscoped.exists?(old.id)
-    assert_equal '11 0 * * *', VueScaffold::SessionsCleanupJob::CRON
+    assert_nil VueScaffold::SessionsCleanupJob.vs_cron_schedule, 'replication off'
+    r = VueScaffold::Replication
+    r.instance_variable_set(:@settings, r::Settings.new('node' => 'a', 'address' => 'x'))
+    schedule = VueScaffold::SessionsCleanupJob.vs_cron_schedule
+    assert [ schedule.match?(Time.utc(2026, 12, 28, 0, 11)), schedule.match?(Time.utc(2026, 12, 28, 0, 12)) ] == [ true, false ], 'daily at 00:11'
+    assert_equal [ :any, nil ], VueScaffold::SessionsCleanupJob.vs_replicated_as, 'on whichever node claims the slot'
+  ensure
+    r&.remove_instance_variable(:@settings)
   end
 end

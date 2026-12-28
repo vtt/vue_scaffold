@@ -3,7 +3,8 @@
 # a file downloaded after is written again. Run it daily. Skiplock
 # schedules it by its CRON; with another scheduler, enqueue it daily
 # (VueScaffold::AttachmentCacheCleanupJob.perform_later) or run
-# bin/rails vue_scaffold:files:prune.
+# bin/rails vue_scaffold:files:prune. On every node with replication: each
+# node's cache is its own.
 class VueScaffold::AttachmentCacheCleanupJob < ActiveJob::Base
   queue_as :default
   CRON = '23 0 * * *' # daily at 00:23

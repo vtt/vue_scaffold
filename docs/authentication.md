@@ -137,7 +137,8 @@ a signed-in user may then do is [Authorization](authorization.md#authorization).
   user's open WebSockets immediately. Idle sessions time out.
   `VueScaffold::SessionsCleanupJob` deletes sessions not written for longer
   than `session_expiry` (immutable users' stay). Run it daily: Skiplock
-  schedules it by its `CRON`; with another scheduler, enqueue it daily or
+  schedules it by its `CRON` (with replication, once for the cluster
+  instead: `vs_cluster_cron`); with another scheduler, enqueue it daily or
   run `bin/rails vue_scaffold:sessions:cleanup`.
 - **API tokens:** a user's API token is reset from the Users screen (Security
   menu; shown once). The app's API signs requests in with it by including

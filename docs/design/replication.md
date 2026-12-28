@@ -1591,6 +1591,16 @@ and is left as it is. For a job that should run once per slot for the whole clus
 - the expression is the usual five fields (minute hour day month weekday: `*`,
   numbers, ranges, lists, `/step`), read by the gem itself (no cron library).
 
+`vs_cluster_cron` is for a job that runs with or without replication: with it,
+`vs_cron` (and `vs_replicated :any` unless the class declares otherwise); without,
+the backend's own cron (`CRON`, set on the class) and an ordinary job. Replication
+is looked at when the class loads (`CRON`, which skiplock reads as it starts) and
+at each tick (the slot). The gem's `VueScaffold::SessionsCleanupJob` uses it: its
+deletes are of replicated rows, and with skiplock's cron on every node at once,
+one node's deletes reached another while its own ran, and the two deadlocked
+(postgrid, 2026-12-28). Work on a node's own data (`AttachmentCacheCleanupJob`,
+the download cache on its disk) keeps the backend's cron.
+
 ### 14.4a As built (phase 5)
 
 - `vs_replicated owner: :node` / `vs_replicated :any` sets the class's queue
