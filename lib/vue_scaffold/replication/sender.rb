@@ -167,6 +167,9 @@ module VueScaffold
         result = JSON.parse(@peer.exec_params("SELECT #{SCHEMA}.vs_apply($1::uuid, $2::jsonb, $3::bytea[])",
                                               [ me[:epoch], JSON.generate(batch), encoder.encode(blobs) ]).getvalue(0, 0))
         unless %w[ok resume].include?(result['status'])
+          # (a column renamed or dropped here since this sender read its
+          # names: read again for the next try)
+          @names.clear if result['status'] == 'paused'
           raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']} #{result['reason']}".strip)
         end
         @staging = result['staging'] if result['staging']
@@ -213,6 +216,7 @@ module VueScaffold
                  end
           break if rows.empty?
           blobs = []
+          @gone = gone(rows.map { |row| row[1] })
           changes = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
           part = { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => size, 'splittable' => splittable == 't',
                    'after' => after, 'part' => { 'at' => start, 'count' => rows.size }, 'changes' => changes }
@@ -242,6 +246,7 @@ module VueScaffold
         blobs = []
         size = 0
         total = 0
+        @gone = gone(changes.values.flatten(1).map { |row| row[1] })
         txs.each do |origin, seq, xid, at, tx_size, splittable|
           rows = changes.fetch(xid, [])
           break if out.any? && (total + rows.size > BATCH_CHANGES || size > BATCH_BYTES)
@@ -258,7 +263,11 @@ module VueScaffold
 
       # One change for the batch, or nil when it has nothing left to say (its
       # row is gone, so the delete that follows says it).
+      # (a table dropped here since: nothing; dropped on every node, as its
+      # migration does: a change still in the log stopped this sender for
+      # good, every later change behind it; found probing drops)
       def change(table, id, op, v, b, cols, vals, blobs)
+        return nil if @gone&.include?(table)
         entry = { 't' => table, 'id' => id, 'op' => op, 'v' => v.to_i, 'b' => b&.to_i }
         small = vals ? JSON.parse(vals) : {}
         if op == 'D'
@@ -268,14 +277,20 @@ module VueScaffold
         end
         names = names(table)
         # column numbers to names; '^N' (a parent's life, §9.5) to '^name'; '~' (the
-        # row's latest version the writer had seen, §9.7) as it is
-        entry['vals'] = small.transform_keys do |key|
-          next key if key == '~'
-          key.start_with?('^') ? "^#{names[key[1..].to_i]}" : names[key.to_i]
+        # row's latest version the writer had seen, §9.7) as it is; a column
+        # dropped since, left out (every insert names every column: a node's
+        # insert before its own migration dropped one stopped this sender for
+        # good, as did a peer's while a node was away; found probing drops)
+        entry['vals'] = small.each_with_object({}) do |(key, value), out|
+          name = if key == '~' then key
+                 elsif key.start_with?('^') then names[key[1..].to_i]&.then { |n| "^#{n}" }
+                 else names[key.to_i]
+                 end
+          out[name] = value if name
         end
         large = PG::TextDecoder::Array.new.decode(cols).map(&:to_i) - small.keys.reject { |key| key.start_with?('^', '~') }.map(&:to_i)
-        return entry if large.empty?
-        large_names = large.map { |attnum| names[attnum] }
+        large_names = large.filter_map { |attnum| names[attnum] }
+        return entry if large_names.empty?
         row = read_large(table, id, large_names)
         unless row
           # a change held here (relayed before its row arrived): its values are
@@ -316,17 +331,28 @@ module VueScaffold
         result.ntuples.zero? ? nil : result.values.first
       end
 
-      # attnum -> name; read again when a change names a column added since
-      # (a migration while the replicator runs)
+      # attnum -> name, nil for a column dropped since (its values not sent).
+      # Read again, whole, when a change names a number it lacks (a column
+      # added by a migration while the replicator runs, or one dropped), and
+      # once a delivery is paused (a column renamed or dropped: the old name
+      # sent, which the peer doesn't know)
       def names(table)
         @names[table] ||= Hash.new do |cache, attnum|
           fresh = @local.select_rows(<<~SQL).to_h { |num, name| [ num.to_i, name ] }
             SELECT attnum, attname FROM pg_attribute WHERE attrelid = #{@local.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped
           SQL
-          raise KeyError, "#{table}: no column #{attnum}" unless fresh.key?(attnum)
-          fresh.each { |num, name| cache[num] = name } # (not replace: that drops this block too)
+          cache.clear # (renamed since: the new names; not a new hash, that drops this block)
+          fresh.each { |num, name| cache[num] = name }
+          cache[attnum] = nil unless fresh.key?(attnum) # (dropped: numbers are never reused)
           fresh[attnum]
         end
+      end
+
+      # Of the tables named, those dropped here (their vs_tables rows kept)
+      def gone(tables)
+        tables = tables.uniq
+        return [] if tables.empty?
+        @local.select_values("SELECT t FROM unnest(#{@local.quote(PG::TextEncoder::Array.new.encode(tables))}::text[]) t WHERE to_regclass(t) IS NULL")
       end
 
       def column_types(table)

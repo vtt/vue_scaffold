@@ -44,7 +44,7 @@ module VueScaffold
       end
 
       def privileges_sql
-        own = %w[vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
+        own = %w[vs_rekey(jsonb,jsonb) vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
                  vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
         role = Schema.peer_role
@@ -133,6 +133,11 @@ module VueScaffold
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS merge_columns text[] NOT NULL DEFAULT '{}';    -- jsonb merged by key (§9.3)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS quiet_columns text[] NOT NULL DEFAULT '{}';    -- differing alone: no conflict (§9.7)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS quiet_when_set text[] NOT NULL DEFAULT '{}';   -- the same, while both sides have a value
+        -- columns renamed (§13): the table's column names by number at the
+        -- last attach (a number under a new name since: renamed), and the old
+        -- names still arriving from nodes not migrated yet, to the new (old => new)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS attnames jsonb;
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS renamed jsonb NOT NULL DEFAULT '{}';
         -- claims granted here (§10): a unique value promised to a record, until
         -- the record's row arrives (or the claim is withdrawn)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_claims (
@@ -1042,11 +1047,23 @@ module VueScaffold
           RETURN 'applied';
         END $$;
 
+        -- A change's values under the names this node uses (§13): a column
+        -- renamed here, its old name (a node not migrated yet, a sender
+        -- started before) to the new; '^name' (a parent's life) too.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_rekey(p_renamed jsonb, v jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+          SELECT CASE WHEN p_renamed IS NULL OR p_renamed = '{}' OR v IS NULL OR jsonb_typeof(v) <> 'object' THEN v
+                 ELSE coalesce((SELECT jsonb_object_agg(CASE WHEN left(e.key, 1) = '^' AND p_renamed ? substr(e.key, 2) THEN '^' || (p_renamed->>substr(e.key, 2))
+                                                             WHEN p_renamed ? e.key THEN p_renamed->>e.key ELSE e.key END, e.value)
+                                FROM jsonb_each(v) e), '{}') END
+        $$;
+
         -- A column's value from a blob: the column's type decides how (§7.4).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_blob_value(p_tbl text, p_col text, b bytea) RETURNS jsonb
         LANGUAGE plpgsql STABLE AS $$
         DECLARE ty text;
         BEGIN
+          -- (an old name, the column renamed here: the new one's type)
+          SELECT coalesce((SELECT t.renamed->>p_col FROM #{SCHEMA}.vs_tables t WHERE t.name = p_tbl), p_col) INTO p_col;
           SELECT format_type(a.atttypid, NULL) INTO ty FROM pg_attribute a
             WHERE a.attrelid = p_tbl::regclass AND a.attname = p_col AND NOT a.attisdropped;
           IF ty = 'bytea' THEN RETURN to_jsonb(b); END IF;
@@ -1071,12 +1088,19 @@ module VueScaffold
         -- Returns true when applied (not held).
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_apply_one(o smallint, p_seq bigint, p_xid xid8, ch jsonb) RETURNS boolean LANGUAGE plpgsql AS $$
         DECLARE
-          num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb; attnums jsonb;
+          num smallint; guard boolean; vals jsonb := ch->'vals'; res text; cols int2[]; small jsonb; attnums jsonb; ren jsonb;
         BEGIN
           -- a settled unique value's loser (§10): why, beside the values (a node
           -- without this knows nothing of it, and isn't paused by it)
           IF ch ? 'unique' THEN vals := coalesce(vals, '{}') || jsonb_build_object('unique', ch->'unique'); END IF;
-          SELECT t.num, t.fk_guard INTO num, guard FROM #{SCHEMA}.vs_tables t WHERE t.name = ch->>'t';
+          SELECT t.num, t.fk_guard, t.renamed INTO num, guard, ren FROM #{SCHEMA}.vs_tables t WHERE t.name = ch->>'t';
+          IF ren <> '{}' THEN -- (old names, renamed here: as the new, values and the large list alike)
+            vals := #{SCHEMA}.vs_rekey(ren, vals);
+            IF jsonb_typeof(ch->'large') = 'array' THEN
+              ch := jsonb_set(ch, '{large}', (SELECT coalesce(jsonb_agg(coalesce(ren->>(l #>> '{}'), l #>> '{}')), '[]') FROM jsonb_array_elements(ch->'large') l));
+            END IF;
+            IF ch ? 'vals' THEN ch := jsonb_set(ch, '{vals}', #{SCHEMA}.vs_rekey(ren, ch->'vals')); END IF;
+          END IF;
           IF guard THEN
             -- a foreign key the parent check doesn't cover may still fail: wait
             -- for its parent (a subtransaction, so only where needed)
@@ -1156,7 +1180,9 @@ module VueScaffold
           WITH bc AS MATERIALIZED (
             SELECT c FROM jsonb_array_elements(p_batch->'txs') t, jsonb_array_elements(t->'changes') c
           ), bt AS MATERIALIZED (
-            SELECT DISTINCT bc.c->>'t' AS tname, vt.num AS tnum FROM bc LEFT JOIN vs_tables vt ON vt.name = bc.c->>'t'
+            -- (a table dropped here, its vs_tables row kept: as not here; the
+            -- sender drops its changes once it's dropped there too)
+            SELECT DISTINCT bc.c->>'t' AS tname, CASE WHEN to_regclass(vt.name) IS NOT NULL THEN vt.num END AS tnum FROM bc LEFT JOIN vs_tables vt ON vt.name = bc.c->>'t'
           ), bk AS (
             SELECT DISTINCT bc.c->>'t' AS tname, key FROM bc, jsonb_object_keys(coalesce(bc.c->'vals', '{}') || coalesce(bc.c->'blobs', '{}')) key
               WHERE key <> '~'

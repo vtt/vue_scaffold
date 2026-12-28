@@ -1450,18 +1450,49 @@ be taken for a live one.
 
 ## 13. Schema changes and rolling deploys
 
-- Every transaction carries its origin's schema version. A change naming a table or
-  column the receiver doesn't have, from a **newer** schema, **pauses** that
+- A change naming a table or column the receiver doesn't have (attached:
+  known to replication there, not only in its catalog) **pauses** that
   delivery (`vs_apply` replies `paused`; the sender retries every 30 s and on
-  reconnect) until the receiver's migrations catch up. From an **older** schema:
-  applied normally.
+  reconnect) until the two nodes' migrations agree. As built there's no schema
+  version: a name unknown here pauses whichever side is newer. A column added
+  on the sender: until the receiver adds it. A column the receiver dropped,
+  still written by a node not migrated: until that node drops it too.
+- **Dropped columns and tables** (as built, found probing schema changes): a
+  change in a node's log can name a column or table dropped since (every
+  insert names every column, so a node's insert before its own migration
+  does, as does any change a node away during the drop hasn't had yet). The
+  sender leaves out values of columns it no longer has, and changes of tables
+  it no longer has (still counted in their transaction); before, such a change
+  stopped that sender for good, every later change behind it. A receiver that
+  still has the column fills it from its default (so a NOT NULL column without
+  one needs a default, or to be nullable, before it's dropped: the two-step
+  deploy's first step). A change for a table this node dropped first pauses,
+  as a column does. The sender reads its column names again whenever a change
+  names a number it doesn't know and after a pause.
+- **Renamed columns** (as built): attach keeps each table's column names by
+  number (`vs_tables.attnames`); a number under a new name since is a rename.
+  Each row's versions (`__vs_sync__`, keyed by name) move to the new name, on
+  each node as its migration runs, with the app's and the gem's triggers off
+  for that update (nothing of the app runs, nothing is logged): left under the
+  old name, the column's history was lost and an older write could win (two
+  nodes apart for good, in the probe). The old name is kept
+  (`vs_tables.renamed`, old => new; renamed twice, the oldest to the newest):
+  a change still naming it (a node not migrated yet, a sender started before
+  the rename) is applied as the new, including a large value's type. A new
+  column taking an old name ends that rename. A rename in the same deploy as
+  the gem release that brought this isn't seen (no names kept before it).
+- A **type change** a value can't take (text into an integer column) fails
+  that delivery until the receiver migrates too (an error, not a pause), then
+  goes on.
 - After migrations and at boot the gem attaches the triggers and `__vs_sync__` to
   new replicated tables, regenerates claim triggers when unique indexes changed and
   column groups when `CHECK` constraints changed.
 - Migrations run with capture off: each node's migration does its own rewrite.
   Data fixes meant to replicate go in a job or a rake task.
-- A destructive migration (dropping a column) follows the two-step deploy so no
-  change in flight still names it.
+- A destructive migration (dropping a column) still follows the two-step deploy:
+  the app stops using the column (and it gets a default or becomes nullable),
+  then it's dropped. The sender leaves out values of a dropped column; the
+  first step keeps the app working on nodes not migrated yet.
 - **All nodes run the same app and gem version**; a deploy rolls through them in
   minutes. The status page warns when versions differ for longer.
 - **The log format and `vs_apply` stay backward compatible** across gem releases:

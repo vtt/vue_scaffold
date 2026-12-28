@@ -42,6 +42,8 @@ module VueScaffold
       # quiet_when_set: the same while both sides have a value (one NULL: a conflict).
       def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [], column_groups: [], jsonb_whole: [], quiet_columns: [], quiet_when_set: [])
         num = register(conn, table, local_columns)
+        add_column!(conn, table)
+        follow_renames!(conn, table, num)
         configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET quiet_columns = ARRAY[#{quiet_columns.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[], " \
                      "quiet_when_set = ARRAY[#{quiet_when_set.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[] WHERE num = #{num}") # (differing alone: no conflict, §9.7)
@@ -235,9 +237,56 @@ module VueScaffold
             #{SCHEMA}.vs_keys(smallint, jsonb, boolean), #{SCHEMA}.vs_key_owner(text, jsonb), #{SCHEMA}.vs_key_version(text, jsonb) FROM PUBLIC;
 
           CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_attnums(p_tbl smallint) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $fn$
-            SELECT CASE p_tbl WHEN -1 THEN NULL::jsonb #{tables.map { |num, name, _| "WHEN #{num} THEN #{conn.quote(JSON.generate(conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(name)}::regclass AND attnum > 0 AND NOT attisdropped").to_h { |n, a| [ n, a.to_i ] }))}::jsonb" }.join(' ')} END
+            SELECT CASE p_tbl WHEN -1 THEN NULL::jsonb #{tables.map { |num, name, _| "WHEN #{num} THEN #{conn.quote(JSON.generate(attnums(conn, num, name)))}::jsonb" }.join(' ')} END
           $fn$;
         SQL
+      end
+
+      # A table's column names to numbers (vs_attnums), with the old names of
+      # columns renamed here (§13): a change still naming one (a node not
+      # migrated yet) is known, not paused; vs_apply_one renames its values.
+      def attnums(conn, num, table)
+        map = conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped")
+                  .to_h { |n, a| [ n, a.to_i ] }
+        renamed = JSON.parse(conn.select_value("SELECT renamed::text FROM #{SCHEMA}.vs_tables WHERE num = #{num.to_i}") || '{}')
+        renamed.each { |old, new| map[old] ||= map[new] if map.key?(new) }
+        map
+      end
+
+      # Columns renamed since the last attach (§13), found by number: each
+      # row's versions (__vs_sync__, by name) moved to the new name, on this
+      # node as on every other (each migrates its own), so the column's
+      # history goes on (left under the old name, an older write won over a
+      # newer: found probing renames, two nodes apart for good); the old name
+      # kept (vs_tables.renamed) for changes still naming it. The app's own
+      # triggers are off for that update (nothing of theirs runs: updated_at
+      # untouched), and so are the gem's (not a write to replicate). An old
+      # name a column has again (added since) is no longer renamed.
+      def follow_renames!(conn, table, num)
+        current = conn.select_rows("SELECT attnum, attname FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped")
+                      .to_h { |a, n| [ a.to_s, n ] }
+        before = JSON.parse(conn.select_value("SELECT attnames::text FROM #{SCHEMA}.vs_tables WHERE num = #{num}") || 'null')
+        renamed = JSON.parse(conn.select_value("SELECT renamed::text FROM #{SCHEMA}.vs_tables WHERE num = #{num}") || '{}')
+        moves = before ? before.filter_map { |attnum, old| [ old, current[attnum] ] if current[attnum] && current[attnum] != old } : []
+        if moves.any?
+          sync = moves.reduce('__vs_sync__') { |expr, (old, new)| "CASE WHEN #{expr} ? #{conn.quote(old)} THEN (#{expr} - #{conn.quote(old)}) || jsonb_build_object(#{conn.quote(new)}, #{expr}->#{conn.quote(old)}) ELSE #{expr} END" }
+          has = moves.map { |old, _| "__vs_sync__ ? #{conn.quote(old)}" }.join(' OR ')
+          # one statement (an implicit transaction, or the caller's): the
+          # triggers never left off
+          conn.execute(<<~SQL)
+            ALTER TABLE #{table} DISABLE TRIGGER USER;
+            UPDATE #{table} SET __vs_sync__ = #{sync} WHERE #{has};
+            ALTER TABLE #{table} ENABLE TRIGGER USER
+          SQL
+          moves.each do |old, new|
+            renamed.transform_values! { |to| to == old ? new : to } # (renamed twice: the oldest name to the newest)
+            renamed[old] = new
+          end
+        end
+        renamed.reject! { |old, new| current.value?(old) || old == new } # (an old name a column has again)
+        rekey = "#{SCHEMA}.vs_rekey(#{conn.quote(JSON.generate(renamed))}::jsonb, vals)"
+        conn.execute("UPDATE #{SCHEMA}.vs_held SET vals = #{rekey} WHERE tbl = #{conn.quote(table)}") if moves.any? # (waiting, by the old names)
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET attnames = #{conn.quote(JSON.generate(current))}::jsonb, renamed = #{conn.quote(JSON.generate(renamed))}::jsonb WHERE num = #{num}")
       end
 
       def register(conn, table, local_columns)
