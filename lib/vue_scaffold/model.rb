@@ -775,6 +775,16 @@ module VueScaffold
           config['update']['columns'] = config['update']['columns'].map(&:to_s).uniq
           config['list']['columns'] = config['list']['columns'].map(&:to_s).uniq
           config['show']['columns'] = config['show']['columns'].map(&:to_s).uniq
+          # list columns hidden until a person chooses for themselves (list:
+          # { hidden: [ :ipv6 ] }): their hidden columns while they've saved
+          # none (Handler::Preferences); still in the Columns menu to tick on
+          if config['list'].key?('hidden')
+            hidden = Array(config['list']['hidden']).map(&:to_s).uniq
+            unknown = hidden - config['list']['columns']
+            raise ArgumentError, "#{model.name} list hidden: not list columns: #{unknown.join(', ')}" if unknown.any?
+            raise ArgumentError, "#{model.name} list hidden: every list column (one always stays)" if hidden.size >= config['list']['columns'].size
+            config['list']['hidden'] = hidden
+          end
           # setup virtual columns information & translations of symbols for labels/select options/descriptions
           ['create', 'update', 'list', 'show'].each do |k|
             config[k]['columns'].each do |c|

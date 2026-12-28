@@ -63,6 +63,24 @@ list of that model as `preferences`. It's saved by
 `PUT /<model path>/preferences` over the socket. An admin simulating a user
 keeps their own layout.
 
+**Columns hidden by default.** `list: { hidden: [ :ipv6 ] }` hides those list
+columns for everyone who hasn't chosen for themselves; they're still in the
+Columns menu to tick on. Until a person changes anything there, the list,
+the recycle bin and Download CSV treat them as that person's hidden columns
+(sent as `preferences`; the rows still carry them, the client hides them).
+Once they change the columns, their choice wins: **Show all columns**, or
+ticking the last one on, is saved as none hidden (an empty list, kept), so
+the default doesn't come back. Saving only an order leaves the default in
+force, so changing it later still reaches them. Each name must be one of the
+list's columns, and not all of them (an error when the config loads); for a
+person who can't see some of them, those they can see, and never every one.
+
+```ruby
+def self.vs_config
+  { list: { columns: [ :name, :ipv4, :ipv6, :location ], hidden: [ :ipv6 ] } }
+end
+```
+
 ### Built-in actions
 
 `create`, `list`, `update`, `delete` and `show` are always there. Turn one off

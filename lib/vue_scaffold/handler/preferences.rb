@@ -14,11 +14,17 @@ module VueScaffold
         listed = filter_list_config['list']['columns'] # those this person sees
         # the recycle bin shares them, and adds Deleted at (ignored by the list)
         columns = @list_config.key?('recycle') && !listed.include?('deleted_at') ? listed + [ 'deleted_at' ] : listed
-        preferences = scaffold_preferences
+        preferences = saved_scaffold_preferences
         if params.key?('hidden_columns')
           hidden = Array(params['hidden_columns']).map(&:to_s).uniq & columns
           return halt(:bad_request) if (hidden & listed).size >= listed.size # one column of the list stays
-          hidden.empty? ? preferences.delete('hidden_columns') : preferences['hidden_columns'] = hidden
+          # none hidden: kept as such where the list hides some by default
+          # (Show all columns, or the last one ticked on), else forgotten
+          if hidden.empty? && default_hidden_columns.empty?
+            preferences.delete('hidden_columns')
+          else
+            preferences['hidden_columns'] = hidden
+          end
         end
         if params.key?('column_order') # the order they dragged the columns into (none: the screen's)
           order = Array(params['column_order']).map(&:to_s).uniq & columns
@@ -26,7 +32,7 @@ module VueScaffold
           order.empty? ? preferences.delete('column_order') : preferences['column_order'] = order
         end
         save_scaffold_preferences(preferences)
-        @json['_preferences_'] = preferences
+        @json['_preferences_'] = scaffold_preferences
         respond(@json, :ok)
       end
 
@@ -36,9 +42,28 @@ module VueScaffold
       # no preferences of its own)
       def preferences_owner = [ @current_user || @user ].find { |u| VueScaffold.preferences_user?(u) }
 
-      def scaffold_preferences
+      # what the person saved
+      def saved_scaffold_preferences
         all = preferences_owner ? preferences_owner.data.to_h['preferences'] : session['preferences']
         (all.to_h[@model.name] || {}).to_h
+      end
+
+      # what's in force, sent with the list and followed by the recycle bin
+      # and Download CSV: what they saved, and the list's default hidden
+      # columns (list: { hidden: }) while they've chosen none
+      def scaffold_preferences
+        preferences = saved_scaffold_preferences
+        return preferences if preferences.key?('hidden_columns')
+        default = default_hidden_columns
+        default.empty? ? preferences : preferences.merge('hidden_columns' => default)
+      end
+
+      # list: { hidden: }, of the columns this person's list has (those they
+      # may read), none when that would leave none shown
+      def default_hidden_columns
+        listed = (@list_config || @config)['list']['columns']
+        hidden = Array(@config.dig('list', 'hidden')) & listed
+        hidden.size >= listed.size ? [] : hidden
       end
 
       def save_scaffold_preferences(preferences)
