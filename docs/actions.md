@@ -469,7 +469,10 @@ model searches itself, `vs_search_mine`, too). It's kept in the entry's
 link, after `?`: `Project?mine=yes`, or
 `Project?budget[operator]=gt&budget[value1]=5`; admins type it there on the
 Menus screen too (a model's list only: not an action or a URL). The person
-sees the search in the search panel and can reset it. The entry's URL
+sees the search in the search panel and can reset it. Equal is `eq`, or
+`equals` for a select or checkbox column (its search form offers Equals and
+Not equals only): `eq` or no operator there becomes `equals`, so the panel
+shows it (the same for `search: { defaults: }`). The entry's URL
 carries the search (`?_searching_=...`), so it's a page of its own: two
 entries for one model, one searched (Projects and My projects), never share
 a window, and reload and history keep it.

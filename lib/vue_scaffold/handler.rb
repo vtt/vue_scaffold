@@ -268,6 +268,14 @@ module VueScaffold
         if !params.key?('_searching_') && @nesting.blank? && @list_config['search']['defaults'].present?
           @searching['columns'] = @list_config['search']['defaults'].transform_values { |v| { 'value1' => '', 'value2' => '', 'unit' => 'MB' }.merge(v) }
         end
+        # a select or checkbox column is searched by Equals or Not equals (all
+        # its form offers): eq, or none (a menu entry's or dashboard's
+        # shorthand, mine=yes; a default written so), as Equals, so the form
+        # shows it (it showed a blank operator; found by the vpn app)
+        @searching['columns'].each do |k, v|
+          next unless v.is_a?(Hash) && %w[select checkbox].include?(@config.dig('columns', k, 'search_ui').to_s)
+          v['operator'] = 'equals' if v['operator'].blank? || v['operator'] == 'eq'
+        end
         # search conditions go into a subquery of record ids, so joins (to
         # has-many associations too) never repeat a record in the list
         searched = @model.unscoped

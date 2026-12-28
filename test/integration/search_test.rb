@@ -152,4 +152,51 @@ class SearchTest < ScaffoldTestCase
     assert_equal [ data[:task].id ], ids('/en/tasks', text: 'LAUNCH')
     assert_includes ids('/en/tasks', text: 'Apollo'), data[:task].id # through the project association
   end
+
+  def with_projects_config(extra)
+    original = Project.method(:vs_config)
+    Project.define_singleton_method(:vs_config) { original.call.deep_merge(extra) }
+    VueScaffold::Model.clear_configs
+    yield
+  ensure
+    Project.singleton_class.send(:remove_method, :vs_config)
+    Project.define_singleton_method(:vs_config, original)
+    VueScaffold::Model.clear_configs
+  end
+
+  def opened(columns = nil)
+    params = { _pagination_: { size: 100 } }
+    params[:_searching_] = { columns: columns, text: '' } if columns
+    scaffold(:get, '/en/projects', params).body['_scaffold_']
+  end
+
+  # (found by the vpn app: a menu entry's devices?mine=yes showed Mine with no operator)
+  test 'a checkbox or select column searched by eq or no operator (a menu\'s or dashboard\'s shorthand): Equals, as its form shows it, and found' do
+    data[:project].update!(active: true)
+    data[:other_project].update!(active: false)
+    list = opened(active: { operator: 'eq', value1: 'true' })
+    assert_equal 'equals', list.dig('searching', 'columns', 'active', 'operator')
+    assert_equal [ data[:project].id ], list['items'].map { |row| row['id'] }
+    list = opened(active: { value1: 'false' })
+    assert_equal 'equals', list.dig('searching', 'columns', 'active', 'operator')
+    assert_equal [ data[:other_project].id ], list['items'].map { |row| row['id'] }
+    assert_equal 'not_equals', opened(active: { operator: 'not_equals', value1: 'true' }).dig('searching', 'columns', 'active', 'operator')
+    assert_equal 'eq', opened(name: { operator: 'eq', value1: 'Apollo' }).dig('searching', 'columns', 'name', 'operator'), 'a text column keeps eq'
+
+    with_projects_config(columns: { name: { search_ui: :select, options: { select: { 'Apollo' => 'Apollo', 'Gemini' => 'Gemini' } } } }) do
+      list = opened(name: { operator: 'eq', value1: 'Gemini' })
+      assert_equal 'equals', list.dig('searching', 'columns', 'name', 'operator')
+      assert_equal [ data[:other_project].id ], list['items'].map { |row| row['id'] }
+    end
+  end
+
+  test 'a default search written with eq on a checkbox column: shown as Equals' do
+    data[:project].update!(active: true)
+    data[:other_project].update!(active: false)
+    with_projects_config(search: { defaults: { active: { operator: 'eq', value1: 'true' } } }) do
+      list = opened
+      assert_equal 'equals', list.dig('searching', 'columns', 'active', 'operator')
+      assert_equal [ data[:project].id ], list['items'].map { |row| row['id'] }
+    end
+  end
 end
