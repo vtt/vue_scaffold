@@ -106,6 +106,38 @@ class RoutingTest < ActiveSupport::TestCase
     assert_nil step(e, now: 0, peers: seen({ 1 => 1, 2 => 1 }, at: 0), vote: 1, own_active: false).wanted
   end
 
+  # reached, active, catching up (design §15)
+  def catching(votes, at:)
+    votes.to_h { |origin, vote| [ origin, Obs.new(vote: vote, eligible: false, catching: true, same_settings: true, sent_at: at, answered_at: at) ] }
+  end
+
+  test 'every replicator restarted at once, all catching up: the vote for the primary kept, not each node for itself' do
+    # node 2 still votes for 1 (vs_state outlives the restart); 1 and 3 answer, catching up, as does this node
+    e = R::Election.new(settings, me: 2, started_at: 0)
+    [ 0, 20, 59, 90 ].each do |now|
+      assert_equal 1, step(e, now: now, peers: catching({ 1 => 1, 3 => 1 }, at: now), vote: 1, own_eligible: false).wanted, "at #{now}: nobody fit, 1 reached: kept"
+    end
+    # 3, cut off in the same way, catching up too: the same
+    three = R::Election.new(settings, me: 3, started_at: 0)
+    assert_equal 1, step(three, now: 30, peers: catching({ 1 => 1, 2 => 1 }, at: 30), vote: 1, own_eligible: false).wanted
+  end
+
+  test 'the primary reached but catching up: kept for CATCHING_GRACE (not switch_after), then a fit candidate' do
+    e = R::Election.new(settings, me: 2, started_at: 0)
+    peers = ->(at) { catching({ 1 => 1 }, at: at).merge(seen({ 3 => 1 }, at: at)) }
+    assert_equal 1, step(e, now: 0, peers: peers.call(0), vote: 1).wanted
+    assert_equal 1, step(e, now: 30, peers: peers.call(30), vote: 1).wanted # (past switch_after: a restart's catching up)
+    assert_equal 1, step(e, now: 59, peers: peers.call(59), vote: 1).wanted
+    assert_equal 2, step(e, now: 60, peers: peers.call(60), vote: 1).wanted # (this node fit, first after 1)
+  end
+
+  test 'the primary out of reach with no node fit: this node after switch_after, as ever (cut off, it serves its side)' do
+    e = R::Election.new(settings, me: 2, started_at: 0)
+    step(e, now: 0, peers: catching({ 1 => 1, 3 => 1 }, at: 0), vote: 1, own_eligible: false)
+    assert_equal 1, step(e, now: 14, peers: catching({ 3 => 1 }, at: 14), vote: 1, own_eligible: false).wanted
+    assert_equal 2, step(e, now: 20, peers: catching({ 3 => 1 }, at: 20), vote: 1, own_eligible: false).wanted
+  end
+
   test 'priority from settings; members not listed come after, by origin' do
     e = R::Election.new(settings, me: 1, started_at: 0)
     assert_equal 3, step(e, now: 0, peers: seen({ 2 => nil, 3 => nil }, at: 0), vote: nil, order: [ 3, 1, 2 ]).wanted

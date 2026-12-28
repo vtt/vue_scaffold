@@ -105,7 +105,8 @@ module VueScaffold
       # vote: the origin it backs (nil: none, or withdrawing); eligible: an
       # active node not catching up; same_settings: its routing digest
       # (routing) is ours.
-      Observation = Struct.new(:vote, :eligible, :same_settings, :routing, :sent_at, :answered_at, keyword_init: true)
+      # catching: active but catching up (design §15), the reason it isn't eligible
+      Observation = Struct.new(:vote, :eligible, :same_settings, :routing, :sent_at, :answered_at, :catching, keyword_init: true)
 
       # One node's election (§3.2) and exclusivity (§5.1): `step` each turn
       # with what the node knows now; it remembers since when each member has
@@ -113,6 +114,11 @@ module VueScaffold
       # seconds on one monotonic clock.
       class Election
         START_WAIT = 60 # a vote only once every peer answered, or after this
+        # the primary reached but catching up: kept this long (not switch_after).
+        # A replicator just started catches up until it reaches a peer, up to
+        # Node::CATCH_UP_STARTING: a deploy restarting every node at once had
+        # them all catching up past switch_after (VPN app, 2026-12-28)
+        CATCHING_GRACE = 60
 
         Result = Struct.new(:wanted, :exclusive_until, :reached, :disagree, :settings_differ, keyword_init: true)
 
@@ -158,7 +164,7 @@ module VueScaffold
           wanted =
             if differ.any? || !ready || !own_active then nil # (settings apart: votes for no one, §3.1)
             elsif vote.nil? || !members.include?(vote) then candidate
-            elsif unfit_for(vote, now) >= @settings.switch_after then candidate
+            elsif leave?(vote, candidate, fit, reached, peers, own_active, own_eligible, now) then candidate
             elsif (back = failback(order, vote, now)) then back
             else vote
             end
@@ -172,6 +178,19 @@ module VueScaffold
         def answered?(obs, now) = obs&.answered_at && now - obs.answered_at <= @settings.reach_window
 
         def unfit_for(origin, now) = @unfit_since[origin] ? now - @unfit_since[origin] : 0
+
+        # Leave the current primary for the candidate? Unfit for switch_after
+        # (reached but catching up: CATCHING_GRACE), and, while it's still
+        # reached, only for a candidate that is fit itself: with no node fit
+        # (every replicator just restarted, all catching up) each fell back on
+        # itself, three votes apart, kept until failback (VPN app, 2026-12-28).
+        # Out of reach, the candidate as ever (cut off: this node serves its side).
+        def leave?(vote, candidate, fit, reached, peers, own_active, own_eligible, now)
+          return false if candidate == vote
+          catching = vote == @me ? own_active && !own_eligible : reached.include?(vote) && peers[vote]&.catching
+          return false if unfit_for(vote, now) < (catching ? [ CATCHING_GRACE, @settings.switch_after ].max : @settings.switch_after)
+          fit.include?(candidate) || !reached.include?(vote)
+        end
 
         # A node earlier in priority than the primary, fit for failback_after.
         def failback(order, vote, now)

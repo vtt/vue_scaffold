@@ -118,6 +118,15 @@ from everyone chooses itself (it won't be exclusive alone, §5).
 - The current primary out of reach for `switch_after` (15 s): vote for the
   candidate. Not before the old vote's lease has run out (§5.2):
   `switch_after` is longer than `lease`, so normally that's already so.
+- The current primary reached but catching up: kept for a minute
+  (`CATCHING_GRACE`, the longest a replicator just started counts as
+  catching up, design §15), then the candidate.
+- While the current primary is reached, it's left only for a candidate that
+  is fit itself. With no node fit, the candidate would be this node, unfit
+  too: found in the VPN app (2026-12-28), when a deploy restarted every
+  replicator at once and all three were catching up past `switch_after`, each
+  voted for itself, and no majority held until failback (5.5 minutes). Out of
+  reach, the candidate as ever (a node cut off serves its side).
 - **Failback**: a node earlier in `priority` than the current primary has been
   reachable and caught up for `failback_after` (5 min): vote for it. Every
   node sees the same facts at about the same time, so they move together;

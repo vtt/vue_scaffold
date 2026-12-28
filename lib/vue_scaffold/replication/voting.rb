@@ -203,6 +203,7 @@ module VueScaffold
             raise "#{voter[:node]} answered as origin #{answer['origin']}" if answer['status'] == 'active' && answer['origin'].to_i != origin
             active = answer['status'] == 'active'
             obs = Routing::Observation.new(vote: active ? answer['vote']&.to_i : nil, eligible: active && !answer['catching'],
+                                           catching: active && answer['catching'] ? true : false,
                                            same_settings: answer['routing'] == @settings.digest, routing: answer['routing'],
                                            sent_at: sent, answered_at: answered)
             @mutex.synchronize { @observations[origin] = obs }
