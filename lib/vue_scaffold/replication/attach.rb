@@ -43,12 +43,14 @@ module VueScaffold
       def attach!(conn, table, local_columns: [], dispatch: true, unique_opt_out: [], column_groups: [], jsonb_whole: [], quiet_columns: [], quiet_when_set: [])
         num = register(conn, table, local_columns)
         add_column!(conn, table)
+        mark!(conn, table, num)
         follow_renames!(conn, table, num)
         configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET quiet_columns = ARRAY[#{quiet_columns.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[], " \
                      "quiet_when_set = ARRAY[#{quiet_when_set.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[] WHERE num = #{num}") # (differing alone: no conflict, §9.7)
         opt_out = unique_opt_out == :all ? Uniques.indexes(conn, table).map(&:name) : Array(unique_opt_out).map(&:to_s)
         ixs = Uniques.indexes(conn, table, opt_out: opt_out)
+        follow_index_renames!(conn, num, ixs)
         conn.execute(<<~SQL)
           UPDATE #{SCHEMA}.vs_tables SET unique_opt_out = ARRAY[#{opt_out.map { |n| conn.quote(n) }.join(', ')}]::text[],
             claimed = #{ixs.any?(&:claimed)}, unique_guard = #{ixs.any?} WHERE num = #{num}
@@ -287,6 +289,82 @@ module VueScaffold
         rekey = "#{SCHEMA}.vs_rekey(#{conn.quote(JSON.generate(renamed))}::jsonb, vals)"
         conn.execute("UPDATE #{SCHEMA}.vs_held SET vals = #{rekey} WHERE tbl = #{conn.quote(table)}") if moves.any? # (waiting, by the old names)
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET attnames = #{conn.quote(JSON.generate(current))}::jsonb, renamed = #{conn.quote(JSON.generate(renamed))}::jsonb WHERE num = #{num}")
+      end
+
+      # The table's mark (§13): a comment on its __vs_sync__ column naming its
+      # vs_tables number. The gem's own column, so the app never touches it;
+      # a comment goes with the table through RENAME and SET SCHEMA, and
+      # through pg_dump (a node copied from another keeps it).
+      MARK = 'vue_scaffold replication table '
+
+      def mark!(conn, table, num)
+        return if mark(conn, table) == num.to_i
+        conn.execute("COMMENT ON COLUMN #{table}.__vs_sync__ IS #{conn.quote("#{MARK}#{num.to_i}")}")
+      end
+
+      # The vs_tables number a table's mark names (nil: none, or no __vs_sync__ yet)
+      def mark(conn, table)
+        text = conn.select_value(<<~SQL)
+          SELECT col_description(a.attrelid, a.attnum) FROM pg_attribute a
+          WHERE a.attrelid = to_regclass(#{conn.quote(table)}) AND a.attname = '__vs_sync__' AND NOT a.attisdropped
+        SQL
+        text&.start_with?(MARK) ? text.delete_prefix(MARK).to_i : nil
+      end
+
+      # Tables renamed since the last attach (§13), found by their marks,
+      # before any is registered (by name, a renamed table would be a new
+      # one, its log and tombstones left under a number no table has): the
+      # one table carrying a number's mark, where that number's name is gone
+      # (or is another table now), takes the number under its new name, the
+      # old kept for changes and claims still naming it (vs_table_now,
+      # vs_retable). Several carrying it (a copy made with LIKE ... INCLUDING
+      # ALL, the comment with it) and the named one still there: copies, new
+      # tables (their own marks at attach). Several and the named one gone:
+      # none taken (which is the table can't be told).
+      def follow_table_renames!(conn, tables)
+        tables.filter_map { |t| (m = mark(conn, t)) && [ t, m ] }.group_by(&:last).each do |num, carriers|
+          old = conn.select_value("SELECT name FROM #{SCHEMA}.vs_tables WHERE num = #{num.to_i}") or next
+          names = carriers.map(&:first)
+          next if names.include?(old) || names.size > 1
+          next if mark(conn, old) == num # (still there, not attached this time: a copy elsewhere)
+          rename_table!(conn, num, old, names.first)
+        end
+      end
+
+      def rename_table!(conn, num, old, new)
+        q = ->(s) { conn.quote(s) }
+        # a row by the new name already (a table of that name dropped before,
+        # its row kept): renamed out of the way, never to resolve
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET name = name || '~' || num WHERE name = #{q[new]} AND num <> #{num.to_i}")
+        conn.execute(<<~SQL)
+          UPDATE #{SCHEMA}.vs_tables SET name = #{q[new]}, old_names = array_append(array_remove(old_names, #{q[new]}), #{q[old]}) WHERE num = #{num.to_i};
+          UPDATE #{SCHEMA}.vs_held SET tbl = #{q[new]} WHERE tbl = #{q[old]};
+          UPDATE #{SCHEMA}.vs_claims SET tbl = #{q[new]} WHERE tbl = #{q[old]};
+          UPDATE #{SCHEMA}.vs_staged SET change = jsonb_set(change, '{t}', to_jsonb(#{q[new]}::text)) WHERE change->>'t' = #{q[old]}
+        SQL
+      end
+
+      # Unique indexes renamed since the last attach (§13; rename_table renames
+      # its indexes, rename_index one): found by what they index (expressions,
+      # condition, NULL rule), the old name kept for claims still naming it
+      # (vs_index_now: a node not migrated yet). Two indexes indexing the
+      # same: neither followed.
+      def follow_index_renames!(conn, num, ixs)
+        sig = ->(ix) { JSON.generate([ ix.exprs, ix.pred, ix.nulls_not_distinct ]) }
+        counts = ixs.map(&sig).tally
+        current = ixs.select { |ix| counts[sig[ix]] == 1 }.to_h { |ix| [ sig[ix], ix.name ] }
+        before = JSON.parse(conn.select_value("SELECT index_sigs::text FROM #{SCHEMA}.vs_tables WHERE num = #{num.to_i}") || 'null') || {}
+        renamed = JSON.parse(conn.select_value("SELECT renamed_indexes::text FROM #{SCHEMA}.vs_tables WHERE num = #{num.to_i}") || '{}')
+        before.each do |s, old|
+          new = current[s]
+          next unless new && new != old
+          renamed.transform_values! { |to| to == old ? new : to }
+          renamed[old] = new
+          conn.execute("UPDATE #{SCHEMA}.vs_claims SET idx = #{conn.quote(new)} WHERE idx = #{conn.quote(old)}")
+        end
+        names = ixs.map(&:name)
+        renamed.reject! { |old, new| names.include?(old) || old == new }
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET index_sigs = #{conn.quote(JSON.generate(current))}::jsonb, renamed_indexes = #{conn.quote(JSON.generate(renamed))}::jsonb WHERE num = #{num.to_i}")
       end
 
       def register(conn, table, local_columns)

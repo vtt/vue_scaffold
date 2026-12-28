@@ -148,6 +148,7 @@ module VueScaffold
         raise ArgumentError, 'replicated tables referencing tables that are not replicated (their rows would point at different things on each node): ' +
                              refs.map { |t, p| "#{t} -> #{p}" }.join(', ')
       end
+      Attach.follow_table_renames!(conn, tables) # (before any is registered by name)
       tables.each { |table| Attach.add_column!(conn, table) } # parents' first: triggers read them
       tables.each do |table|
         # membership's unique origin numbers aren't claimed (a node registers through one seed)

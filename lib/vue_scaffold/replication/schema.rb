@@ -44,7 +44,7 @@ module VueScaffold
       end
 
       def privileges_sql
-        own = %w[vs_rekey(jsonb,jsonb) vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
+        own = %w[vs_table_now(text) vs_index_now(text) vs_retable(jsonb) vs_rekey(jsonb,jsonb) vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
                  vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
         role = Schema.peer_role
@@ -138,6 +138,13 @@ module VueScaffold
         -- names still arriving from nodes not migrated yet, to the new (old => new)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS attnames jsonb;
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS renamed jsonb NOT NULL DEFAULT '{}';
+        -- tables renamed (§13): the names this table had (changes and claims
+        -- still naming one: this table), its unique indexes by what they
+        -- index at the last attach (an index under a new name since: renamed,
+        -- as rename_table renames them), and their old names to the new
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS old_names text[] NOT NULL DEFAULT '{}';
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS index_sigs jsonb;
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS renamed_indexes jsonb NOT NULL DEFAULT '{}';
         -- claims granted here (§10): a unique value promised to a record, until
         -- the record's row arrives (or the claim is withdrawn)
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_claims (
@@ -547,6 +554,16 @@ module VueScaffold
           UPDATE vs_nodes SET state = 'gone' WHERE id = p_id AND state <> 'gone';
         $$;
 
+        -- A table's name here for one a peer sent (§13): renamed here, its
+        -- old name to the new (unless a table has that name again).
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_table_now(p_tbl text) RETURNS text LANGUAGE sql STABLE AS $$
+          SELECT coalesce((SELECT t.name FROM #{SCHEMA}.vs_tables t WHERE p_tbl = ANY (t.old_names)
+                             AND NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_tables x WHERE x.name = p_tbl) LIMIT 1), p_tbl)
+        $$;
+        -- A unique index's name here for one a peer's claim names (§13): renamed here, the new.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_index_now(p_idx text) RETURNS text LANGUAGE sql STABLE AS $$
+          SELECT coalesce((SELECT t.renamed_indexes->>p_idx FROM #{SCHEMA}.vs_tables t WHERE t.renamed_indexes ? p_idx LIMIT 1), p_idx)
+        $$;
         -- A claim (§10): node p_node's record p_record wants key p_key of unique
         -- index p_idx. Granted unless a row here has the value (another
         -- record) or another live claim holds it; the claims' primary key
@@ -558,6 +575,9 @@ module VueScaffold
         RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE owner uuid; c vs_claims; st text;
         BEGIN
+          -- (a table or index renamed here, named as before by a node not migrated yet)
+          p_tbl := vs_table_now(p_tbl);
+          p_idx := vs_index_now(p_idx);
           IF p_idx = '#{JOB_CLAIMS}' THEN
             -- FOR SHARE: waits for a transaction changing the job (its claimant
             -- starting or ending it here), then reads what it committed. Read
@@ -577,7 +597,7 @@ module VueScaffold
 
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_withdraw(p_idx text, p_key jsonb, p_record uuid) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
-          DELETE FROM vs_claims WHERE idx = p_idx AND key = p_key::text AND record_id = p_record;
+          DELETE FROM vs_claims WHERE idx = vs_index_now(p_idx) AND key = p_key::text AND record_id = p_record;
         $$;
 
         -- A claim withdrawn by its own node only: a job's claims all name the
@@ -587,14 +607,14 @@ module VueScaffold
         -- (vs_claim_withdraw stays for nodes not yet updated.)
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_claim_release(p_idx text, p_key jsonb, p_record uuid, p_node smallint) RETURNS void
         LANGUAGE sql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
-          DELETE FROM vs_claims WHERE idx = p_idx AND key = p_key::text AND record_id = p_record AND node = p_node;
+          DELETE FROM vs_claims WHERE idx = vs_index_now(p_idx) AND key = p_key::text AND record_id = p_record AND node = p_node;
         $$;
 
         -- A crashed claimant's check (§10): does its record exist there?
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_record_exists(p_tbl text, p_id uuid) RETURNS boolean
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         BEGIN
-          RETURN vs_life((SELECT num FROM vs_tables WHERE name = p_tbl), p_id) IS NOT NULL;
+          RETURN vs_life((SELECT num FROM vs_tables WHERE name = vs_table_now(p_tbl)), p_id) IS NOT NULL;
         END $$;
 
         -- Consistency check (§15): each node's side of a comparison, the same
@@ -1047,6 +1067,22 @@ module VueScaffold
           RETURN 'applied';
         END $$;
 
+        -- A batch with its changes' tables under this node's names (§13): a
+        -- table renamed here, still named by its old name (a node not
+        -- migrated yet). Nothing to do unless a table here was renamed.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_retable(p_batch jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE AS $$
+        DECLARE m jsonb;
+        BEGIN
+          SELECT jsonb_object_agg(o, t.name) INTO m FROM #{SCHEMA}.vs_tables t, unnest(t.old_names) o
+            WHERE NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_tables x WHERE x.name = o);
+          IF m IS NULL THEN RETURN p_batch; END IF;
+          RETURN jsonb_set(p_batch, '{txs}', coalesce((
+            SELECT jsonb_agg(CASE WHEN tx ? 'changes' THEN jsonb_set(tx, '{changes}', coalesce((
+                     SELECT jsonb_agg(CASE WHEN m ? (c->>'t') THEN jsonb_set(c, '{t}', m->(c->>'t')) ELSE c END ORDER BY ci)
+                     FROM jsonb_array_elements(tx->'changes') WITH ORDINALITY x(c, ci)), '[]')) ELSE tx END ORDER BY ti)
+            FROM jsonb_array_elements(p_batch->'txs') WITH ORDINALITY y(tx, ti)), '[]'));
+        END $$;
+
         -- A change's values under the names this node uses (§13): a column
         -- renamed here, its old name (a node not migrated yet, a sender
         -- started before) to the new; '^name' (a parent's life) too.
@@ -1163,6 +1199,7 @@ module VueScaffold
           -- finding no row while another's insert of it commits: the row and
           -- its tombstone both, for good), and deadlock on rows both touch
           PERFORM pg_advisory_xact_lock(#{APPLY_LOCK});
+          p_batch := vs_retable(p_batch); -- (a table renamed here, by its old name: the new)
           SELECT * INTO st FROM vs_state;
           IF NOT FOUND OR st.epoch <> p_epoch THEN
             RETURN jsonb_build_object('status', 'epoch');

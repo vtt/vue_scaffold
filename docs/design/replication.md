@@ -1481,6 +1481,25 @@ be taken for a live one.
   the rename) is applied as the new, including a large value's type. A new
   column taking an old name ends that rename. A rename in the same deploy as
   the gem release that brought this isn't seen (no names kept before it).
+- **Renamed tables** (as built): attach marks each replicated table with a
+  comment on its `__vs_sync__` column naming its `vs_tables` number (the gem's
+  own column: the app never touches it; the comment goes with the table
+  through `RENAME` and `SET SCHEMA`, and through pg_dump to a node copied from
+  another). Before any table is registered by name, the one table carrying a
+  number's mark, where that number's name is gone or is another table now,
+  takes the number under its new name: its log and tombstones (by number)
+  follow, and its changes are sent under the new name. The old name is kept
+  (`vs_tables.old_names`): a change, a waiting change or a claim still naming
+  it (a node not migrated yet) is this table's, unless a table has that name
+  again. A copy made with `LIKE ... INCLUDING ALL` (the comment with it) is a
+  new table: the named one is still there. Unique indexes renamed (as
+  `rename_table` renames them, or `rename_index`) are found by what they
+  index (expressions, condition, NULL rule) and their old names kept for
+  claims (`vs_tables.renamed_indexes`): a claim from a node not migrated, by
+  the old names, still finds a value taken. An event trigger would see renames
+  as they happen, but needs a superuser; table OIDs change with a dump and
+  can be reused, so a mark it is. Not seen: a rename in the deploy that brings
+  the marks, and a table dropped and created again (a new table).
 - A **type change** a value can't take (text into an integer column) fails
   that delivery until the receiver migrates too (an error, not a pause), then
   goes on.

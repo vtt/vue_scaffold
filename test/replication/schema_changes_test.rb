@@ -138,4 +138,66 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
     H.deliver(@b, @a)
     assert_equal 5000, @a.value("SELECT length(text) FROM app.parents WHERE id = '#{id}'").to_i
   end
+
+  def num(node, table) = node.value("SELECT num FROM admin.vs_tables WHERE name = '#{table}'")&.to_i
+
+  def kid(node, id) = node.value("SELECT name FROM app.kids WHERE id = '#{id}'")
+
+  test 'a table renamed: found by its mark, its number (log, tombstones) kept; changes before it, and from a node not migrated, arrive under the new name' do
+    parent = @a.value("INSERT INTO app.parents (name) VALUES ('p') RETURNING id")
+    H.sync(@nodes)
+    children = num(@a, 'app.children')
+    early = @a.value("INSERT INTO app.children (parent_id, name) VALUES ('#{parent}', 'logged before') RETURNING id") # (not sent yet)
+    migrate(@a, 'ALTER TABLE app.children RENAME TO kids')
+    assert_equal children, num(@a, 'app.kids')
+    assert_nil num(@a, 'app.children')
+    assert_equal [ 'app.children' ], @a.value("SELECT old_names::text FROM admin.vs_tables WHERE num = #{children}").delete('{}').split(',').map { |n| "app.#{n.split('.').last}" }
+
+    from_b = @b.value("INSERT INTO app.children (parent_id, name) VALUES ('#{parent}', 'from b') RETURNING id") # (b not migrated)
+    H.deliver(@b, @a)
+    assert_equal 'from b', kid(@a, from_b)
+    assert_match(/app\.kids/, paused(@a, @b).message) # (b has no app.kids yet)
+    [ @b, @c ].each { |node| migrate(node, 'ALTER TABLE app.children RENAME TO kids') }
+    H.sync(@nodes)
+    assert_equal [ 'logged before' ] * 3, @nodes.map { |node| kid(node, early) }
+    assert_equal [ 'from b' ] * 3, @nodes.map { |node| kid(node, from_b) }
+    @c.exec("UPDATE app.kids SET name = 'later' WHERE id = '#{early}'")
+    H.sync(@nodes)
+    assert_equal [ 'later' ] * 3, @nodes.map { |node| kid(node, early) }
+  end
+
+  test 'a table and its unique indexes renamed: a claim from a node not migrated, by the old names, still finds the value taken' do
+    ann = SecureRandom.uuid
+    peers = [ @b, @c ].map { |n| [ n.origin, R::Sql.connect(n.conninfo) ] }
+    assert R::Claims.new(@a.sql, peers).claim('app.accounts', ann, { 'id' => ann, 'login' => 'ann' }).ok?
+    peers.each { |_, conn| conn.close }
+    @a.exec("INSERT INTO app.accounts (id, login) VALUES ('#{ann}', 'ann')")
+    H.sync(@nodes)
+    migrate(@a, 'ALTER TABLE app.accounts RENAME TO users; ALTER INDEX app.accounts_login RENAME TO users_login')
+    assert_equal({ 'app.accounts_login' => 'app.users_login' }, JSON.parse(@a.value("SELECT renamed_indexes::text FROM admin.vs_tables WHERE name = 'app.users'")))
+    id = SecureRandom.uuid
+    conns = [ @a, @c ].map { |n| [ n.origin, R::Sql.connect(n.conninfo) ] }
+    result = R::Claims.new(@b.sql, conns).claim('app.accounts', id, { 'id' => id, 'login' => 'Ann' }) # (b not migrated: the old names)
+    assert_equal :taken, result.status
+    assert_equal 'app.accounts_login', result.index
+  ensure
+    conns&.each { |_, conn| conn.close }
+  end
+
+  test 'a table copied with its comments (LIKE ... INCLUDING ALL) is a new table; the original keeps its number' do
+    parents = num(@a, 'app.parents')
+    migrate(@a, 'CREATE TABLE app.parents_copy (LIKE app.parents INCLUDING ALL)')
+    assert_equal parents, num(@a, 'app.parents')
+    assert_not_equal parents, num(@a, 'app.parents_copy')
+    assert_equal "vue_scaffold replication table #{num(@a, 'app.parents_copy')}",
+                 @a.value("SELECT col_description('app.parents_copy'::regclass, (SELECT attnum FROM pg_attribute WHERE attrelid = 'app.parents_copy'::regclass AND attname = '__vs_sync__'))")
+  end
+
+  test 'a table renamed and a new one given its old name in the same migration: the renamed keeps the number, the new is new' do
+    children = num(@a, 'app.children')
+    migrate(@a, 'ALTER TABLE app.children RENAME TO kids; CREATE TABLE app.children (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text)')
+    assert_equal children, num(@a, 'app.kids')
+    assert_not_equal children, num(@a, 'app.children')
+    assert_equal 'app.children', @a.value("SELECT admin.vs_table_now('app.children')"), 'the old name is the new table\'s'
+  end
 end
