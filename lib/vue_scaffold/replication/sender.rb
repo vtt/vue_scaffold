@@ -172,7 +172,11 @@ module VueScaffold
         unless %w[ok resume].include?(result['status'])
           # (a column renamed or dropped here since this sender read its
           # names: read again for the next try)
-          @names.clear if result['status'] == 'paused'
+          # (a column's type changed here: its type again, for large values)
+          if result['status'] == 'paused'
+            @names.clear
+            @types = nil
+          end
           raise Refused.new(result['status'], "peer #{@peer_origin}: #{result['status']} #{result['reason']}".strip)
         end
         @staging = result['staging'] if result['staging']

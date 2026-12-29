@@ -1521,9 +1521,28 @@ be taken for a live one.
   (`vs_state.last_table_num`). Peers name tables, not numbers, so a peer still
   holding its row is no matter (suggested by the vpn app: three dropped tables'
   rows left behind).
-- A **type change** a value can't take (text into an integer column) fails
-  that delivery until the receiver migrates too (an error, not a pause), then
-  goes on.
+- **Column type changes** (as built, found probing type changes: a value
+  logged before the sender's own migration, text where the column is an
+  integer now, failed every delivery of it for good, even once every node had
+  migrated; the doc said it went on). Attach keeps each table's column types
+  by number (`vs_tables.atttypes`); a number with another type since is a
+  type change. Each change logged before it (this node's and those relayed)
+  loses that column's value from the log, so the sender reads it from the row
+  as it does a large value: the value as this node's migration made it (its
+  `USING`), when that change last wrote the column, or nothing, when a later
+  write carries its own. A change held here, with no row to read, keeps a value
+  the new type takes and loses one it can't. Meanwhile, nodes apart: a value
+  a column here can't take **pauses** that delivery (`a value of another type:
+  table.column: ...`, nothing applied; an all-or-nothing transaction's staged
+  parts taken again from its start) until the two nodes' migrations agree,
+  then goes on; a change about to be held is checked first (a held value its
+  column can't take would fail every later delivery). Only such a value
+  pauses: any other error stays one. A value the new type does take, from a
+  node not migrated, applies as PostgreSQL casts it, not as the migration's
+  `USING` would: a `USING` that changes values, not only their type, needs
+  the two-step deploy (a new column, filled, then the old one dropped). A
+  type change in the deploy that brings this isn't seen (no types kept
+  before it).
 - After migrations and at boot the gem attaches the triggers and `__vs_sync__` to
   new replicated tables, regenerates claim triggers when unique indexes changed and
   column groups when `CHECK` constraints changed.

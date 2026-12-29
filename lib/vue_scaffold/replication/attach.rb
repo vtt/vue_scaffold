@@ -45,6 +45,7 @@ module VueScaffold
         add_column!(conn, table)
         mark!(conn, table, num)
         follow_renames!(conn, table, num)
+        follow_type_changes!(conn, table, num)
         configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET quiet_columns = ARRAY[#{quiet_columns.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[], " \
                      "quiet_when_set = ARRAY[#{quiet_when_set.map { |c| conn.quote(c.to_s) }.join(', ')}]::text[] WHERE num = #{num}") # (differing alone: no conflict, §9.7)
@@ -289,6 +290,41 @@ module VueScaffold
         rekey = "#{SCHEMA}.vs_rekey(#{conn.quote(JSON.generate(renamed))}::jsonb, vals)"
         conn.execute("UPDATE #{SCHEMA}.vs_held SET vals = #{rekey} WHERE tbl = #{conn.quote(table)}") if moves.any? # (waiting, by the old names)
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET attnames = #{conn.quote(JSON.generate(current))}::jsonb, renamed = #{conn.quote(JSON.generate(renamed))}::jsonb WHERE num = #{num}")
+      end
+
+      # Columns whose type changed since the last attach (§13), by number. A
+      # change logged before it holds the value as it was (text where the
+      # column is an integer now): the sender would send it, and a peer
+      # migrated too would fail on it every try, for good (found probing type
+      # changes). Its value is taken out of the log, so the sender reads it
+      # from the row as it does a large value: the row's value as this node's
+      # migration made it, when the column was last written by that change,
+      # or nothing, when a later write carries its own. (Changes of every
+      # origin: this node's, and those relayed.) A change held here, with no
+      # row to read, keeps a value the new type takes and loses one it can't.
+      def follow_type_changes!(conn, table, num)
+        current = conn.select_rows(<<~SQL).to_h { |a, t| [ a.to_s, t ] }
+          SELECT attnum, format_type(atttypid, atttypmod) FROM pg_attribute
+          WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped
+        SQL
+        before = JSON.parse(conn.select_value("SELECT atttypes::text FROM #{SCHEMA}.vs_tables WHERE num = #{num}") || 'null')
+        changed = before ? current.select { |attnum, type| before.key?(attnum) && before[attnum] != type }.keys : []
+        changed.each do |attnum|
+          conn.execute("UPDATE #{SCHEMA}.vs_changes SET vals = vals - #{conn.quote(attnum)} WHERE tbl = #{num} AND vals ? #{conn.quote(attnum)}")
+          name = conn.select_value("SELECT attname FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum = #{attnum.to_i}")
+          conn.execute(<<~SQL)
+            DO $$ DECLARE h record; BEGIN
+              FOR h IN SELECT hid, vals FROM #{SCHEMA}.vs_held WHERE tbl = #{conn.quote(table)} AND vals ? #{conn.quote(name)} LOOP
+                BEGIN
+                  PERFORM jsonb_populate_record(NULL::#{table}, jsonb_build_object(#{conn.quote(name)}, h.vals->#{conn.quote(name)}));
+                EXCEPTION WHEN data_exception OR datatype_mismatch THEN
+                  UPDATE #{SCHEMA}.vs_held SET vals = vals - #{conn.quote(name)} WHERE hid = h.hid;
+                END;
+              END LOOP;
+            END $$
+          SQL
+        end
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET atttypes = #{conn.quote(JSON.generate(current))}::jsonb WHERE num = #{num}")
       end
 
       # The table's mark (§13): a comment on its __vs_sync__ column naming its

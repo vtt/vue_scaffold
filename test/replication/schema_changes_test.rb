@@ -139,6 +139,71 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
     assert_equal 5000, @a.value("SELECT length(text) FROM app.parents WHERE id = '#{id}'").to_i
   end
 
+  # body text to integer, its digits (as an app's migration would: USING)
+  TO_INTEGER = "ALTER TABLE app.parents ALTER COLUMN body TYPE integer USING nullif(regexp_replace(body, '\\D', '', 'g'), '')::integer"
+
+  test 'a column\'s type changed: a value its new type can\'t take, from a node not migrated, pauses (naming it) until that node migrates; each node the value its migration made' do
+    id = @a.value("INSERT INTO app.parents (name) VALUES ('x') RETURNING id")
+    H.sync(@nodes)
+    migrate(@a, TO_INTEGER)
+    @b.exec("UPDATE app.parents SET body = 'abc7', name = 'b1' WHERE id = '#{id}'")
+    @b.exec("UPDATE app.parents SET name = 'b2' WHERE id = '#{id}'")
+    assert_match(/app\.parents\.body: invalid input syntax for type integer/, paused(@b, @a).message)
+    [ @b, @c ].each { |node| migrate(node, TO_INTEGER) }
+    H.sync(@nodes)
+    assert_equal [ %w[7 b2] ] * 3, @nodes.map { |node| [ value(node, 'body', id), value(node, 'name', id) ] }
+  end
+
+  test 'a column\'s type changed the other way: a migrated node\'s value pauses a node not migrated, then on' do
+    id = @a.value("INSERT INTO app.parents (name) VALUES ('x') RETURNING id")
+    H.sync(@nodes)
+    migrate(@a, 'ALTER TABLE app.parents ALTER COLUMN n TYPE text')
+    @a.exec("UPDATE app.parents SET n = 'five' WHERE id = '#{id}'")
+    assert_match(/app\.parents\.n:/, paused(@a, @b).message)
+    [ @b, @c ].each { |node| migrate(node, 'ALTER TABLE app.parents ALTER COLUMN n TYPE text') }
+    H.sync(@nodes)
+    assert_equal %w[five five five], @nodes.map { |node| value(node, 'n', id) }
+  end
+
+  test 'a value logged before every node migrated, for a node away meanwhile: sent as the sender\'s migration made it, or not at all once written again' do
+    one = @a.value("INSERT INTO app.parents (name) VALUES ('one') RETURNING id")
+    two = @a.value("INSERT INTO app.parents (name) VALUES ('two') RETURNING id")
+    H.sync(@nodes)
+    @b.exec("UPDATE app.parents SET body = 'abc7' WHERE id = '#{one}'")
+    @b.exec("UPDATE app.parents SET body = 'x1' WHERE id = '#{two}'")
+    @b.exec("UPDATE app.parents SET name = 'kept', body = 'x2' WHERE id = '#{two}'")
+    H.deliver(@b, @a) # (c away)
+    @nodes.each { |node| migrate(node, TO_INTEGER) }
+    assert_equal 0, @b.value("SELECT count(*) FROM admin.vs_changes WHERE tbl = #{num(@b, 'app.parents')} AND vals ? (SELECT attnum::text FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = 'body')").to_i
+    H.sync(@nodes)
+    assert_equal [ %w[7 2 kept] ] * 3, @nodes.map { |node| [ value(node, 'body', one), value(node, 'body', two), value(node, 'name', two) ] }
+  end
+
+  test 'a large transaction from a node not migrated: its staged parts taken again from the start once it has' do
+    ids = 4.times.map { |i| @a.value("INSERT INTO app.parents (name) VALUES ('p#{i}') RETURNING id") }
+    H.sync(@nodes)
+    migrate(@a, TO_INTEGER)
+    @b.exec("UPDATE app.parents SET body = 'r' || name") # (one transaction, sent in parts of 2)
+    assert_match(/app\.parents\.body/, assert_raises(R::Refused) { H.deliver(@b, @a, large: 3, part: 2) }.message)
+    assert_equal 0, @a.value('SELECT count(*) FROM admin.vs_staging').to_i
+    [ @b, @c ].each { |node| migrate(node, TO_INTEGER) }
+    H.deliver(@b, @a, large: 3, part: 2)
+    assert_equal %w[0 1 2 3], ids.map { |id| value(@a, 'body', id) }
+  end
+
+  test 'a change held here (its parent not arrived) with a value its column can\'t take: paused, never held so' do
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.children ADD COLUMN rank text') }
+    parent = @c.value("INSERT INTO app.parents (name) VALUES ('from c') RETURNING id")
+    H.deliver(@c, @b)
+    migrate(@a, 'ALTER TABLE app.children ALTER COLUMN rank TYPE integer USING rank::integer')
+    @b.exec("INSERT INTO app.children (parent_id, name, rank) VALUES ('#{parent}', 'kid', 'first')")
+    assert_match(/app\.children\.rank/, paused(@b, @a).message)
+    assert_equal 0, @a.value('SELECT count(*) FROM admin.vs_held').to_i
+    [ @b, @c ].each { |node| migrate(node, 'ALTER TABLE app.children ALTER COLUMN rank TYPE integer USING nullif(regexp_replace(rank, \'\\D\', \'\', \'g\'), \'\')::integer') }
+    H.sync(@nodes)
+    assert_equal [ 1 ] * 3, @nodes.map { |node| node.value('SELECT count(*) FROM app.children').to_i }
+  end
+
   def num(node, table) = node.value("SELECT num FROM admin.vs_tables WHERE name = '#{table}'")&.to_i
 
   def kid(node, id) = node.value("SELECT name FROM app.kids WHERE id = '#{id}'")

@@ -46,7 +46,7 @@ module VueScaffold
       def privileges_sql
         own = %w[vs_table_now(text) vs_index_now(text) vs_retable(jsonb) vs_rekey(jsonb,jsonb) vs_clock() vs_now() vs_next(bigint,smallint) vs_sync_max(jsonb) vs_version_of(jsonb,bigint) vs_tx() vs_positions_json() vs_delete_row(text,uuid)
                  vs_apply_change(text,smallint,uuid,"char",bigint,bigint,jsonb) vs_blob_value(text,text,bytea)
-                 vs_resolve(jsonb,bytea[]) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
+                 vs_resolve(jsonb,bytea[]) vs_misfit(jsonb) vs_check_identity() vs_same_database() vs_settle_unique(text,smallint,uuid,"char",bigint,bigint,text,jsonb) vs_apply_one(smallint,bigint,xid8,jsonb) vs_complete(smallint,bigint,xid8,timestamptz,integer,boolean) vs_staging_json() vs_check_table(uuid,text) vs_check_exclude(regclass,text[]) vs_log_settled(smallint,uuid,bigint,bigint,jsonb) vs_table_name(oid)] + PEER_FUNCTIONS
         role = Schema.peer_role
         <<~SQL
           #{own.map { |f| "REVOKE ALL ON FUNCTION #{SCHEMA}.#{f} FROM PUBLIC;" }.join("\n")}
@@ -141,6 +141,10 @@ module VueScaffold
         -- names still arriving from nodes not migrated yet, to the new (old => new)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS attnames jsonb;
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS renamed jsonb NOT NULL DEFAULT '{}';
+        -- column types changed (§13): the table's column types by number at the
+        -- last attach (another since: the values logged before it, taken from
+        -- the row when sent, as large values are)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS atttypes jsonb;
         -- tables renamed (§13): the names this table had (changes and claims
         -- still naming one: this table), its unique indexes by what they
         -- index at the last attach (an index under a new name since: renamed,
@@ -1187,6 +1191,12 @@ module VueScaffold
             res := #{SCHEMA}.vs_apply_change(ch->>'t', num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals);
           END IF;
           IF res = 'held' THEN
+            -- held, its values never met the columns: one this node's column
+            -- can't take (a node's migration apart from this one's) would fail
+            -- every later delivery once retried; it pauses now instead (§13)
+            IF ch->>'op' <> 'D' THEN
+              EXECUTE format('SELECT jsonb_populate_record(NULL::%s, $1)', (ch->>'t')::regclass) USING vals;
+            END IF;
             INSERT INTO #{SCHEMA}.vs_held (origin, seq, tbl, id, op, v, b, vals, reason)
               VALUES (o, p_seq, ch->>'t', (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint, vals, 'waiting');
           END IF;
@@ -1218,6 +1228,26 @@ module VueScaffold
           INSERT INTO #{SCHEMA}.vs_positions (origin, seq) VALUES (o, p_seq)
             ON CONFLICT (origin) DO UPDATE SET seq = greatest(#{SCHEMA}.vs_positions.seq, EXCLUDED.seq);
         $$;
+
+        -- A resolved change's first value this node's column can't take, as
+        -- 'table.column: error' (a type changed on one node and not the
+        -- other, §13); NULL when every value fits.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_misfit(ch jsonb) RETURNS text LANGUAGE plpgsql AS $$
+        DECLARE vals jsonb := coalesce(ch->'vals', '{}'); ren jsonb; k text; val jsonb;
+        BEGIN
+          IF ch->>'op' = 'D' OR to_regclass(ch->>'t') IS NULL THEN RETURN NULL; END IF;
+          SELECT t.renamed INTO ren FROM #{SCHEMA}.vs_tables t WHERE t.name = ch->>'t';
+          IF coalesce(ren, '{}') <> '{}' THEN vals := #{SCHEMA}.vs_rekey(ren, vals); END IF;
+          FOR k, val IN SELECT * FROM jsonb_each(vals) LOOP
+            CONTINUE WHEN k LIKE '^%' OR k IN ('~', 'unique');
+            BEGIN
+              EXECUTE format('SELECT jsonb_populate_record(NULL::%s, $1)', (ch->>'t')::regclass) USING jsonb_build_object(k, val);
+            EXCEPTION WHEN data_exception OR datatype_mismatch THEN
+              RETURN (ch->>'t') || '.' || k || ': ' || SQLERRM;
+            END;
+          END LOOP;
+          RETURN NULL;
+        END $$;
 
         -- Applies a batch of transactions from a peer (§7.4), in one
         -- transaction; returns this node's positions.
@@ -1277,6 +1307,7 @@ module VueScaffold
 
           PERFORM set_config('vs.applying', 'on', true);
           PERFORM set_config('vs.me', st.origin::text, true);
+          BEGIN
           FOR tx IN SELECT * FROM jsonb_array_elements(p_batch->'txs') LOOP
             o := (tx->>'origin')::smallint;
             seq_ := (tx->>'seq')::bigint;
@@ -1335,6 +1366,37 @@ module VueScaffold
               PERFORM vs_complete(o, seq_, xid_, (tx->>'at')::timestamptz, (tx->>'size')::int, coalesce((tx->>'splittable')::boolean, false));
             END IF;
           END LOOP;
+          EXCEPTION WHEN data_exception OR datatype_mismatch THEN
+            -- a value a column here can't take: a type changed on one node and
+            -- not yet on the other (§13). Paused, nothing applied, until their
+            -- migrations agree (the sender's own rewrites its log: its values
+            -- then come from its rows); before, an error, and a value logged
+            -- before the sender's migration failed every try, for good (found
+            -- probing type changes). Any other error stays one.
+            FOR tx IN SELECT * FROM jsonb_array_elements(p_batch->'txs') LOOP
+              FOR ch IN SELECT * FROM jsonb_array_elements(tx->'changes') LOOP
+                missing := coalesce(missing, vs_misfit(vs_resolve(ch, p_blobs)));
+              END LOOP;
+              IF tx ? 'part' THEN
+                -- an all-or-nothing transaction's earlier parts, staged: one
+                -- among them taken again from its start (the sender's values
+                -- from its rows by then)
+                res := NULL;
+                FOR ch IN SELECT s.change FROM vs_staged s WHERE s.origin = (tx->>'origin')::smallint AND s.seq = (tx->>'seq')::bigint ORDER BY s.k LOOP
+                  res := vs_misfit(ch);
+                  EXIT WHEN res IS NOT NULL;
+                END LOOP;
+                IF res IS NOT NULL THEN
+                  DELETE FROM vs_staged s WHERE s.origin = (tx->>'origin')::smallint AND s.seq = (tx->>'seq')::bigint;
+                  DELETE FROM vs_staging s WHERE s.origin = (tx->>'origin')::smallint AND s.seq = (tx->>'seq')::bigint;
+                  missing := coalesce(missing, res);
+                END IF;
+              END IF;
+            END LOOP;
+            IF missing IS NULL THEN RAISE; END IF;
+            RETURN jsonb_build_object('status', 'paused', 'reason', 'a value of another type: ' || missing,
+              'positions', vs_positions_json(), 'staging', vs_staging_json());
+          END;
 
           -- held changes whose row or parent may have arrived
           FOR h IN SELECT * FROM vs_held ORDER BY hid LOOP
@@ -1343,8 +1405,8 @@ module VueScaffold
             BEGIN
               SELECT t.num INTO num FROM vs_tables t WHERE t.name = h.tbl;
               res := vs_apply_change(h.tbl, num, h.id, h.op, h.v, h.b, h.vals);
-            EXCEPTION WHEN foreign_key_violation THEN
-              res := 'held';
+            EXCEPTION WHEN foreign_key_violation OR data_exception OR datatype_mismatch THEN
+              res := 'held'; -- (a value its column can't take: never held so, §13; kept, not every delivery failed)
             END;
             IF res <> 'held' THEN DELETE FROM vs_held WHERE hid = h.hid; END IF;
           END LOOP;
