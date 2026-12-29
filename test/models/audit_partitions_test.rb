@@ -37,7 +37,9 @@ class AuditPartitionsTest < ActiveSupport::TestCase
   end
 
   test 'partitions keep being created ahead as months go by' do
-    travel 2.months do
+    # (the 15th of the month after next: 2.months from an evening late in a
+    # month, in a time zone behind UTC, landed a month further on in UTC)
+    travel_to((Date.current.beginning_of_month >> 2) + 14) do
       created = Partitions.ensure!
       assert_equal 2, created.size, created.inspect
       assert_includes Partitions.partitions, "audits_#{(Date.current.beginning_of_month >> Partitions::MONTHS_AHEAD).strftime('%Y_%m')}"
