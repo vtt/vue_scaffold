@@ -141,6 +141,7 @@ class ReplicationJobsTest < ActiveSupport::TestCase
   # replication.yml) had every slot's owner empty: none ever dispatched; then
   # its 568 waiting slots would all have run, one by one.
   test 'an owner cron job: its slots on jobs.owner; missed slots skipped, only the latest run' do
+    R.instance_variable_set(:@settings, R::Settings.new('node' => 'here', 'address' => '127.0.0.1', 'password' => 'x', 'jobs' => { 'owner' => 'here' }, 'keep' => '1000d')) # (slots years old: within the keep)
     conn = ActiveRecord::Base.connection
     slots = [ Time.utc(2024, 1, 1), Time.utc(2025, 1, 1), Time.utc(2026, 1, 1) ]
     slots.each { |slot| Jobs.cron!(conn, slot) }
@@ -152,6 +153,15 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     states = conn.select_rows("SELECT created_at, state FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE job_class = '#{OwnerCronJob.name}' AND id <> '#{other.job_id}' ORDER BY created_at")
     assert_equal %w[skipped skipped running], states.map(&:last)
     assert_equal 'running', row(other.job_id)['state']
+  end
+
+  # (found by the soak with a short keep: a node back from longer away ran a
+  # slot the others had run and pruned; no voter's row refused its claim)
+  test 'a cron slot older than the keep is skipped, the latest of its class too: its row may be pruned on every other node' do
+    conn = ActiveRecord::Base.connection
+    Jobs.cron!(conn, Time.utc(2026, 1, 1)) # (the default keep, 7 days: long past)
+    Jobs.dispatch!(conn, R::Node.state(conn))
+    assert_equal [ 'skipped' ], conn.select_values("SELECT state FROM #{VueScaffold::SCHEMA}.vs_jobs WHERE job_class = '#{OwnerCronJob.name}'")
   end
 
   test 'an owner cron job with no owner anywhere: not scheduled' do

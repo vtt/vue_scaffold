@@ -218,8 +218,13 @@ module VueScaffold
       # owner was away, or nothing could run it): skipped, as a node that was
       # down doesn't make up missed slots (§14.4); only the latest runs.
       # (Found in postgrid: 568 sync slots waiting, all to run one by one.)
-      # A cron slot is told from the class's other jobs by its id.
-      def skip_missed_slots!(conn)
+      # A cron slot is told from the class's other jobs by its id. A slot
+      # older than the keep is skipped too, the latest of its class or not:
+      # every other node ran it long since and may have pruned its row (each
+      # prunes its finished jobs after the keep), and a claim finds no voter
+      # refusing it then (found by the soak with a short keep: a node back
+      # from longer away ran a slot the others had run and pruned).
+      def skip_missed_slots!(conn, keep: Replication.settings&.keep_seconds || MIN_KEEP)
         names = cron_classes.map(&:name)
         return if names.empty?
         rows = conn.select_rows(<<~SQL)
@@ -230,6 +235,8 @@ module VueScaffold
           id == Digest::UUID.uuid_v5(Digest::UUID::URL_NAMESPACE, "vs_cron:#{klass}:#{Time.parse(at.to_s).utc.iso8601}")
         end
         missed = slots.group_by { |_, klass, _| klass }.flat_map { |_, same| same.sort_by { |_, _, at| Time.parse(at.to_s) }[0...-1].map(&:first) }
+        stale = Time.now.utc - keep.to_i
+        missed |= slots.select { |_, _, at| Time.parse(at.to_s).utc < stale }.map(&:first)
         return if missed.empty?
         conn.execute("UPDATE #{SCHEMA}.vs_jobs SET state = 'skipped', finished_at = now() WHERE state = 'pending' AND id IN (#{missed.map { |id| conn.quote(id) }.join(', ')})")
       end

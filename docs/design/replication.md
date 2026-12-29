@@ -1688,7 +1688,11 @@ and is left as it is. For a job that should run once per slot for the whole clus
   slots; the others ran them). Slots still pending behind a later slot of their
   class are skipped when jobs are dispatched (state `skipped`), so only the latest
   runs. Without this, an owner job's slots pile up while its owner is away and
-  then all run one by one; postgrid once had 568;
+  then all run one by one; postgrid once had 568. A slot older than `keep` is
+  skipped too, even the latest: the other nodes ran it long since and may have
+  pruned their row of it (each prunes its finished jobs after `keep`), so no
+  voter would refuse a claim (found by the soak with a short keep: a node back
+  from longer away ran a slot twice);
 - an owner job's slot names the class's owner, else `jobs.owner` from
   replication.yml (as a job queued the usual way). With neither, the slot isn't
   scheduled and an error is logged: each node would name itself;
