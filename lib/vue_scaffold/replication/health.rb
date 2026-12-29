@@ -16,6 +16,11 @@ module VueScaffold
 
       def call(env)
         return @app.call(env) unless env['PATH_INFO'] == PATH && env['REQUEST_METHOD'] == 'GET'
+        answer
+      end
+
+      # (its own rescue: the app's errors, every other request's, are the app's)
+      def answer
         body = ActiveRecord::Base.connection_pool.with_connection { |conn| self.class.report(conn) }
         [ body[:status] == 'active' ? 200 : 503, { 'content-type' => 'application/json', 'cache-control' => 'no-store' }, [ JSON.generate(body) ] ]
       rescue StandardError => e

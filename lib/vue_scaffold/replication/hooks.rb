@@ -3,7 +3,8 @@
 # app loaded), after each apply and every 30 s:
 #
 # - applied changes: the changed records are signalled to open pages (as a
-#   local write would, VueScaffold::Live) and a model's own hook runs:
+#   local write would, VueScaffold::Live; not with the replication alone) and
+#   a model's own hook runs:
 #
 #     class Invoice < ApplicationRecord
 #       # changes: { created: [ids], updated: [ids], deleted: [ids] }
@@ -14,7 +15,9 @@
 #   must tolerate repeats; they write only node-local data (a replicated write
 #   from a hook would be made once per node): such a write is refused (VS004).
 # - conflicts recorded here (this node's write lost, §9.7): an audit entry on
-#   the record, an ordinary write, so it reaches every node once.
+#   the record, an ordinary write, so it reaches every node once. With the
+#   replication alone (no audit trail, users or recycle bin) they stay in
+#   vs_conflicts (rake vue_scaffold:replication:status counts them).
 module VueScaffold
   module Replication
     module Hooks
@@ -68,7 +71,7 @@ module VueScaffold
             ActiveRecord::Base.transaction do
               # a hook writes node-local data only (§9.9)
               ActiveRecord::Base.connection.execute("SET LOCAL vs.hook = 'on'")
-              if model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
+              if !VueScaffold.replication_only? && model.respond_to?(:vs_scaffolded?) && model.vs_scaffolded?
                 by_action.each { |action, ids| VueScaffold::Live.changed_ids(model, ids, action.to_s) }
               end
               model.vs_on_replicated(by_action) if model.respond_to?(:vs_on_replicated)
@@ -88,7 +91,7 @@ module VueScaffold
         me = Node.state(conn) or return 0
         rows = conn.select_rows("SELECT cid, kind, tbl, record_id, detail FROM #{SCHEMA}.vs_conflicts WHERE NOT reported ORDER BY cid LIMIT #{BATCH}")
         rows.each do |cid, kind, table, id, detail|
-          report(me, kind, table, id, JSON.parse(detail || '{}'))
+          report(me, kind, table, id, JSON.parse(detail || '{}')) unless VueScaffold.replication_only?
           conn.execute("UPDATE #{SCHEMA}.vs_conflicts SET reported = true WHERE cid = #{cid.to_i}")
         end
         rows.size

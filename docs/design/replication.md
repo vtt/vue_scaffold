@@ -104,6 +104,8 @@ production:
   new server gets its WireGuard key and the others' WireGuard picks up the new
   public IP from the first handshake. Moving the database itself is §12.3.
 - `database.yml` is untouched: the app's queries only touch its own database.
+- **Replication alone**: an app wanting nothing of the admin platform requires
+  `vue_scaffold/replication_only` (docs/replication-only.md).
 - **Every node has the same secrets**: the same `config/credentials` and master key,
   so the same `secret_key_base` (a signed session cookie from one node is valid on
   another after a failover) and the same Active Record encryption keys (an

@@ -116,6 +116,11 @@ module VueScaffold
 
       def call(env)
         return @app.call(env) unless env['PATH_INFO'] == PATH && env['REQUEST_METHOD'] == 'GET' && VueScaffold.config.alerts.configured?
+        answer
+      end
+
+      # (its own rescue: the app's errors, every other request's, are the app's)
+      def answer
         counts = ActiveRecord::Base.connection_pool.with_connection { VueScaffold::Alert.unscoped.open.group(:level).count }
         open = LEVELS.to_h { |level| [ level, counts[level].to_i ] }
         status = open['critical'].positive? ? 'critical' : 'ok'

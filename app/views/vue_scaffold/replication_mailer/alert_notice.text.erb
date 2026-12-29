@@ -7,4 +7,8 @@ Replication check on <%= @node %>:
 <%= cleared ? 'Cleared' : 'Alert' %>: <%= message %>
 <% end -%>
 
+<% if VueScaffold.replication_only? -%>
+rake vue_scaffold:replication:status shows this node's state.
+<% else -%>
 The Replication > Alerts page has the details; Replication > Nodes, each node's state.
+<% end -%>

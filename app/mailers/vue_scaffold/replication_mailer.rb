@@ -3,6 +3,9 @@
 # its parent deleted on another site while the sites were cut off). From
 # noreply@ the site_host named after the site, as the security notices.
 class VueScaffold::ReplicationMailer < VueScaffold.config.parent_mailer.constantize
+  # (its templates: the Engine's views have them with the whole platform; the
+  # app's own app/views/vue_scaffold/replication_mailer still come first)
+  append_view_path File.expand_path('../../views', __dir__)
   def conflict_notice(email, login, what, message, locale)
     @locale = locale
     @login = login
@@ -35,5 +38,10 @@ class VueScaffold::ReplicationMailer < VueScaffold.config.parent_mailer.constant
 
   private
 
-  def sender = email_address_with_name(VueScaffold.noreply_email, VueScaffold.site_title)
+  # Replication alone: the app's mailer's own from (config.parent_mailer's
+  # default from:), when it has one
+  def sender
+    from = self.class.default[:from] if VueScaffold.replication_only?
+    from.presence || email_address_with_name(VueScaffold.noreply_email, VueScaffold.site_title)
+  end
 end

@@ -98,7 +98,7 @@ module VueScaffold::Translations
     ActiveRecord::Base.transaction(requires_new: true) do
       VueScaffold::TranslationsJob.set(wait: 1.minute).perform_later(I18n.default_locale.to_s, key.to_s, YAML.dump(job_options(options)))
     end
-  rescue ActiveRecord::ActiveRecordError, ActiveJob::EnqueueError => e
+  rescue ActiveRecord::ActiveRecordError, *(ActiveJob::EnqueueError if defined?(ActiveJob::EnqueueError)) => e # (named only when loaded: a NameError here hid the error)
     @recording_off = true
     Rails.cache.delete(cache_key) if cache_key
     Rails.logger.warn("[VueScaffold::Translations] not recording translations in this process: #{e.class}: #{e.message.lines.first&.strip}")
