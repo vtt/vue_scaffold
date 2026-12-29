@@ -519,8 +519,16 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   end
 
   # the logs kept this long: the least the gem allows (3 days, as production
-  # would): nothing is pruned within a soak (pruning: lifecycle_test)
-  KEEP = VueScaffold::Replication::MIN_KEEP
+  # would): nothing is pruned within a soak (pruning: lifecycle_test). Or
+  # SOAK_KEEP seconds, under it, to prune within the run (the log, the
+  # tombstones, dropped tables' rows: a pass every 2 minutes); the gem's
+  # floor set aside in this process and its forks only
+  KEEP = (ENV['SOAK_KEEP'] || VueScaffold::Replication::MIN_KEEP).to_i
+  if KEEP < VueScaffold::Replication::MIN_KEEP
+    VueScaffold::Replication.singleton_class.send(:define_method, :check_keep!) { |*| nil }
+    VueScaffold::Replication::Replicator.send(:remove_const, :PRUNE_EVERY)
+    VueScaffold::Replication::Replicator.const_set(:PRUNE_EVERY, 120)
+  end
 
   # the primary's settings, every node's the same (replication.yml's
   # primary): the defaults, the priority by name (d's too, when it's in)
@@ -1718,6 +1726,11 @@ class ReplicationSoakTest < ActiveSupport::TestCase
             "and holds #{back.size} deleted row(s) (#{back.first(3).join(', ')}) (#{@dir})"
     end
     event("round #{number}: ledger: #{kept.size} inserts on every node, #{gone.size} deletes held; #{@ledger[:lost].size} lost with a database, #{@ledger[:unsure].size} unsure")
+    if KEEP < VueScaffold::Replication::MIN_KEEP # (pruning within the run: the tombstones left, and those dropped so far)
+      counts = @nodes.map { |node| "#{node.name} #{node.sql.select_value('SELECT count(*) FROM admin.vs_tombstones')}" }
+      dropped = Dir[File.join(@dir, 'replicator-*.log')].sum { |f| File.foreach(f).sum { |l| l[/dropped (\d+) tombstone/, 1].to_i } }
+      event("round #{number}: tombstones #{counts.join(', ')}; #{dropped} dropped so far (keep #{KEEP}s)")
+    end
   end
 
   # every node holding every other's latest transaction; nothing held or part-way

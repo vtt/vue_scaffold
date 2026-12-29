@@ -220,3 +220,14 @@ the copies' dumps.
 With the same seed, a run makes the same choices of faults and load, but the
 timing is never the same: a failure is investigated from its logs, not
 replayed.
+
+### Pruning within a run
+
+`SOAK_KEEP=<seconds>`, under the gem's 3-day floor, prunes during the run: the
+log, the tombstones and dropped tables' rows, a pass every 2 minutes (the
+floor is set aside in the test process only). Each round then reports the
+tombstones left on each node and those dropped so far. The final run on gem
+277f761 (`SOAK=180`, `SOAK_KEEP=3600`, `SOAK_SEED=2112`, otherwise as above)
+passed 6 rounds: tombstones stayed between 110k and 256k a node while 535,787
+were dropped, and its 109 cron slots each ran once. Two earlier short runs, with
+a keep shorter than their outages, found what f920a6f and 277f761 fixed.
