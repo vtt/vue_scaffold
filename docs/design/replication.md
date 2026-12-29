@@ -832,10 +832,23 @@ the convergence tests, §17):
   insert is coming by another route) is **held** in `admin.vs_held` and applied
   when the insert arrives. It never becomes an insert.
 - **Tombstones are dropped** once every node has the delete and everything each
-  node wrote before seeing it has arrived here (the replies carry each node's
-  latest seq when it acknowledged the delete, §7.3). Until then a late update can
-  still turn up and must find the tombstone. (Not built yet: tombstones are kept;
-  they're small.)
+  node wrote before seeing it has arrived here. Until then a late update can
+  still turn up and must find the tombstone; dropped too soon, a stale insert of
+  the deleted life would bring the row back on one node alone.
+
+  As built (`Node.prune_tombstones!`, with the log's prune, every 10 minutes): a
+  tombstone knows the transaction it was written in (a trigger on
+  `vs_tombstones`: a peer's being applied, from the batch; this node's own, its
+  seq stamped at commit). It's **acknowledged** once every active node holds that
+  transaction (`vs_peer_positions`), then **fenced**: each node's head as
+  recorded after that (every hello records it, at least once a minute), so
+  whatever a node wrote before it had the delete is at or below its fence. It's
+  **dropped** once this node holds every node's changes up to its fence and it's
+  older than the log's `keep`. Membership changed since its fence: fenced again.
+  Tombstones from before this was built are looked up in the log once; a delete
+  no longer there was pruned, which needs every node to have had it, so they
+  count as acknowledged. Kept for ever, they grew about 3.3 million a day in the
+  5-day soak.
 
 ### 9.5 Foreign keys
 
@@ -1150,8 +1163,8 @@ bin keeps the loser for someone to merge by hand.
 - **Catch-up load**: after hours apart, both directions apply large backlogs while
   users keep working: retried deadlocks, briefly mixed state. To be load-tested.
 - **Length**: there's no limit. Logs and tombstones are kept until every node has
-  them (§7.6, §9.4), so a split never ends in a snapshot that would discard one
-  side's work.
+  them and what came before them (§7.6, §9.4), so a split never ends in a
+  snapshot that would discard one side's work.
 
 ## 12. Node lifecycle
 
@@ -1500,6 +1513,14 @@ be taken for a live one.
   as they happen, but needs a superuser; table OIDs change with a dump and
   can be reused, so a mark it is. Not seen: a rename in the deploy that brings
   the marks, and a table dropped and created again (a new table).
+- **A dropped table's row** (`vs_tables`) is forgotten once nothing here names
+  its number (`Node.prune_tables!`): its tombstones at once (no row of it can
+  come back: a change for a table this node lacks pauses until its sender drops
+  it too, then is left out), the row once the log no longer holds its changes
+  (after the keep), with its trigger functions. Its number is never given again
+  (`vs_state.last_table_num`). Peers name tables, not numbers, so a peer still
+  holding its row is no matter (suggested by the vpn app: three dropped tables'
+  rows left behind).
 - A **type change** a value can't take (text into an integer column) fails
   that delivery until the receiver migrates too (an error, not a pause), then
   goes on.

@@ -73,7 +73,10 @@ module VueScaffold
           raise Refused.new('peer_restored', "peer #{@peer_origin} (#{result['node']}) holds less than it acknowledged: restored from a backup? not delivering to it")
         end
         record!(result['positions'])
-        record!({ @peer_origin => result['head'] }) if result['head'] # (its own: what a node back from an outage lacks most, §15)
+        # its own head: what a node back from an outage lacks most (§15), and
+        # a tombstone's fence (§9.4); 0 when it never wrote (recorded too: a
+        # head unknown held every tombstone)
+        record!({ @peer_origin => result['head'].to_i }) if result.key?('head')
         @staging = result['staging'] || {}
         @hello_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         result

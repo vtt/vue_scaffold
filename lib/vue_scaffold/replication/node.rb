@@ -447,6 +447,100 @@ module VueScaffold
         end
       end
 
+      # Tombstones no change can still need (§9.4), each pass a step further:
+      # 1. rows from before this was built (no transaction known): their
+      #    delete looked up in the log once; no longer there, the log was
+      #    pruned past it, which needs every node to have had it: acknowledged;
+      # 2. acknowledged: every active node holds the transaction it was
+      #    written in (its own origin's head counts for its own);
+      # 3. fenced: each active node's head as recorded after that (a hello
+      #    since: at least once a minute), so whatever a node wrote before it
+      #    had the delete is at or below it;
+      # 4. dropped: this node holds every node's changes up to its fence, and
+      #    it's older than the log's keep. A late update or a stale insert of
+      #    the deleted life then can't still be on its way (dropped too soon,
+      #    an insert would bring the row back on this node alone).
+      # Membership changed since a fence (a node added or gone): fenced again.
+      # Returns how many were dropped.
+      def prune_tombstones!(conn, keep_seconds:)
+        me = state(conn) or return 0
+        s = SCHEMA
+        active = "SELECT origin FROM #{s}.vs_nodes WHERE state = 'active' AND origin <> #{me[:origin].to_i}"
+        # 1. from before: their transaction in the log, or acknowledged (pruned from it)
+        legacy = conn.select_value("SELECT EXISTS (SELECT 1 FROM #{s}.vs_tombstones WHERE xid IS NULL AND seq IS NULL)")
+        conn.execute(<<~SQL) if [ true, 't', 'true' ].include?(legacy)
+          UPDATE #{s}.vs_tombstones t SET seq_origin = d.origin, seq = d.seq, at = now(), xid = '0'::xid8
+          FROM (SELECT DISTINCT ON (c.tbl, c.id, c.v) c.tbl, c.id, c.v, tx.origin, tx.seq
+                FROM #{s}.vs_changes c JOIN #{s}.vs_transactions tx ON tx.origin = c.origin AND tx.xid = c.xid
+                WHERE c.op = 'D' AND tx.seq IS NOT NULL ORDER BY c.tbl, c.id, c.v, tx.seq) d
+          WHERE t.xid IS NULL AND t.seq IS NULL AND d.tbl = t.tbl AND d.id = t.id AND d.v = t.v;
+          UPDATE #{s}.vs_tombstones SET at = now(), xid = '0'::xid8, acked_at = now() WHERE xid IS NULL AND seq IS NULL;
+        SQL
+        # membership changed since a fence: again
+        conn.execute(<<~SQL)
+          UPDATE #{s}.vs_tombstones t SET acked_at = NULL, fence = NULL
+          WHERE t.fence IS NOT NULL AND t.seq IS NOT NULL
+            AND (SELECT array_agg(k::int ORDER BY k::int) FROM jsonb_object_keys(t.fence) k) IS DISTINCT FROM (SELECT array_agg(origin::int ORDER BY origin) FROM (#{active}) a)
+        SQL
+        # 2. every active node holds the transaction it was written in
+        conn.execute(<<~SQL)
+          UPDATE #{s}.vs_tombstones t SET acked_at = now()
+          WHERE t.acked_at IS NULL AND t.seq IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM (#{active}) n
+              WHERE coalesce((SELECT p.seq FROM #{s}.vs_peer_positions p WHERE p.peer = n.origin AND p.origin = t.seq_origin), 0) < t.seq)
+        SQL
+        # 3. each active node's head, recorded after every acknowledgement it covers
+        heads = conn.select_rows(<<~SQL)
+          SELECT n.origin, p.seq, p.updated_at FROM (#{active}) n
+          LEFT JOIN #{s}.vs_peer_positions p ON p.peer = n.origin AND p.origin = n.origin
+        SQL
+        if heads.empty?
+          conn.execute("UPDATE #{s}.vs_tombstones SET fence = '{}' WHERE acked_at IS NOT NULL AND fence IS NULL") # (a cluster of one)
+        elsif heads.none? { |_, seq, _| seq.nil? }
+          fence = JSON.generate(heads.to_h { |origin, seq, _| [ origin.to_s, seq.to_i ] })
+          oldest = heads.map(&:last).min
+          conn.execute("UPDATE #{s}.vs_tombstones SET fence = #{conn.quote(fence)}::jsonb WHERE acked_at IS NOT NULL AND fence IS NULL AND acked_at < #{conn.quote(oldest)}::timestamptz")
+        end
+        # 4. every node's changes up to its fence here, and older than the keep
+        conn.select_value(<<~SQL).to_i
+          WITH gone AS (
+            DELETE FROM #{s}.vs_tombstones t
+            WHERE t.fence IS NOT NULL AND t.at < now() - interval '#{keep_seconds.to_i} seconds'
+              AND NOT EXISTS (
+                SELECT 1 FROM jsonb_each_text(t.fence) f
+                WHERE coalesce((SELECT p.seq FROM #{s}.vs_positions p WHERE p.origin = f.key::smallint), 0) < f.value::bigint)
+            RETURNING 1
+          )
+          SELECT count(*) FROM gone
+        SQL
+      end
+
+      # Dropped tables' rows (§13), once nothing here names their number: the
+      # table gone, its tombstones (no row of it can come back: a change for
+      # a table this node lacks pauses until its sender drops it too, and is
+      # then left out), and its log pruned (the log keeps it the keep, for
+      # nodes catching up; the sender leaves its changes out). Its trigger
+      # functions go with it; its number is never given again
+      # (vs_state.last_table_num). Peers name tables, not numbers: a peer
+      # still holding its row is no matter. Returns how many.
+      def prune_tables!(conn)
+        return 0 unless state(conn)
+        s = SCHEMA
+        gone = conn.select_values("SELECT num FROM #{s}.vs_tables WHERE to_regclass(name) IS NULL ORDER BY num").map(&:to_i)
+        gone.count do |num|
+          conn.execute("DELETE FROM #{s}.vs_tombstones WHERE tbl = #{num}")
+          next false if [ true, 't', 'true' ].include?(conn.select_value("SELECT EXISTS (SELECT 1 FROM #{s}.vs_changes WHERE tbl = #{num})"))
+          conn.execute(<<~SQL)
+            UPDATE #{s}.vs_state SET last_table_num = greatest(coalesce(last_table_num, 0), #{num});
+            DELETE FROM #{s}.vs_tables WHERE num = #{num};
+            DROP FUNCTION IF EXISTS #{s}.vs_capture_#{num}();
+            DROP FUNCTION IF EXISTS #{s}.vs_log_#{num}()
+          SQL
+          true
+        end
+      end
+
       # Records a peer by hand (tests; membership normally replicates).
       def add_peer!(conn, origin:, node:, conninfo:)
         conn.execute(<<~SQL)

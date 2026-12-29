@@ -85,7 +85,10 @@ module VueScaffold
           system_identifier bigint,
           timeline integer
         );
-        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS db_oid oid;   -- this database's own (§12.3: a dump restored in its place has another)
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS db_oid oid;
+        -- the highest vs_tables number given: a dropped table's row pruned, its
+        -- number is never given again (§13)
+        ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS last_table_num smallint;   -- this database's own (§12.3: a dump restored in its place has another)
         -- catching up (§15): how far behind the peers it reached this node is,
         -- when the replicator last looked, and since when it's been catching up
         ALTER TABLE #{SCHEMA}.vs_state ADD COLUMN IF NOT EXISTS behind bigint;
@@ -201,6 +204,17 @@ module VueScaffold
           v bigint NOT NULL,                         -- the delete's version
           PRIMARY KEY (tbl, id)
         );
+        -- dropping tombstones (§9.4): when it was written here, in which
+        -- transaction (the origin's seq: applied, the batch's; this node's,
+        -- stamped at commit), when every node was seen to have that, and each
+        -- node's head then (what it may have written before it had the delete)
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS at timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS xid xid8;
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS seq_origin smallint;
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS seq bigint;
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS acked_at timestamptz;
+        ALTER TABLE #{SCHEMA}.vs_tombstones ADD COLUMN IF NOT EXISTS fence jsonb;
+        CREATE INDEX IF NOT EXISTS vs_tombstones_unstamped ON #{SCHEMA}.vs_tombstones (xid) WHERE seq IS NULL;
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_held (
           hid bigserial PRIMARY KEY,
           origin smallint NOT NULL,
@@ -437,12 +451,16 @@ module VueScaffold
         -- Commit order without gaps (§6.3): seq taken under a lock held to the
         -- end of the commit.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
+        DECLARE s bigint;
         BEGIN
           PERFORM pg_advisory_xact_lock(#{STAMP_LOCK});
           UPDATE #{SCHEMA}.vs_transactions SET seq = nextval('#{SCHEMA}.vs_seq'), at = #{CLOCK},
               size = (SELECT count(*) FROM #{SCHEMA}.vs_changes c WHERE c.origin = NEW.origin AND c.xid = NEW.xid),
               splittable = coalesce(current_setting('vs.splittable', true), '') = 'on'
-            WHERE origin = NEW.origin AND xid = NEW.xid AND seq IS NULL;
+            WHERE origin = NEW.origin AND xid = NEW.xid AND seq IS NULL
+            RETURNING seq INTO s;
+          -- this transaction's deletes: their tombstones learn its seq (§9.4)
+          UPDATE #{SCHEMA}.vs_tombstones SET seq_origin = NEW.origin, seq = s WHERE xid = NEW.xid AND seq IS NULL AND s IS NOT NULL;
           PERFORM pg_notify('vs_committed', NEW.origin::text);
           RETURN NULL;
         END $$;
@@ -450,6 +468,26 @@ module VueScaffold
         CREATE CONSTRAINT TRIGGER vs_stamp AFTER INSERT ON #{SCHEMA}.vs_transactions
           DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.seq IS NULL)
           EXECUTE FUNCTION #{SCHEMA}.vs_stamp();
+
+        -- A tombstone written or renewed (a later delete, §9.4): when, and in
+        -- which transaction: a peer's being applied (vs.apply_origin and
+        -- vs.apply_seq, set by vs_apply), or this node's own (its seq at
+        -- commit, vs_stamp); what was known of it before starts over. Its
+        -- writers (the capture triggers, the apply, settled values) set none of it.
+        CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_tombstone_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF TG_OP = 'UPDATE' AND NEW.v = OLD.v AND NEW.life = OLD.life THEN RETURN NEW; END IF;
+          NEW.at := now();
+          NEW.xid := pg_current_xact_id();
+          NEW.seq_origin := nullif(current_setting('vs.apply_origin', true), '')::smallint;
+          NEW.seq := nullif(current_setting('vs.apply_seq', true), '')::bigint;
+          NEW.acked_at := NULL;
+          NEW.fence := NULL;
+          RETURN NEW;
+        END $$;
+        DROP TRIGGER IF EXISTS vs_tombstone_stamp ON #{SCHEMA}.vs_tombstones;
+        CREATE TRIGGER vs_tombstone_stamp BEFORE INSERT OR UPDATE ON #{SCHEMA}.vs_tombstones
+          FOR EACH ROW EXECUTE FUNCTION #{SCHEMA}.vs_tombstone_stamp();
 
         -- This node's positions as jsonb {origin: seq}.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_positions_json() RETURNS jsonb LANGUAGE sql STABLE AS $$
@@ -1243,6 +1281,8 @@ module VueScaffold
             o := (tx->>'origin')::smallint;
             seq_ := (tx->>'seq')::bigint;
             xid_ := (tx->>'xid')::xid8;
+            PERFORM set_config('vs.apply_origin', o::text, true); -- (its tombstones: written in this transaction, §9.4)
+            PERFORM set_config('vs.apply_seq', seq_::text, true);
             SELECT p.seq INTO pos FROM vs_positions p WHERE p.origin = o;
             CONTINUE WHEN pos IS NOT NULL AND seq_ <= pos;   -- already here
             -- the sender takes this node to hold origin's transactions up to
@@ -1298,6 +1338,8 @@ module VueScaffold
 
           -- held changes whose row or parent may have arrived
           FOR h IN SELECT * FROM vs_held ORDER BY hid LOOP
+            PERFORM set_config('vs.apply_origin', h.origin::text, true); -- (the held change's own transaction)
+            PERFORM set_config('vs.apply_seq', h.seq::text, true);
             BEGIN
               SELECT t.num INTO num FROM vs_tables t WHERE t.name = h.tbl;
               res := vs_apply_change(h.tbl, num, h.id, h.op, h.v, h.b, h.vals);

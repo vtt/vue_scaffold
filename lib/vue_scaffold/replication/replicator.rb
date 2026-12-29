@@ -80,6 +80,10 @@ module VueScaffold
             if @keep_seconds && Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_prune > PRUNE_EVERY
               pruned = Node.prune!(local, keep_seconds: @keep_seconds)
               log("pruned #{pruned} transaction(s)") if pruned.positive?
+              dropped = Node.prune_tombstones!(local, keep_seconds: @keep_seconds)
+              log("dropped #{dropped} tombstone(s)") if dropped.positive?
+              tables = Node.prune_tables!(local)
+              log("forgot #{tables} dropped table(s)") if tables.positive?
               last_prune = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             end
           rescue StandardError => e # (the replicator never ends on an error: logged, and tried again next poll)

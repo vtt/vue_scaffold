@@ -196,7 +196,9 @@ its job, not a fault in replication:
   today: pruning them isn't built yet (§9.4). The soak's delete rate is far
   beyond any real app's (it deleted 3.8 M rows that were kept deleted), so in
   production this is slow, but it's the one table that only grows. Building
-  the tombstone prune of §9.4 is the open item this run points to.
+  the tombstone prune of §9.4 is the open item this run points to. (Built
+  since, 2026-12-28: a tombstone is dropped once every node has its delete and
+  this node has everything each node wrote before it, older than the keep.)
 - **The test process grew** to 5.1 GB, about 650 MB a day, while the
   replicators stayed flat. That's the ledger: an entry for every write,
   6.2 M at the end. It's the harness's cost, not the gem's.

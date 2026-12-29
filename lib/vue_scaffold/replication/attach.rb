@@ -374,11 +374,15 @@ module VueScaffold
           conn.execute("UPDATE #{SCHEMA}.vs_tables SET local_columns = #{locals} WHERE num = #{num}")
           return num.to_i
         end
-        conn.select_value(<<~SQL).to_i
+        # (past the highest ever given: a dropped table's pruned number never again)
+        num = conn.select_value(<<~SQL).to_i
           INSERT INTO #{SCHEMA}.vs_tables (num, name, local_columns)
-          VALUES ((SELECT coalesce(max(num), 0) + 1 FROM #{SCHEMA}.vs_tables), #{conn.quote(table)}, #{locals})
+          VALUES ((SELECT greatest(coalesce(max(num), 0), coalesce((SELECT last_table_num FROM #{SCHEMA}.vs_state), 0)) + 1 FROM #{SCHEMA}.vs_tables),
+                  #{conn.quote(table)}, #{locals})
           RETURNING num
         SQL
+        conn.execute("UPDATE #{SCHEMA}.vs_state SET last_table_num = greatest(coalesce(last_table_num, 0), #{num})")
+        num
       end
 
       def column_types(conn, table)
