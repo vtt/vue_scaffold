@@ -125,9 +125,17 @@ from everyone chooses itself (it won't be exclusive alone, §5).
   candidate is the first node in `priority` that is reached and active, the
   same for every node, not each node itself (found by the soak: three nodes,
   three votes, no primary until failback).
-- **A vote no majority backs** for `switch_after`: the candidate. Hysteresis
-  keeps a primary that works; a vote without a majority keeps nothing (votes
-  split by faults, a node back from a split's minority side on its own vote).
+- **A vote no majority backs** for `switch_after`: the primary a strict
+  majority of the other nodes (and witnesses) back already, when this node
+  reaches it; with none, the candidate. Hysteresis keeps a primary that works;
+  a vote without a majority keeps nothing (votes split by faults, a node back
+  from a split's minority side or a reboot on its own vote). The majority's
+  primary first: the first in priority, back from maintenance or a reboot
+  while the others had moved on, is fit, so its own candidate, and stayed on
+  itself until failback, five minutes apart (`primary_disagree`); it joins
+  the others after `switch_after`, and failback brings everyone back to it.
+  Not at once: a failback moves the nodes one by one, and a node just moved
+  would go back to the others' old primary before they followed.
 - While the current primary is reached, it's left only for a candidate that
   is fit itself. With no node fit, the candidate would be this node, unfit
   too: found in the VPN app (2026-12-28), when a deploy restarted every

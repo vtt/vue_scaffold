@@ -161,6 +161,36 @@ class RoutingTest < ActiveSupport::TestCase
     assert_equal 2, step(kept, now: 100, peers: seen({ 1 => 1, 2 => 2 }, at: 100), vote: 2).wanted
   end
 
+  test 'the first in priority back (a reboot, maintenance, a split\'s minority side) on its own vote while the others back 2: joins 2 after switch_after, back to itself at failback' do
+    e = R::Election.new(settings, me: 1, started_at: 0)
+    others = ->(at, votes = { 2 => 2, 3 => 2 }) { seen(votes, at: at) }
+    assert_equal 1, step(e, now: 0, peers: others.call(0), vote: 1).wanted # (fit, first in priority: its own candidate)
+    assert_equal 1, step(e, now: 14, peers: others.call(14), vote: 1).wanted
+    result = step(e, now: 15, peers: others.call(15), vote: 1)
+    assert_equal 2, result.wanted, 'the majority\'s primary, not its own candidate until failback'
+    assert_nil result.exclusive_until
+    assert step(e, now: 16, peers: others.call(16), vote: 2).exclusive_until
+    assert_equal 2, step(e, now: 299, peers: others.call(299), vote: 2).wanted
+    assert_equal 1, step(e, now: 300, peers: others.call(300), vote: 2).wanted # (fit since 0: failback)
+  end
+
+  test 'a failback moving one node at a time: a node just moved keeps its new vote while the others follow' do
+    e = R::Election.new(settings, me: 2, started_at: 0)
+    step(e, now: 0, peers: seen({ 1 => 2, 3 => 2 }, at: 0), vote: 2)
+    assert_equal 1, step(e, now: 300, peers: seen({ 1 => 2, 3 => 2 }, at: 300), vote: 2).wanted # (failback)
+    assert_equal 1, step(e, now: 301, peers: seen({ 1 => 2, 3 => 2 }, at: 301), vote: 1).wanted, 'the others not yet moved: not back to 2'
+    assert step(e, now: 303, peers: seen({ 1 => 1, 3 => 1 }, at: 303), vote: 1).exclusive_until
+  end
+
+  test 'votes of the others apart, or lapsed, or for a node out of reach: no majority to join, the candidate' do
+    e = R::Election.new(settings, me: 3, started_at: 0)
+    step(e, now: 0, peers: seen({ 1 => 1, 2 => 2 }, at: 0), vote: 3)
+    assert_equal 1, step(e, now: 15, peers: seen({ 1 => 1, 2 => 2 }, at: 15), vote: 3).wanted # (apart: the candidate)
+    lapsed = R::Election.new(settings, me: 1, started_at: 0)
+    step(lapsed, now: 0, peers: seen({ 2 => 2, 3 => 2 }, at: 0), vote: 1)
+    assert_equal 1, step(lapsed, now: 15, peers: seen({ 2 => 2 }, at: 15).merge(seen({ 3 => 2 }, at: 0)), vote: 1).wanted # (3's vote older than the lease)
+  end
+
   test 'the primary reached but catching up: kept for CATCHING_GRACE (not switch_after), then a fit candidate' do
     e = R::Election.new(settings, me: 2, started_at: 0)
     peers = ->(at) { catching({ 1 => 1 }, at: at).merge(seen({ 3 => 1 }, at: at)) }

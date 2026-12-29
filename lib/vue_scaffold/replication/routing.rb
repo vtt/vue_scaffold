@@ -177,6 +177,9 @@ module VueScaffold
           end
           candidate = order.find { |o| fit.include?(o) } || order.find { |o| available.include?(o) } || @me
           until_ = exclusive_until(now, members, witnesses, peers, vote, reached)
+          # a vote unbacked for switch_after goes to the primary a majority of
+          # the others already back, when there is one; else the candidate
+          target = backed_elsewhere(now, members, witnesses, peers, reached) || candidate
           # this node's vote without a majority behind it, since (nil: backed, or none)
           @unbacked_since = vote && until_.nil? ? (@unbacked_since || now) : nil
           wanted =
@@ -189,7 +192,7 @@ module VueScaffold
             elsif !ready then vote
             elsif vote.nil? || !members.include?(vote) then candidate
             elsif leave?(vote, candidate, fit, reached, peers, own_active, own_eligible, now) then candidate
-            elsif unbacked?(vote, candidate, now) then candidate
+            elsif unbacked?(vote, target, now) then target
             elsif (back = failback(order, vote, now)) then back
             else vote
             end
@@ -218,14 +221,33 @@ module VueScaffold
         end
 
         # A vote no majority has backed for switch_after: there's no primary
-        # to keep, so the candidate, which every node works out the same from
-        # the same facts. Kept, the nodes stayed apart until failback: votes
-        # split by faults (each node on its own after a three-way split, a
-        # deploy restarting every replicator), five minutes without a primary
-        # (found by the soak, 2026-12-28); a node back from a split's minority
-        # side, on its own vote, joins the majority's primary as soon.
-        def unbacked?(vote, candidate, now)
-          candidate != vote && @unbacked_since && now - @unbacked_since >= @settings.switch_after
+        # to keep. The target: the primary a majority of the others back
+        # already, or with none, the candidate, which every node works out the
+        # same from the same facts. Kept, the nodes stayed apart until
+        # failback: votes split by faults (each node on its own after a
+        # three-way split, a deploy restarting every replicator), five minutes
+        # without a primary (found by the soak, 2026-12-28). A node back from a
+        # split's minority side, or rebooted, on its own vote, joins the
+        # majority's primary: the candidate alone kept the first in priority
+        # on itself (fit, so its own candidate) until failback, five minutes
+        # apart with primary_disagree (maintenance or a reboot of that node).
+        # Not at once: a failback moves the nodes one by one, and a node just
+        # moved, its new vote not yet backed, would go back to the others' old one.
+        def unbacked?(vote, target, now)
+          target != vote && @unbacked_since && now - @unbacked_since >= @settings.switch_after
+        end
+
+        # The primary a strict majority of the members and witnesses back
+        # without this node (their votes counted until asked for plus the
+        # lease, as for exclusivity, §5.1), when this node reaches it; else nil.
+        def backed_elsewhere(now, members, witnesses, peers, reached)
+          needed = (members.size + witnesses.size) / 2 + 1
+          counts = (members.reject { |o| o == @me } + witnesses).each_with_object(Hash.new(0)) do |o, tally|
+            obs = peers[o]
+            next unless obs&.vote && (obs.same_settings || witnesses.include?(o)) && obs.sent_at && obs.sent_at + @settings.lease > now
+            tally[obs.vote] += 1
+          end
+          counts.find { |primary, count| count >= needed && members.include?(primary) && reached.include?(primary) }&.first
         end
 
         # A node earlier in priority than the primary, fit for failback_after.
