@@ -130,4 +130,16 @@ class ReplicationTombstonesTest < ActiveSupport::TestCase
     R.attach_all!(@a.sql, schemas: %w[app], local_columns: { 'app.parents' => %w[child_count] })
     assert_operator @a.value("SELECT num FROM admin.vs_tables WHERE name = 'app.extras'").to_i, :>, [ num, top ].max
   end
+
+  test 'a job\'s change held past the keep for a row pruned here (finished): dropped; younger, or its row here, kept' do
+    gone = SecureRandom.uuid
+    young = SecureRandom.uuid
+    here = @a.value("INSERT INTO admin.vs_jobs (id, job_class, data, kind, state) VALUES (gen_random_uuid(), 'X', '{}', 'any', 'pending') RETURNING id")
+    insert = ->(id, ago) { @a.exec("INSERT INTO admin.vs_held (origin, seq, tbl, id, op, v, vals, reason, created_at) VALUES (#{@c.origin}, 1, 'admin.vs_jobs', '#{id}', 'U', 1, '{}', 'waiting', now() - interval '#{ago} seconds')") }
+    insert.(gone, KEEP + 60)
+    insert.(young, 60)
+    insert.(here, KEEP + 60)
+    R::Node.prune!(@a.sql, keep_seconds: KEEP)
+    assert_equal [ here, young ].sort, @a.sql.select_values("SELECT id::text FROM admin.vs_held WHERE tbl = 'admin.vs_jobs'").sort
+  end
 end

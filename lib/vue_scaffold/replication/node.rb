@@ -416,6 +416,14 @@ module VueScaffold
           BEGIN;
           SET LOCAL vs.capture = 'off';
           DELETE FROM #{SCHEMA}.vs_jobs WHERE state IN ('done', 'failed', 'skipped') AND finished_at < now() - interval '#{keep_seconds.to_i} seconds';
+          -- a job's change waiting here longer than the keep for a row this
+          -- node no longer has: pruned here, finished (each node prunes its
+          -- own, unlogged); its row is never coming, the change never applies
+          -- (found by the soak with a short keep: a node back from longer
+          -- away skipped a cron slot the others had run and pruned; held for
+          -- good, the nodes never converged)
+          DELETE FROM #{SCHEMA}.vs_held h WHERE h.tbl = '#{Schema::JOBS}' AND h.created_at < now() - interval '#{keep_seconds.to_i} seconds'
+            AND NOT EXISTS (SELECT 1 FROM #{SCHEMA}.vs_jobs j WHERE j.id = h.id);
           COMMIT;
         SQL
         peers = peers(conn).map(&:first)
