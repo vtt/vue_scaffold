@@ -1,6 +1,32 @@
 # Loaded by VueScaffold::Replication::Railtie (both modes: the whole platform
 # and vue_scaffold/replication_only).
 
+# (here, not with the platform's tasks: the deploy's join step runs it,
+# replication:nodes:join, in either mode; found deploying an app with the
+# replication alone, which lacked it)
+namespace :vue_scaffold do
+  namespace :jobs do
+    # skiplock schedules the CRON jobs when its master worker starts (in the
+    # app's process), and a failure there only shows in its log: a node
+    # whose app started before it could write (a copy not joined yet) has
+    # none until its next start. Run after a join (replication:nodes:join).
+    desc "Check the job queue's CRON schedules (skiplock): every job class with a CRON has its row; missing ones scheduled, else an error"
+    task schedules: :environment do
+      next puts('vue_scaffold:jobs:schedules: no skiplock here') unless defined?(Skiplock::Cron) && defined?(Skiplock::Job)
+      Rails.application.eager_load!
+      wanted = ActiveJob::Base.descendants.select { |job| job.name && job.const_defined?('CRON') }.map(&:name).sort
+      have = -> { Skiplock::Job.where.not(cron: nil).distinct.pluck(:job_class) }
+      missing = wanted - have.call
+      next puts("CRON jobs: all #{wanted.size} scheduled") if missing.empty?
+      puts "CRON jobs not scheduled: #{missing.join(', ')}; scheduling them"
+      Skiplock::Cron.setup
+      still = wanted - have.call
+      abort "CRON jobs still not scheduled: #{still.join(', ')} (skiplock's log says why)" if still.any?
+      puts "CRON jobs: #{missing.size} scheduled now, all #{wanted.size} in place"
+    end
+  end
+end
+
 # Replication (docs/design/replication.md): config/replication.yml turns it on.
 namespace :vue_scaffold do
   namespace :replication do

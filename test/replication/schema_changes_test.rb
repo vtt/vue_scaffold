@@ -265,4 +265,97 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
     assert_not_equal children, num(@a, 'app.children')
     assert_equal 'app.children', @a.value("SELECT admin.vs_table_now('app.children')"), 'the old name is the new table\'s'
   end
+
+  # ---- a migration attaches the tables it changed, in its own transaction ----
+
+  # node's migration as Replication::Migrating makes a Rails one: the change
+  # and its tables' attach committed together
+  def migrating(node, sql)
+    node.exec('BEGIN')
+    R.migrating(node.sql, schemas: %w[app], local_columns: LOCAL) { node.exec("SET LOCAL vs.capture = 'off'; #{sql}") }
+    node.exec('COMMIT')
+  end
+
+  def trigger(node, table) = node.value("SELECT oid FROM pg_trigger WHERE tgrelid = '#{table}'::regclass AND tgname = 'zz_vs_replicate'").to_i
+
+  test 'a column renamed or dropped: the app\'s writes to its table go on the moment the migration commits (found: refused until db:migrate\'s attach)' do
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.parents ADD COLUMN extra text') }
+    # the change alone, its attach later: the capture trigger names the column
+    @a.exec("SET vs.capture = 'off'; ALTER TABLE app.parents RENAME COLUMN extra TO extra2; RESET vs.capture")
+    assert_raises(PG::UndefinedColumn) { @a.exec("INSERT INTO app.parents (name) VALUES ('refused')") }
+    R.attach_all!(@a.sql, schemas: %w[app], local_columns: LOCAL)
+    # with its attach: the app's connection writes at once
+    app = R::Sql.connect(@b.conninfo)
+    migrating(@b, 'ALTER TABLE app.parents RENAME COLUMN extra TO extra2')
+    renamed = app.select_value("INSERT INTO app.parents (name, extra2) VALUES ('on b', 'r') RETURNING id")
+    migrating(@c, 'ALTER TABLE app.parents RENAME COLUMN extra TO extra2')
+    migrating(@a, 'ALTER TABLE app.parents DROP COLUMN extra2')
+    dropped = R::Sql.connect(@a.conninfo).then { |c| c.select_value("INSERT INTO app.parents (name) VALUES ('after the drop') RETURNING id").tap { c.close } }
+    [ @b, @c ].each { |node| migrating(node, 'ALTER TABLE app.parents DROP COLUMN extra2') }
+    H.sync(@nodes)
+    @nodes.each do |node|
+      assert_equal 'on b', value(node, 'name', renamed)
+      assert_equal 'after the drop', value(node, 'name', dropped)
+    end
+  ensure
+    app&.close
+  end
+
+  test 'only the tables the migration changed are attached (the others\' triggers untouched: no lock held on them); a new one attached with it' do
+    parents = trigger(@a, 'app.parents')
+    children = trigger(@a, 'app.children')
+    migrating(@a, 'ALTER TABLE app.children ADD COLUMN note text; CREATE TABLE app.extras (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text)')
+    assert_equal parents, trigger(@a, 'app.parents')
+    assert_not_equal children, trigger(@a, 'app.children')
+    assert_operator trigger(@a, 'app.extras'), :>, 0
+    assert_equal 1, @a.value("SELECT count(*) FROM admin.vs_tables WHERE name = 'app.extras'").to_i
+    assert_equal parents, trigger(@a, 'app.parents').tap { migrating(@a, 'SELECT 1') }, 'no change: nothing attached'
+  end
+
+  test 'through a Rails migration (Migrating, prepended when replication is on): its change and its table\'s attach in its transaction' do
+    verbose = ActiveRecord::Migration.verbose
+    ActiveRecord::Migration.verbose = false
+    migration = Class.new(ActiveRecord::Migration[8.1]) do
+      prepend VueScaffold::Replication::Migrating
+      def up = execute("SET LOCAL vs.capture = 'off'; ALTER TABLE app.children ADD COLUMN note text")
+    end.new
+    children = trigger(@a, 'app.children')
+    @a.exec('BEGIN')
+    migration.exec_migration(@a.sql, :up)
+    @a.exec('COMMIT')
+    assert_not_equal children, trigger(@a, 'app.children')
+    assert @a.value("SELECT admin.vs_attnums((SELECT num FROM admin.vs_tables WHERE name = 'app.children')) ? 'note'"), 'the new column attached'
+  ensure
+    ActiveRecord::Migration.verbose = verbose
+  end
+
+  test 'a copy restored after a column was dropped: its columns numbered anew, nothing taken for renamed, each row\'s versions where they were (found: every later column moved one along)' do
+    migrate(@a, 'ALTER TABLE app.parents ADD COLUMN gone text, ADD COLUMN extra_a text, ADD COLUMN extra_b text')
+    id = @a.value("INSERT INTO app.parents (name, extra_a, extra_b) VALUES ('x', 'a1', 'b1') RETURNING id")
+    @a.exec("UPDATE app.parents SET extra_a = 'a2' WHERE id = '#{id}'")
+    migrate(@a, 'ALTER TABLE app.parents DROP COLUMN gone')
+    sync = value(@a, '__vs_sync__', id)
+    copy = 'vs_rep_restored_copy'
+    H.drop(copy)
+    dump = File.join(Dir.tmpdir, "#{copy}-#{Process.pid}.dump")
+    system('pg_dump', '-Fc', *R.copy_skip_data.map { |t| "--exclude-table-data=#{t}" }, '-f', dump, '-d', H.conninfo(@a.db), exception: true)
+    H.admin.execute("CREATE DATABASE #{copy}")
+    system('pg_restore', '--no-owner', '--exit-on-error', '-d', H.conninfo(copy), dump, exception: true)
+    conn = R::Sql.connect(H.conninfo(copy))
+    attnum = ->(c, col) { c.select_value("SELECT attnum FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = '#{col}'").to_i }
+    assert_operator attnum.(conn, 'extra_a'), :<, attnum.(@a.sql, 'extra_a'), 'the copy numbers its columns anew'
+    conn.execute('BEGIN')
+    R.migrating(conn, schemas: %w[app], local_columns: LOCAL) { conn.execute("SET LOCAL vs.capture = 'off'; ALTER TABLE app.parents ADD COLUMN later text") }
+    conn.execute('COMMIT')
+    R.attach_all!(conn, schemas: %w[app], local_columns: LOCAL)
+    assert_equal JSON.parse(sync), JSON.parse(conn.select_value("SELECT __vs_sync__::text FROM app.parents WHERE id = '#{id}'"))
+    assert_equal({}, JSON.parse(conn.select_value("SELECT renamed::text FROM admin.vs_tables WHERE name = 'app.parents'")))
+    names = JSON.parse(conn.select_value("SELECT attnames::text FROM admin.vs_tables WHERE name = 'app.parents'"))
+    assert_equal 'extra_a', names[attnum.(conn, 'extra_a').to_s]
+    assert_equal 'later', names[attnum.(conn, 'later').to_s]
+  ensure
+    conn&.close
+    H.drop(copy) if copy
+    FileUtils.rm_f(dump) if dump
+  end
 end

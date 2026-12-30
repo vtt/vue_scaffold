@@ -652,7 +652,18 @@ A batch is whole transactions, up to about 1,000 changes or 1 MB.
 changes, never held open across the WAN. Each part says where it starts; the
 receiver records how much it holds (`admin.vs_staging`), so after a broken
 connection the sender goes on from there (every reply and `vs_hello` say it), and a
-part that isn't the one expected (a retry) is answered with where to resume. How a
+part that isn't the one expected (a retry) is answered with where to resume.
+Where a part starts is counted in the **origin's places** (each change carries
+`k`, its place in the origin's transaction, and every node's log keeps it,
+`vs_changes.k`; the origin's own log numbers them by their order), never in
+the sender's own log: a sender leaves out a change whose row is gone since
+(the delete that follows says it), so a relaying node's copy can hold fewer
+changes than the origin's. Counted in each sender's own rows, a relaying node
+taking over another's parts resumed past what the peer lacked, and those rows
+never arrived, every check of convergence passing (found by the soak: 68 rows
+of a 12,000-row transaction); and a copy lacking the transaction's last
+changes could never end it. A part may hold fewer changes than its span; the
+last one ends at the transaction's size. How a
 transaction is applied depends on whether it is all-or-nothing (decided):
 
 - **All-or-nothing (the default)**: every transaction is, unless the app says
@@ -1291,10 +1302,17 @@ rows, and migrated with the release. The job queue's rows are left behind
 joins, its database refuses every replicated write (`VS503`). Joins come
 after `deploy:finished`, once the replicators run again (a join's
 registration reaches the others through them), one at a time; each node's
-replicator starts after its join, then `vue_scaffold:jobs:schedules` checks
-its job queue's CRON schedules (skiplock makes them when the app starts,
-possibly before the copy could write: missing ones are scheduled, else the
-deploy stops saying so). The nodes joined are `fetch(:vs_joined_nodes)`
+replicator starts after its join, then the app's job workers are restarted,
+whatever its backend (`set :vs_job_services, %w[myapp-jobs]`, their systemd
+units; none by default): each makes again what it makes when it starts (its
+schedules, its processes' rows) in the database as joined, the copy having
+left their data out and a worker started before having maybe failed to
+write. Then `vue_scaffold:jobs:schedules` checks skiplock's CRON schedules
+(made when it starts, a failure only in its log: missing ones are scheduled,
+else the deploy stops saying so; nothing to do for another backend; defined
+in both modes, found missing deploying an app with the replication alone).
+Recurring work on replicated data is best `vs_cron` (§14.4), the same for
+every backend. The nodes joined are `fetch(:vs_joined_nodes)`
 (their `vs_node` names): an app's first writes on a new node (its own
 records there) hook in after the join, `after 'replication:nodes:join',
 'app:first_writes'`. `:mesh_port` is the stage's, every node's: on a server
@@ -1496,6 +1514,13 @@ be taken for a live one.
   the rename) is applied as the new, including a large value's type. A new
   column taking an old name ends that rename. A rename in the same deploy as
   the gem release that brought this isn't seen (no names kept before it).
+  The names and types by number (`attnames`, `atttypes`) are this
+  database's: a copy restored elsewhere numbers a table's columns anew (its
+  dropped ones left out), so a copy's are renumbered by name first
+  (`vs_tables.atts_db` says which database they were taken in), before
+  attach or a migration compares anything with them. Found by the soak: a
+  node copied after a column was dropped took every later column for
+  renamed, and moved each row's versions to the wrong one.
 - **Renamed tables** (as built): attach marks each replicated table with a
   comment on its `__vs_sync__` column naming its `vs_tables` number (the gem's
   own column: the app never touches it; the comment goes with the table
@@ -1545,6 +1570,18 @@ be taken for a live one.
   the two-step deploy (a new column, filled, then the old one dropped). A
   type change in the deploy that brings this isn't seen (no types kept
   before it).
+- **Each migration attaches the tables it changed, in its own transaction**
+  (`Replication::Migrating`, prepended to `ActiveRecord::Migration` when
+  replication is on; `Replication.migrating` for a change made otherwise): the
+  tables whose columns, names or types it changed, and new ones, compared with
+  the catalog before it. Found by the soak's rolling deploys: attached only
+  after `db:migrate`, a column renamed or dropped refused every write to its
+  table until then (the capture trigger names each column; the app's other
+  writes too, not only those of the column), and a column added wasn't
+  captured. Only those tables: the migration holds their locks already, and
+  attaching every table would hold each one locked (its trigger dropped and
+  made again) until the migration commits. A migration without a transaction
+  (`disable_ddl_transaction!`) attaches them right after its change.
 - After migrations and at boot the gem attaches the triggers and `__vs_sync__` to
   new replicated tables, regenerates claim triggers when unique indexes changed and
   column groups when `CHECK` constraints changed.

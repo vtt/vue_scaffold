@@ -141,10 +141,50 @@ module VueScaffold
 
     # Attaches every replicated table (§4): uuid-keyed tables except `local`.
     # local_columns: { "schema.table" => [columns] }.
-    def attach_all!(conn, schemas: nil, local: [], local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {}, quiet_columns: {}, quiet_when_set: {})
-      tables = [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: local)
+    def attach_all!(conn, schemas: nil, local: [], **options)
+      attach_tables!(conn, [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: local), **options)
+    end
+
+    # A schema change and the attach of the tables it changed, in one
+    # transaction (the caller's: a migration's, §13). Attached only after
+    # db:migrate, a column renamed or dropped refused every write to its
+    # table until then: the capture trigger names each column (found by the
+    # soak's rolling deploys). Only the tables the block changed (columns,
+    # names, types; new ones) are attached: the block holds their locks
+    # already, and the others' triggers aren't touched (attaching every table
+    # would hold every one locked to the end of the migration). Nothing to do
+    # before replication is installed. Options: as attach_all!'s; none, the
+    # app's declarations (Declarations.lists).
+    def migrating(conn, schemas: nil, **options)
+      return yield unless [ true, 't', 'true' ].include?(conn.select_value("SELECT to_regclass('#{SCHEMA}.vs_tables') IS NOT NULL"))
+      Attach.rebase_all_columns!(conn) # (a copy restored here: its column maps renumbered before the change)
+      before = Attach.signature(conn)
+      result = yield
+      changed = Attach.changed_tables(conn, before)
+      if changed.any?
+        options = Declarations.lists if options.empty?
+        replicated = [ Schema::MEMBERSHIP, Schema::JOBS ] + Attach.candidates(conn, schemas: schemas, local: options[:local] || [])
+        tables = replicated & changed
+        attach_tables!(conn, tables, replicated: replicated, **options.except(:local)) if tables.any?
+      end
+      result
+    end
+
+    # Each migration attaches the tables it changed in its own transaction
+    # (migrating): prepended to ActiveRecord::Migration by the Railtie when
+    # replication is on. A migration without one (disable_ddl_transaction!)
+    # attaches them right after; db:migrate's attach still follows.
+    module Migrating
+      def exec_migration(conn, direction)
+        VueScaffold::Replication.migrating(conn) { super }
+      end
+    end
+
+    # attach_all!'s work for the tables given (migrating: those a migration
+    # changed, among all those replicated: what they may reference)
+    def attach_tables!(conn, tables, replicated: tables, local_columns: {}, unique_opt_out: {}, column_groups: {}, jsonb_whole: {}, quiet_columns: {}, quiet_when_set: {})
       jsonb_whole = jsonb_whole.merge(Schema::JOBS => [ 'data' ]) # a serialized job is one value
-      if (refs = Attach.local_references(conn, tables)).any?
+      if (refs = Attach.local_references(conn, tables, replicated)).any?
         raise ArgumentError, 'replicated tables referencing tables that are not replicated (their rows would point at different things on each node): ' +
                              refs.map { |t, p| "#{t} -> #{p}" }.join(', ')
       end

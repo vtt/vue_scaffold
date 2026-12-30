@@ -202,42 +202,45 @@ module VueScaffold
       end
 
       # A large transaction, alone, in parts (§7.4): from what the peer already
-      # holds, until it has it all.
+      # holds, until it has it all. Counted in its origin's places (each
+      # change's k, the same on every node), not in this log's rows: a
+      # relayed copy lacks the changes its sender left out (their rows gone
+      # since), and resuming another sender's parts by this log's count
+      # skipped what the peer lacked (found by the soak: 68 rows never
+      # arrived); its last part ends at the transaction's size, though the
+      # copy's last changes are gone (it could never end it before).
       def send_large(tx)
         origin, seq, xid, at, size, splittable = tx
         size = size.to_i
         start = received(origin, seq)
-        last_n = nil
         after = known_position(origin)
         while start < size
-          rows = if last_n
-                   @local.exec_params(<<~SQL, [ origin, xid, last_n, @part ]).values
-                     SELECT c.n, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
-                     WHERE c.origin = $1 AND c.xid = $2::xid8 AND c.n > $3 ORDER BY c.n LIMIT $4
-                   SQL
-                 else
-                   @local.exec_params(<<~SQL, [ origin, xid, start, @part ]).values
-                     SELECT c.n, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
-                     WHERE c.origin = $1 AND c.xid = $2::xid8 ORDER BY c.n OFFSET $3 LIMIT $4
-                   SQL
-                 end
-          break if rows.empty?
+          rows = @local.exec_params(<<~SQL, [ origin, xid, start, @part ]).values
+            WITH c AS (
+              SELECT c.n, c.tbl, c.id, c.op, c.v, c.b, c.cols, c.vals,
+                     -- (its place as received; the origin's own, and a copy from an older sender: its order here)
+                     CASE WHEN bool_and(c.k IS NOT NULL) OVER () THEN c.k ELSE (row_number() OVER (ORDER BY c.n))::int - 1 END AS k
+              FROM #{SCHEMA}.vs_changes c WHERE c.origin = $1 AND c.xid = $2::xid8
+            )
+            SELECT c.k, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
+            WHERE c.k >= $3 ORDER BY c.k LIMIT $4
+          SQL
+          # (the last part: to the end, whatever this copy lacks of it)
+          count = rows.size == @part ? rows.last.first.to_i + 1 - start : size - start
           blobs = []
           @gone = gone(rows.map { |row| row[1] })
-          changes = rows.filter_map { |_, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs) }
+          changes = rows.filter_map { |k, table, id, op, v, b, cols, vals| change(table, id, op, v, b, cols, vals, blobs)&.merge('k' => k.to_i) }
           part = { 'origin' => origin.to_i, 'seq' => seq.to_i, 'xid' => xid, 'at' => at, 'size' => size, 'splittable' => splittable == 't',
-                   'after' => after, 'part' => { 'at' => start, 'count' => rows.size }, 'changes' => changes }
+                   'after' => after, 'part' => { 'at' => start, 'count' => count }, 'changes' => changes }
           result = apply({ 'txs' => [ part ] }, blobs)
           record!(result['positions'])
           if result['status'] == 'resume'
             # the peer holds a different amount (a retry, or another sender's parts)
             return if result.dig('positions', origin.to_s).to_i >= seq.to_i
             start = received(origin, seq)
-            last_n = nil
             next
           end
-          start += rows.size
-          last_n = rows.last.first
+          start += count
         end
       end
 

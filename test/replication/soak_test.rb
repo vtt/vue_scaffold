@@ -32,7 +32,11 @@ require 'etc'
 # stops answering) or slowed. Faults: a replicator killed (kill -9) and
 # restarted, a link cut, stalled or slow, a node cut off from the others (a
 # regional split), every connection to a node's database terminated, a
-# column added node by node (a rolling deploy), a 12,000-row transaction.
+# schema change rolled node by node (a rolling deploy: a column of
+# app.parents added, renamed, dropped or its type changed, a table created,
+# renamed or dropped; the app writing each under the name it has on its node,
+# old code text a type change's USING turns into a number), a 12,000-row
+# transaction.
 # The extended profile adds, one at a time, long ones: a node cut off for
 # 15-45 minutes (both sides writing), all three cut off from each other for
 # 5-20, a node down (serving no one, its replicator stopped) for 20-60 while
@@ -217,8 +221,17 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     @nodes.each { |node| start_replicator(node) }
     @counts = Hash.new(0)
     @counts_lock = Mutex.new
-    @columns = [] # added by the rolling deploys so far (each on every node by the end of its round)
-    @deployed = Hash.new { |h, k| h[k] = [] } # node name => the columns its deploys added
+    # the rolling deploys (one at a time, at most one each DEPLOY_GAP), in
+    # order: id => { sql:, what: } (each on every node by the end of its round)
+    @migrations = {}
+    @deployed = Hash.new { |h, k| h[k] = [] } # node name => the migrations its deploys ran, in order
+    # what the app's code writes, as of its latest deploy: the deploys' columns
+    # of app.parents and their tables, each under every name it has had (a
+    # node not migrated yet has the old one); one being dropped is out at once
+    # (the two-step deploy: the app stops using it first)
+    @schema = { columns: {}, tables: {}, added: 0, created: 0 }
+    @writable = { columns: [], tables: [] }.freeze
+    @last_deploy = nil
     # node name => :down (its server off), :replacing (its database lost,
     # rejoining), :joining (d being added), :leaving (d drained, then removed),
     # :gone (d removed)
@@ -684,10 +697,8 @@ class ReplicationSoakTest < ActiveSupport::TestCase
             when 3 then a = random.rand(100); "starts_on = #{a}, ends_on = #{a + random.rand(50)}" # a column group
             when 4 then "body = #{random.rand(2).zero? ? "repeat('y', #{2500 + random.rand(3000)})" : q['short']}" # large, by reference
             else
-              col = @columns.sample(random: random)
-              # (a new column written once attached here, as an app's new code runs after its migrations)
-              attached = col && conn.select_value("SELECT admin.vs_attnums((SELECT num FROM admin.vs_tables WHERE name = 'app.parents')) ? '#{col}'") == 't'
-              attached ? "#{col} = #{q["v#{random.rand(99)}"]}" : "tags = '[#{random.rand(9)}]'"
+              return if extra_write(conn, random) # (the deploys' columns and tables)
+              "tags = '[#{random.rand(9)}]'"
             end
       conn.execute("UPDATE app.parents SET #{set} WHERE id = '#{id}'")
     when 55...60
@@ -722,6 +733,54 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       id = pick(conn, 'app.accounts') or return
       conn.execute("DELETE FROM app.accounts WHERE id = '#{id}'")
     end
+  end
+
+  # a write to what the rolling deploys made: a column of app.parents or a
+  # row of a table, under the name it has on this node, once attached here
+  # (an app's new code runs after its migrations). Text columns get text that
+  # isn't a number now and then: a type change's USING makes it one, and a
+  # node migrated can't take it from one not migrated yet until that one
+  # migrates too (§13: that delivery pauses). False: nothing to write.
+  def extra_write(conn, random)
+    writable = @writable
+    if random.rand(2).zero?
+      return false if writable[:columns].empty?
+      cols = conn.select_rows(<<~SQL)
+        WITH k AS (SELECT admin.vs_attnums((SELECT num FROM admin.vs_tables WHERE name = 'app.parents')) AS m)
+        SELECT a.attname, format_type(a.atttypid, a.atttypmod) FROM pg_attribute a, k
+        WHERE a.attrelid = 'app.parents'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND k.m ? a.attname
+          AND a.attname = ANY('{#{writable[:columns].join(',')}}'::text[])
+      SQL
+      col, type = cols.sample(random: random)
+      return false unless col
+      id = pick(conn, 'app.parents') or return true
+      n = random.rand(100_000)
+      value = type == 'bigint' ? n : conn.quote(random.rand(4).zero? ? "v#{n}" : n.to_s)
+      raced { conn.execute("UPDATE app.parents SET #{col} = #{value} WHERE id = '#{id}'") }
+    else
+      return false if writable[:tables].empty?
+      table = conn.select_values("SELECT name FROM admin.vs_tables WHERE name = ANY('{#{writable[:tables].join(',')}}'::text[]) AND to_regclass(name) IS NOT NULL").sample(random: random)
+      return false unless table
+      raced do
+        case random.rand(10)
+        when 0...4 then conn.execute("INSERT INTO #{table} (name, n) VALUES (#{conn.quote("x#{random.rand(1000)}")}, #{random.rand(1000)})")
+        when 4...7 then (id = pick(conn, table)) && conn.execute("UPDATE #{table} SET name = #{conn.quote("y#{random.rand(1000)}")}, n = #{random.rand(1000)} WHERE id = '#{id}'")
+        else (id = pick(conn, table)) && conn.execute("DELETE FROM #{table} WHERE id = '#{id}'")
+        end
+      end
+    end
+    count('extra writes')
+    true
+  end
+
+  # a write racing its node's migration (the name or type read, then the
+  # migration committed), refused by the statement itself, as an app's old
+  # code is mid-deploy. From a trigger (the replication's own): a failure.
+  def raced
+    yield
+  rescue PG::UndefinedColumn, PG::UndefinedTable, PG::InvalidTextRepresentation => e
+    raise if e.result&.error_field(PG::Result::PG_DIAG_CONTEXT).present?
+    count('writes raced a migration')
   end
 
   # a unique login (a small pool: nodes cut off from each other take the same
@@ -844,22 +903,23 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       end
     else
       return if @pending.any? { |t| t[:migration] && t.alive? }
-      # (at most COLUMNS a run: every one stays, so the table widens for good;
-      # the 5-day run's 556 by its third day made every applied change cost
-      # ever more, a column map and an UPDATE as wide, the rounds slowing as
-      # it grew, and PostgreSQL's 1,600 (dropped ones counted) was near)
-      return if @columns.size >= COLUMNS
-      column, order = @deploy_lock.synchronize do
-        c = "extra_#{@columns.size + 1}"
-        @columns << c
-        [ c, @nodes.shuffle(random: @random) ]
+      return if @last_deploy && monotonic - @last_deploy < DEPLOY_GAP
+      id, what, kind, order = @deploy_lock.synchronize do
+        sql, what, kind = next_migration
+        next unless sql
+        id = "m#{@migrations.size + 1}"
+        @migrations[id] = { sql: sql, what: what }
+        [ id, what, kind, @nodes.shuffle(random: @random) ]
       end
+      return unless id
+      @last_deploy = monotonic
       gaps = order.map { @random.rand(5.0..40.0) }
-      event("rolling deploy: #{column} added on #{order.map(&:name).join(', ')}, #{gaps.map(&:round).join('s, ')}s apart")
+      event("rolling deploy #{id}: #{what}, on #{order.map(&:name).join(', ')}, #{gaps.map(&:round).join('s, ')}s apart")
       count('rolling deploys')
+      count("rolling deploys: #{kind.to_s.tr('_', ' ')}")
       thread = Thread.new do
         order.zip(gaps).each do |n, gap|
-          migrate(n, column)
+          migrate(n, id)
           sleep gap
         end
       end
@@ -868,7 +928,65 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
   end
 
-  COLUMNS = 40 # the rolling deploys' columns, at most
+  # the next rolling deploy's schema change, as an app's would be: [ sql,
+  # what, kind ], and what the app's code writes from then on (@writable).
+  # Under @deploy_lock.
+  def next_migration
+    cols = @schema[:columns]
+    tables = @schema[:tables]
+    kinds = []
+    kinds += [ :add_column ] * 30 if cols.size < COLUMNS && @schema[:added] < ADDS
+    kinds += [ :rename_column ] * 15 + [ :retype_column ] * 10 if cols.any?
+    kinds += [ :drop_column ] * 15 if cols.size > 5
+    kinds += [ :create_table ] * 10 if tables.size < TABLES
+    kinds += [ :rename_table ] * 8 + [ :drop_table ] * 8 if tables.any?
+    kind = kinds.sample(random: @random) or return
+    key, item = (%i[rename_table drop_table].include?(kind) ? tables : cols).to_a.sample(random: @random)
+    name = item && item[:names].last
+    renamed = item && "#{key}_r#{item[:names].size}"
+    sql, what = case kind
+                when :add_column
+                  key = "extra_#{@schema[:added] += 1}"
+                  cols[key] = { names: [ key ], type: 'text' }
+                  [ "ALTER TABLE app.parents ADD COLUMN #{key} text", "column #{key} added" ]
+                when :rename_column
+                  item[:names] << renamed
+                  [ "ALTER TABLE app.parents RENAME COLUMN #{name} TO #{renamed}", "column #{name} renamed #{renamed}" ]
+                when :drop_column
+                  cols.delete(key)
+                  [ "ALTER TABLE app.parents DROP COLUMN #{name}", "column #{name} dropped" ]
+                when :retype_column
+                  if item[:type] == 'text'
+                    item[:type] = 'bigint'
+                    [ "ALTER TABLE app.parents ALTER COLUMN #{name} TYPE bigint USING nullif(regexp_replace(#{name}, '[^0-9]', '', 'g'), '')::bigint", "column #{name} text to bigint" ]
+                  else
+                    item[:type] = 'text'
+                    [ "ALTER TABLE app.parents ALTER COLUMN #{name} TYPE text", "column #{name} bigint to text" ]
+                  end
+                when :create_table
+                  key = "xt_#{@schema[:created] += 1}"
+                  tables[key] = { names: [ key ] }
+                  [ "CREATE TABLE app.#{key} (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text, n bigint)", "table app.#{key} created" ]
+                when :rename_table # (its primary key's index too, as rename_table does)
+                  item[:names] << renamed
+                  [ "ALTER TABLE app.#{name} RENAME TO #{renamed}; ALTER INDEX app.#{name}_pkey RENAME TO #{renamed}_pkey", "table app.#{name} renamed app.#{renamed}" ]
+                when :drop_table
+                  tables.delete(key)
+                  [ "DROP TABLE app.#{name}", "table app.#{name} dropped" ]
+                end
+    @writable = { columns: cols.values.flat_map { |c| c[:names] },
+                  tables: tables.values.flat_map { |t| t[:names].map { |n| "app.#{n}" } } }.freeze
+    [ sql, what, kind ]
+  end
+
+  # the deploys' columns of app.parents at once, at most: the 5-day run's 556
+  # (a column added every deploy, none dropped) by its third day made every
+  # applied change cost ever more, a column map and an UPDATE as wide
+  COLUMNS = 40
+  ADDS = 600 # columns added in a run, at most (PostgreSQL's 1,600 counts dropped ones)
+  TABLES = 3 # the deploys' tables at once, at most
+  # a rolling deploy at most this often (seconds): about 100 a day
+  DEPLOY_GAP = (ENV['SOAK_DEPLOY_GAP'].presence || 900).to_f
 
   # ---- the extended profile: long outages, one at a time ----
 
@@ -1030,7 +1148,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       node.sql = R::Sql.connect(node.conninfo)
       # the node's code is what it was: its deploy runs the migrations the copy
       # lacks (a seed behind in a rolling deploy), before join (runbook 5.4)
-      (@deployed[node.name] - columns_of(node)).each { |column| migrate(node, column, rebuild: true) }
+      (@deployed[node.name] - migrations_of(node)).each { |id| migrate(node, id, rebuild: true) }
       begin
         seed_conn = R::Sql.connect(seed.conninfo)
         # (the copy's connection anew each time: a fault may have ended it)
@@ -1057,10 +1175,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     # counts as back: the next deploy finds it online
     loop do
       missing = @deploy_lock.synchronize do
-        (@deployed[node.name] - columns_of(node)).tap { |m| @offline.delete(node.name) if m.empty? }
+        (@deployed[node.name] - migrations_of(node)).tap { |m| @offline.delete(node.name) if m.empty? }
       end
       break if missing.empty?
-      missing.each { |column| migrate(node, column, rebuild: true) }
+      missing.each { |id| migrate(node, id, rebuild: true) }
     end
     start_replicator(node)
   end
@@ -1083,10 +1201,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     d = H::Node.new(name: 'd', db: "#{H::PREFIX}_d", conninfo: H.conninfo("#{H::PREFIX}_d", on: with_admin_on), origin: nil, sql: nil)
     @write_locks.delete('d')
     @offline['d'] = :joining
-    # its deploy: every column deployed anywhere so far; a deploy starting
-    # from now on finds it among the nodes (and leaves the column to its join)
+    # its deploy: every migration deployed anywhere so far; a deploy starting
+    # from now on finds it among the nodes (and leaves the migration to its join)
     @deploy_lock.synchronize do
-      @deployed['d'] = @columns.dup
+      @deployed['d'] = @migrations.keys
       @nodes += [ d ]
     end
     with_admin(d) { |c| c.execute("CREATE DATABASE #{d.db}") } # (dropped again and made by the copy)
@@ -1182,12 +1300,14 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     end
   end
 
-  # each node runs its own migration, capture off, then the column attached (§13)
+  # each node runs its own migration, capture off, then attach (§13); the
+  # migrations a database has run are in it (public.soak_migrations, as
+  # Rails' schema_migrations: not replicated, carried by a copy)
   # (a connection of its own each time, tried again: a fault may end any
   # connection, and node.sql was once ended mid-rejoin, failing the soak)
-  def columns_of(node)
+  def migrations_of(node)
     conn = R::Sql.connect(node.conninfo)
-    conn.select_values("SELECT attname FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attnum > 0 AND NOT attisdropped")
+    conn.select_value("SELECT to_regclass('public.soak_migrations')") ? conn.select_values('SELECT id FROM public.soak_migrations') : []
   rescue PG::Error => e
     conn&.close
     conn = nil
@@ -1206,21 +1326,36 @@ class ReplicationSoakTest < ActiveSupport::TestCase
   # membership to agree, and a node behind this deploy can't take the
   # membership changes until the deploy reaches it); a deploy waits while
   # the node's server is down, then runs as the next deploy would
-  def migrate(node, column, rebuild: false)
+  def migrate(node, id, rebuild: false)
+    migration = @migrations.fetch(id)
     unless rebuild
       sleep 1 while @offline[node.name] == :down
-      left = @deploy_lock.synchronize { (@deployed[node.name] |= [ column ]) if %i[replacing joining].include?(@offline[node.name]) }
-      return event("#{node.name}: #{column} left to its (re)join (its database being made)") if left
-      return event("#{node.name}: #{column} not deployed (it's leaving)") if %i[leaving gone].include?(@offline[node.name])
+      left = @deploy_lock.synchronize { (@deployed[node.name] |= [ id ]) if %i[replacing joining].include?(@offline[node.name]) }
+      return event("#{node.name}: #{id} left to its (re)join (its database being made)") if left
+      return event("#{node.name}: #{id} not deployed (it's leaving)") if %i[leaving gone].include?(@offline[node.name])
     end
     conn = R::Sql.connect(node.conninfo)
     conn.execute("SET vs.capture = 'off'")
-    conn.execute("ALTER TABLE app.parents ADD COLUMN IF NOT EXISTS #{column} text")
+    conn.execute('CREATE TABLE IF NOT EXISTS public.soak_migrations (id text PRIMARY KEY)')
+    # (run already: a copy of a node ahead of this one's code)
+    ran = conn.select_value("SELECT 1 FROM public.soak_migrations WHERE id = '#{id}'")
+    unless ran
+      # as a Rails migration (Replication::Migrating): the change and its
+      # tables' attach in one transaction, then db:migrate's attach
+      conn.execute('BEGIN')
+      R.migrating(conn, schemas: %w[app], local_columns: LOCAL_COLUMNS) do
+        conn.execute(migration[:sql])
+        conn.execute("INSERT INTO public.soak_migrations (id) VALUES ('#{id}')")
+      end
+      conn.execute('COMMIT')
+    end
     R.attach_all!(conn, schemas: %w[app], local_columns: LOCAL_COLUMNS)
-    @deploy_lock.synchronize { @deployed[node.name] |= [ column ] }
-    event("#{node.name}: #{column} added")
+    @deploy_lock.synchronize { @deployed[node.name] |= [ id ] }
+    event("#{node.name}: #{id} #{ran ? 'in its copy already' : 'migrated'}: #{migration[:what]}")
   rescue PG::Error => e
-    event("#{node.name}: migrating #{column} failed: #{e.message.lines.first&.strip}; retried")
+    event("#{node.name}: migrating #{id} failed: #{e.message.lines.first&.strip}; retried")
+    conn&.close rescue nil
+    conn = nil
     sleep 2
     retry
   ensure
@@ -1726,11 +1861,10 @@ class ReplicationSoakTest < ActiveSupport::TestCase
             "and holds #{back.size} deleted row(s) (#{back.first(3).join(', ')}) (#{@dir})"
     end
     event("round #{number}: ledger: #{kept.size} inserts on every node, #{gone.size} deletes held; #{@ledger[:lost].size} lost with a database, #{@ledger[:unsure].size} unsure")
-    if KEEP < VueScaffold::Replication::MIN_KEEP # (pruning within the run: the tombstones left, and those dropped so far)
-      counts = @nodes.map { |node| "#{node.name} #{node.sql.select_value('SELECT count(*) FROM admin.vs_tombstones')}" }
-      dropped = Dir[File.join(@dir, 'replicator-*.log')].sum { |f| File.foreach(f).sum { |l| l[/dropped (\d+) tombstone/, 1].to_i } }
-      event("round #{number}: tombstones #{counts.join(', ')}; #{dropped} dropped so far (keep #{KEEP}s)")
-    end
+    # the tombstones left, and those dropped so far (pruning within the run, or after the keep in a long one)
+    counts = @nodes.map { |node| "#{node.name} #{node.sql.select_value('SELECT count(*) FROM admin.vs_tombstones')}" }
+    dropped = Dir[File.join(@dir, 'replicator-*.log')].sum { |f| File.foreach(f).sum { |l| l[/dropped (\d+) tombstone/, 1].to_i } }
+    event("round #{number}: tombstones #{counts.join(', ')}; #{dropped} dropped so far (keep #{KEEP}s)")
   end
 
   # every node holding every other's latest transaction; nothing held or part-way

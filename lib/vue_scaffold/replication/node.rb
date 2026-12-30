@@ -134,6 +134,9 @@ module VueScaffold
                 wait: 0, retry_every: 10, on_wait: nil)
         Replication.check_keep!(keep_seconds, 'join')
         source = state(conn) or raise ArgumentError, 'not a copy of a node (no vs_state)'
+        # the copy's column maps renumbered for this database now, before any
+        # schema change here compares with them (§13)
+        Attach.rebase_all_columns!(conn)
         # young enough when the join completes, not only when it starts (it
         # may wait, then confirm): what the copy lacks must still be in the
         # logs until every node knows this one (found by the soak test: a

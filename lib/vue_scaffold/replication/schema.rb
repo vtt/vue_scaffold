@@ -145,6 +145,13 @@ module VueScaffold
         -- last attach (another since: the values logged before it, taken from
         -- the row when sent, as large values are)
         ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS atttypes jsonb;
+        -- the database attnames and atttypes were taken in (system identifier
+        -- and the database's oid): a copy restored elsewhere numbers a table's
+        -- columns anew (its dropped ones left out), so a copy's are first
+        -- renumbered by name (found by the soak: a node copied after a column
+        -- was dropped took every later column for renamed, and moved each
+        -- row's versions to the wrong one); NULL: taken here (before this)
+        ALTER TABLE #{SCHEMA}.vs_tables ADD COLUMN IF NOT EXISTS atts_db text;
         -- tables renamed (§13): the names this table had (changes and claims
         -- still naming one: this table), its unique indexes by what they
         -- index at the last attach (an index under a new name since: renamed,
@@ -188,8 +195,15 @@ module VueScaffold
           b bigint,                                  -- the row's insert version (its incarnation) when written
           cols int2[],
           vals jsonb,
+          k integer,                                 -- (relayed) its place in its origin's transaction; NULL: its order here
           PRIMARY KEY (origin, xid, n)
         );
+        -- a large transaction's parts are counted in its origin's places, the
+        -- same on every node (§7.4): a sender leaves out a change whose row is
+        -- gone since, so a relaying node's copy holds fewer, and counted in its
+        -- own log a part's position meant other changes there (found by the
+        -- soak: 68 rows of one never arrived where a relaying node took over)
+        ALTER TABLE #{SCHEMA}.vs_changes ADD COLUMN IF NOT EXISTS k integer;
         CREATE TABLE IF NOT EXISTS #{SCHEMA}.vs_positions (
           origin smallint PRIMARY KEY,
           seq bigint NOT NULL
@@ -1215,9 +1229,9 @@ module VueScaffold
           END IF;
           IF ch->'vals' ? '~' THEN small := small || jsonb_build_object('~', ch->'vals'->'~'); END IF;
           IF ch ? 'unique' THEN small := small || jsonb_build_object('unique', ch->'unique'); END IF;   -- (relayed as it came)
-          INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals)
+          INSERT INTO #{SCHEMA}.vs_changes (origin, xid, n, tbl, id, op, v, b, cols, vals, k)
             VALUES (o, p_xid, nextval('#{SCHEMA}.vs_n'), num, (ch->>'id')::uuid, (ch->>'op')::"char", (ch->>'v')::bigint, (ch->>'b')::bigint,
-                    CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, small);
+                    CASE WHEN ch->>'op' = 'D' THEN NULL ELSE cols END, small, (ch->>'k')::int);
           RETURN res <> 'held';
         END $$;
 
@@ -1253,9 +1267,11 @@ module VueScaffold
         -- transaction; returns this node's positions.
         -- batch: {"txs": [{"origin", "seq", "xid", "at", "size", "splittable", "changes": [{"t", "id", "op", "v", "b", "vals", "blobs"}]}]}
         -- A large transaction comes in parts, one per batch, each with
-        -- "part": {"at": changes before it, "count": its changes}: an
-        -- all-or-nothing one is staged until its last part, then applied at
-        -- once; a splittable one is applied part by part.
+        -- "part": {"at": changes before it, "count": its changes}, counted in
+        -- its origin's places (each change's "k"; a part may hold fewer, its
+        -- sender leaving out a change whose row is gone): an all-or-nothing
+        -- one is staged until its last part, then applied at once; a
+        -- splittable one is applied part by part.
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_apply(p_epoch uuid, p_batch jsonb, p_blobs bytea[])
         RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
         DECLARE
@@ -1341,7 +1357,7 @@ module VueScaffold
                 IF stg.splittable THEN
                   IF vs_apply_one(o, seq_, xid_, ch) THEN applied := applied + 1; ELSE held := held + 1; END IF;
                 ELSE
-                  INSERT INTO vs_staged (origin, seq, k, change) VALUES (o, seq_, i, ch);
+                  INSERT INTO vs_staged (origin, seq, k, change) VALUES (o, seq_, coalesce((ch->>'k')::int, i), ch);
                 END IF;
                 i := i + 1;
               END LOOP;

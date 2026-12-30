@@ -53,7 +53,8 @@ class ReplicationOnlyTest < ActiveSupport::TestCase
 
   test 'the replication tasks and the db:migrate hooks, none of the admin tasks' do
     %w[setup attach init join rejoin run status check prune capture_off].each { |task| assert_includes facts['tasks'], "vue_scaffold:replication:#{task}" }
-    assert_empty facts['tasks'].grep_v(/\Avue_scaffold:replication:/)
+    assert_includes facts['tasks'], 'vue_scaffold:jobs:schedules' # (the deploy's join step runs it; found missing deploying identity-server)
+    assert_empty facts['tasks'].grep_v(/\Avue_scaffold:replication:/) - [ 'vue_scaffold:jobs:schedules' ]
     assert_includes facts['migrate_prerequisites'], 'vue_scaffold:replication:capture_off'
   end
 

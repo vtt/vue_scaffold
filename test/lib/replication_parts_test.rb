@@ -26,7 +26,7 @@ class ReplicationPartsTest < ActiveSupport::TestCase
     assert_equal 1, names.count('VueScaffold::Replication::Health')
     assert_equal 1, names.count('VueScaffold::Alerts::Health')
     Rails.application.load_tasks if Rake::Task.tasks.empty?
-    %w[vue_scaffold:replication:run vue_scaffold:replication:attach vue_scaffold:replication:capture_off].each do |task|
+    %w[vue_scaffold:replication:run vue_scaffold:replication:attach vue_scaffold:replication:capture_off vue_scaffold:jobs:schedules].each do |task|
       assert_equal 1, Rake::Task[task].actions.size, task
     end
     assert_equal 1, Rake::Task['db:migrate'].prerequisites.count('vue_scaffold:replication:capture_off')

@@ -18,6 +18,8 @@ module VueScaffold
         ActiveSupport.on_load(:active_record) { VueScaffold::Replication::Refusals.subscribe! if VueScaffold::Replication.enabled? }
         # row locks outside on_primary, in a cluster: logged or raised (replication-routing.md §6.3)
         ActiveSupport.on_load(:active_record) { VueScaffold::Replication::Primary.watch_locks! if VueScaffold::Replication.enabled? }
+        # each migration attaches the tables it changed in its own transaction (§13)
+        ActiveSupport.on_load(:active_record) { ActiveRecord::Migration.prepend(VueScaffold::Replication::Migrating) if VueScaffold::Replication.enabled? }
         # on_primary refused (not exclusive for its whole timeout), or its block
         # cut off from the primary partway: 503 and the message
         # (replication-routing.md §6.2)

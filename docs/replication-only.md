@@ -71,5 +71,17 @@ Replication's own tables and functions (`admin.vs_*`) are installed by
   English unless the app translates `replication.not_exclusive`,
   `replication.primary_lost` and `replication.claim_busy`.
 
+## Deploying (capistrano)
+
+The gem's deploy tasks (`vue_scaffold/capistrano/...`) work the same. A node
+copied from another joins after the deploy; its job workers are then
+restarted, whatever the backend (Solid Queue too), so their schedules and
+process rows are made in the database as joined:
+
+```ruby
+# config/deploy.rb
+set :vs_job_services, %w[identity-jobs] # the job workers' systemd units (Solid Queue in Puma: the app's unit)
+```
+
 One mode per app: requiring both `vue_scaffold` and
 `vue_scaffold/replication_only` is an error.

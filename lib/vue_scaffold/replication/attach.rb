@@ -12,6 +12,27 @@ module VueScaffold
       # Every table with a single uuid primary key `id`, in the given schemas
       # (default: all but PostgreSQL's and the gem's replication tables),
       # except `local` ("schema.table" names) and job backends' tables.
+      # Every table's columns as the catalog has them (migrating: before and
+      # after a schema change): { oid => [ "schema.table", "attnum name type, ..." ] }
+      def signature(conn)
+        conn.select_rows(<<~SQL).to_h { |oid, name, columns| [ oid.to_i, [ name, columns.to_s ] ] }
+          SELECT c.oid::bigint, n.nspname || '.' || c.relname,
+                 string_agg(a.attnum || ' ' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum)
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+          WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+            AND NOT (n.nspname = '#{SCHEMA}' AND c.relname LIKE 'vs\\_%')
+          GROUP BY 1, 2
+        SQL
+      end
+
+      # The tables changed since `before` (a signature): new, renamed, or their
+      # columns' names or types (a dropped table: nothing to attach)
+      def changed_tables(conn, before)
+        signature(conn).filter_map { |oid, now| now.first if before[oid] != now }
+      end
+
       def candidates(conn, schemas: nil, local: [])
         rows = conn.select_rows(<<~SQL)
           SELECT n.nspname || '.' || c.relname
@@ -44,6 +65,7 @@ module VueScaffold
         num = register(conn, table, local_columns)
         add_column!(conn, table)
         mark!(conn, table, num)
+        rebase_columns!(conn, table, num)
         follow_renames!(conn, table, num)
         follow_type_changes!(conn, table, num)
         configure_columns!(conn, table, num, local_columns, column_groups, jsonb_whole)
@@ -144,14 +166,15 @@ module VueScaffold
 
       # Foreign keys from these tables to tables that aren't replicated: their
       # rows would point at different things on each node (§4).
-      def local_references(conn, tables)
+      # (among: the tables replicated, which they may reference; the tables themselves by default)
+      def local_references(conn, tables, among = tables)
         tables.flat_map do |table|
           conn.select_rows(<<~SQL).map { |(parent)| [ table, parent ] }
             SELECT n.nspname || '.' || p.relname FROM pg_constraint c
             JOIN pg_class p ON p.oid = c.confrelid JOIN pg_namespace n ON n.oid = p.relnamespace
             WHERE c.conrelid = #{conn.quote(table)}::regclass AND c.contype = 'f' AND c.conparentid = 0
           SQL
-        end.reject { |_, parent| tables.include?(parent) }
+        end.reject { |_, parent| among.include?(parent) }
       end
 
       def add_column!(conn, table) = conn.execute("ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS __vs_sync__ jsonb")
@@ -265,6 +288,46 @@ module VueScaffold
       # triggers are off for that update (nothing of theirs runs: updated_at
       # untouched), and so are the gem's (not a write to replicate). An old
       # name a column has again (added since) is no longer renamed.
+      # This database, as attnames and atttypes record where they were taken
+      HERE = "(SELECT system_identifier FROM pg_control_system())::text || '/' || " \
+             "(SELECT oid FROM pg_database WHERE datname = current_database())::text".freeze
+
+      # attnames and atttypes taken in another database (a copy restored
+      # here): renumbered by name to this one's columns, before anything is
+      # compared with them (the dump keeps the names; a restore numbers the
+      # columns anew, its dropped ones left out). Taken here, or before
+      # this was recorded (NULL): kept, marked as this database's.
+      def rebase_columns!(conn, table, num)
+        names, types, at, here = conn.select_rows("SELECT attnames::text, atttypes::text, atts_db, #{HERE} FROM #{SCHEMA}.vs_tables WHERE num = #{num}").first
+        return if at == here
+        if at && names
+          current = conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped")
+                        .to_h { |n, a| [ n, a.to_s ] }
+          names = JSON.parse(names)
+          types = types && JSON.parse(types)
+          by_num = current.invert
+          # by name; a name gone since (renamed after the copy, before this
+          # ran): its number, when no recorded name is that column's (a copy
+          # keeping its numbers, as a template does; one restored from a dump
+          # matches by name)
+          rebased = names.filter_map do |attnum, name|
+            if current[name] then [ current[name], name, types&.dig(attnum) ]
+            elsif by_num[attnum] && !names.value?(by_num[attnum]) then [ attnum, name, types&.dig(attnum) ]
+            end
+          end
+          names = JSON.generate(rebased.to_h { |attnum, name, _| [ attnum, name ] })
+          types = types && JSON.generate(rebased.select(&:last).to_h { |attnum, _, type| [ attnum, type ] })
+        end
+        conn.execute("UPDATE #{SCHEMA}.vs_tables SET attnames = #{names ? "#{conn.quote(names)}::jsonb" : 'NULL'}, " \
+                     "atttypes = #{types ? "#{conn.quote(types)}::jsonb" : 'NULL'}, atts_db = #{conn.quote(here)} WHERE num = #{num}")
+      end
+
+      # Every table's (migrating: before a migration's change is compared with them)
+      def rebase_all_columns!(conn)
+        conn.select_rows("SELECT name, num FROM #{SCHEMA}.vs_tables WHERE atts_db IS DISTINCT FROM #{HERE} AND to_regclass(name) IS NOT NULL")
+            .each { |table, num| rebase_columns!(conn, table, num.to_i) }
+      end
+
       def follow_renames!(conn, table, num)
         current = conn.select_rows("SELECT attnum, attname FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped")
                       .to_h { |a, n| [ a.to_s, n ] }
