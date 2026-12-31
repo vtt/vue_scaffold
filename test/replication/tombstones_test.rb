@@ -131,6 +131,17 @@ class ReplicationTombstonesTest < ActiveSupport::TestCase
     assert_operator @a.value("SELECT num FROM admin.vs_tables WHERE name = 'app.extras'").to_i, :>, [ num, top ].max
   end
 
+  test 'a dropped table\'s held changes: gone with its tombstones (found by the soak: a change held for a row whose insert a sender, its table dropped first, left out waited for good)' do
+    kid = SecureRandom.uuid
+    @a.exec("INSERT INTO admin.vs_held (origin, seq, tbl, id, op, v, b, vals, reason) VALUES (#{@b.origin}, 1, 'app.children', '#{kid}', 'U', 2, 1, '{\"name\": \"y\"}', 'waiting')")
+    @a.exec("INSERT INTO admin.vs_held (origin, seq, tbl, id, op, v, b, vals, reason) VALUES (#{@b.origin}, 1, 'app.parents', '#{SecureRandom.uuid}', 'U', 2, 1, '{\"name\": \"y\"}', 'waiting')")
+    R::Node.prune_tables!(@a.sql)
+    assert_equal 2, @a.value('SELECT count(*) FROM admin.vs_held').to_i, 'the table still here: kept'
+    @a.exec("SET vs.capture = 'off'; DROP TABLE app.children; RESET vs.capture")
+    R::Node.prune_tables!(@a.sql)
+    assert_equal %w[app.parents], @a.sql.select_values('SELECT tbl FROM admin.vs_held')
+  end
+
   test 'a job\'s change held past the keep for a row pruned here (finished): dropped; younger, or its row here, kept' do
     gone = SecureRandom.uuid
     young = SecureRandom.uuid

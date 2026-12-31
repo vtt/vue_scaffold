@@ -1541,9 +1541,11 @@ be taken for a live one.
   can be reused, so a mark it is. Not seen: a rename in the deploy that brings
   the marks, and a table dropped and created again (a new table).
 - **A dropped table's row** (`vs_tables`) is forgotten once nothing here names
-  its number (`Node.prune_tables!`): its tombstones at once (no row of it can
-  come back: a change for a table this node lacks pauses until its sender drops
-  it too, then is left out), the row once the log no longer holds its changes
+  its number (`Node.prune_tables!`): its tombstones and held changes at once (no
+  row of it can come back: a change for a table this node lacks pauses until
+  its sender drops it too, then is left out; an update held for its row, whose
+  insert a sender that dropped the table first left out, waited for good: found
+  by the schema-change soak, a node that never converged), the row once the log no longer holds its changes
   (after the keep), with its trigger functions. Its number is never given again
   (`vs_state.last_table_num`). Peers name tables, not numbers, so a peer still
   holding its row is no matter (suggested by the vpn app: three dropped tables'
@@ -1581,7 +1583,12 @@ be taken for a live one.
   captured. Only those tables: the migration holds their locks already, and
   attaching every table would hold each one locked (its trigger dropped and
   made again) until the migration commits. A migration without a transaction
-  (`disable_ddl_transaction!`) attaches them right after its change.
+  (`disable_ddl_transaction!`) attaches them right after its change. A
+  migration holds deliveries (the apply lock, `vs_apply`'s) until it commits:
+  found by the check soak, a delivery that read the column names just before
+  a rename, then waited for the table, wrote by the old names after (the
+  value lost, its version under the old name: two nodes apart for good). A
+  long migration holds deliveries up; they time out and are tried again.
 - After migrations and at boot the gem attaches the triggers and `__vs_sync__` to
   new replicated tables, regenerates claim triggers when unique indexes changed and
   column groups when `CHECK` constraints changed.

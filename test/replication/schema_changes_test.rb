@@ -301,6 +301,26 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
     app&.close
   end
 
+  test 'a delivery arriving while a rename migration runs: waits for its commit, then by the new names (found by the check soak: read the names before, wrote by the old after; the value lost, its version under the old name)' do
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.parents ADD COLUMN extra text') }
+    id = @a.value("INSERT INTO app.parents (name) VALUES ('x') RETURNING id")
+    H.sync(@nodes)
+    @b.exec("UPDATE app.parents SET extra = 'from b' WHERE id = '#{id}'") # (b not migrated yet)
+    @c.exec('BEGIN')
+    R.migrating(@c.sql, schemas: %w[app], local_columns: LOCAL) { @c.exec("SET LOCAL vs.capture = 'off'; ALTER TABLE app.parents RENAME COLUMN extra TO extra2") }
+    delivery = Thread.new { H.deliver(@b, @c) }
+    sleep 1
+    assert delivery.alive?, 'waiting for the migration'
+    @c.exec('COMMIT')
+    delivery.join
+    assert_equal 'from b', value(@c, 'extra2', id)
+    assert_includes sync_keys(@c, id), 'extra2'
+    [ @a, @b ].each { |node| migrating(node, 'ALTER TABLE app.parents RENAME COLUMN extra TO extra2') }
+    H.sync(@nodes)
+    assert_equal [ H.snapshot(@a) ] * 3, @nodes.map { |node| H.snapshot(node) }
+    assert_equal [ 'from b' ] * 3, @nodes.map { |node| value(node, 'extra2', id) }
+  end
+
   test 'only the tables the migration changed are attached (the others\' triggers untouched: no lock held on them); a new one attached with it' do
     parents = trigger(@a, 'app.parents')
     children = trigger(@a, 'app.children')

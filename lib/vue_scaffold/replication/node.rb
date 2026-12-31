@@ -528,9 +528,11 @@ module VueScaffold
       end
 
       # Dropped tables' rows (§13), once nothing here names their number: the
-      # table gone, its tombstones (no row of it can come back: a change for
-      # a table this node lacks pauses until its sender drops it too, and is
-      # then left out), and its log pruned (the log keeps it the keep, for
+      # table gone, its tombstones and its held changes (no row of it can come
+      # back: a change for a table this node lacks pauses until its sender
+      # drops it too, and is then left out; a change held for its row, the
+      # row's insert left out by a sender that dropped the table first, waited
+      # for good: found by the soak, a node never converged), and its log pruned (the log keeps it the keep, for
       # nodes catching up; the sender leaves its changes out). Its trigger
       # functions go with it; its number is never given again
       # (vs_state.last_table_num). Peers name tables, not numbers: a peer
@@ -538,9 +540,11 @@ module VueScaffold
       def prune_tables!(conn)
         return 0 unless state(conn)
         s = SCHEMA
-        gone = conn.select_values("SELECT num FROM #{s}.vs_tables WHERE to_regclass(name) IS NULL ORDER BY num").map(&:to_i)
-        gone.count do |num|
+        gone = conn.select_rows("SELECT num, name FROM #{s}.vs_tables WHERE to_regclass(name) IS NULL ORDER BY num")
+        gone.count do |row|
+          num = row[0].to_i
           conn.execute("DELETE FROM #{s}.vs_tombstones WHERE tbl = #{num}")
+          conn.execute("DELETE FROM #{s}.vs_held WHERE tbl = #{conn.quote(row[1])}")
           next false if [ true, 't', 'true' ].include?(conn.select_value("SELECT EXISTS (SELECT 1 FROM #{s}.vs_changes WHERE tbl = #{num})"))
           conn.execute(<<~SQL)
             UPDATE #{s}.vs_state SET last_table_num = greatest(coalesce(last_table_num, 0), #{num});

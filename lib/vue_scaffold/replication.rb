@@ -157,6 +157,13 @@ module VueScaffold
     # app's declarations (Declarations.lists).
     def migrating(conn, schemas: nil, **options)
       return yield unless [ true, 't', 'true' ].include?(conn.select_value("SELECT to_regclass('#{SCHEMA}.vs_tables') IS NOT NULL"))
+      # deliveries wait for the migration's commit (vs_apply's lock, held to
+      # the transaction's end): one that read the column names before it,
+      # then waited for the table, wrote by the old ones after (found by the
+      # check soak: a renamed column's value lost, its version under the old
+      # name, two nodes apart for good). A long migration holds deliveries
+      # up (they time out and are tried again).
+      conn.execute("SELECT pg_advisory_xact_lock(#{Schema::APPLY_LOCK})")
       Attach.rebase_all_columns!(conn) # (a copy restored here: its column maps renumbered before the change)
       before = Attach.signature(conn)
       result = yield
