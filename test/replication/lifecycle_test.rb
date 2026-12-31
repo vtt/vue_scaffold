@@ -537,12 +537,14 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
     e = H.copy(@b, 'e')
     lock = Mutex.new
     registered = Queue.new
+    threads = {}
     first_poll = lambda do |name|
       polled = false
       lambda do
         unless polled
           registered << name
-          sleep 0.1 until registered.size >= 2                              # both registered before any sync
+          other = name == 'd' ? 'e' : 'd'                                   # both registered before any sync (or the other
+          sleep 0.1 until registered.size >= 2 || threads[other]&.alive? == false # refused before it polled: it never will)
           polled = true
         end
         lock.synchronize { H.sync(@nodes) }
@@ -550,14 +552,17 @@ class ReplicationLifecycleTest < ActiveSupport::TestCase
       end
     end
     results = { 'd' => [ d, @a ], 'e' => [ e, @b ] }.map do |name, (copy, seed)|
-      Thread.new do
+      threads[name] = Thread.new do
         H.join(copy, seed, connect: connect, poll: first_poll.call(name), confirm: 60)
         [ name, :joined ]
       rescue VueScaffold::Replication::Refused => err
         [ name, err.status ]
       end
     end.map(&:value).to_h
-    assert_equal %w[joined origin_conflict], results.values.map(&:to_s).sort, results.inspect
+    # (the other refused at once if the first registration already shows at a
+    # node it asks before registering, membership; else origin_conflict)
+    assert_equal 1, results.values.count(:joined), results.inspect
+    assert_includes %w[origin_conflict membership], results.values.find { |status| status != :joined }.to_s, results.inspect
     winner = results.key(:joined)
     lock.synchronize { H.sync(@nodes) }
     @nodes.each do |n|

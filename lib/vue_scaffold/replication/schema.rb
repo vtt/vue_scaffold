@@ -703,7 +703,7 @@ module VueScaffold
         LANGUAGE sql STABLE SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$
           SELECT t.name, ARRAY(SELECT unnest(t.local_columns) ORDER BY 1), ARRAY(SELECT unnest(t.unique_opt_out) ORDER BY 1), t.groups,
                  ARRAY(SELECT unnest(t.merge_columns) ORDER BY 1)
-          FROM vs_tables t ORDER BY t.name
+          FROM vs_tables t WHERE to_regclass(t.name) IS NOT NULL ORDER BY t.name -- (a dropped table's row kept for its log: a copy joined since has none)
         $$;
         CREATE OR REPLACE FUNCTION #{SCHEMA}.vs_check_columns(p_epoch uuid, p_tbl text) RETURNS text[]
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = #{SCHEMA}, pg_catalog AS $$

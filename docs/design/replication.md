@@ -1926,7 +1926,8 @@ rows as usual.
   an alert. The check also compares the replicated tables' settings, as
   attaching left them (`vs_table_settings`: local columns, indexes opted out
   of claims, column groups, jsonb merged by key; tables replicated on one node
-  only): nodes must agree, or a value one claims another takes unclaimed, and
+  only; a dropped table's row, kept for its log, isn't one: a node pruned, or
+  a copy joined since, has none): nodes must agree, or a value one claims another takes unclaimed, and
   a column one keeps local another overwrites. Differences are kept with the
   check (`settings`) and alerted on; a peer without the function (mid-deploy)
   isn't compared. Each run reads every replicated row of both nodes once. What it

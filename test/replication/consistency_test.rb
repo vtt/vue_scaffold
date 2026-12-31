@@ -77,6 +77,14 @@ class ReplicationConsistencyTest < ActiveSupport::TestCase
     assert_equal 'ok', check(@a, @c)[:state] # (there only: skipped as not replicated there yet)
   end
 
+  test "a dropped table's vs_tables row on one node only (pruned there, or a copy joined since): no settings difference" do
+    @nodes.each { |node| node.exec('DROP TABLE app.accounts') }
+    @b.exec("DELETE FROM admin.vs_tables WHERE name = 'app.accounts'")
+    assert_equal 'ok', check(@a, @b)[:state]
+    assert_equal '[]', @a.value("SELECT settings::text FROM admin.vs_checks WHERE peer = 'b'")
+    assert_nil R::Alerts.current(@a.sql)['settings:b']
+  end
+
   test 'local columns are not compared' do
     silently(@b, "UPDATE app.parents SET child_count = 99 WHERE id = '#{@p1}'")
     assert_equal 'ok', check(@a, @b)[:state]
