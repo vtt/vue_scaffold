@@ -32,7 +32,7 @@ class ReplicationOnlyTest < ActiveSupport::TestCase
     assert facts['replication_only']
     assert_equal({ 'engine' => nil, 'vite' => nil, 'session_store' => nil, 'cable' => nil, 'import' => nil, 'jwt' => nil, 'rotp' => nil,
                    'view_helper' => nil, 'routes' => false }, facts['loaded'])
-    assert_empty facts['migrations'].grep(/vue_scaffold/)
+    assert_empty facts['migrations']
     assert_empty facts['locales']
     assert_not facts['scaffold_macro']
   end

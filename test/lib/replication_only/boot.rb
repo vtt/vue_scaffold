@@ -17,6 +17,11 @@ rescue ArgumentError => e
 end
 not_found = VueScaffold::Replication::Health.new(->(_env) { [ 404, {}, [ 'no' ] ] }).call('PATH_INFO' => '/x', 'REQUEST_METHOD' => 'GET').first
 
+# the gem's own files (by its root: a checkout's path may itself name it,
+# and the bundled gems with it, as CI's /home/runner/work/vue_scaffold does)
+gem_root = File.expand_path('../../..', __dir__)
+ours = ->(paths, dir) { paths.map(&:to_s).select { |path| File.expand_path(path).start_with?(File.join(gem_root, dir, '')) } }
+
 puts JSON.generate(
   replication_only: VueScaffold.replication_only?,
   loaded: { engine: defined?(VueScaffold::Engine), vite: defined?(ViteRuby), session_store: defined?(ActiveRecord::SessionStore),
@@ -28,8 +33,8 @@ puts JSON.generate(
                 rescues: ApplicationController.rescue_handlers.map(&:first) },
   record_not_found: Rack::MockRequest.new(Rails.application).get('/items/1').status,
   middleware: Rails.application.middleware.map(&:name).grep(/VueScaffold/),
-  migrations: Rails.application.config.paths['db/migrate'].expanded,
-  locales: I18n.load_path.map(&:to_s).grep(/vue_scaffold/),
+  migrations: ours.(Rails.application.config.paths['db/migrate'].expanded, 'db'),
+  locales: ours.(I18n.load_path, 'config'),
   macros: ActiveRecord::Base.respond_to?(:vs_local_columns),
   scaffold_macro: ActiveRecord::Base.respond_to?(:scaffold),
   jobs: ActiveJob::Base.include?(VueScaffold::Replication::WaitSettled) && ActiveJob::Base.respond_to?(:vs_replicated),
