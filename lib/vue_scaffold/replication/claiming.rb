@@ -62,7 +62,7 @@ module VueScaffold
       # transaction) and on every live peer (this process's connections).
       def claim!(table, id, row, old = nil)
         WriteCheck.claimed!(table) # (the tests: this table's writes in this transaction claimed)
-        local = Sql.new(ActiveRecord::Base.connection.raw_connection)
+        local = Sql.active_record
         Claims.new(local, peers, limit: limit).claim(table, id, row, old)
       end
 
@@ -90,7 +90,7 @@ module VueScaffold
       end
 
       def withdraw!(id, wanted)
-        local = Sql.new(ActiveRecord::Base.connection.raw_connection)
+        local = Sql.active_record
         Claims.new(local, peers).withdraw_all(id, wanted)
       rescue StandardError => e
         VueScaffold.debug("replication: withdrawing claims failed (#{e.class}); the crashed-claimant check frees them")

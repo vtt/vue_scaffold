@@ -14,6 +14,9 @@ module VueScaffold
       # Another origin's changes are relayed to a peer that has lacked them
       # this long (it's probably cut off from their origin, §7.5).
       RELAY_AFTER = 10
+      # A change's values (jsonb, % its expression) as {key: each value's own
+      # text}: jsonb keeps a numeric's text as written (raw_values)
+      RAW_VALS = '(SELECT jsonb_object_agg(e.key, e.value::text) FROM jsonb_each(%s) e)::text'.freeze
 
       attr_reader :peer_origin
 
@@ -222,7 +225,7 @@ module VueScaffold
                      CASE WHEN bool_and(c.k IS NOT NULL) OVER () THEN c.k ELSE (row_number() OVER (ORDER BY c.n))::int - 1 END AS k
               FROM #{SCHEMA}.vs_changes c WHERE c.origin = $1 AND c.xid = $2::xid8
             )
-            SELECT c.k, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals FROM c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
+            SELECT c.k, t.name, c.id, c.op, c.v, c.b, c.cols, #{RAW_VALS % 'c.vals'} FROM c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
             WHERE c.k >= $3 ORDER BY c.k LIMIT $4
           SQL
           # (the last part: to the end, whatever this copy lacks of it)
@@ -248,7 +251,7 @@ module VueScaffold
       def build(origin, txs, after:)
         xids = txs.map { |row| row[2] }
         changes = @local.exec_params(<<~SQL, [ origin, PG::TextEncoder::Array.new.encode(xids) ]).values.group_by(&:first)
-          SELECT c.xid::text, t.name, c.id, c.op, c.v, c.b, c.cols, c.vals
+          SELECT c.xid::text, t.name, c.id, c.op, c.v, c.b, c.cols, #{RAW_VALS % 'c.vals'}
           FROM #{SCHEMA}.vs_changes c JOIN #{SCHEMA}.vs_tables t ON t.num = c.tbl
           WHERE c.origin = $1 AND c.xid = ANY($2::xid8[]) ORDER BY c.xid, c.n
         SQL
@@ -279,7 +282,7 @@ module VueScaffold
       def change(table, id, op, v, b, cols, vals, blobs)
         return nil if @gone&.include?(table)
         entry = { 't' => table, 'id' => id, 'op' => op, 'v' => v.to_i, 'b' => b&.to_i }
-        small = vals ? JSON.parse(vals) : {}
+        small = raw_values(vals)
         if op == 'D'
           entry['vals'] = small.slice('~') if small.key?('~')
           entry['unique'] = small['unique'] if small.key?('unique') # a settled value's loser: why (§10)
@@ -305,9 +308,9 @@ module VueScaffold
         unless row
           # a change held here (relayed before its row arrived): its values are
           # in vs_held; otherwise the row was deleted since, and the delete is in the log
-          held = @local.exec_params("SELECT vals::text FROM #{SCHEMA}.vs_held WHERE tbl = $1 AND id = $2 AND v = $3 LIMIT 1", [ table, id, v ]).values.dig(0, 0)
+          held = @local.exec_params("SELECT #{RAW_VALS % 'vals'} FROM #{SCHEMA}.vs_held WHERE tbl = $1 AND id = $2 AND v = $3 LIMIT 1", [ table, id, v ]).values.dig(0, 0)
           return nil unless held
-          entry['vals'] = JSON.parse(held).reject { |key, _| key.start_with?('^', '~') }.merge(entry['vals'])
+          entry['vals'] = raw_values(held).reject { |key, _| key.start_with?('^', '~') }.merge(entry['vals'])
           return entry
         end
         sync = JSON.parse(row.shift || '{}')
@@ -328,6 +331,16 @@ module VueScaffold
         end
         entry['blobs'] = refs if refs.any?
         entry
+      end
+
+      # A change's values as {key => each value's own JSON text}, from
+      # RAW_VALS, sent on as written (JSON::Fragment): decoded into Ruby
+      # objects and encoded again, every number with a decimal point passed
+      # through a Float (a numeric's digits past ~15 and its scale lost; a
+      # jsonb number's text changed, so the consistency check's hashes differed)
+      def raw_values(text)
+        return {} unless text
+        JSON.parse(text).transform_values { |json| JSON::Fragment.new(json) }
       end
 
       def read_large(table, id, columns)

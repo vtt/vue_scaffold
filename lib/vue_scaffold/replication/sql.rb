@@ -73,6 +73,41 @@ module VueScaffold
       rescue StandardError
         nil
       end
+
+      # The app's own ActiveRecord connection (a save's claims, in its
+      # transaction; the replicator's job claims; settled?), reached as Rails
+      # reaches it itself: through with_raw_connection, never raw_connection.
+      # raw_connection marks the connection dirty, and Rails never reconnects
+      # a dirty one: found by the soak, after a database restart every job
+      # tick of that replicator failed for good ("PQsocket() can't get socket
+      # descriptor") until the process restarted; a puma connection that had
+      # claimed a unique value was the same. A pending lazy transaction is
+      # begun first (materialized), as raw_connection did. An error is the
+      # PG one, as on a connection of our own (callers rescue PG::Error),
+      # raised after Rails has seen it (its transaction marked broken).
+      def self.active_record(conn = ActiveRecord::Base.connection) = ActiveRecordConnection.new(conn)
+
+      class ActiveRecordConnection < Sql
+        def initialize(conn)
+          @conn = conn
+        end
+
+        def execute(sql) = raw { |pg| pg.exec(sql) }
+        def exec_params(sql, params) = raw { |pg| pg.exec_params(sql, params) }
+        def quote(value) = value.nil? ? 'NULL' : raw { |pg| pg.escape_literal(value.to_s) }
+        def quote_column_name(name) = raw { |pg| pg.quote_ident(name.to_s) }
+        def pg = raise(NotImplementedError, 'the app\'s connection: not its raw PG::Connection (Rails would never reconnect it)')
+        def transaction(&) = @conn.transaction(&)
+        def close = nil # (the app's: its pool's to close)
+
+        private
+
+        def raw(&block)
+          @conn.send(:with_raw_connection, &block)
+        rescue ActiveRecord::ActiveRecordError => e
+          raise(e.cause.is_a?(PG::Error) ? e.cause : e)
+        end
+      end
     end
   end
 end

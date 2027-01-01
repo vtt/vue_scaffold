@@ -630,7 +630,12 @@ The sender builds a batch from its log: the transactions in order, their changes
 with table and column names, the small values from the log, and the large values read
 from the rows (§6.2). `batch` is `jsonb`; large values go in `blobs`, a `bytea[]`
 parameter sent in PostgreSQL's binary format, so a 20 MB attachment travels as 20 MB,
-not as 27 MB of base64 inside JSON.
+not as 27 MB of base64 inside JSON. Small values go out as the log holds them,
+each value's own JSON text, never decoded into Ruby objects on the way: a
+decimal number passed through a Float would lose a numeric's digits past ~15
+and its scale (`1.10` → `1.1`), and change a jsonb number's text (found in
+production: jsonb's `-0.100000` arrived as `-0.1`, and the consistency check's
+hashes differed).
 
 `vs_apply(epoch, batch, blobs)` on the receiver:
 
@@ -1026,6 +1031,13 @@ the index's own, defined once.
   taken becomes the usual validation error on the index's column (`:taken`); a
   value another record is claiming at the same moment, past the limit, a base
   error ("try again"). A save that rolls back withdraws its claims.
+  The save's connection is used as Rails uses it (`with_raw_connection`,
+  `Sql.active_record`), never through `raw_connection`: that marks the
+  connection dirty, and Rails never reconnects a dirty one. Found by the
+  soak: after a database restart, every job tick of that replicator failed
+  for good ("PQsocket() can't get socket descriptor") until the process
+  restarted; a puma connection that had claimed a value was the same. The
+  replicator's job claims and `settled?` use it the same way.
 - Each app process keeps its own connections to the peers (as `vs_peer`, one per
   peer, shared by its threads), re-read from membership every 30 s; a peer that
   can't be reached isn't retried for 10 s. (Simpler than the replicator's Unix
@@ -1501,7 +1513,11 @@ be taken for a live one.
   one needs a default, or to be nullable, before it's dropped: the two-step
   deploy's first step). A change for a table this node dropped first pauses,
   as a column does. The sender reads its column names again whenever a change
-  names a number it doesn't know and after a pause.
+  names a number it doesn't know and after a pause. Each row's version for a
+  dropped column goes with it, on each node as its migration runs (as a
+  rename's moves, triggers off): a node that applied a write to the column
+  before its own drop kept the version, one that got the write after (left
+  out) never had it, and the rows differed for good (found by the check soak).
 - **Renamed columns** (as built): attach keeps each table's column names by
   number (`vs_tables.attnames`); a number under a new name since is a rename.
   Each row's versions (`__vs_sync__`, keyed by name) move to the new name, on
@@ -1520,7 +1536,13 @@ be taken for a live one.
   (`vs_tables.atts_db` says which database they were taken in), before
   attach or a migration compares anything with them. Found by the soak: a
   node copied after a column was dropped took every later column for
-  renamed, and moved each row's versions to the wrong one.
+  renamed, and moved each row's versions to the wrong one. The functions
+  generated with column numbers in them (each table's capture functions,
+  `vs_attnums`) are made anew with it, at the join: a copy's are the
+  source's. Found by the soak: a node joined from a copy logged its writes,
+  and those it received, by the source's numbers until a migration
+  attached again; it sent them on as other columns, and a text value sent
+  as a bigint paused every peer.
 - **Renamed tables** (as built): attach marks each replicated table with a
   comment on its `__vs_sync__` column naming its `vs_tables` number (the gem's
   own column: the app never touches it; the comment goes with the table

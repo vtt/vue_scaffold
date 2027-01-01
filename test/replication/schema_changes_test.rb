@@ -52,6 +52,22 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
     assert_equal 'while c away', value(@c, 'name', id)
   end
 
+  test 'a column dropped: its versions go with it, whether a node applied a write to it before its drop or after (found by the check soak: kept where applied before, the rows apart for good)' do
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.parents ADD COLUMN extra text') }
+    id = @a.value("INSERT INTO app.parents (name) VALUES ('x') RETURNING id")
+    H.sync(@nodes)
+    @b.exec("UPDATE app.parents SET extra = 'e2' WHERE id = '#{id}'")
+    H.deliver(@b, @c) # (c applies it before its drop: a version for extra)
+    migrate(@c, 'ALTER TABLE app.parents DROP COLUMN extra')
+    migrate(@a, 'ALTER TABLE app.parents DROP COLUMN extra')
+    H.deliver(@c, @a) # (a gets it after its drop: extra left out)
+    migrate(@b, 'ALTER TABLE app.parents DROP COLUMN extra')
+    H.sync(@nodes)
+    @nodes.each { |node| assert_not_includes sync_keys(node, id), 'extra', node.name }
+    assert_equal value(@a, '__vs_sync__', id), value(@b, '__vs_sync__', id)
+    assert_equal value(@a, '__vs_sync__', id), value(@c, '__vs_sync__', id)
+  end
+
   test 'a table dropped with changes still in a log: its changes left out, the rest of their transactions and the later ones delivered' do
     id = @b.value("INSERT INTO app.parents (name) VALUES ('x') RETURNING id")
     @b.exec("INSERT INTO app.children (parent_id, name) VALUES ('#{id}', 'kid')")
@@ -376,6 +392,34 @@ class ReplicationSchemaChangesTest < ActiveSupport::TestCase
   ensure
     conn&.close
     H.drop(copy) if copy
+    FileUtils.rm_f(dump) if dump
+  end
+
+  test 'a node joined from a restored copy (columns numbered anew): its own writes and those it receives logged by its numbers (found by the soak: the copy\'s generated functions kept the source\'s until a migration, a value sent as another column)' do
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.parents ADD COLUMN gone text, ADD COLUMN extra_a text, ADD COLUMN extra_n bigint') }
+    @nodes.each { |node| migrate(node, 'ALTER TABLE app.parents DROP COLUMN gone') }
+    ids = [ @a, @b ].map { |node| node.value("INSERT INTO app.parents (name) VALUES ('#{node.name}') RETURNING id") }
+    H.sync(@nodes)
+    db = "#{H::PREFIX}_d"
+    H.drop(db)
+    dump = File.join(Dir.tmpdir, "#{db}-#{Process.pid}.dump")
+    system('pg_dump', '-Fc', *R.copy_skip_data.map { |t| "--exclude-table-data=#{t}" }, '-f', dump, '-d', H.conninfo(@a.db), exception: true)
+    H.admin.execute("CREATE DATABASE #{db}")
+    system('pg_restore', '--no-owner', '--exit-on-error', '-d', H.conninfo(db), dump, exception: true)
+    d = H.join(H::Node.new(name: 'd', db: db, conninfo: H.conninfo(db), sql: R::Sql.connect(H.conninfo(db))), @a)
+    @nodes << d
+    attnum = ->(node, col) { node.value("SELECT attnum FROM pg_attribute WHERE attrelid = 'app.parents'::regclass AND attname = '#{col}'").to_i }
+    assert_operator attnum.(d, 'extra_a'), :<, attnum.(@a, 'extra_a'), 'the copy numbers its columns anew'
+    d.exec("UPDATE app.parents SET extra_a = 'by d' WHERE id = '#{ids.first}'")
+    @b.exec("UPDATE app.parents SET extra_a = 'by b' WHERE id = '#{ids.last}'")
+    H.sync(@nodes)
+    @nodes.each do |node|
+      assert_equal [ 'by d', nil ], [ value(node, 'extra_a', ids.first), value(node, 'extra_n', ids.first) ], node.name
+      assert_equal [ 'by b', nil ], [ value(node, 'extra_a', ids.last), value(node, 'extra_n', ids.last) ], node.name
+    end
+    assert_equal [ [ attnum.(d, 'extra_a').to_s ] ] * 2,
+                 d.rows("SELECT array_to_string(cols, ',') FROM admin.vs_changes WHERE id IN ('#{ids.join("', '")}') AND op = 'U' ORDER BY origin").map { |row| [ row.first.split(',').reject { |c| c == attnum.(d, 'updated_at').to_s }.join ] }
+  ensure
     FileUtils.rm_f(dump) if dump
   end
 end

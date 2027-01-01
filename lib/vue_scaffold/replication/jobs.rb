@@ -198,7 +198,7 @@ module VueScaffold
       # A majority of the cluster's active nodes (this one included) must
       # grant it (§14.3): only one side of a split has one.
       def claim(conn, id)
-        local = Sql.new(conn.raw_connection)
+        local = Sql.active_record(conn)
         total = Node.peers(conn).size + 1
         Claims.new(local, Claiming.peers).claim_job(Schema::JOBS, id, total)
       end

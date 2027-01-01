@@ -105,7 +105,7 @@ module VueScaffold
     # For actions that can't be undone (a coupon, a payment): see vs_wait_settled.
     def settled?(record = nil)
       return true unless enabled?
-      local = Sql.new(ActiveRecord::Base.connection.raw_connection)
+      local = Sql.active_record
       Claims.settled?(local, Claiming.peers.to_h) && (record.nil? || record.class.unscoped.exists?(record.id))
     end
 

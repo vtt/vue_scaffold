@@ -21,6 +21,7 @@ Gem::Specification.new do |spec|
 
   # Lower bounds: the versions the test suite runs on (vite_rails: 3.0); upper: the next major.
   spec.add_dependency 'rails', '>= 8.1', '< 9'
+  spec.add_dependency 'json', '>= 2.10'                       # JSON::Fragment: replicated values sent as written
   spec.add_dependency 'activerecord-import', '~> 3.0'         # bulk inserts (audit entries, translations)
   spec.add_dependency 'activerecord-session_store', '~> 2.3'  # sessions in admin.sessions (the socket reads them)
   spec.add_dependency 'bcrypt', '~> 3.1'                      # has_secure_password

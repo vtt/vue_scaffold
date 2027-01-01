@@ -80,6 +80,18 @@ class ReplicationJobsTest < ActiveSupport::TestCase
     assert_equal 0, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM #{VueScaffold::SCHEMA}.vs_claims").to_i
   end
 
+  test 'a job claimed, settled? asked: the app\'s connection left as Rails can reconnect it (found by the soak: raw_connection marked it dirty, and after a database restart every tick failed for good)' do
+    conn = ActiveRecord::Base.connection
+    conn.send(:with_raw_connection) { nil } # (materialized: the flag as it is now)
+    conn.instance_variable_set(:@raw_connection_dirty, false)
+    AnyJob.perform_later(1)
+    assert_equal 1, Jobs.tick!, 'claimed (on this connection) and started'
+    assert R.settled?
+    assert_not conn.instance_variable_get(:@raw_connection_dirty), 'never marked dirty: Rails reconnects it'
+    error = assert_raises(PG::UndefinedTable) { R::Sql.active_record(conn).select_value('SELECT 1 FROM no_such_table') }
+    assert_match(/no_such_table/, error.message, 'the PG error, as on a connection of our own (callers rescue PG::Error)')
+  end
+
   test 'an owner job runs on its owner only' do
     away = ElsewhereJob.perform_later
     here = HereJob.perform_later

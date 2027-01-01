@@ -288,6 +288,10 @@ module VueScaffold
       # triggers are off for that update (nothing of theirs runs: updated_at
       # untouched), and so are the gem's (not a write to replicate). An old
       # name a column has again (added since) is no longer renamed.
+      # A dropped column's versions go too, the same way: a node that applied
+      # a write to it before its own drop kept the version, one that got the
+      # write after (the column left out) never had it; the rows differed for
+      # good (found by the check soak).
       # This database, as attnames and atttypes record where they were taken
       HERE = "(SELECT system_identifier FROM pg_control_system())::text || '/' || " \
              "(SELECT oid FROM pg_database WHERE datname = current_database())::text".freeze
@@ -297,9 +301,15 @@ module VueScaffold
       # compared with them (the dump keeps the names; a restore numbers the
       # columns anew, its dropped ones left out). Taken here, or before
       # this was recorded (NULL): kept, marked as this database's.
+      # A copy's capture functions (vs_capture_N, vs_log_N) are made anew
+      # too: they log each column by the source's number (found by the
+      # soak: a node joined from a copy logged its writes, and those it
+      # received through vs_attnums (dispatch!, rebase_all_columns!), by
+      # the source's numbers until a migration's attach; sent on as other
+      # columns, a value the wrong type paused every peer). True when rebased.
       def rebase_columns!(conn, table, num)
-        names, types, at, here = conn.select_rows("SELECT attnames::text, atttypes::text, atts_db, #{HERE} FROM #{SCHEMA}.vs_tables WHERE num = #{num}").first
-        return if at == here
+        names, types, at, here, locals = conn.select_rows("SELECT attnames::text, atttypes::text, atts_db, #{HERE}, local_columns FROM #{SCHEMA}.vs_tables WHERE num = #{num}").first
+        return false if at == here
         if at && names
           current = conn.select_rows("SELECT attname, attnum FROM pg_attribute WHERE attrelid = #{conn.quote(table)}::regclass AND attnum > 0 AND NOT attisdropped")
                         .to_h { |n, a| [ n, a.to_s ] }
@@ -320,12 +330,18 @@ module VueScaffold
         end
         conn.execute("UPDATE #{SCHEMA}.vs_tables SET attnames = #{names ? "#{conn.quote(names)}::jsonb" : 'NULL'}, " \
                      "atttypes = #{types ? "#{conn.quote(types)}::jsonb" : 'NULL'}, atts_db = #{conn.quote(here)} WHERE num = #{num}")
+        return false unless at # (recorded here for the first time: the functions are this database's)
+        conn.execute(function_sql(conn, table, num, PG::TextDecoder::Array.new.decode(locals.to_s)))
+        true
       end
 
-      # Every table's (migrating: before a migration's change is compared with them)
+      # Every table's (join, and migrating: before a migration's change is
+      # compared with them); the dispatch functions (vs_attnums: names to
+      # numbers for what's applied here) made anew when any was a copy's
       def rebase_all_columns!(conn)
-        conn.select_rows("SELECT name, num FROM #{SCHEMA}.vs_tables WHERE atts_db IS DISTINCT FROM #{HERE} AND to_regclass(name) IS NOT NULL")
-            .each { |table, num| rebase_columns!(conn, table, num.to_i) }
+        rebased = conn.select_rows("SELECT name, num FROM #{SCHEMA}.vs_tables WHERE atts_db IS DISTINCT FROM #{HERE} AND to_regclass(name) IS NOT NULL")
+                      .map { |table, num| rebase_columns!(conn, table, num.to_i) }
+        dispatch!(conn) if rebased.any?
       end
 
       def follow_renames!(conn, table, num)
@@ -334,9 +350,11 @@ module VueScaffold
         before = JSON.parse(conn.select_value("SELECT attnames::text FROM #{SCHEMA}.vs_tables WHERE num = #{num}") || 'null')
         renamed = JSON.parse(conn.select_value("SELECT renamed::text FROM #{SCHEMA}.vs_tables WHERE num = #{num}") || '{}')
         moves = before ? before.filter_map { |attnum, old| [ old, current[attnum] ] if current[attnum] && current[attnum] != old } : []
-        if moves.any?
-          sync = moves.reduce('__vs_sync__') { |expr, (old, new)| "CASE WHEN #{expr} ? #{conn.quote(old)} THEN (#{expr} - #{conn.quote(old)}) || jsonb_build_object(#{conn.quote(new)}, #{expr}->#{conn.quote(old)}) ELSE #{expr} END" }
-          has = moves.map { |old, _| "__vs_sync__ ? #{conn.quote(old)}" }.join(' OR ')
+        dropped = before ? before.reject { |attnum, _| current[attnum] }.values : []
+        if moves.any? || dropped.any?
+          gone = dropped.any? ? "__vs_sync__ - ARRAY[#{dropped.map { |name| conn.quote(name) }.join(', ')}]::text[]" : '__vs_sync__'
+          sync = moves.reduce(gone) { |expr, (old, new)| "CASE WHEN #{expr} ? #{conn.quote(old)} THEN (#{expr} - #{conn.quote(old)}) || jsonb_build_object(#{conn.quote(new)}, #{expr}->#{conn.quote(old)}) ELSE #{expr} END" }
+          has = (dropped + moves.map(&:first)).map { |old| "__vs_sync__ ? #{conn.quote(old)}" }.join(' OR ')
           # one statement (an implicit transaction, or the caller's): the
           # triggers never left off
           conn.execute(<<~SQL)
