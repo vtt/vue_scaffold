@@ -116,8 +116,12 @@ production:
 
 1. **WireGuard**: an interface with the node's mesh address (`10.77.0.1/24`), a
    `[Peer]` for every other node (public key, public `Endpoint`, `AllowedIPs` its
-   mesh address, `PersistentKeepalive = 25`), MTU 1420. The WireGuard UDP port
+   mesh address, `PersistentKeepalive = 25`, a preshared key), MTU 1420. The WireGuard UDP port
    (51820) open in the provider's firewall: the only public port this needs.
+   The preshared key (`wg genpsk`, one per pair of peers, the same on both
+   ends) is mixed into every handshake: recorded mesh traffic stays sealed
+   should Curve25519 be broken later (NSA, CISA and NIST named it at risk on
+   2026-12-30; NIST disallows it after 2027: harvest now, decrypt later).
 2. **PostgreSQL** listening on the mesh address too
    (`listen_addresses = 'localhost,10.77.0.1'`) and one `pg_hba.conf` line:
    `host <database> <the replication role> 10.77.0.0/24 scram-sha-256`
@@ -168,7 +172,12 @@ server with `vs_node:` and `mesh:` (and `nat: true`, `relay:`, `endpoint:`,
 `ntp:`, `db: { host:, port:, ssh: }`, `mesh_ssh_port:` (its sshd's own port, for a new node's copy over the mesh, when Capistrano reaches it through another machine's forward: else Capistrano's port when sshd listens on it there, else 22) as needed; a `db:` server is reached
 with its node as SSH jump host, and isn't a server of the stage): `replication:mesh:plan` shows every node's WireGuard
 config, `replication:mesh` sets it up (each private key made and kept on its
-server) and pings across the mesh, `replication:chrony` and
+server; each pair's preshared key made on one end and copied to the other by
+scp through the deploy machine's memory, never on a command line or in the
+log, kept root's at `/etc/wireguard/psk-<peer>.key`, filled into `wg0.conf`
+on the server; a gone peer's deleted) and pings across the mesh
+(`replication:mesh:check` also names any peer without a preshared key;
+`replication:mesh:rotate`, `PAIR=a,b` or every pair, makes new ones), `replication:chrony` and
 `replication:pgsql` do 4 and 2. The replicator's service is stopped just
 before a deploy migrates (after a new node's copy, so the nodes keep
 replicating while it's made) and started when it ends; a deploy that stops
@@ -1437,7 +1446,7 @@ What `remove` leaves to the operator, for a node gone for good:
   live node down looks like none).
 - **The mesh**: `cap <stage> replication:mesh` then rewrites each survivor's
   `wg0.conf` from the stage file and applies it live (`wg syncconf`): the gone
-  node is no longer a peer. No task of its own: the mesh is whatever the stage
+  node is no longer a peer, and the preshared key each shared with it is deleted. No task of its own: the mesh is whatever the stage
   lists. PostgreSQL's peers' line and the ufw rule cover the whole mesh
   network and stay.
 - **replication.yml** on each survivor (the deploy writes it only when it has no

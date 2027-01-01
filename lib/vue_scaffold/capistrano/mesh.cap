@@ -36,7 +36,8 @@
 #
 #   cap <stage> replication:mesh:plan    what the mesh would be (touches nothing)
 #   cap <stage> replication:mesh         WireGuard on each node, every other a peer; pings between them
-#   cap <stage> replication:mesh:check   the pings alone
+#   cap <stage> replication:mesh:check   the pings alone (and peers without a preshared key)
+#   cap <stage> replication:mesh:rotate  new preshared keys (PAIR=fsn,hel: that pair's; else every pair's), then replication:mesh
 #   cap <stage> replication:chrony       chrony, the provider's time source first (on db: servers too)
 #   cap <stage> replication:pgsql        PostgreSQL reachable on the mesh, the peers' line (RESTART=yes to restart it)
 #
@@ -44,6 +45,16 @@
 # nodes.cap: config.replication_role, else vs_peer): apps sharing a
 # PostgreSQL server each have their own. A line for another role (an
 # earlier vs_peer, another app's) is left as it is.
+#
+# Each pair of peers shares a WireGuard preshared key (wg genpsk), mixed into
+# every handshake: recorded mesh traffic stays sealed should Curve25519 be
+# broken later (NIST deprecates it after 2027; harvest now, decrypt later).
+# Unlike a private key, it must be on both ends: made on one, it travels
+# once, through this machine (scp, never a command line or the log), to
+# /etc/wireguard/psk-<peer>.key on the other (root's, 600). Kept on later
+# runs; a pair whose ends differ takes the first node's (by name); a gone
+# peer's is deleted. A relay holds one with each NAT'd node: their traffic
+# to each other is covered hop by hop.
 #
 # Settings (set in deploy.rb to change): :mesh_network ('10.77.0.0/24'),
 # :mesh_port (51820).
@@ -81,6 +92,26 @@ relay_of = lambda do |host, nodes|
 end
 relays = ->(nodes) { nodes.select(&nat).map { |h| relay_of.call(h, nodes) }.uniq }
 prefix = -> { fetch(:mesh_network).split('/').last }
+# a node's peers: a NAT'd node's are the public nodes (the other NAT'd ones through its relay)
+peers_of = ->(host, nodes) { nat.call(host) ? (nodes - [ host ]).reject(&nat) : nodes - [ host ] }
+# each pair of peers once, by name
+peer_pairs = lambda do |nodes|
+  nodes.combination(2).select { |a, b| peers_of.call(a, nodes).include?(b) }
+       .map { |pair| pair.sort_by { |h| node_name.call(h) } }
+end
+# a peer's preshared key's name on a node: /etc/wireguard/psk-<it>.key, __PSK_<it>__ in wg0.conf's template
+psk_stem = ->(peer) { node_name.call(peer).to_s.gsub(/[^A-Za-z0-9_-]/, '_') }
+psk_file = ->(peer) { "/etc/wireguard/psk-#{psk_stem.call(peer)}.key" }
+# wg0.conf from its template, its secrets read from their files by awk (on no
+# command line); a file missing: nothing written
+fill_secrets = <<~'SH'.freeze
+  awk '{ if (match($0, /__(PRIVATE_KEY|PSK_[A-Za-z0-9_-]+)__/)) {
+           name = substr($0, RSTART + 2, RLENGTH - 4)
+           f = (name == "PRIVATE_KEY") ? "/etc/wireguard/private.key" : "/etc/wireguard/psk-" substr(name, 5) ".key"
+           if ((getline k < f) <= 0) { print "missing " f > "/dev/stderr"; exit 1 }
+           close(f); $0 = substr($0, 1, RSTART - 1) k substr($0, RSTART + RLENGTH)
+         } print }'
+SH
 
 # PostgreSQL behind the node: {host:, port:, ssh:, ntp:} or nil
 db_of = lambda do |node|
@@ -118,10 +149,10 @@ end
 add_rule = ->((table, chain, spec)) { "iptables -t #{table} -C #{chain} #{spec} 2>/dev/null || iptables -t #{table} -#{chain == 'FORWARD' ? 'I' : 'A'} #{chain} #{spec}" }
 drop_rule = ->((table, chain, spec)) { "iptables -t #{table} -D #{chain} #{spec} 2>/dev/null || true" }
 
-# wg0.conf for one node; its private key is filled in on the server itself
+# wg0.conf for one node; its private key and preshared keys are filled in on the server itself
 wg_config = lambda do |host, nodes, keys|
   # a NAT'd node: the public nodes as peers, the other NAT'd ones through its relay
-  others = nat.call(host) ? (nodes - [ host ]).reject(&nat) : nodes - [ host ]
+  others = peers_of.call(host, nodes)
   relay = nat.call(host) ? relay_of.call(host, nodes) : nil
   peers = others.map do |peer|
     allowed = [ peer.properties.fetch(:mesh) ]
@@ -130,6 +161,7 @@ wg_config = lambda do |host, nodes, keys|
     <<~PEER
       [Peer] # #{node_name.call(peer)}#{' (relay to the NAT\'d nodes)' if peer.equal?(relay) && allowed.size > 1}
       PublicKey = #{keys.fetch(peer.hostname, "<#{node_name.call(peer)}'s public key>")}
+      PresharedKey = __PSK_#{psk_stem.call(peer)}__
       #{endpoint}
       AllowedIPs = #{allowed.map { |a| "#{a}/32" }.join(', ')}
       PersistentKeepalive = 25
@@ -216,15 +248,19 @@ namespace :replication do
       public_key = capture(:sudo, *root.call('wg pubkey < /etc/wireguard/private.key')).strip # (only the public key leaves the server)
       lock.synchronize { keys[host.hostname] = public_key }
     end
+    invoke 'replication:mesh:psk'
     on nodes do |host|
       upload!(StringIO.new(wg_config.call(host, nodes, keys)), '/tmp/wg0.conf.template')
-      execute :sudo, *root.call('umask 077; sed "s|__PRIVATE_KEY__|$(cat /etc/wireguard/private.key)|" /tmp/wg0.conf.template > /etc/wireguard/wg0.conf.new && mv /etc/wireguard/wg0.conf.new /etc/wireguard/wg0.conf')
+      execute :sudo, *root.call("umask 077; #{fill_secrets.strip} /tmp/wg0.conf.template > /etc/wireguard/wg0.conf.new && mv /etc/wireguard/wg0.conf.new /etc/wireguard/wg0.conf")
       execute :rm, '-f', '/tmp/wg0.conf.template'
       if test(:sudo, *root.call('wg show wg0 >/dev/null 2>&1'))
         execute :sudo, *root.call('umask 077; wg-quick strip wg0 > /run/wg0.stripped && wg syncconf wg0 /run/wg0.stripped; rm -f /run/wg0.stripped') # (live: tunnels stay up)
       else
         execute :sudo, *root.call('systemctl enable --now wg-quick@wg0')
       end
+      # a gone peer's preshared key
+      keep = peers_of.call(host, nodes).map { |peer| psk_file.call(peer) }
+      execute :sudo, *root.call("for f in /etc/wireguard/psk-*.key; do case #{Shellwords.escape(" #{keep.join(' ')} ")} in *\" $f \"*) ;; *) [ -e \"$f\" ] && rm -f \"$f\" && echo \"removed $f\";; esac; done; true")
       rules = forward_rules.call(host, nodes)
       if rules.any? # (syncconf runs no PostUp: the forwarding now, and ip_forward on every boot)
         execute :sudo, *root.call('echo net.ipv4.ip_forward=1 > /etc/sysctl.d/90-vs-mesh.conf && sysctl -qp /etc/sysctl.d/90-vs-mesh.conf')
@@ -244,6 +280,74 @@ namespace :replication do
   end
 
   namespace :mesh do
+    # Each pair's preshared key on both ends (replication:mesh runs it before
+    # writing wg0.conf): kept where both have the same; else the first's (by
+    # name), made there if neither has one, copied to the other. The key
+    # leaves a server only by scp, into a directory only the deploy user can
+    # read (mktemp -d), and is held here in memory: never on a command line
+    # or in the log (a sha256 compares the ends).
+    task :psk do
+      nodes = mesh_nodes.call
+      sums = {}
+      lock = Mutex.new
+      on nodes do |host|
+        peers_of.call(host, nodes).each do |peer|
+          sum = capture(:sudo, *root.call("if [ -f #{psk_file.call(peer)} ]; then sha256sum < #{psk_file.call(peer)} | cut -c1-64; else echo none; fi")).strip
+          lock.synchronize { sums[[ host.hostname, peer.hostname ]] = sum == 'none' ? nil : sum }
+        end
+      end
+      peer_pairs.call(nodes).each do |a, b|
+        at_a = sums[[ a.hostname, b.hostname ]]
+        at_b = sums[[ b.hostname, a.hostname ]]
+        next if at_a && at_a == at_b
+        pair = "#{node_name.call(a)}-#{node_name.call(b)}"
+        warn "#{pair}: the ends' preshared keys differ: #{node_name.call(a)}'s kept" if at_a && at_b
+        from, to = at_a || !at_b ? [ a, b ] : [ b, a ]
+        key = nil
+        on from do
+          unless at_a || at_b
+            info "#{pair}: a new preshared key"
+            execute :sudo, *root.call("umask 077; wg genpsk > #{psk_file.call(to)}")
+          end
+          dir = capture(:mktemp, '-d').strip
+          begin
+            execute :sudo, *root.call("install -m 600 -o #{Shellwords.escape(capture(:id, '-un').strip)} #{psk_file.call(to)} #{dir}/k")
+            key = download!("#{dir}/k") # (into memory)
+          ensure
+            execute :rm, '-rf', dir
+          end
+        end
+        abort "#{pair}: no preshared key read from #{node_name.call(from)}" unless key.to_s.strip.match?(%r{\A[A-Za-z0-9+/]{43}=\z})
+        on to do
+          info "#{pair}: the preshared key to #{node_name.call(to)}"
+          dir = capture(:mktemp, '-d').strip
+          begin
+            upload!(StringIO.new("#{key.strip}\n"), "#{dir}/k")
+            execute :sudo, *root.call("install -m 600 -o root -g root #{dir}/k #{psk_file.call(from)}")
+          ensure
+            execute :rm, '-rf', dir
+          end
+        end
+      end
+    end
+
+    desc 'New WireGuard preshared keys (PAIR=fsn,hel: that pair\'s; else every pair\'s), applied live by replication:mesh'
+    task :rotate do
+      nodes = mesh_nodes.call
+      pairs = peer_pairs.call(nodes)
+      if ENV['PAIR']
+        names = ENV['PAIR'].split(',').map(&:strip).sort
+        pairs = pairs.select { |pair| pair.map { |h| node_name.call(h).to_s }.sort == names }
+        abort "PAIR=#{ENV['PAIR']}: not two nodes that are each other's peers (#{peer_pairs.call(nodes).map { |p| p.map(&node_name).join(',') }.join(' ')})" if pairs.empty?
+      end
+      pairs.each do |a, b|
+        on(a) { execute :sudo, *root.call("rm -f #{psk_file.call(b)}") }
+        on(b) { execute :sudo, *root.call("rm -f #{psk_file.call(a)}") }
+      end
+      # (the interfaces keep the old key until replication:mesh applies the new on both ends, seconds apart)
+      invoke 'replication:mesh'
+    end
+
     desc 'Ping every node from every other across the mesh (TCP where ping is denied) (and PostgreSQL at the nodes forwarding to a db: server)'
     task :check do
       nodes = mesh_nodes.call
@@ -260,7 +364,22 @@ namespace :replication do
           lock.synchronize { results[[ node_name.call(host), node_name.call(peer), 'PostgreSQL' ]] = ok ? 'open' : 'NO ANSWER' }
         end
       end
+      # a preshared key with each peer (only whether one is set leaves the server)
+      public_keys = {}
+      set = {}
+      on nodes do |host|
+        pub = capture(:sudo, *root.call('wg show wg0 public-key 2>/dev/null || true')).strip
+        flags = capture(:sudo, *root.call(%q(wg show wg0 preshared-keys 2>/dev/null | awk '{ print $1, ($2 == "(none)" ? "none" : "set") }'))).lines.to_h { |line| line.split }
+        lock.synchronize { public_keys[pub] = host; set[host] = flags }
+      end
+      set.each do |host, flags|
+        flags.each do |pub, flag|
+          peer = public_keys[pub] or next
+          results[[ node_name.call(host), node_name.call(peer), 'psk' ]] = flag == 'set' ? 'set' : 'NONE (replication:mesh sets one)'
+        end
+      end
       results.sort.each { |(from, to, what), result| puts format('  %-8s -> %-8s %-10s %s', from, to, what, result) }
+      warn 'Some peers have no preshared key (cap <stage> replication:mesh)' if results.values.any? { |r| r.start_with?('NONE') }
       abort 'Some nodes don\'t reach each other across the mesh (UDP port, endpoints, keys; a db: server down or refusing the node?)' if results.value?('NO ANSWER')
     end
   end
