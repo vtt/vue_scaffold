@@ -1777,7 +1777,12 @@ and is left as it is. For a job that should run once per slot for the whole clus
   (`running`, `done`) have later versions and win over any late copy. Equal
   versions are never told apart, so anything in the data that differed would
   stay each node's own: postgrid's nodes each kept their own `enqueued_at` on
-  every slot, and the daily check reported the rows as inconsistent;
+  every slot, and the daily check reported the rows as inconsistent. A peer's
+  copy can arrive while this node's own insert is not yet committed: it finds
+  no row, its insert waits, then meets the primary key. A row's change that
+  meets its own primary key (the row inserted meanwhile) is applied again, to
+  that row (found in production: the whole delivery refused and sent again, a
+  few times an hour on every node);
 - the row is then dispatched like any replicated job: once, on the owner or the
   claim's winner;
 - a node only inserts the current slot (a node that was down doesn't make up missed

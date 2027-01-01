@@ -866,6 +866,7 @@ module VueScaffold
           lost jsonb := '{}'; lost_v bigint := 0; guard boolean; cname text; csch text; tries int := 0;
           tgroups jsonb; tmerge text[]; tquiet text[]; tquiet_set text[]; g jsonb; members text[]; done text[] := '{}'; m text;
           rj jsonb; cur jsonb; vm jsonb; dflt bigint; hit boolean; mk text; mv jsonb; kv bigint;
+          vals jsonb := p_vals;   -- as it came (p_vals loses its parents' lives and '~' below)
         BEGIN
           SELECT t.life INTO tomb FROM #{SCHEMA}.vs_tombstones t WHERE t.tbl = p_num AND t.id = p_id;
           s := #{SCHEMA}.vs_row_sync(p_num, p_id);
@@ -976,6 +977,16 @@ module VueScaffold
                 EXIT;
               EXCEPTION WHEN unique_violation THEN
                 GET STACKED DIAGNOSTICS cname = CONSTRAINT_NAME, csch = SCHEMA_NAME;
+                -- the row itself, inserted here meanwhile: this node's own insert
+                -- of it, not yet committed when this change found no row (a cron
+                -- slot's job, which every node inserts; found in production: the
+                -- whole delivery refused, a few times an hour). The change is
+                -- applied again, to that row.
+                IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid = p_tbl::regclass AND c.contype = 'p'
+                             AND c.conname = cname AND c.connamespace = csch::regnamespace)
+                   AND #{SCHEMA}.vs_row_sync(p_num, p_id) IS NOT NULL THEN
+                  RETURN #{SCHEMA}.vs_apply_change(p_tbl, p_num, p_id, p_op, p_v, p_b, vals);
+                END IF;
                 tries := tries + 1;
                 IF NOT guard OR tries > 5 THEN RAISE; END IF;
                 IF #{SCHEMA}.vs_settle_unique(p_tbl, p_num, p_id, p_op, p_v, p_b, csch || '.' || cname, r) = 'lost' THEN RETURN 'dropped'; END IF;

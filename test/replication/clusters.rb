@@ -19,12 +19,13 @@ module SoakClusters
     def conninfo(db) = "host=127.0.0.1 port=#{port} dbname=#{db}"
     def socket = TCPSocket.new('127.0.0.1', port)
 
-    def up?
-      TCPSocket.new('127.0.0.1', port).close
-      true
-    rescue SystemCallError
-      false
-    end
+    # pg_isready: 0 accepting connections, 1 rejecting them (starting up: a
+    # crash's WAL replayed first), 2 no answer
+    def ready_state = system(File.join(BIN, 'pg_isready'), '-q', '-h', '127.0.0.1', '-p', port.to_s) ? 0 : $?.exitstatus
+
+    # accepting connections (an open port isn't: a server replaying WAL listens,
+    # and refuses each connection until it's done)
+    def up? = ready_state.zero?
   end
 
   module_function
@@ -61,8 +62,14 @@ module SoakClusters
     server
   end
 
+  # Started, and waited for as long as it's starting. A start after a crash
+  # replays the WAL first, as long as that takes: found by the soak, on a
+  # loaded machine over 7 minutes, past pg_ctl's wait. The start's retry then
+  # found the port open and went on to a server still refusing connections.
   def start(server)
-    system(File.join(BIN, 'pg_ctl'), '-D', server.data, '-l', server.log, '-w', '-t', '300', 'start', out: File::NULL, exception: true)
+    system(File.join(BIN, 'pg_ctl'), '-D', server.data, '-l', server.log, '-w', '-t', '300', 'start', out: File::NULL) unless server.ready_state == 1
+    sleep 5 while (state = server.ready_state) == 1
+    raise "#{server.data}: not started (pg_isready #{state}; #{server.log})" unless state.zero?
   end
 
   # A crash: every process stopped at once, nothing flushed but what was

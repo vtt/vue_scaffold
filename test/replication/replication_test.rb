@@ -470,6 +470,33 @@ class ReplicationTest < ActiveSupport::TestCase
     held&.close
   end
 
+  # Found in production: every node inserts a cron slot's job, the same id and
+  # version. A peer's copy arriving while this node's own insert of it was not
+  # yet committed found no row, inserted it, and failed on the primary key
+  # once that commit came: the whole delivery refused, sent again a second
+  # later (a few times an hour on every node). The change is now applied
+  # again, to the row it met.
+  test "a row's insert arriving while this node's own insert of it is uncommitted: merged into it, the delivery not refused" do
+    id = SecureRandom.uuid
+    version = ((Time.utc(2027, 1, 1, 17, 25).to_i * 1000) - VueScaffold::Replication::Schema::EPOCH_MS) << 20
+    insert = "SET LOCAL vs.version = '#{version}'; INSERT INTO admin.vs_jobs (id, job_class, data, kind) " \
+             "VALUES ('#{id}', 'SlotJob', '{\"job_id\": \"#{id}\"}', 'any') ON CONFLICT (id) DO NOTHING"
+    @b.exec("BEGIN; #{insert}; COMMIT")
+    held = VueScaffold::Replication::Sql.connect(@a.conninfo)
+    held.execute('BEGIN')
+    held.execute(insert)                             # a's own, not yet committed
+    racer = Thread.new { H.deliver(@b, @a) }         # b's copy, meanwhile: it waits on a's
+    sleep 1
+    held.execute('COMMIT')
+    assert_equal 1, racer.value
+    H.sync(@nodes)
+    rows = @nodes.map { |node| node.rows("SELECT id, job_class, data::text, state, __vs_sync__::text FROM admin.vs_jobs WHERE id = '#{id}'") }
+    assert_equal 1, rows.first.size
+    assert_equal [ rows.first ] * 3, rows
+  ensure
+    held&.close
+  end
+
   # Found by the soak test: a sender waiting on a peer that never answered was
   # silent for good. Every peer call is now bounded, at the peer and here.
   test 'a delivery stuck at the peer ends in an error: its statement timeout, or this side giving up' do
