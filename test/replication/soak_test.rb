@@ -395,10 +395,18 @@ class ReplicationSoakTest < ActiveSupport::TestCase
     return if Object.const_defined?(:SoakCronJob)
     Object.const_set(:SoakCronJob, Class.new(ActiveJob::Base) do
       vs_cron '* * * * *'
+      # The run logged once it commits: the soak's RunJob runs inside the
+      # transaction that marks the job running, and a replicator killed before
+      # that commit rolls the run back (the slot runs again). Logged at once,
+      # a run rolled back and the next were two lines for one slot (found by
+      # the soak: a slot "run twice" on a, the database holding one run).
       def perform
-        File.open(File.join(ENV.fetch('SOAK_DIR'), 'cron-runs.log'), 'a') do |f|
-          f.flock(File::LOCK_EX)
-          f.puts("#{enqueued_at.utc.iso8601} #{ENV.fetch('SOAK_NODE')} #{Time.now.utc.iso8601(3)}")
+        run = "#{enqueued_at.utc.iso8601} #{ENV.fetch('SOAK_NODE')} #{Time.now.utc.iso8601(3)}"
+        ActiveRecord.after_all_transactions_commit do
+          File.open(File.join(ENV.fetch('SOAK_DIR'), 'cron-runs.log'), 'a') do |f|
+            f.flock(File::LOCK_EX)
+            f.puts(run)
+          end
         end
       end
     end)
@@ -418,7 +426,7 @@ class ReplicationSoakTest < ActiveSupport::TestCase
       define_method(:shard_for) { |node, info| super(node, info.gsub(/port=9(\d+)/) { "port=#{ports.fetch([ me, Regexp.last_match(1).to_i ])}" }) }
     end)
     R::Primary.settings = R::Routing::Settings.new(routing)
-    ActiveJob::Base.queue_adapter = Inline.new # (a RunJob runs at once, in the replicator's turn: killed partway, never run twice)
+    ActiveJob::Base.queue_adapter = Inline.new # (a RunJob runs at once, in the replicator's turn, inside the transaction that starts it: killed partway, rolled back and run again)
     # every job claim's round, each node's answer, in claims-<node>.log (a
     # slot run twice is explained from them)
     claims_log = File.open(File.join(dir, "claims-#{name}.log"), 'a').tap { |f| f.sync = true }
